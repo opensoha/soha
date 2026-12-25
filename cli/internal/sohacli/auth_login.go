@@ -24,8 +24,8 @@ import (
 )
 
 type loginOptions struct {
-	server, profile, method, login, password, store, deviceName, aiClientID, aiClientName, skillID, permissionKeys, source string
-	passwordStdin, withToken, deviceCode, noBrowser, allowHTTP, json, restart, governedAI                                  bool
+	server, profile, method, store, deviceName, aiClientID, aiClientName, skillID, permissionKeys, source string
+	withToken, deviceCode, noBrowser, allowHTTP, json, restart, governedAI                                bool
 }
 
 func runLogin(ctx context.Context, args []string, rt Runtime) error {
@@ -33,7 +33,7 @@ func runLogin(ctx context.Context, args []string, rt Runtime) error {
 	if err != nil {
 		return err
 	}
-	if o.method == "device" && rt.DeviceLoginContext != nil {
+	if (o.method == "auto" || o.method == "browser" || o.method == "device") && rt.DeviceLoginContext != nil {
 		var stop context.CancelFunc
 		ctx, stop = rt.DeviceLoginContext(ctx)
 		defer stop()
@@ -56,7 +56,7 @@ func runLogin(ctx context.Context, args []string, rt Runtime) error {
 	if err != nil {
 		return err
 	}
-	if o.method != "device" {
+	if o.method != "device" && o.method != "auto" {
 		if err = store.Probe(server, o.profile); err != nil {
 			return err
 		}
@@ -109,19 +109,22 @@ func runLogin(ctx context.Context, args []string, rt Runtime) error {
 		p.UserID = identity.SubjectID
 		p.UserName = identity.DisplayName
 		display = identity.DisplayName
-	case "device", "password":
+	case "auto", "browser", "device":
 		var result loginResponse
-		if o.method == "device" {
+		switch o.method {
+		case "device":
 			result, clearPending, err = loginWithDevice(ctx, rt, client, &store, o)
-		} else {
-			if err = requireLoginMethod(ctx, client, "password"); err != nil {
-				return err
+		case "browser":
+			options, optErr := cliAuthOptionsFor(ctx, client, "browser_pkce")
+			if optErr != nil {
+				return optErr
 			}
-			password, e := loginPassword(rt, o)
-			if e != nil {
-				return e
+			if o.governedAI && !options.SupportsGovernedAI {
+				return fmt.Errorf("governed_ai_unsupported: this server does not support governed AI sessions")
 			}
-			result, err = client.CLIPassword(ctx, o.login, password)
+			result, err = loginWithBrowserPKCE(ctx, rt, client, options, o, false)
+		default:
+			result, clearPending, err = loginAuto(ctx, rt, client, &store, o)
 		}
 		if err != nil {
 			return authRequestFailure(err)
@@ -139,7 +142,7 @@ func runLogin(ctx context.Context, args []string, rt Runtime) error {
 		if err != nil {
 			return err
 		}
-		if o.method == "device" && o.governedAI {
+		if o.governedAI {
 			p.AccessMode = string(sohaapi.CredentialAccessModeGatewayOnly)
 			p.AIClientID = strings.TrimSpace(o.aiClientID)
 			p.SkillID = strings.TrimSpace(o.skillID)
@@ -223,23 +226,20 @@ func parseLoginOptions(args []string, rt Runtime) (loginOptions, error) {
 	fs := newRuntimeFlagSet("login", args, rt)
 	fs.StringVar(&o.server, "server", defaultServerFromEnv(), "Soha server URL")
 	fs.StringVar(&o.profile, "profile", defaultProfile, "profile name")
-	fs.StringVar(&o.method, "method", "device", "device, password, or key")
-	fs.StringVar(&o.login, "login", env("SOHA_LOGIN"), "local password login name")
-	fs.StringVar(&o.password, "password", env("SOHA_PASSWORD"), "password (prefer --password-stdin to avoid shell history)")
-	fs.BoolVar(&o.passwordStdin, "password-stdin", false, "read password from stdin")
+	fs.StringVar(&o.method, "method", "auto", "auto, browser, device, or key")
 	fs.BoolVar(&o.withToken, "with-token", false, "import a personal or service account Key from stdin")
-	fs.BoolVar(&o.deviceCode, "device-code", false, "explicitly select device login, including non-interactive terminals")
+	fs.BoolVar(&o.deviceCode, "device-code", false, "explicitly select 6-digit device-code login, including non-interactive terminals")
 	fs.BoolVar(&o.noBrowser, "no-browser", false, "display the device link without opening a browser")
 	fs.StringVar(&o.store, "credential-store", "auto", "auto, keyring, file or ephemeral; auto never falls back to plaintext")
 	fs.StringVar(&o.deviceName, "device-name", "Terminal", "self-reported device label")
 	fs.BoolVar(&o.allowHTTP, "allow-insecure-http", false, "allow an explicitly trusted non-loopback HTTP server")
 	fs.BoolVar(&o.restart, "restart", false, "cancel a recoverable pending device request before starting again")
 	fs.BoolVar(&o.json, "json", false, "print only the final authentication result as JSON")
-	fs.BoolVar(&o.governedAI, "governed-ai", false, "bind this CLI device session to gateway_only governed AI mode (requires --ai-client-id and --skill-id)")
+	fs.BoolVar(&o.governedAI, "governed-ai", false, "bind this CLI session to gateway_only governed AI mode (requires --ai-client-id and --skill-id)")
 	fs.StringVar(&o.aiClientID, "ai-client-id", env("SOHA_AI_CLIENT_ID"), "AI client ID")
 	fs.StringVar(&o.aiClientName, "ai-client", env("SOHA_AI_CLIENT"), "AI client display name")
 	fs.StringVar(&o.skillID, "skill-id", env("SOHA_SKILL_ID"), "governed AI skill ID")
-	fs.StringVar(&o.permissionKeys, "permission-keys", "", "optional comma-separated permission ceiling for device login")
+	fs.StringVar(&o.permissionKeys, "permission-keys", "", "optional comma-separated permission ceiling for interactive login")
 	fs.StringVar(&o.source, "source", "soha", "request source label")
 	if err := fs.Parse(args); err != nil {
 		return o, err
@@ -253,51 +253,61 @@ func parseLoginOptions(args []string, rt Runtime) (loginOptions, error) {
 			explicitMethod = true
 		}
 	})
-	passwordSelected := o.login != "" || o.password != "" || o.passwordStdin
 	if !explicitMethod {
 		if o.withToken {
 			o.method = "key"
-		} else if passwordSelected {
-			o.method = "password"
+		} else if o.deviceCode || o.noBrowser {
+			o.method = "device"
+		} else {
+			o.method = "auto"
 		}
 	}
-	if o.withToken && o.method != "key" || o.deviceCode && o.method != "device" || o.noBrowser && o.method != "device" || passwordSelected && (o.method == "device" || o.method == "key") {
-		return o, fmt.Errorf("device, password and Key login options are mutually exclusive")
+	if o.withToken && o.method != "key" {
+		return o, fmt.Errorf("browser, device, and Key login options are mutually exclusive")
+	}
+	if (o.deviceCode || o.noBrowser) && (o.method == "key" || o.method == "browser") {
+		return o, fmt.Errorf("--device-code and --no-browser cannot be combined with --method %s", o.method)
 	}
 	if o.governedAI {
-		if o.method != "device" {
-			return o, fmt.Errorf("--governed-ai is only supported with device login; for static keys, mint a gateway_only PAT/SAT and import with --with-token")
+		if o.method == "key" {
+			return o, fmt.Errorf("--governed-ai is only supported with interactive browser/device login; for static keys, mint a gateway_only PAT/SAT and import with --with-token")
 		}
 		if strings.TrimSpace(o.aiClientID) == "" || strings.TrimSpace(o.skillID) == "" {
 			return o, fmt.Errorf("--governed-ai requires --ai-client-id and --skill-id")
 		}
 	}
-	if o.permissionKeys != "" && o.method != "device" {
-		return o, fmt.Errorf("--permission-keys is only supported with device login")
-	}
-	if o.passwordStdin && o.password != "" {
-		return o, fmt.Errorf("--password-stdin cannot be combined with --password or SOHA_PASSWORD")
+	if o.permissionKeys != "" && o.method == "key" {
+		return o, fmt.Errorf("--permission-keys is only supported with interactive browser/device login")
 	}
 	switch o.method {
+	case "auto":
+		if !terminalInput(rt) && !o.deviceCode && !o.noBrowser {
+			return o, fmt.Errorf("non_interactive_login: use --device-code --no-browser, or --with-token")
+		}
+	case "browser":
+		if !terminalInput(rt) {
+			return o, fmt.Errorf("non_interactive_login: browser login requires an interactive terminal; use --device-code --no-browser, or --with-token")
+		}
 	case "device":
 		if !terminalInput(rt) && !o.deviceCode && !o.noBrowser {
-			return o, fmt.Errorf("non_interactive_login: use --device-code --no-browser, --with-token, or --method password --password-stdin")
-		}
-	case "password":
-		if o.login == "" {
-			return o, fmt.Errorf("--login is required for password login")
+			return o, fmt.Errorf("non_interactive_login: use --device-code --no-browser, or --with-token")
 		}
 	case "key":
 		if !o.withToken {
 			return o, fmt.Errorf("key login requires --with-token and stdin")
 		}
+	case "password":
+		return o, fmt.Errorf("invalid --method: CLI password login has been removed; use browser/device login or --with-token")
 	default:
-		return o, fmt.Errorf("invalid --method; use device, password, or key")
+		return o, fmt.Errorf("invalid --method; use auto, browser, device, or key")
 	}
 	o.profile = profileName(o.profile)
 	return o, nil
 }
 func terminalInput(rt Runtime) bool {
+	if rt.isTerminalInput != nil {
+		return rt.isTerminalInput()
+	}
 	f, ok := rt.In.(*os.File)
 	return ok && term.IsTerminal(int(f.Fd()))
 }
@@ -318,23 +328,6 @@ func readCredentialStdin(rt Runtime, label string) (string, error) {
 		return "", fmt.Errorf("stdin must contain one non-empty credential")
 	}
 	return value, nil
-}
-func loginPassword(rt Runtime, o loginOptions) (string, error) {
-	if o.password != "" {
-		return o.password, nil
-	}
-	if o.passwordStdin {
-		return readCredentialStdin(rt, "Password")
-	}
-	if !terminalInput(rt) {
-		return "", fmt.Errorf("password_required: use --password-stdin for non-interactive login")
-	}
-	_, _ = fmt.Fprint(rt.Err, "Password: ")
-	return readHiddenLine(rt, false)
-}
-func requireLoginMethod(ctx context.Context, client APIClient, method string) error {
-	_, err := cliAuthOptionsFor(ctx, client, method)
-	return err
 }
 func cliAuthOptionsFor(ctx context.Context, client APIClient, method string) (sohaapi.CLIAuthOptions, error) {
 	options, err := client.CLIAuthOptions(ctx)
@@ -374,7 +367,7 @@ func authRequestFailure(err error) error {
 	}
 	if errors.As(err, &status) {
 		switch status.Code {
-		case "access_denied", "authorization_expired", "authorization_cancelled", "expired_token", "device_authorization_denied", "device_authorization_cancelled", "device_authorization_closed", "device_already_claimed", "invalid_grant", "code_attempts_exceeded", "interactive_auth_required", "cli_auth_disabled", "refresh_recovery_expired", "refresh_reuse_detected", "refresh_replay_detected", "confirmation_expired", "device_capacity_limited", "token_rotation_completed", "rotation_request_conflict":
+		case "access_denied", "authorization_expired", "authorization_cancelled", "expired_token", "device_authorization_denied", "device_authorization_cancelled", "device_authorization_closed", "device_already_claimed", "invalid_grant", "code_attempts_exceeded", "interactive_auth_required", "cli_auth_disabled", "refresh_recovery_expired", "refresh_reuse_detected", "refresh_replay_detected", "confirmation_expired", "device_capacity_limited", "token_rotation_completed", "rotation_request_conflict", "desktop_auth_attempt_expired", "desktop_auth_code_expired", "desktop_auth_verification_failed", "desktop_auth_consent_expired", "desktop_auth_public_url_missing":
 			code = status.Code
 		default:
 			if status.StatusCode == 401 {
@@ -387,7 +380,7 @@ func authRequestFailure(err error) error {
 				code = "authentication_rejected"
 			}
 		}
-		message = map[string]string{"token_rotation_completed": "This rotation already completed; query rotation-status with the original request ID using an independent credential", "rotation_request_conflict": "This request ID belongs to another rotation; query the original outcome", "interactive_auth_required": "Complete browser authentication using device login", "cli_auth_disabled": "CLI session login is disabled on this instance; use a Key or contact the administrator", "credential_invalid": "The server rejected this credential", "permission_denied": "This identity does not have permission for the requested action", "access_denied": "The device request was denied", "device_authorization_denied": "The device request was denied", "device_authorization_cancelled": "The device request was cancelled; start a new login", "expired_token": "The device request expired; start a new login", "refresh_recovery_expired": "The response recovery window expired; log in again and review your CLI sessions", "refresh_reuse_detected": "This session was revoked after refresh credential reuse; log in again", "refresh_replay_detected": "This session was revoked after refresh credential reuse; log in again"}[code] // #nosec G101 -- Public error messages only, never credential values.
+		message = map[string]string{"token_rotation_completed": "This rotation already completed; query rotation-status with the original request ID using an independent credential", "rotation_request_conflict": "This request ID belongs to another rotation; query the original outcome", "interactive_auth_required": "Complete browser authentication using device login", "cli_auth_disabled": "CLI session login is disabled on this instance; use a Key or contact the administrator", "credential_invalid": "The server rejected this credential", "permission_denied": "This identity does not have permission for the requested action", "access_denied": "The device request was denied", "device_authorization_denied": "The device request was denied", "device_authorization_cancelled": "The device request was cancelled; start a new login", "expired_token": "The device request expired; start a new login", "refresh_recovery_expired": "The response recovery window expired; log in again and review your CLI sessions", "refresh_reuse_detected": "This session was revoked after refresh credential reuse; log in again", "refresh_replay_detected": "This session was revoked after refresh credential reuse; log in again", "desktop_auth_attempt_expired": "The browser login attempt expired; start a new login", "desktop_auth_code_expired": "The browser authorization code expired or was already used; start a new login", "desktop_auth_verification_failed": "PKCE verification failed for this browser login; start a new login", "desktop_auth_consent_expired": "The browser authorization request expired; start a new login", "desktop_auth_public_url_missing": "The server has not configured a Soha Web public URL for browser login"}[code] // #nosec G101 -- Public error messages only, never credential values.
 		if message == "" {
 			message = "Authentication could not be completed; review the request status and retry"
 		}

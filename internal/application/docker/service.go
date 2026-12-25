@@ -598,10 +598,8 @@ func (s *Service) DeleteProject(ctx context.Context, principal domainidentity.Pr
 }
 
 func (s *Service) PlanProjectDeploy(ctx context.Context, principal domainidentity.Principal, id string, input domaindocker.ProjectDeployInput) (domainoperation.Plan, error) {
-	for _, permission := range []string{appaccess.PermDockerProjectsView, appaccess.PermDockerTemplatesView} {
-		if err := s.authorize(ctx, principal, permission); err != nil {
-			return domainoperation.Plan{}, err
-		}
+	if err := s.authorize(ctx, principal, appaccess.PermDockerProjectsView); err != nil {
+		return domainoperation.Plan{}, err
 	}
 	project, action, err := s.prepareProjectDeploy(ctx, id, input.Action)
 	if err != nil {
@@ -988,68 +986,6 @@ func (s *Service) DeletePortMapping(ctx context.Context, principal domainidentit
 	return nil
 }
 
-func (s *Service) ListTemplates(ctx context.Context, principal domainidentity.Principal, filter domaindocker.TemplateFilter) (domaindocker.Page[domaindocker.Template], error) {
-	if err := s.authorize(ctx, principal, appaccess.PermDockerTemplatesView); err != nil {
-		return domaindocker.Page[domaindocker.Template]{}, err
-	}
-	items, err := s.repo.ListTemplates(ctx, filter)
-	if err != nil {
-		return domaindocker.Page[domaindocker.Template]{}, err
-	}
-	total, err := s.repo.CountTemplates(ctx, filter)
-	if err != nil {
-		return domaindocker.Page[domaindocker.Template]{}, err
-	}
-	return pageOf(items, total, filter.Page, filter.PageSize), nil
-}
-
-func (s *Service) CreateTemplate(ctx context.Context, principal domainidentity.Principal, input domaindocker.TemplateInput) (_ domaindocker.Template, retErr error) {
-	defer func() {
-		s.recordMutationFailure(ctx, principal, "docker.template.create", input.ID, input.Name, retErr, nil)
-	}()
-	if err := s.authorize(ctx, principal, appaccess.ManagedActionPermission(appaccess.PermDockerTemplatesManage, "create")); err != nil {
-		return domaindocker.Template{}, err
-	}
-	if strings.TrimSpace(input.Name) == "" {
-		return domaindocker.Template{}, fmt.Errorf("%w: template name is required", apperrors.ErrInvalidArgument)
-	}
-	item, err := s.repo.CreateTemplate(ctx, input)
-	if err != nil {
-		return domaindocker.Template{}, err
-	}
-	s.recordOperation(ctx, principal, "docker.template.create", item.ID, item.Name, "success", "created docker template", nil)
-	return item, nil
-}
-
-func (s *Service) UpdateTemplate(ctx context.Context, principal domainidentity.Principal, id string, input domaindocker.TemplateInput) (_ domaindocker.Template, retErr error) {
-	defer func() { s.recordMutationFailure(ctx, principal, "docker.template.update", id, input.Name, retErr, nil) }()
-	if err := s.authorize(ctx, principal, appaccess.ManagedActionPermission(appaccess.PermDockerTemplatesManage, "update")); err != nil {
-		return domaindocker.Template{}, err
-	}
-	if strings.TrimSpace(input.Name) == "" {
-		return domaindocker.Template{}, fmt.Errorf("%w: template name is required", apperrors.ErrInvalidArgument)
-	}
-	item, err := s.repo.UpdateTemplate(ctx, id, input)
-	if err != nil {
-		return domaindocker.Template{}, err
-	}
-	s.recordOperation(ctx, principal, "docker.template.update", item.ID, item.Name, "success", "updated docker template", nil)
-	return item, nil
-}
-
-func (s *Service) DeleteTemplate(ctx context.Context, principal domainidentity.Principal, id string) (retErr error) {
-	defer func() { s.recordMutationFailure(ctx, principal, "docker.template.delete", id, id, retErr, nil) }()
-	if err := s.authorize(ctx, principal, appaccess.ManagedActionPermission(appaccess.PermDockerTemplatesManage, "delete")); err != nil {
-		return err
-	}
-	current, _ := s.repo.GetTemplate(ctx, id)
-	if err := s.repo.DeleteTemplate(ctx, id); err != nil {
-		return err
-	}
-	s.recordOperation(ctx, principal, "docker.template.delete", id, firstNonEmpty(current.Name, id), "success", "deleted docker template", nil)
-	return nil
-}
-
 func (s *Service) ListOperations(ctx context.Context, principal domainidentity.Principal, filter domaindocker.OperationFilter) (domaindocker.Page[domaindocker.Operation], error) {
 	if err := s.authorize(ctx, principal, appaccess.PermDockerOperationsView); err != nil {
 		return domaindocker.Page[domaindocker.Operation]{}, err
@@ -1300,13 +1236,9 @@ func (s *Service) ClaimOperation(ctx context.Context, input domaindocker.Operati
 			return domaindocker.Operation{}, apperrors.ErrNotFound
 		}
 	}
-	callbackToken := ""
-	if input.CallbackTokenSupported {
-		var tokenErr error
-		callbackToken, tokenErr = newDockerCallbackToken()
-		if tokenErr != nil {
-			return domaindocker.Operation{}, tokenErr
-		}
+	callbackToken, tokenErr := newDockerCallbackToken()
+	if tokenErr != nil {
+		return domaindocker.Operation{}, tokenErr
 	}
 	item, err := s.claimRuntimeOperation(ctx, input, workerID, kinds, callbackToken)
 	if err != nil {
@@ -1416,6 +1348,22 @@ func (s *Service) recordOperationCallback(ctx context.Context, input domaindocke
 		return domaindocker.Operation{}, err
 	}
 	s.recordOperation(ctx, principal, "docker.operation.callback", updated.ID, updated.OperationKind, "success", "accepted docker operation callback", map[string]any{"callbackStatus": status, "attemptCount": updated.AttemptCount})
+	if operationTerminal(status) {
+		terminalResult := status
+		if status == OperationStatusCompleted {
+			terminalResult = "success"
+		}
+		targetID := firstNonEmpty(updated.ProjectID, updated.ServiceID, updated.HostID, updated.ID)
+		s.recordOperation(ctx, principal, "docker.operation.terminal", targetID, updated.OperationKind, terminalResult, fmt.Sprintf("docker operation %s %s", updated.OperationKind, status), map[string]any{
+			"operationId":   updated.ID,
+			"operationKind": updated.OperationKind,
+			"hostId":        updated.HostID,
+			"projectId":     updated.ProjectID,
+			"serviceId":     updated.ServiceID,
+			"status":        status,
+			"error":         firstNonEmpty(stringValue(input.Payload, "error"), stringValue(input.Payload, "message")),
+		})
+	}
 	return domaindocker.WithOperationState(updated, time.Now().UTC()), nil
 }
 
@@ -1610,6 +1558,10 @@ func (s *Service) touchHostFromCallback(ctx context.Context, hostID, workerID, o
 		hostStatus = hostProvisionStatusForCallbackStatus(status)
 		config["hostProvisionStage"] = hostProvisionStageForCallbackStatus(status)
 		config["hostProvisionStatus"] = hostStatus
+	}
+	if fp := sanitizeHardwareFingerprint(payload["hardwareFingerprint"]); len(fp) > 0 {
+		fp["observedAt"] = time.Now().UTC().Format(time.RFC3339)
+		config["hardwareFingerprint"] = fp
 	}
 	_, _ = s.repo.TouchHostRuntime(ctx, hostID, domaindocker.HostInput{
 		Status:         hostStatus,
@@ -1926,11 +1878,15 @@ func (s *Service) touchProvisionedDockerHost(ctx context.Context, item domaindoc
 	}
 	vmID := firstNonEmpty(task.VMID, stringValue(task.Result, "vmId"))
 	vmName := firstNonEmpty(task.VMName, stringValue(task.Result, "name"))
+	endpoint := firstNonEmpty(stringValue(task.Result, "endpoint"), stringValue(task.Result, "accessUrl"))
+	if err := validateRuntimeEndpoint(endpoint); err != nil {
+		endpoint = ""
+	}
 	_, _ = s.repo.TouchHostRuntime(ctx, item.HostID, domaindocker.HostInput{
 		Status:       status,
 		VMID:         vmID,
 		VMName:       vmName,
-		Endpoint:     firstNonEmpty(stringValue(task.Result, "endpoint"), stringValue(task.Result, "accessUrl")),
+		Endpoint:     endpoint,
 		IPAddress:    firstNonEmpty(stringValue(task.Result, "ipAddress"), stringValue(task.Result, "ip")),
 		Architecture: firstNonEmpty(stringValue(task.Result, "architecture"), stringValue(item.Payload, "architecture")),
 		Config: map[string]any{
@@ -2010,6 +1966,13 @@ func (s *Service) validatePortMapping(ctx context.Context, input domaindocker.Po
 	if err := validateDomainAccess(input.DomainName, input.DomainScheme); err != nil {
 		return err
 	}
+	if accessURL := strings.TrimSpace(input.AccessURL); accessURL != "" {
+		parsed, err := url.Parse(accessURL)
+		scheme := strings.ToLower(parsed.Scheme)
+		if err != nil || (scheme != "http" && scheme != "https") || parsed.Hostname() == "" || parsed.User != nil {
+			return fmt.Errorf("%w: accessUrl must be a valid http or https URL without credentials", apperrors.ErrInvalidArgument)
+		}
+	}
 	existing, err := s.repo.ListPortMappings(ctx, domaindocker.PortMappingFilter{
 		HostID:    input.HostID,
 		HostIP:    strings.TrimSpace(input.HostIP),
@@ -2026,19 +1989,24 @@ func (s *Service) validatePortMapping(ctx context.Context, input domaindocker.Po
 			return fmt.Errorf("%w: host port %d/%s is already reserved", apperrors.ErrInvalidArgument, input.HostPort, protocol)
 		}
 	}
-	if domain := strings.TrimSpace(input.DomainName); domain != "" {
-		matches, err := s.repo.ListPortMappings(ctx, domaindocker.PortMappingFilter{
-			DomainName: strings.ToLower(domain),
-			ExcludeID:  excludeID,
-			Limit:      20,
-		})
-		if err != nil {
-			return err
-		}
-		for _, item := range matches {
-			if item.Status != "released" {
-				return fmt.Errorf("%w: domain %s is already reserved", apperrors.ErrInvalidArgument, domain)
-			}
+	return s.validatePortMappingDomainAvailability(ctx, strings.TrimSpace(input.DomainName), excludeID)
+}
+
+func (s *Service) validatePortMappingDomainAvailability(ctx context.Context, domain, excludeID string) error {
+	if domain == "" {
+		return nil
+	}
+	matches, err := s.repo.ListPortMappings(ctx, domaindocker.PortMappingFilter{
+		DomainName: strings.ToLower(domain),
+		ExcludeID:  excludeID,
+		Limit:      20,
+	})
+	if err != nil {
+		return err
+	}
+	for _, item := range matches {
+		if item.Status != "released" {
+			return fmt.Errorf("%w: domain %s is already reserved", apperrors.ErrInvalidArgument, domain)
 		}
 	}
 	return nil
@@ -2129,6 +2097,9 @@ func validateHostInput(input domaindocker.HostInput) error {
 	if strings.TrimSpace(input.Name) == "" {
 		return fmt.Errorf("%w: docker host name is required", apperrors.ErrInvalidArgument)
 	}
+	if err := validateRuntimeEndpoint(input.Endpoint); err != nil {
+		return err
+	}
 	if input.AvailablePortStart > 0 && input.AvailablePortEnd > 0 && input.AvailablePortStart > input.AvailablePortEnd {
 		return fmt.Errorf("%w: available port range is invalid", apperrors.ErrInvalidArgument)
 	}
@@ -2136,6 +2107,9 @@ func validateHostInput(input domaindocker.HostInput) error {
 }
 
 func validateProjectInput(input domaindocker.ProjectInput) error {
+	if strings.EqualFold(strings.TrimSpace(input.SourceKind), "template") {
+		return fmt.Errorf("%w: template sourceKind is removed", apperrors.ErrInvalidArgument)
+	}
 	if strings.TrimSpace(input.HostID) == "" {
 		return fmt.Errorf("%w: hostId is required", apperrors.ErrInvalidArgument)
 	}
@@ -2841,13 +2815,37 @@ func mergeMap(base map[string]any, updates map[string]any) map[string]any {
 	return out
 }
 
+func isSensitiveMetadataKey(key string) bool {
+	lower := strings.ToLower(strings.TrimSpace(key))
+	switch lower {
+	case "credential", "token", "password", "secret", "envcontent", "authorization", "apikey", "api_key", "privatekey", "private_key":
+		return true
+	}
+	return strings.Contains(lower, "secret") || strings.Contains(lower, "password") || strings.Contains(lower, "token")
+}
+
+func sanitizeMetadataValue(value any) any {
+	switch typed := value.(type) {
+	case map[string]any:
+		return sanitizeMetadata(typed)
+	case []any:
+		out := make([]any, len(typed))
+		for i, item := range typed {
+			out[i] = sanitizeMetadataValue(item)
+		}
+		return out
+	default:
+		return value
+	}
+}
+
 func sanitizeMetadata(metadata map[string]any) map[string]any {
 	out := map[string]any{}
 	for key, value := range metadata {
-		out[key] = value
-	}
-	for _, key := range []string{"credential", "token", "password", "secret", "envContent"} {
-		delete(out, key)
+		if isSensitiveMetadataKey(key) {
+			continue
+		}
+		out[key] = sanitizeMetadataValue(value)
 	}
 	return out
 }
@@ -3242,6 +3240,48 @@ func bytesToGiB(value int64) int {
 	return int(value / (1024 * 1024 * 1024))
 }
 
+func sanitizeHardwareFingerprint(raw any) map[string]any {
+	input, ok := raw.(map[string]any)
+	if !ok || len(input) == 0 {
+		return nil
+	}
+	out := make(map[string]any)
+	for _, key := range []string{"productSerial", "productUuid", "productName", "sysVendor"} {
+		str, ok := input[key].(string)
+		if !ok {
+			continue
+		}
+		val := strings.TrimSpace(str)
+		if val == "" || len(val) > 128 {
+			continue
+		}
+		out[key] = val
+	}
+	if rawMACs := stringSlice(input["macAddresses"]); len(rawMACs) > 0 {
+		seen := make(map[string]struct{}, len(rawMACs))
+		macs := make([]string, 0, len(rawMACs))
+		for _, mac := range rawMACs {
+			mac = strings.ToLower(strings.TrimSpace(mac))
+			if mac == "" || len(mac) > 32 {
+				continue
+			}
+			if _, exists := seen[mac]; exists {
+				continue
+			}
+			seen[mac] = struct{}{}
+			macs = append(macs, mac)
+			if len(macs) >= 32 {
+				break
+			}
+		}
+		if len(macs) > 0 {
+			slices.Sort(macs)
+			out["macAddresses"] = macs
+		}
+	}
+	return out
+}
+
 func stringSlice(raw any) []string {
 	switch value := raw.(type) {
 	case []string:
@@ -3294,7 +3334,7 @@ func validateDockerOperationCallback(item domaindocker.Operation, input domaindo
 	if claimedBy != workerID {
 		return "", "", fmt.Errorf("%w: docker operation is claimed by another worker", apperrors.ErrAccessDenied)
 	}
-	if item.CallbackToken != "" && subtle.ConstantTimeCompare([]byte(item.CallbackToken), []byte(strings.TrimSpace(input.CallbackToken))) != 1 {
+	if item.CallbackToken == "" || subtle.ConstantTimeCompare([]byte(item.CallbackToken), []byte(strings.TrimSpace(input.CallbackToken))) != 1 {
 		return "", "", fmt.Errorf("%w: invalid docker operation callback token", apperrors.ErrAccessDenied)
 	}
 	status := strings.TrimSpace(input.Status)

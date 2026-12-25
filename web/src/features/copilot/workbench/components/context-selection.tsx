@@ -1,7 +1,8 @@
+import { operationModalStyles, viewportModalStyle } from '@/components/modal-styles'
 import { ContextFeedback } from '@/components/context-feedback'
 import { useEffect, useRef, useState } from 'react'
-import { FolderOpenOutlined } from '@ant-design/icons'
-import { Button, Input, Popover, Select, Space, Tag, Typography } from 'antd'
+import { AnimatedIcon } from '@/components/animated-icon'
+import { Button, Input, Modal, Select, Space, Tag, Typography } from 'antd'
 import { useQuery } from '@tanstack/react-query'
 import type {
   WorkbenchContextReference,
@@ -12,7 +13,7 @@ import { readableQueryData } from '@/utils/query-feedback'
 import { hasPermission, usePermissionSnapshot } from '@/features/auth'
 import { clusterQueries, platformOverviewQueries } from '@/features/platform'
 import { knowledgeQueries } from '../../knowledge/queries'
-import { readTextAttachment, textAttachmentAccept } from '../context-selection'
+import { readTextAttachments, textAttachmentAccept } from '../context-selection'
 
 const resourceKinds = [
   { value: 'pods', kind: 'pod', label: 'Pod', permission: 'platform.pods.view' },
@@ -41,6 +42,9 @@ export function ChatContextSelection({
   disabled,
   initialClusterId,
   showSelection = true,
+  open: controlledOpen,
+  onOpenChange,
+  hideTrigger = false,
 }: {
   selection: WorkbenchContextSelection
   onChange: (value: WorkbenchContextSelection) => void
@@ -51,10 +55,18 @@ export function ChatContextSelection({
   disabled: boolean
   initialClusterId?: string
   showSelection?: boolean
+  open?: boolean
+  onOpenChange?: (open: boolean) => void
+  hideTrigger?: boolean
 }) {
   const permissions = usePermissionSnapshot()
   const can = (permission: string) => hasPermission(permissions.data?.data, permission)
-  const [open, setOpen] = useState(false)
+  const [internalOpen, setInternalOpen] = useState(false)
+  const open = controlledOpen ?? internalOpen
+  const setOpen = (next: boolean) => {
+    if (controlledOpen === undefined) setInternalOpen(next)
+    onOpenChange?.(next)
+  }
   const [clusterId, setClusterId] = useState(initialClusterId || '')
   const [kind, setKind] = useState<(typeof resourceKinds)[number]['value']>('pods')
   const [query, setQuery] = useState('')
@@ -90,151 +102,187 @@ export function ChatContextSelection({
 
   return (
     <>
-      <Popover
-        trigger="click"
-        open={open}
-        onOpenChange={setOpen}
-        title="添加背景"
-        content={
-          <Space orientation="vertical" size={12} style={{ width: 300, maxWidth: '75vw' }}>
-            <Select
-              aria-label="引用知识库"
-              mode="multiple"
-              maxCount={20}
-              style={{ width: '100%' }}
-              placeholder={can('ai.knowledge.view') ? '选择知识库' : '无知识库读取权限'}
-              disabled={disabled || !can('ai.knowledge.view')}
-              value={knowledgeBaseIds}
-              onChange={onKnowledgeChange}
-              loading={bases.isFetching}
-              options={(readableQueryData(bases)?.data ?? []).map((base) => ({
-                label: base.name,
-                value: base.id,
-              }))}
-            />
-            <ReadFeedback query={bases} label="知识库" canRead={open && can('ai.knowledge.view')} />
-            <Select
-              aria-label="引用资源集群"
-              style={{ width: '100%' }}
-              placeholder="选择资源所在集群"
-              value={clusterId || undefined}
-              onChange={setClusterId}
-              options={(readableQueryData(clusters) ?? []).map((cluster) => ({
-                label: cluster.name,
-                value: cluster.id,
-              }))}
-            />
-            <Select
-              aria-label="引用资源类型"
-              style={{ width: '100%' }}
-              value={kind}
-              onChange={(value) => {
-                setKind(value)
-                setQuery('')
-              }}
-              options={resourceKinds.map((item) => ({
-                label: item.label,
-                value: item.value,
-                disabled: !can(item.permission),
-              }))}
-            />
-            <Input.Search
-              aria-label="搜索引用资源"
-              placeholder="输入资源名称并搜索"
-              onSearch={setQuery}
-              disabled={!clusterId || !can(chosenKind.permission)}
-              loading={resources.isFetching}
-            />
-            {readableQueryData(resources)?.items.map((item) => (
-              <Button
-                key={item.key}
-                type="text"
-                disabled={disabled}
-                onClick={() =>
-                  addReference({
-                    kind: chosenKind.kind,
-                    clusterId,
-                    namespace: item.namespace,
-                    name: item.name,
-                  })
-                }
-              >
-                {item.namespace ? `${item.namespace}/` : ''}
-                {item.name}
-              </Button>
-            ))}
-            {query &&
-            !resources.isFetching &&
-            !resources.isError &&
-            !readableQueryData(resources)?.items.length ? (
-              <Typography.Text type="secondary">没有可访问的匹配资源。</Typography.Text>
-            ) : null}
-            <ReadFeedback
-              query={clusters}
-              label="集群"
-              canRead={open && can('platform.clusters.view')}
-            />
-            <ReadFeedback
-              query={resources}
-              label="资源"
-              canRead={open && can(chosenKind.permission)}
-            />
-            <Button onClick={onSession} disabled={disabled}>
-              引用其他会话
-            </Button>
-            <label>
-              文本附件（每个最多 64 KiB）
-              <input
-                aria-label="添加文本附件"
-                type="file"
-                multiple
-                accept={textAttachmentAccept}
-                disabled={disabled || parsing}
-                onChange={async (event) => {
-                  const files = Array.from(event.target.files ?? [])
-                  event.target.value = ''
-                  if (!files.length) return
-                  if (files.length + attachments.length > 8) {
-                    setError('最多添加 8 个附件。')
-                    return
-                  }
-                  const revision = generation.current
-                  setParsing(true)
-                  onParsingChange(true)
-                  setError('')
-                  try {
-                    const parsed = await Promise.all(files.map(readTextAttachment))
-                    if (revision === generation.current)
-                      onChange({ ...selection, attachments: [...attachments, ...parsed] })
-                  } catch (cause) {
-                    if (revision === generation.current)
-                      setError(
-                        cause instanceof Error
-                          ? cause.message
-                          : '文件解析失败，请使用 UTF-8 文本。',
-                      )
-                  } finally {
-                    if (revision === generation.current) {
-                      setParsing(false)
-                      onParsingChange(false)
-                    }
-                  }
-                }}
-              />
-            </label>
-          </Space>
-        }
-      >
+      {!hideTrigger ? (
         <Button
           size="small"
           type="text"
-          icon={<FolderOpenOutlined />}
-          aria-label="添加背景"
+          icon={<AnimatedIcon name="folder" />}
+          aria-label="知识库与参考资料"
           disabled={disabled}
+          onClick={() => setOpen(true)}
         >
-          添加背景
+          知识库与参考资料
         </Button>
-      </Popover>
+      ) : null}
+      <Modal
+        open={open}
+        title="知识库与参考资料"
+        destroyOnHidden
+        style={viewportModalStyle}
+        styles={operationModalStyles}
+        onCancel={() => setOpen(false)}
+        footer={
+          <Button type="primary" onClick={() => setOpen(false)}>
+            完成
+          </Button>
+        }
+        width={480}
+      >
+        <Space orientation="vertical" size={12} style={{ width: '100%' }}>
+          <Typography.Paragraph type="secondary" style={{ marginBottom: 0 }}>
+            选择本次对话参考的知识库、集群资源、历史会话或本地文本文件，仅影响当前发送。
+          </Typography.Paragraph>
+          <Select
+            aria-label="引用知识库"
+            mode="multiple"
+            maxCount={20}
+            style={{ width: '100%' }}
+            placeholder={can('ai.knowledge.view') ? '选择知识库' : '无知识库读取权限'}
+            disabled={disabled || !can('ai.knowledge.view')}
+            value={knowledgeBaseIds}
+            onChange={onKnowledgeChange}
+            loading={bases.isFetching}
+            options={(readableQueryData(bases)?.data ?? []).map((base) => ({
+              label: base.name,
+              value: base.id,
+            }))}
+          />
+          <ReadFeedback query={bases} label="知识库" canRead={open && can('ai.knowledge.view')} />
+          <Select
+            aria-label="引用资源集群"
+            style={{ width: '100%' }}
+            placeholder="选择资源所在集群"
+            value={clusterId || undefined}
+            onChange={setClusterId}
+            options={(readableQueryData(clusters) ?? []).map((cluster) => ({
+              label: cluster.name,
+              value: cluster.id,
+            }))}
+          />
+          <Select
+            aria-label="引用资源类型"
+            style={{ width: '100%' }}
+            value={kind}
+            onChange={(value) => {
+              setKind(value)
+              setQuery('')
+            }}
+            options={resourceKinds.map((item) => ({
+              label: item.label,
+              value: item.value,
+              disabled: !can(item.permission),
+            }))}
+          />
+          <Input.Search
+            aria-label="搜索引用资源"
+            placeholder="输入资源名称并搜索"
+            onSearch={setQuery}
+            disabled={!clusterId || !can(chosenKind.permission)}
+            loading={resources.isFetching}
+          />
+          {readableQueryData(resources)?.items.map((item) => (
+            <Button
+              key={item.key}
+              type="text"
+              disabled={disabled}
+              onClick={() =>
+                addReference({
+                  kind: chosenKind.kind,
+                  clusterId,
+                  namespace: item.namespace,
+                  name: item.name,
+                })
+              }
+            >
+              {item.namespace ? `${item.namespace}/` : ''}
+              {item.name}
+            </Button>
+          ))}
+          {query &&
+          !resources.isFetching &&
+          !resources.isError &&
+          !readableQueryData(resources)?.items.length ? (
+            <Typography.Text type="secondary">没有可访问的匹配资源。</Typography.Text>
+          ) : null}
+          <ReadFeedback
+            query={clusters}
+            label="集群"
+            canRead={open && can('platform.clusters.view')}
+          />
+          <ReadFeedback
+            query={resources}
+            label="资源"
+            canRead={open && can(chosenKind.permission)}
+          />
+          <Button
+            onClick={() => {
+              setOpen(false)
+              onSession()
+            }}
+            disabled={disabled}
+          >
+            引用其他会话
+          </Button>
+          <label style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
+            <Typography.Text type="secondary">
+              文本与代码附件（每个最多 64 KiB，最多 8 个）
+            </Typography.Text>
+            <input
+              aria-label="添加文本附件"
+              type="file"
+              multiple
+              accept={textAttachmentAccept}
+              disabled={disabled || parsing}
+              onChange={async (event) => {
+                const files = Array.from(event.target.files ?? [])
+                event.target.value = ''
+                if (!files.length) return
+                if (files.length + attachments.length > 8) {
+                  setError('最多添加 8 个附件。')
+                  return
+                }
+                const revision = generation.current
+                setParsing(true)
+                onParsingChange(true)
+                setError('')
+                try {
+                  const batch = await readTextAttachments(files, attachments.length)
+                  if (revision !== generation.current) return
+                  if (batch.attachments.length > 0) {
+                    onChange({ ...selection, attachments: [...attachments, ...batch.attachments] })
+                  }
+                  if (batch.attachments.length === 0) {
+                    setError(batch.firstError || '文件解析失败，请使用 UTF-8 文本。')
+                  } else if (batch.skippedCount > 0 || batch.truncatedCount > 0) {
+                    setError(batch.firstError || '部分文件超出限制或不受支持，已自动跳过。')
+                  }
+                } catch (cause) {
+                  if (revision === generation.current) {
+                    setError(
+                      cause instanceof Error ? cause.message : '文件解析失败，请使用 UTF-8 文本。',
+                    )
+                  }
+                } finally {
+                  if (revision === generation.current) {
+                    setParsing(false)
+                    onParsingChange(false)
+                  }
+                }
+              }}
+            />
+          </label>
+          {parsing ? <Typography.Text role="status">正在解析文件…</Typography.Text> : null}
+          {error ? (
+            <ContextFeedback
+              className="soha-ai-workbench__context-alert"
+              type="error"
+              title={error}
+              closable
+              onClose={() => setError('')}
+            />
+          ) : null}
+        </Space>
+      </Modal>
       {showSelection && (
         <ChatContextTags
           selection={selection}
@@ -245,16 +293,6 @@ export function ChatContextSelection({
           bases={readableQueryData(bases)?.data}
         />
       )}
-      {parsing ? <Typography.Text role="status">正在解析文件…</Typography.Text> : null}
-      {error ? (
-        <ContextFeedback
-          className="soha-ai-workbench__context-alert"
-          type="error"
-          title={error}
-          closable
-          onClose={() => setError('')}
-        />
-      ) : null}
     </>
   )
 }

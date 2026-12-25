@@ -43,7 +43,7 @@ test("consumer report merger requires declared, candidate and internal evidence 
   assert.notEqual(run().status, 0);
 });
 
-for (const consumer of ["soha", "soha-web", "soha-app", "soha-cli", "soha-agent", "soha-skills"]) {
+for (const consumer of ["soha", "soha-web", "soha-connect", "soha-cli", "soha-agent", "soha-skills"]) {
   test(`consumer report merger rejects the wrong candidate mode for ${consumer}`, (t) => {
     const f = fixture(t);
     const cwd = join(f.directory, "contracts");

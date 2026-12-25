@@ -21,7 +21,6 @@ func TestSafeTableNameAllowsKnownDockerTables(t *testing.T) {
 		"docker_projects",
 		"docker_services",
 		"docker_port_mappings",
-		"docker_templates",
 		"docker_operations",
 	} {
 		got, err := safeTableName(tableName)
@@ -127,6 +126,112 @@ func TestConsumeHostAgentInstallTicketLocksAndConsumesOnce(t *testing.T) {
 	}
 	if err := mock.ExpectationsWereMet(); err != nil {
 		t.Fatal(err)
+	}
+}
+
+func TestHostAndProjectClausesSupportMultiTokenFuzzySearch(t *testing.T) {
+	hClauses, hArgs := hostClauses(domaindocker.HostFilter{Search: "独立主机 x86_64 SN-123"})
+	if len(hClauses) != 3 {
+		t.Fatalf("expected 3 host token clauses, got %d: %#v", len(hClauses), hClauses)
+	}
+	if !strings.Contains(hClauses[0], "COALESCE(vm_id, '') = ''") {
+		t.Fatalf("expected standalone carrier clause, got %s", hClauses[0])
+	}
+	if strings.Contains(hClauses[2], "CAST(config AS TEXT)") {
+		t.Fatalf("unexpected raw config search oracle, got %s", hClauses[2])
+	}
+	if !strings.Contains(hClauses[2], `ESCAPE '\'`) {
+		t.Fatalf("expected LIKE ESCAPE clause, got %s", hClauses[2])
+	}
+	foundAMD64 := false
+	for _, arg := range hArgs {
+		if arg == "%amd64%" {
+			foundAMD64 = true
+			break
+		}
+	}
+	if !foundAMD64 {
+		t.Fatalf("expected x86_64 synonym %%amd64%% in host search args")
+	}
+
+	vmClauses, _ := hostClauses(domaindocker.HostFilter{Search: "VM承载"})
+	if len(vmClauses) != 1 || !strings.Contains(vmClauses[0], "COALESCE(vm_id, '') <> ''") {
+		t.Fatalf("expected VM-backed carrier clause, got %#v", vmClauses)
+	}
+
+	pClauses, pArgs := projectClauses(domaindocker.ProjectFilter{Search: "单容器 orbstack"})
+	if len(pClauses) != 2 || !strings.Contains(pClauses[0], "docker_hosts") {
+		t.Fatalf("expected project search to include docker_hosts name EXISTS, got %#v", pClauses)
+	}
+	foundSingle := false
+	for _, arg := range pArgs {
+		if arg == `%single\_container%` {
+			foundSingle = true
+			break
+		}
+	}
+	if !foundSingle {
+		t.Fatalf(`expected 单容器 synonym %%single\_container%% in project search args`)
+	}
+}
+
+func TestBuildDockerOrderByWhitelistsColumnsAndSeverity(t *testing.T) {
+	hostStatus := buildDockerOrderBy("hosts", "status", "asc")
+	if !strings.Contains(hostStatus, "CASE") || !strings.Contains(hostStatus, "'agent_failed'") || !strings.Contains(hostStatus, "END ASC") {
+		t.Fatalf("unexpected host status order: %s", hostStatus)
+	}
+	hostCarrier := buildDockerOrderBy("hosts", "carrier", "desc")
+	if !strings.Contains(hostCarrier, "COALESCE(vm_id, '') <> ''") || !strings.Contains(hostCarrier, "DESC") {
+		t.Fatalf("unexpected host carrier order: %s", hostCarrier)
+	}
+	projectHost := buildDockerOrderBy("projects", "hostId", "asc")
+	if !strings.Contains(projectHost, "docker_hosts") || !strings.Contains(projectHost, "ASC") {
+		t.Fatalf("unexpected project hostId order: %s", projectHost)
+	}
+	fallback := buildDockerOrderBy("hosts", "name; DROP TABLE docker_hosts", "asc")
+	if fallback != "updated_at DESC" {
+		t.Fatalf("expected safe fallback on unknown sortBy, got %s", fallback)
+	}
+	opStatus := buildDockerOrderBy("operations", "status", "asc")
+	if !strings.Contains(opStatus, "'callback_timeout'") || !strings.Contains(opStatus, "END ASC") {
+		t.Fatalf("unexpected operation status order: %s", opStatus)
+	}
+	portDefault := buildDockerOrderBy("ports", "invalid", "desc")
+	if portDefault != "host_port ASC, updated_at DESC" {
+		t.Fatalf("unexpected port default order: %s", portDefault)
+	}
+	if got := buildDockerOrderBy("hosts", "latestTask", "desc"); got != "updated_at DESC" {
+		t.Fatalf("expected removed hosts.latestTask to fall back to default, got %s", got)
+	}
+	if got := buildDockerOrderBy("projects", "latestTask", "desc"); got != "updated_at DESC" {
+		t.Fatalf("expected removed projects.latestTask to fall back to default, got %s", got)
+	}
+	if got := buildDockerOrderBy("services", "lastSeenAt", "desc"); got != "updated_at DESC" {
+		t.Fatalf("expected removed services.lastSeenAt to fall back to default, got %s", got)
+	}
+	projSvc := buildDockerOrderBy("projects", "serviceName", "asc")
+	projImg := buildDockerOrderBy("projects", "image", "asc")
+	projPorts := buildDockerOrderBy("projects", "ports", "asc")
+	svcNet := buildDockerOrderBy("services", "network", "desc")
+	svcProj := buildDockerOrderBy("services", "projectId", "asc")
+	svcHost := buildDockerOrderBy("services", "hostId", "asc")
+	portURL := buildDockerOrderBy("ports", "accessUrl", "asc")
+	portOwner := buildDockerOrderBy("ports", "owner", "asc")
+	portExp := buildDockerOrderBy("ports", "expiresAt", "asc")
+	opRel := buildDockerOrderBy("operations", "relatedResource", "asc")
+	opAttempt := buildDockerOrderBy("operations", "attemptCount", "desc")
+	opWorker := buildDockerOrderBy("operations", "claimedByWorkerId", "asc")
+	opFin := buildDockerOrderBy("operations", "finishedAt", "desc")
+	for name, sqlExpr := range map[string]string{
+		"projects.serviceName": projSvc, "projects.image": projImg,
+		"projects.ports": projPorts, "services.network": svcNet,
+		"services.projectId": svcProj, "services.hostId": svcHost, "ports.accessUrl": portURL,
+		"ports.owner": portOwner, "ports.expiresAt": portExp, "operations.relatedResource": opRel,
+		"operations.attemptCount": opAttempt, "operations.claimedByWorkerId": opWorker, "operations.finishedAt": opFin,
+	} {
+		if sqlExpr == "updated_at DESC" || sqlExpr == "created_at DESC" || sqlExpr == "host_port ASC, updated_at DESC" {
+			t.Fatalf("expected non-default SQL ORDER BY for %s, got %s", name, sqlExpr)
+		}
 	}
 }
 

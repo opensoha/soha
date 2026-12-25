@@ -330,17 +330,6 @@ export function EndpointSliceDetailPage() {
                   queries={activeQueries}
                   resourceLabel="EndpointSlice"
                   onRefresh={() => Promise.all(activeQueries.map((q) => q.refetch()))}
-                  beforeRefresh={
-                    canUpdate ? (
-                      <Button
-                        disabled={remove.blocked}
-                        aria-label={zh ? '编辑 EndpointSlice' : 'Edit EndpointSlice'}
-                        onClick={() => setTab('yaml')}
-                      >
-                        {zh ? '编辑' : 'Edit'}
-                      </Button>
-                    ) : undefined
-                  }
                 />
                 {canDelete && (
                   <Button

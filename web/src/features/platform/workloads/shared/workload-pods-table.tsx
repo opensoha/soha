@@ -3,14 +3,13 @@ import { AdminTable } from '@/components/admin-table'
 import { ManagementState } from '@/components/management-list'
 import { StatusTag } from '@/components/status-tag'
 import { hasAllowedAction, hasPermission, usePermissionSnapshot } from '@/features/auth'
-import { useClusterCapability } from '@/features/platform/cluster-capabilities'
 import { useResourceListViewport } from '@/features/platform/shared/use-resource-list-viewport'
 import { KubernetesResourceActionsMenu } from '@/features/platform/shared/kubernetes-resource-actions-menu'
 import { buildWorkloadDetailPath } from '@/features/platform/workloads-model'
 import { useI18n } from '@/i18n'
+import { useWorkloadPodSessions } from './pod-session-actions'
 import type { Pod, ScopeKey } from '@/types'
 import { formatAgeSeconds } from '@/utils/time'
-import { SearchOutlined } from '@ant-design/icons'
 import {
   Button,
   Card,
@@ -26,6 +25,7 @@ import { Link, useNavigate } from 'react-router-dom'
 import { PodContainersCell } from '../pods/pod-containers-cell'
 import { PodResourceCell } from '../pods/pod-resource-cell'
 import './workload-pods-table.css'
+import { AnimatedIcon } from '@/components/animated-icon'
 
 export function WorkloadPodsTable({
   pods,
@@ -49,14 +49,13 @@ export function WorkloadPodsTable({
   const { localeCode } = useI18n()
   const zh = localeCode === 'zh_CN'
   const permissions = readableQueryData(usePermissionSnapshot())?.data
-  const logs = useClusterCapability('pod.logs', localeCode)
-  const exec = useClusterCapability('pod.exec', localeCode)
+  const sessions = useWorkloadPodSessions(scope.clusterId)
   const navigate = useNavigate()
   const [search, setSearch] = useState('')
   const [filter, setFilter] = useState('all')
   const owner = (pod: Pod) => model?.podOwners.get(`${pod.namespace}/${pod.name}`)
-  const path = (pod: Pod, tab?: string) =>
-    `${buildWorkloadDetailPath('pods', pod.name, scope.namespace, pod.namespace, scope.clusterId)}${tab ? `&tab=${tab}` : ''}`
+  const path = (pod: Pod) =>
+    buildWorkloadDetailPath('pods', pod.name, pod.namespace, scope.clusterId)
   const abnormal = (pod: Pod) =>
     !['Running', 'Succeeded'].includes(pod.phase) ||
     (pod.phase === 'Running' &&
@@ -212,24 +211,33 @@ export function WorkloadPodsTable({
           localeCode={localeCode}
           items={[
             ...(canView ? [{ key: 'detail', label: zh ? '查看 Pod' : 'View Pod' }] : []),
-            ...(hasPermission(permissions, 'platform.pods.logs') &&
-            hasAllowedAction(pod.allowedActions, 'logs')
-              ? [{ key: 'logs', label: zh ? '查看日志' : 'View logs', disabled: logs.disabled }]
+            ...(sessions.canLogs && hasAllowedAction(pod.allowedActions, 'logs')
+              ? [
+                  {
+                    key: 'logs',
+                    label: zh ? '查看日志' : 'View logs',
+                    disabled: Boolean(sessions.disabledReason('logs', pod)),
+                  },
+                ]
               : []),
-            ...(hasPermission(permissions, 'platform.pods.exec') &&
-            hasAllowedAction(pod.allowedActions, 'exec')
+            ...(sessions.canExec && hasAllowedAction(pod.allowedActions, 'exec')
               ? [
                   {
                     key: 'terminal',
                     label: (
-                      <Tooltip title={exec.reason}>{zh ? '打开终端' : 'Open terminal'}</Tooltip>
+                      <Tooltip title={sessions.disabledReason('terminal', pod)}>
+                        {zh ? '打开终端' : 'Open terminal'}
+                      </Tooltip>
                     ),
-                    disabled: exec.disabled || exec.status === 'partial',
+                    disabled: Boolean(sessions.disabledReason('terminal', pod)),
                   },
                 ]
               : []),
           ]}
-          onSelect={(key) => navigate(path(pod, key === 'detail' ? undefined : key))}
+          onSelect={(key) => {
+            if (key === 'logs' || key === 'terminal') sessions.launch(key, pod)
+            if (key === 'detail') navigate(path(pod))
+          }}
         />
       ),
     },
@@ -257,7 +265,7 @@ export function WorkloadPodsTable({
         <div className="soha-k8s-detail-toolbar">
           <Input
             aria-label={zh ? '搜索 Pod' : 'Search Pods'}
-            prefix={<SearchOutlined />}
+            prefix={<AnimatedIcon name="search" />}
             value={search}
             onChange={(event) => setSearch(event.target.value)}
             allowClear

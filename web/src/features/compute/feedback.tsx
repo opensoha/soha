@@ -1,6 +1,5 @@
 import { Space, Typography } from 'antd'
-import { Link } from 'react-router-dom'
-import type { ComputeTaskDomain } from '@opensoha/contracts/gen/ts/sohaapi'
+import type { ComputeDomain } from '@opensoha/contracts/gen/ts/sohaapi'
 import { OperationFeedback as RequestOperationFeedback } from '@/components/request-feedback'
 import type { OperationFeedbackProps } from '@/components/request-feedback'
 import { latestSubmittedOperation } from '@/utils/query-feedback'
@@ -10,8 +9,7 @@ interface OperationReceipt {
   message: string
   taskId?: string
   taskIds?: string[]
-  domain?: ComputeTaskDomain
-  canViewTask?: boolean
+  domain?: ComputeDomain
 }
 
 interface ComputeOperation {
@@ -54,17 +52,13 @@ export function ComputeOperationFeedback({
                 (taskId) => (
                   <Space wrap key={taskId}>
                     <Typography.Text copyable>{taskId}</Typography.Text>
-                    {receipt.canViewTask && receipt.domain ? (
-                      <Link
-                        to={`/compute/tasks/operations?${new URLSearchParams({ domain: receipt.domain, taskId, view: 'logs' })}`}
-                      >
-                        {localeText(localeCode, '查看任务与证据', 'View task and evidence')}
-                      </Link>
-                    ) : (
-                      <Typography.Text type="secondary">
-                        {localeText(localeCode, '任务进度不可见', 'Task progress is unavailable')}
-                      </Typography.Text>
-                    )}
+                    <Typography.Text type="secondary">
+                      {localeText(
+                        localeCode,
+                        '已在设置中心操作日志记录',
+                        'Recorded in Settings operation logs',
+                      )}
+                    </Typography.Text>
                   </Space>
                 ),
               ),

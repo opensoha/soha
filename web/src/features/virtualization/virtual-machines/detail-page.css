@@ -3,65 +3,41 @@
   gap: 16px;
 }
 .soha-vm-workspace .soha-vm-identity-bezel {
-  padding: 5px;
-  border-radius: calc(var(--soha-radius-lg, 12px) + 5px);
-  border: 1px solid var(--soha-hairline-strong);
-  background: color-mix(in srgb, var(--soha-bg-surface-muted) 72%, var(--soha-bg-surface));
-  box-shadow:
-    var(--soha-inner-highlight),
-    0 12px 28px -16px rgba(15, 23, 42, 0.08);
-}
-:root[data-theme-mode='dark'] .soha-vm-workspace .soha-vm-identity-bezel {
-  border-color: rgba(148, 163, 184, 0.16);
-  background: rgba(15, 23, 42, 0.56);
-  box-shadow:
-    inset 0 1px 0 rgba(255, 255, 255, 0.06),
-    0 16px 34px -18px rgba(0, 0, 0, 0.55);
+  padding: 0;
+  border-radius: 0;
+  border: 0;
+  background: transparent;
+  box-shadow: none;
 }
 .soha-vm-workspace .soha-vm-identity.ant-card {
-  border-radius: var(--soha-radius-lg, 12px);
-  border: 1px solid var(--soha-border-color);
-  background: var(--soha-bg-surface);
-  box-shadow: 0 2px 8px -4px rgba(15, 23, 42, 0.05);
+  border-radius: 0;
+  border: 0;
+  background: transparent;
+  box-shadow: none;
 }
 .soha-vm-workspace > .soha-resource-tabs.ant-tabs > .ant-tabs-nav {
-  min-height: 44px;
-  padding: 4px 6px;
-  border: 1px solid var(--soha-hairline-strong);
-  border-radius: var(--soha-radius-lg, 12px);
-  background: color-mix(in srgb, var(--soha-bg-surface-muted) 74%, var(--soha-bg-surface));
-  box-shadow: var(--soha-inner-highlight);
-}
-:root[data-theme-mode='dark'] .soha-vm-workspace > .soha-resource-tabs.ant-tabs > .ant-tabs-nav {
-  border-color: rgba(148, 163, 184, 0.16);
-  background: rgba(15, 23, 42, 0.56);
+  min-height: 42px;
+  padding: 0 var(--soha-band-px, 0px);
+  border: 0;
+  border-bottom: 1px solid var(--soha-line);
+  border-radius: 0;
+  background: transparent;
+  box-shadow: none;
 }
 .soha-vm-workspace > .soha-resource-tabs.ant-tabs .ant-tabs-nav-list {
-  gap: 4px;
+  gap: 0;
 }
 .soha-vm-workspace > .soha-resource-tabs.ant-tabs .ant-tabs-tab {
-  margin: 0 !important;
-  padding: 6px 14px !important;
-  border-radius: var(--soha-radius-control, 8px);
-  transition:
-    background-color 0.16s ease,
-    box-shadow 0.16s ease;
+  padding: 9px 0 10px;
 }
 .soha-vm-workspace > .soha-resource-tabs.ant-tabs .ant-tabs-tab.ant-tabs-tab-active {
-  background: var(--soha-bg-surface);
-  box-shadow: 0 2px 6px rgba(15, 23, 42, 0.08);
-}
-:root[data-theme-mode='dark']
-  .soha-vm-workspace
-  > .soha-resource-tabs.ant-tabs
-  .ant-tabs-tab.ant-tabs-tab-active {
-  background: rgba(30, 41, 59, 0.92);
-  box-shadow:
-    inset 0 1px 0 rgba(255, 255, 255, 0.08),
-    0 4px 10px rgba(0, 0, 0, 0.35);
+  background: transparent;
+  box-shadow: none;
 }
 .soha-vm-workspace > .soha-resource-tabs.ant-tabs .ant-tabs-ink-bar {
-  display: none;
+  height: 2px;
+  border-radius: 999px 999px 0 0;
+  background: var(--soha-text-primary);
 }
 .soha-vm-workspace h1 {
   margin: 0;
@@ -106,7 +82,7 @@
   height: 44px;
   font-size: 22px;
   color: var(--soha-primary);
-  background: color-mix(in srgb, var(--soha-primary) 8%, var(--soha-bg-surface));
+  background: color-mix(in srgb, var(--soha-primary) 8%, var(--soha-paper));
   border-radius: var(--soha-radius-panel);
 }
 .soha-vm-workspace .soha-vm-title-line {
@@ -137,14 +113,14 @@
   flex-wrap: wrap;
   margin: 14px 0 16px;
   font-size: var(--soha-font-size-supporting);
-  color: var(--soha-text-secondary);
+  color: var(--soha-muted);
 }
 .soha-vm-workspace .soha-vm-connection {
   min-width: 0;
   overflow-wrap: anywhere;
 }
 .soha-vm-workspace .soha-vm-record-bar b {
-  color: var(--soha-text-primary);
+  color: var(--soha-text);
   font-weight: 500;
   margin-left: 6px;
 }
@@ -162,12 +138,12 @@
   justify-content: space-between;
   padding: 12px 14px;
   border-radius: var(--soha-radius-control, 8px);
-  background: var(--soha-fill-weak);
+  background: var(--soha-slot);
 }
 .soha-vm-workspace .soha-vm-specs dt,
 .soha-vm-workspace .soha-vm-eyebrow {
   font-size: var(--soha-font-size-supporting);
-  color: var(--soha-text-secondary);
+  color: var(--soha-muted);
 }
 .soha-vm-workspace .soha-vm-specs dd {
   margin: 6px 0 0;
@@ -179,7 +155,7 @@
 }
 .soha-vm-workspace .soha-vm-specs small {
   font-size: 13px;
-  color: var(--soha-text-secondary);
+  color: var(--soha-muted);
   font-weight: 400;
 }
 .soha-vm-workspace dd.soha-vm-address {
@@ -201,8 +177,8 @@
   height: 100%;
   box-sizing: border-box;
   padding: 18px 20px;
-  background: var(--soha-bg-surface);
-  border: 1px solid var(--soha-border-color);
+  background: var(--soha-paper);
+  border: 1px solid var(--soha-border);
   border-radius: var(--soha-radius-lg, 12px);
   min-width: 0;
 }
@@ -213,7 +189,7 @@
   height: 40px;
   font-size: 20px;
   color: var(--soha-primary);
-  background: color-mix(in srgb, var(--soha-primary) 6%, var(--soha-bg-surface));
+  background: color-mix(in srgb, var(--soha-primary) 6%, var(--soha-paper));
   border-radius: var(--soha-radius-control);
 }
 .soha-vm-workspace .soha-vm-facts-grid {
@@ -229,8 +205,8 @@
   box-sizing: border-box;
   min-width: 0;
   padding: 20px;
-  background: var(--soha-bg-surface);
-  border: 1px solid var(--soha-border-color);
+  background: var(--soha-paper);
+  border: 1px solid var(--soha-border);
   border-radius: var(--soha-radius-lg, 12px);
 }
 .soha-vm-workspace .soha-vm-scene-panel.ant-card,
@@ -245,7 +221,7 @@
   grid-column: 1 / -1;
 }
 .soha-vm-workspace .soha-vm-fact-label {
-  color: var(--soha-text-secondary);
+  color: var(--soha-muted);
 }
 .soha-vm-workspace .soha-vm-fact-value {
   font-variant-numeric: tabular-nums;
@@ -256,8 +232,8 @@
   overflow: auto;
   margin: 0;
   padding: 18px;
-  color: var(--soha-text-primary);
-  background: var(--soha-bg-surface-muted);
+  color: var(--soha-text);
+  background: var(--soha-slot);
   border-radius: var(--soha-radius-control);
   font-size: var(--soha-font-size-supporting);
   line-height: 1.8;
@@ -271,7 +247,7 @@
 }
 .soha-vm-workspace .soha-vm-access-description {
   margin: 0 0 20px;
-  color: var(--soha-text-secondary);
+  color: var(--soha-muted);
 }
 .soha-vm-workspace .soha-vm-entry > div {
   flex: 1;
@@ -280,29 +256,29 @@
 .soha-vm-workspace .soha-vm-entry p {
   margin: 4px 0 0;
   font-size: var(--soha-font-size-supporting);
-  color: var(--soha-text-secondary);
+  color: var(--soha-muted);
   overflow-wrap: anywhere;
 }
 .soha-vm-workspace .soha-vm-operation {
-  --vm-task-color: var(--soha-text-secondary);
+  --vm-task-color: var(--soha-muted);
   padding: 20px;
   border-radius: var(--soha-radius-panel);
-  border: 1px solid color-mix(in srgb, var(--vm-task-color) 25%, var(--soha-border-color));
-  background: color-mix(in srgb, var(--vm-task-color) 4%, var(--soha-bg-surface));
+  border: 1px solid color-mix(in srgb, var(--vm-task-color) 25%, var(--soha-border));
+  background: color-mix(in srgb, var(--vm-task-color) 4%, var(--soha-paper));
 }
 .soha-vm-workspace .soha-vm-operation.is-queued,
 .soha-vm-workspace .soha-vm-operation.is-active {
   --vm-task-color: var(--soha-primary);
 }
 .soha-vm-workspace .soha-vm-operation.is-success {
-  --vm-task-color: var(--soha-success);
+  --vm-task-color: var(--soha-green);
 }
 .soha-vm-workspace .soha-vm-operation.is-error {
-  --vm-task-color: var(--soha-danger);
+  --vm-task-color: var(--soha-red);
 }
 .soha-vm-workspace .soha-vm-operation.is-uncertain,
 .soha-vm-workspace .soha-vm-operation.is-unknown {
-  --vm-task-color: var(--soha-warning);
+  --vm-task-color: var(--soha-amber);
 }
 .soha-vm-workspace .soha-vm-operation-heading,
 .soha-vm-workspace .soha-vm-operation-main {
@@ -327,7 +303,7 @@
   flex: 0 0 40px;
   height: 40px;
   border-radius: var(--soha-radius-control);
-  background: color-mix(in srgb, var(--vm-task-color) 10%, var(--soha-bg-surface));
+  background: color-mix(in srgb, var(--vm-task-color) 10%, var(--soha-paper));
   color: var(--vm-task-color);
   font-size: 20px;
 }
@@ -337,7 +313,7 @@
   flex-wrap: wrap;
   margin-top: 12px;
   font-size: var(--soha-font-size-supporting);
-  color: var(--soha-text-secondary);
+  color: var(--soha-muted);
   overflow-wrap: anywhere;
 }
 .soha-vm-workspace .soha-vm-task-stages {
@@ -352,7 +328,7 @@
   align-items: center;
   gap: 8px;
   flex: 1;
-  color: var(--soha-text-tertiary);
+  color: var(--soha-muted);
   font-size: var(--soha-font-size-supporting);
 }
 .soha-vm-workspace .soha-vm-task-stages li > span {
@@ -360,7 +336,7 @@
   place-items: center;
   flex: 0 0 24px;
   height: 24px;
-  border: 1px solid var(--soha-border-color);
+  border: 1px solid var(--soha-border);
   border-radius: 50%;
 }
 .soha-vm-workspace .soha-vm-task-stages .is-done,
@@ -368,7 +344,7 @@
   color: var(--vm-task-color);
 }
 .soha-vm-workspace .soha-vm-task-stages .is-error {
-  color: var(--soha-danger);
+  color: var(--soha-red);
 }
 .soha-vm-workspace .soha-vm-task-stages .is-current > span {
   background: var(--vm-task-color);
@@ -383,7 +359,7 @@
 .soha-vm-workspace .soha-vm-record-note,
 .soha-vm-workspace .soha-vm-metrics-source {
   font-size: var(--soha-font-size-supporting);
-  color: var(--soha-text-secondary);
+  color: var(--soha-muted);
   margin: 8px 0 16px;
   overflow-wrap: anywhere;
 }
@@ -396,7 +372,7 @@
 .soha-vm-workspace .soha-vm-task-log {
   padding: 14px;
   border-radius: var(--soha-radius-control);
-  background: var(--soha-bg-surface-muted);
+  background: var(--soha-slot);
   max-height: 260px;
   overflow: auto;
   white-space: pre-wrap;
@@ -438,7 +414,7 @@
   padding: 16px 0 0;
 }
 .soha-vm-workspace .soha-vm-metric {
-  border-color: var(--soha-border-color);
+  border-color: var(--soha-border);
 }
 .soha-vm-workspace .soha-vm-metric-body {
   padding: 20px;
@@ -469,7 +445,7 @@
   }
   .soha-vm-workspace .soha-vm-entry:focus-within {
     border-color: var(--soha-primary);
-    background: color-mix(in srgb, var(--soha-primary) 3%, var(--soha-bg-surface));
+    background: color-mix(in srgb, var(--soha-primary) 3%, var(--soha-paper));
   }
   .soha-vm-workspace .soha-vm-operation {
     transition:
@@ -529,6 +505,65 @@
   .soha-vm-workspace .soha-vm-identity-body,
   .soha-vm-workspace .soha-vm-operation {
     padding: 16px;
+  }
+  .soha-vm-workspace .soha-vm-record-bar {
+    gap: 8px 12px;
+  }
+}
+@container soha-stage (max-width: 810px) {
+  .soha-vm-workspace .soha-vm-entry-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+@container soha-stage (max-width: 540px) {
+  .soha-vm-workspace .soha-vm-specs {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 16px;
+  }
+  .soha-vm-workspace .soha-vm-metric-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .soha-vm-workspace .soha-vm-facts-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .soha-vm-workspace .soha-vm-task-stages {
+    flex-direction: column;
+    gap: 10px;
+  }
+  .soha-vm-workspace .soha-vm-entry {
+    flex-wrap: wrap;
+    padding: 16px;
+  }
+  .soha-vm-workspace .soha-vm-identity-body,
+  .soha-vm-workspace .soha-vm-operation {
+    padding: 16px;
+  }
+  .soha-vm-workspace .soha-vm-record-bar {
+    gap: 8px 12px;
+  }
+}
+
+@container soha-inspector (max-width: 600px) {
+  .soha-vm-workspace .soha-vm-specs {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 10px;
+  }
+  .soha-vm-workspace .soha-vm-specs dd {
+    font-size: 18px;
+  }
+  .soha-vm-workspace .soha-vm-metric-grid,
+  .soha-vm-workspace .soha-vm-facts-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .soha-vm-workspace .soha-vm-task-stages {
+    flex-direction: column;
+    gap: 10px;
+  }
+  .soha-vm-workspace .soha-vm-identity-body,
+  .soha-vm-workspace .soha-vm-operation,
+  .soha-vm-workspace .soha-vm-facts {
+    padding: 14px;
   }
   .soha-vm-workspace .soha-vm-record-bar {
     gap: 8px 12px;

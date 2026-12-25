@@ -6,7 +6,6 @@ import { hasPermission, usePermissionSnapshot } from '@/features/auth'
 import { useI18n } from '@/i18n'
 import { usePlatformScopeStore } from '@/stores/platform-scope-store'
 import { readableQueryData } from '@/utils/query-feedback'
-import { QuestionCircleOutlined } from '@ant-design/icons'
 import { Button, Card, Select, Tooltip, Typography, type TableColumnsType } from 'antd'
 import { useNavigate, useSearchParams } from 'react-router-dom'
 import { WorkloadOverviewConfiguration } from '../../workloads/shared/workload-overview'
@@ -16,6 +15,7 @@ import {
   type AdmissionWebhookDetail,
   type WebhookSelector,
 } from './admission-webhook-model'
+import { AnimatedIcon } from '@/components/animated-icon'
 
 function HelpTitle({ title, help }: { title: string; help: string }) {
   return (
@@ -25,7 +25,7 @@ function HelpTitle({ title, help }: { title: string; help: string }) {
         <Button
           type="text"
           size="small"
-          icon={<QuestionCircleOutlined />}
+          icon={<AnimatedIcon name="circle-help" />}
           aria-label={(title || 'CA bundle') + ' info'}
         />
       </Tooltip>

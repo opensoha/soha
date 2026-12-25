@@ -4,6 +4,7 @@ import type { KubernetesResourceGraph } from '@opensoha/contracts/gen/ts/sohaapi
 import { baselineResponse } from '../fixtures/baseline-data'
 import { installMocks, verifyBrowserEvidence } from '../fixtures/mock-app'
 import { matchesTLSQuery, tlsItem, tlsPage, tlsQueryPath } from '../fixtures/task144-tls'
+import { switchThemeMode } from '../fixtures/shell'
 
 const root = '/api/v1/clusters/cluster-a/network/'
 const cases = [
@@ -213,10 +214,6 @@ async function setup(
           ]
       return { body }
     }
-    if (url.pathname.endsWith('/resource-creation/scope-decision'))
-      return {
-        body: { data: { allowed: !readonly, scopeMode: cluster ? 'cluster' : 'namespace' } },
-      }
     if (url.pathname === '/api/v1/clusters/cluster-a/resources/graph' && method !== 'GET') {
       state.writes.push(`${method} ${url.pathname}`)
       return undefined
@@ -281,7 +278,7 @@ for (const c of cases) {
     await expect(page.getByRole('status').filter({ hasText: '40 个 ' + c.label })).toBeVisible()
     await expect(page.locator('.ant-pagination')).toHaveCount(0)
     await expect(page.locator('.ant-table-tbody-virtual-holder')).toBeVisible()
-    await page.locator('.soha-management-query-fields input').first().fill('sample-39')
+    await page.getByRole('textbox', { name: /^搜索/ }).fill('sample-39')
     await expect(page.locator('.ant-table-row')).toHaveCount(1)
     await expect(page.locator('.ant-table-row')).toContainText('sample-39')
     if ('cluster' in c) expect(state.reads.every((p) => !p.includes('namespace='))).toBe(true)
@@ -306,20 +303,22 @@ for (const c of cases) {
       expect(header && content ? Math.abs(header.x - content.x) : 100).toBeLessThanOrEqual(1)
       if (c.kind === 'gateways') {
         await expect(page.locator('.soha-workload-overview')).toContainText('TLS 证书')
-        await expect.poll(() => state.tlsReads).toEqual([
-          '/api/v1/clusters/cluster-a/network/tls-certificates?namespace=monitoring&sourceKind=Gateway&sourceName=sample&limit=25',
-        ])
+        await expect
+          .poll(() => state.tlsReads)
+          .toEqual([
+            '/api/v1/clusters/cluster-a/network/tls-certificates?namespaces=monitoring&sourceKind=Gateway&sourceName=sample&limit=25',
+          ])
       }
       await page.getByRole('tab', { name: '关联资源', exact: true }).click()
       await expect(panel(page).locator('.react-flow__node[data-id="root"]')).toBeVisible()
       expect(state.graphReads).toHaveLength(1)
+      await switchThemeMode(page, 'dark')
       for (const width of [900, 375]) {
         await page.setViewportSize({ width, height: 900 })
         await expect
           .poll(() => page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1))
           .toBe(true)
       }
-      await page.getByRole('button', { name: '切换到深色模式' }).click()
       await expect(page.locator('html')).toHaveAttribute('data-theme-mode', 'dark')
       expect(state.writes).toEqual([])
       verifyBrowserEvidence(evidence)
@@ -433,11 +432,19 @@ test('Port Forward filters are compact and view-only role cannot create or stop'
   await expect(
     page.getByRole('button', { name: '更多操作：session-demo', exact: true }),
   ).toHaveCount(0)
-  const filter = page.getByRole('combobox', { name: '会话状态筛选' })
+  const filter = page.getByRole('textbox', { name: '搜索会话 / 目标 / 创建者 / 端口' })
   await expect(filter).toBeVisible()
   await expect
-    .poll(() => filter.evaluate((el) => el.closest('.ant-select')!.getBoundingClientRect().width))
+    .poll(() =>
+      filter.evaluate(
+        (el) => el.closest('.ant-input-affix-wrapper')!.getBoundingClientRect().width,
+      ),
+    )
     .toBeLessThan(300)
+  await filter.fill('unknown-status')
+  await expect(page.getByRole('status').filter({ hasText: '匹配 0 / 共 1' })).toBeVisible()
+  await filter.fill(state.sessions[0].status)
+  await expect(page.getByRole('status').filter({ hasText: '1 个 Port Forwards' })).toBeVisible()
   expect(state.writes).toEqual([])
   verifyBrowserEvidence(evidence)
 })

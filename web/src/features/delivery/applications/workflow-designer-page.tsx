@@ -1,7 +1,7 @@
 import { lazy, Suspense, useEffect, useRef, useState } from 'react'
 import './styles.css'
 import { App, Button, Input, Space, Typography } from 'antd'
-import { ArrowLeftOutlined, SaveOutlined } from '@ant-design/icons'
+import { AnimatedIcon } from '@/components/animated-icon'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import { ManagementState, TemplateDesignerShell } from '@/components/management-list'
@@ -16,6 +16,7 @@ import {
   type ReleaseDagDefinition,
 } from '@/components/release-flow-dag-definition'
 import { deliveryMutations } from '../mutations'
+import { ApplicationIdentity, ApplicationNavigation } from '../navigation'
 import { deliveryQueries } from '../queries'
 import type { ApplicationEnvironment, WorkflowTemplate } from '../types'
 
@@ -222,7 +223,7 @@ function ApplicationWorkflowCanvas({
         <>
           <Space wrap>
             <Button
-              icon={<ArrowLeftOutlined />}
+              icon={<AnimatedIcon name="arrow-left" />}
               disabled={saveMutation.isPending}
               onClick={returnToApplication}
             >
@@ -259,7 +260,7 @@ function ApplicationWorkflowCanvas({
             <Button
               type="primary"
               aria-label={t('page.applicationWorkflowDesigner.save', '保存工作流')}
-              icon={<SaveOutlined />}
+              icon={<AnimatedIcon name="save" />}
               loading={saveMutation.isPending}
               disabled={uncertain}
               onClick={() => void save()}
@@ -414,10 +415,16 @@ export function ApplicationWorkflowDesignerPage() {
   const { applicationId = '' } = useParams()
   const [searchParams] = useSearchParams()
   return (
-    <ApplicationWorkflowDesignerSession
-      key={`${applicationId}:${searchParams.toString()}`}
-      applicationId={applicationId}
-      searchParams={searchParams}
-    />
+    <div className="soha-page soha-application-workflow-designer">
+      <div className="soha-application-inline-header">
+        <ApplicationNavigation />
+        <ApplicationIdentity />
+      </div>
+      <ApplicationWorkflowDesignerSession
+        key={`${applicationId}:${searchParams.toString()}`}
+        applicationId={applicationId}
+        searchParams={searchParams}
+      />
+    </div>
   )
 }

@@ -7,6 +7,7 @@ import (
 	"sort"
 	"strings"
 
+	"github.com/opensoha/soha/contracts/gen/go/sohaapi"
 	domaincatalog "github.com/opensoha/soha/internal/domain/catalog"
 	domainworkflow "github.com/opensoha/soha/internal/domain/workflow"
 	"github.com/opensoha/soha/internal/platform/apperrors"
@@ -34,6 +35,9 @@ func normalizeDeliveryDefinition(input domainworkflow.DeliveryWorkflowDefinition
 			return input, fmt.Errorf("%w: %v", apperrors.ErrInvalidArgument, err)
 		}
 	}
+	if err := validateDeliveryNotification(input.Notification); err != nil {
+		return input, err
+	}
 	stop := input.StopsOnFailure()
 	input.StopOnFailure = &stop
 	if (input.WorkflowTemplateID == "") != (input.WorkflowTemplateVersion == 0) || input.WorkflowTemplateVersion < 0 {
@@ -43,6 +47,21 @@ func normalizeDeliveryDefinition(input domainworkflow.DeliveryWorkflowDefinition
 		return input, err
 	}
 	return input, nil
+}
+
+func validateDeliveryNotification(notification *sohaapi.DeliveryNotificationConfig) error {
+	if notification == nil {
+		return nil
+	}
+	if len(notification.ChannelIDs) > 20 || len(strings.TrimSpace(notification.PolicyID)) > 128 {
+		return fmt.Errorf("%w: invalid delivery notification configuration", apperrors.ErrInvalidArgument)
+	}
+	for _, ch := range notification.ChannelIDs {
+		if strings.TrimSpace(ch) == "" || len(ch) > 128 {
+			return fmt.Errorf("%w: notification channel id cannot be empty or exceed 128 chars", apperrors.ErrInvalidArgument)
+		}
+	}
+	return nil
 }
 
 func validateDeliveryTargets(targets []domainworkflow.DeliveryTargetInput) error {
@@ -126,10 +145,13 @@ func validateDeliveryTargetAction(target domainworkflow.DeliveryTargetInput) err
 // success, independently of the batch's failure policy.
 func compileDeliveryDAG(definition domainworkflow.DeliveryWorkflowDefinition, targets []domainworkflow.DeliveryTargetSnapshot) (dagWorkflowDefinition, error) {
 	dag := dagWorkflowDefinition{SchemaVersion: 3, Mode: domainworkflow.ScopeDeliveryBatch}
-	first, last := map[string]string{}, map[string]string{}
+	first, businessLast, orderLast := map[string]string{}, map[string]string{}, map[string]string{}
 	builds := map[string]bool{}
 	includeHealth := len(definition.Stages) == 0 || slices.Contains(definition.Stages, "health")
 	includeTestPlan := slices.Contains(definition.Stages, "test_plan")
+	usePublish := slices.Contains(definition.Stages, "publish")
+	includeNotify := slices.Contains(definition.Stages, "notify")
+	includeRollback := slices.Contains(definition.Stages, "rollback")
 	policy := "continue"
 	if definition.StopsOnFailure() {
 		policy = "stop"
@@ -145,22 +167,30 @@ func compileDeliveryDAG(definition domainworkflow.DeliveryWorkflowDefinition, ta
 				dag.Nodes = append(dag.Nodes, deliveryStageNode(buildID, target.ID, "build", policy))
 				builds[buildID] = true
 			}
-			first[target.ID], last[target.ID] = buildID, buildID
+			first[target.ID], businessLast[target.ID] = buildID, buildID
 		}
 		if target.Action == "build" {
 			id := target.ID + ":done"
 			dag.Nodes = append(dag.Nodes, deliveryStageNode(id, target.ID, "barrier", policy))
-			deliveryDAGEdge(&dag, last[target.ID], id, "success")
-			last[target.ID] = id
+			deliveryDAGEdge(&dag, businessLast[target.ID], id, "success")
+			businessLast[target.ID] = id
+			orderLast[target.ID] = id
+			if includeNotify {
+				notifyID := target.ID + ":notify"
+				dag.Nodes = append(dag.Nodes, deliveryStageNode(notifyID, target.ID, "notify", policy))
+				deliveryDAGEdge(&dag, id, notifyID, "settled")
+				orderLast[target.ID] = notifyID
+			}
 		}
 		if target.Action != "build" {
-			first[target.ID], last[target.ID] = appendDeliveryDeployment(&dag, target, first[target.ID], last[target.ID], policy, includeHealth, includeTestPlan)
+			f, bLast, oLast := appendDeliveryDeployment(&dag, target, first[target.ID], businessLast[target.ID], policy, includeHealth, includeTestPlan, usePublish, includeRollback, includeNotify)
+			first[target.ID], businessLast[target.ID], orderLast[target.ID] = f, bLast, oLast
 		}
 	}
 	if definition.Mode == domainworkflow.DeliveryModeBuildAll {
-		compileDeliveryBuildBarrier(&dag, targets, builds, last, policy)
+		compileDeliveryBuildBarrier(&dag, targets, builds, orderLast, policy)
 	} else {
-		compileDeliverySerialOrder(&dag, targets, first, last)
+		compileDeliverySerialOrder(&dag, targets, first, orderLast)
 	}
 	for _, snapshot := range targets {
 		target := snapshot.Target
@@ -175,18 +205,22 @@ func compileDeliveryDAG(definition domainworkflow.DeliveryWorkflowDefinition, ta
 			start = target.ID + ":plan"
 		}
 		for _, dependency := range target.DependsOn {
-			deliveryDAGEdge(&dag, last[dependency], start, "success")
+			deliveryDAGEdge(&dag, businessLast[dependency], start, "success")
 		}
 	}
 	return dag, validateDeliveryDAG(dag)
 }
 
-func appendDeliveryDeployment(dag *dagWorkflowDefinition, target domainworkflow.DeliveryTargetInput, first, last, policy string, includeHealth, includeTestPlan bool) (string, string) {
+func appendDeliveryDeployment(dag *dagWorkflowDefinition, target domainworkflow.DeliveryTargetInput, first, last, policy string, includeHealth, includeTestPlan, usePublish, includeRollback, includeNotify bool) (string, string, string) {
+	execStage := "deploy"
+	if target.TemplateCandidateID == "" && usePublish {
+		execStage = "publish"
+	}
 	stages := []string{"plan"}
 	if target.TemplateCandidateID == "" && includeTestPlan {
 		stages = append(stages, "test_plan")
 	}
-	stages = append(stages, "deploy")
+	stages = append(stages, execStage)
 	if target.TemplateCandidateID == "" && includeHealth {
 		stages = append(stages, "health")
 	}
@@ -200,7 +234,24 @@ func appendDeliveryDeployment(dag *dagWorkflowDefinition, target domainworkflow.
 		}
 		last = id
 	}
-	return first, last
+	businessLast := last
+	orderLast := businessLast
+	if target.TemplateCandidateID == "" && includeRollback {
+		rollbackID := target.ID + ":rollback"
+		dag.Nodes = append(dag.Nodes, deliveryStageNode(rollbackID, target.ID, "rollback", policy))
+		deliveryDAGEdge(dag, target.ID+":"+execStage, rollbackID, "any_failure")
+		if includeHealth {
+			deliveryDAGEdge(dag, target.ID+":health", rollbackID, "any_failure")
+		}
+		orderLast = rollbackID
+	}
+	if includeNotify {
+		notifyID := target.ID + ":notify"
+		dag.Nodes = append(dag.Nodes, deliveryStageNode(notifyID, target.ID, "notify", policy))
+		deliveryDAGEdge(dag, orderLast, notifyID, "settled")
+		orderLast = notifyID
+	}
+	return first, businessLast, orderLast
 }
 
 func deliveryStageNode(id, targetID, stage, policy string) dagWorkflowNode {
@@ -302,20 +353,31 @@ func validateDeliveryDAG(dag dagWorkflowDefinition) error {
 func deliveryNodeReadiness(incoming []dagWorkflowEdge, statuses map[string]string) (ready, skipped bool) {
 	ready = true
 	failedDependency := false
+	hasAnyFailure := false
+	anyFailureMatched := false
 	for _, edge := range incoming {
 		status := statuses[edge.Source]
 		if !deliveryNodeTerminal(status) {
 			ready = false
 			continue
 		}
-		if edge.Condition != "settled" && status != "completed" {
-			failedDependency = true
+		switch edge.Condition {
+		case "settled":
+		case "any_failure":
+			hasAnyFailure = true
+			if status == "failed" {
+				anyFailureMatched = true
+			}
+		default:
+			if status != "completed" {
+				failedDependency = true
+			}
 		}
 	}
 	if !ready {
 		return false, false
 	}
-	if failedDependency {
+	if failedDependency || (hasAnyFailure && !anyFailureMatched) {
 		return false, true
 	}
 	return ready, false

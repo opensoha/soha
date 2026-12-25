@@ -5,7 +5,7 @@ import { tableColumnPresets } from '@/utils/table-columns'
 import type { TableColumnsType } from 'antd'
 import { useNavigate } from 'react-router-dom'
 import { ConfigurationNameLink, ConfigurationResourceListPage } from '../shared/list-page'
-import { VALIDATING_WEBHOOK_TEMPLATE, type ValidatingWebhookConfigurationResource } from './types'
+import { type ValidatingWebhookConfigurationResource } from './types'
 
 export function ConfigurationValidatingWebhooksPage() {
   const { localeCode } = useI18n(),
@@ -45,8 +45,6 @@ export function ConfigurationValidatingWebhooksPage() {
       columns={columns}
       autoRefresh
       permissionKey="platform.configuration.validating-webhook-configurations"
-      defaultTemplate={VALIDATING_WEBHOOK_TEMPLATE}
-      singularLabel="ValidatingWebhookConfiguration"
       emptyDescription={{
         zh_CN: '当前集群没有 ValidatingWebhookConfiguration',
         en_US: 'No validating webhook configurations in this cluster',

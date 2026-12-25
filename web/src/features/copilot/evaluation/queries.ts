@@ -13,6 +13,7 @@ export const evaluationQueries = {
       queryKey: evaluationKeys.runs(),
       queryFn: evaluationApi.runs.list,
       refetchInterval: 10_000,
+      refetchIntervalInBackground: false,
     }),
   results: (runId?: string) =>
     queryOptions({

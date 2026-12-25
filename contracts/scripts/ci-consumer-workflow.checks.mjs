@@ -45,7 +45,7 @@ test("explicit candidate SHA is validated before either checkout and never suppl
 });
 
 test("existing required external consumer jobs and pinned selection remain; neither mode can mask a failure", () => {
-  assert.deepEqual(workflow.jobs.consumers.strategy.matrix.consumer, ["soha-app"]);
+  assert.deepEqual(workflow.jobs.consumers.strategy.matrix.consumer, ["soha-connect"]);
   assert.equal(workflow.jobs.consumers.strategy["fail-fast"], false);
   assert.equal(workflow.jobs.consumers["continue-on-error"], undefined);
   assert.equal(steps.find((step) => step.id === "consumer-ref").env.CONSUMER_REVISION_MODE, "${{ inputs.consumer_mode || 'pinned' }}");
@@ -199,7 +199,7 @@ for (const failures of [[true, false], [false, true], [true, true], [false, fals
     const trace = join(directory, "trace");
     const report = join(directory, "summary");
     writeFileSync(join(directory, "pnpm"), '#!/bin/sh\nprintf "%s\\n" "$*" >> "$TRACE"\ncase "$*" in *--declared*) exit "$DECLARED_EXIT";; *) exit "$CANDIDATE_EXIT";; esac\n', { mode: 0o755 });
-    const env = { ...process.env, PATH: `${directory}:${process.env.PATH}`, TRACE: trace, CONSUMER: "soha-app", CONTRACTS_SHA: "a".repeat(40), GITHUB_WORKSPACE: directory, DECLARED_EXIT: failures[0] ? "17" : "0", CANDIDATE_EXIT: failures[1] ? "23" : "0" };
+    const env = { ...process.env, PATH: `${directory}:${process.env.PATH}`, TRACE: trace, CONSUMER: "soha-connect", CONTRACTS_SHA: "a".repeat(40), GITHUB_WORKSPACE: directory, DECLARED_EXIT: failures[0] ? "17" : "0", CANDIDATE_EXIT: failures[1] ? "23" : "0" };
     const cwd = join(directory, "source/contracts");
     mkdirSync(cwd, { recursive: true });
     const results = [declared, candidate].map((step) => spawnSync("bash", ["-e", "-o", "pipefail", "-c", step.run], { cwd, env }));
@@ -227,7 +227,7 @@ test("external baselines are outside the workspace and internal-source is a sepa
   assert.equal(workflow.jobs["internal-source"]["continue-on-error"], undefined);
 });
 
-test("candidate and declared commands identify the actual dependency mode for external soha-app", (t) => {
+test("candidate and declared commands identify the actual dependency mode for external soha-connect", (t) => {
   const directory = mkdtempSync(join(tmpdir(), "consumer-ci-mode-"));
   t.after(() => rmSync(directory, { recursive: true, force: true }));
   const trace = join(directory, "trace");
@@ -235,7 +235,7 @@ test("candidate and declared commands identify the actual dependency mode for ex
   const cwd = join(directory, "source/contracts");
   mkdirSync(cwd, { recursive: true });
   writeFileSync(join(directory, "pnpm"), '#!/bin/sh\nprintf "%s\\n" "$*" "$SOHA_CONSUMER_ROOT" >> "$TRACE"\n', { mode: 0o755 });
-  const env = { ...process.env, PATH: `${directory}:${process.env.PATH}`, TRACE: trace, CONSUMER: "soha-app",
+  const env = { ...process.env, PATH: `${directory}:${process.env.PATH}`, TRACE: trace, CONSUMER: "soha-connect",
     CONTRACTS_SHA: "a".repeat(40), GITHUB_WORKSPACE: directory, RECOVERY_CONTROL_SHA: "",
     SOHA_CONSUMER_ROOT: join(directory, "consumers"), GITHUB_STEP_SUMMARY: report,
     DECLARED_RESULT: "success", CANDIDATE_RESULT: "success" };
@@ -245,7 +245,7 @@ test("candidate and declared commands identify the actual dependency mode for ex
   assert.match(command, /^--filter @opensoha\/contracts run check:consumers /);
   assert.equal(command.includes("--internal-source"), false);
   assert.equal(consumerRoot, join(directory, "consumers"));
-  assert.ok(command.includes(`--consumer soha-app --require-all --contracts-sha ${env.CONTRACTS_SHA}`));
+  assert.ok(command.includes(`--consumer soha-connect --require-all --contracts-sha ${env.CONTRACTS_SHA}`));
   writeFileSync(trace, "");
   const pinned = spawnSync("bash", ["-e", "-c", declared.run], { cwd, env });
   assert.equal(pinned.status, 0, pinned.stderr?.toString());
@@ -544,7 +544,7 @@ test("missing selector repository cannot silently checkout Root for App", () => 
   const validation = steps.find((step) => step.name === "Validate selected consumer repository and immutable pin");
   assert(steps.indexOf(validation) < steps.findIndex((step) => step.with?.path === "consumers/${{ matrix.consumer }}"));
   const run = (repository) => spawnSync("bash", ["-e", "-c", validation.run], { env: { ...process.env,
-    CONSUMER: "soha-app", CONSUMER_SHA: "a".repeat(40), CONSUMER_REPOSITORY: repository } });
-  assert.equal(run("opensoha/soha-app").status, 0);
-  for (const repository of ["", "opensoha/soha", "other/soha-app"]) assert.notEqual(run(repository).status, 0);
+    CONSUMER: "soha-connect", CONSUMER_SHA: "a".repeat(40), CONSUMER_REPOSITORY: repository } });
+  assert.equal(run("opensoha/soha-connect").status, 0);
+  for (const repository of ["", "opensoha/soha", "other/soha-connect"]) assert.notEqual(run(repository).status, 0);
 });

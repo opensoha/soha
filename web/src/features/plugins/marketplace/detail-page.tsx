@@ -4,7 +4,7 @@ import { BooleanTag } from '@/components/status-tag'
 import { usePermissionSnapshot } from '@/features/auth'
 import { isApiError } from '@/services/api-error'
 import { queryAccessDenied, readableQueryData } from '@/utils/query-feedback'
-import { CloudDownloadOutlined, ReloadOutlined, SettingOutlined } from '@ant-design/icons'
+import { AnimatedIcon } from '@/components/animated-icon'
 import { useQuery } from '@tanstack/react-query'
 import { Button, Card, Descriptions, Space } from 'antd'
 import { useMemo, useState } from 'react'
@@ -116,13 +116,13 @@ export function PluginMarketplaceDetailPage() {
             ) : null}
             <Button
               aria-label="刷新插件详情"
-              icon={<ReloadOutlined />}
+              icon={<AnimatedIcon name="refresh-cw" />}
               loading={detailQuery.isFetching}
               onClick={() => void detailQuery.refetch()}
             />
             {plugin.installed ? (
               <Button
-                icon={<SettingOutlined />}
+                icon={<AnimatedIcon name="settings" />}
                 type="primary"
                 onClick={() => navigate(`/plugins/installed/${encodeURIComponent(plugin.id)}`)}
               >
@@ -132,7 +132,7 @@ export function PluginMarketplaceDetailPage() {
               <Button
                 disabled={installBlocked || !allowInstall}
                 title={requiresRepository ? '可执行插件需要经过仓库签名 Release 预览' : undefined}
-                icon={<CloudDownloadOutlined />}
+                icon={<AnimatedIcon name="cloud-download" />}
                 loading={installAction.loading || repositoryInstallAction.loading}
                 type="primary"
                 onClick={() =>

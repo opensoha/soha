@@ -1,0 +1,159 @@
+/* Shared centered authentication stage aligned with /login global theme tokens. */
+
+.soha-auth-stage-bezel {
+  width: min(100%, 448px);
+}
+
+.soha-auth-stage-card.soha-auth-panel {
+  border-radius: 14px !important;
+  border: 1px solid var(--soha-border) !important;
+  background: var(--soha-paper) !important;
+  box-shadow: var(--soha-shadow-float) !important;
+}
+
+.soha-auth-stage-inner {
+  box-sizing: border-box;
+  width: 100%;
+  display: grid;
+  gap: 18px;
+  padding: 32px;
+  border-radius: 14px;
+  background: transparent;
+  overflow-wrap: anywhere;
+}
+
+.soha-auth-stage-brand {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+}
+
+.soha-auth-stage-brand-badge {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 48px;
+  height: 48px;
+  border-radius: 12px;
+  border: 1px solid color-mix(in srgb, var(--soha-primary) 16%, var(--soha-border));
+  background: color-mix(in srgb, var(--soha-primary) 8%, var(--soha-paper));
+  box-shadow: 0 2px 8px color-mix(in srgb, var(--soha-primary) 10%, transparent);
+  overflow: hidden;
+  flex-shrink: 0;
+}
+
+.soha-auth-stage-brand-badge img {
+  display: block;
+  width: 30px;
+  height: 30px;
+  object-fit: contain;
+}
+
+.soha-auth-stage-brand-badge.is-app {
+  border-color: var(--soha-border);
+  background: var(--soha-bg-surface-muted);
+  box-shadow: none;
+  color: var(--soha-text-primary);
+  font-size: 20px;
+}
+
+.soha-auth-stage-brand-badge.is-app img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.soha-auth-stage-dual-brand {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 14px;
+}
+
+.soha-auth-stage-connector {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--soha-text-tertiary);
+  font-size: 16px;
+  line-height: 1;
+}
+
+.soha-auth-stage-connector::before,
+.soha-auth-stage-connector::after {
+  content: '';
+  width: 14px;
+  border-top: 1px dashed var(--soha-border);
+}
+
+.soha-auth-stage-connector::before {
+  margin-right: 6px;
+}
+
+.soha-auth-stage-connector::after {
+  margin-left: 6px;
+}
+
+@media (max-height: 820px) {
+  .soha-auth-stage-inner {
+    padding: 24px 28px;
+    gap: 14px;
+  }
+}
+
+.soha-auth-stage-inner .soha-context-feedback.ant-alert {
+  padding: 11px 14px;
+  border-radius: var(--soha-radius-panel, 10px);
+  border: 1px solid var(--soha-border);
+  background: color-mix(in srgb, var(--soha-bg-surface-muted) 68%, var(--soha-paper));
+  gap: 10px;
+}
+
+.soha-auth-stage-inner .soha-context-feedback.ant-alert .ant-alert-title,
+.soha-auth-stage-inner .soha-context-feedback.ant-alert .ant-alert-message {
+  font-weight: 600;
+  font-size: 13px;
+  line-height: 1.45;
+}
+
+.soha-auth-stage-inner .soha-context-feedback.ant-alert .ant-alert-description {
+  font-size: 12.5px;
+  line-height: 1.55;
+  margin-top: 2px;
+}
+
+.soha-auth-stage-inner .soha-context-feedback.ant-alert.ant-alert-error {
+  border-color: color-mix(in srgb, var(--soha-danger) 30%, var(--soha-border));
+  background: color-mix(in srgb, var(--soha-danger) 8%, var(--soha-paper));
+}
+
+.soha-auth-stage-inner .soha-context-feedback.ant-alert.ant-alert-error .ant-alert-icon {
+  color: var(--soha-danger);
+}
+
+.soha-auth-stage-inner .soha-context-feedback.ant-alert.ant-alert-warning {
+  border-color: color-mix(in srgb, var(--soha-warning) 32%, var(--soha-border));
+  background: color-mix(in srgb, var(--soha-warning) 9%, var(--soha-paper));
+}
+
+.soha-auth-stage-inner .soha-context-feedback.ant-alert.ant-alert-warning .ant-alert-icon {
+  color: var(--soha-warning);
+}
+
+.soha-auth-stage-inner .soha-context-feedback.ant-alert.ant-alert-info {
+  border-color: color-mix(in srgb, var(--soha-primary) 26%, var(--soha-border));
+  background: color-mix(in srgb, var(--soha-primary) 7%, var(--soha-paper));
+}
+
+.soha-auth-stage-inner .soha-context-feedback.ant-alert.ant-alert-info .ant-alert-icon {
+  color: var(--soha-primary);
+}
+
+.soha-auth-stage-inner .soha-context-feedback.ant-alert.ant-alert-success {
+  border-color: color-mix(in srgb, var(--soha-success) 28%, var(--soha-border));
+  background: color-mix(in srgb, var(--soha-success) 8%, var(--soha-paper));
+}
+
+.soha-auth-stage-inner .soha-context-feedback.ant-alert.ant-alert-success .ant-alert-icon {
+  color: var(--soha-success);
+}

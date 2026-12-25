@@ -6,7 +6,7 @@ import {
 } from '@/features/platform/shared/resource-table-cells'
 import { getNamespacedResourceKey } from '@/features/platform/shared/use-kubernetes-resource-actions'
 import { AdminTable } from '@/components/admin-table'
-import { ManagementQueryField, ManagementTableToolbar } from '@/components/management-list'
+import { ManagementTableToolbar } from '@/components/management-list'
 import { TABLE_ACTIONS_COLUMN_CLASS_NAME } from '@/components/resource-actions'
 import { hasAllowedAction } from '@/features/auth'
 import { encodeAIContextForElement, useAIPageContext } from '@/features/copilot'
@@ -24,37 +24,31 @@ import {
   usePlatformMutation,
 } from '@/features/platform/shared/use-platform-mutation'
 import type { BatchRollbackDraft } from '@/features/platform/workloads-model'
-import {
-  buildWorkloadDetailPath,
-  getDeploymentHealth,
-  includesSearch,
-  normalizeSearchKeyword,
-} from '@/features/platform/workloads-model'
+import { buildWorkloadDetailPath, getDeploymentHealth } from '@/features/platform/workloads-model'
 import '@/features/platform/workloads/styles.css'
+import { ResourceNamespaceSelect } from '@/features/platform/shared/resource-namespace-select'
+import { ResourceSearchInput } from '@/features/platform/shared/resource-search-input'
+import {
+  matchesCompiledSearch,
+  useResourceSearch,
+} from '@/features/platform/shared/resource-search'
+import {
+  ResourceNamespaceProvider,
+  useResourceNamespaces,
+} from '@/features/platform/shared/use-resource-namespaces'
 import { useI18n } from '@/i18n'
 import { usePlatformScopeStore } from '@/stores/platform-scope-store'
 import { toScopeKey } from '@/types'
 import { readableQueryData } from '@/utils/query-feedback'
 import { formatAgeSeconds, formatDateTime } from '@/utils/time'
-import {
-  DeleteOutlined,
-  EditOutlined,
-  FormOutlined,
-  ReloadOutlined,
-  UndoOutlined,
-  LoadingOutlined,
-} from '@ant-design/icons'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import type { MenuProps, TableColumnsType } from 'antd'
 import { Button, InputNumber, Modal, Select, Spin, Typography } from 'antd'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
-import { WorkloadCreateEntry } from '../shared/create-entry'
 import { workloadKeys } from '../shared/keys'
 import {
-  WorkloadQueryPanel,
   WorkloadRefreshButton,
-  WorkloadSearchInput,
   WorkloadTableEmpty,
   useWorkloadTableDensity,
 } from '../shared/list-controls'
@@ -68,6 +62,8 @@ import {
 import { deploymentMutations } from './mutations'
 import { deploymentQueries } from './queries'
 import type { Deployment, DeploymentTarget } from './types'
+import { AnimatedIcon } from '@/components/animated-icon'
+import { operationModalStyles, viewportModalStyle } from '@/components/modal-styles'
 
 const { Text } = Typography
 const WORKLOAD_ACTIONS_COLUMN_CLASS_NAME = `${TABLE_ACTIONS_COLUMN_CLASS_NAME} soha-workload-actions-column`
@@ -157,7 +153,7 @@ function buildWorkloadActionColumn({
         {
           key: 'update',
           label: zh ? '编辑' : 'Edit',
-          icon: <FormOutlined aria-hidden />,
+          icon: <AnimatedIcon name="file-pen" />,
           capability: editCapability,
           run: onEdit,
         },
@@ -165,9 +161,9 @@ function buildWorkloadActionColumn({
           key: 'restart',
           label: zh ? '重启' : 'Restart',
           icon: pending(restartMutation) ? (
-            <LoadingOutlined aria-hidden />
+            <AnimatedIcon name="loader" spin />
           ) : (
-            <ReloadOutlined aria-hidden />
+            <AnimatedIcon name="refresh-cw" />
           ),
           capability,
           run: onRestart,
@@ -175,7 +171,7 @@ function buildWorkloadActionColumn({
         {
           key: 'scale',
           label: zh ? '扩缩' : 'Scale',
-          icon: <EditOutlined aria-hidden />,
+          icon: <AnimatedIcon name="pencil" />,
           capability,
           run: onScale,
         },
@@ -183,9 +179,9 @@ function buildWorkloadActionColumn({
           key: 'rollback',
           label: zh ? '回滚' : 'Rollback',
           icon: pending(rollbackMutation) ? (
-            <LoadingOutlined aria-hidden />
+            <AnimatedIcon name="loader" spin />
           ) : (
-            <UndoOutlined aria-hidden />
+            <AnimatedIcon name="undo-2" />
           ),
           capability,
           run: onRollback,
@@ -194,9 +190,9 @@ function buildWorkloadActionColumn({
           key: 'delete',
           label: zh ? '删除' : 'Delete',
           icon: pending(deleteMutation) ? (
-            <LoadingOutlined aria-hidden />
+            <AnimatedIcon name="loader" spin />
           ) : (
-            <DeleteOutlined aria-hidden />
+            <AnimatedIcon name="trash-2" />
           ),
           capability,
           run: onDelete,
@@ -243,12 +239,14 @@ export function WorkloadsDeploymentsPage() {
   const { t, localeCode } = useI18n()
   const navigate = useNavigate()
   const queryClient = useQueryClient()
-  const { clusterId, namespace } = usePlatformScopeStore()
+  const { clusterId } = usePlatformScopeStore()
+  const resourceNamespace = useResourceNamespaces('workloads:deployments')
+  const namespace = resourceNamespace.namespacesParam
   const listScope = toScopeKey(clusterId, namespace)
   const deploymentQueryOptions = deploymentQueries.list(listScope)
   const deploymentStream = useKubernetesResourceStream({
     clusterId,
-    namespace,
+    namespaces: namespace,
     kinds: ['Deployment', 'ReplicaSet', 'Pod', 'Event'],
     eventDebounceMs: 250,
     onEvent: () =>
@@ -268,8 +266,7 @@ export function WorkloadsDeploymentsPage() {
     replicas: number
   } | null>(null)
   const [editTarget, setEditTarget] = useState<Deployment | null>(null)
-  const [searchKeyword, setSearchKeyword] = useState('')
-  const [healthFilter, setHealthFilter] = useState('all')
+  const search = useResourceSearch()
   const selectionScope = JSON.stringify([clusterId, namespace])
   const activeScopeRef = useRef(selectionScope)
   activeScopeRef.current = selectionScope
@@ -341,7 +338,6 @@ export function WorkloadsDeploymentsPage() {
     }),
     [clusterId],
   )
-  const normalizedKeyword = normalizeSearchKeyword(searchKeyword)
   useAIPageContext({
     sourceWorkbench: 'platform',
     sourceTitle: localeCode === 'zh_CN' ? 'Deployments 列表' : 'Deployments',
@@ -350,7 +346,7 @@ export function WorkloadsDeploymentsPage() {
     clusterId: clusterId ?? undefined,
     namespace: namespace ?? undefined,
     timeRangeMinutes: 60,
-    visibleFilters: { searchKeyword, healthFilter },
+    visibleFilters: { searchKeyword: search.keyword, regexMode: search.regexMode },
     pinnedData: { total: deployments.length },
     promptHint:
       localeCode === 'zh_CN'
@@ -489,10 +485,9 @@ export function WorkloadsDeploymentsPage() {
     () =>
       deployments.filter((item) => {
         const health = getDeploymentHealth(item)
-        if (healthFilter !== 'all' && health !== healthFilter) return false
-        return includesSearch([item.name, item.namespace], normalizedKeyword)
+        return matchesCompiledSearch([item.name, item.namespace, health], search.compiled)
       }),
-    [deployments, healthFilter, normalizedKeyword],
+    [deployments, search.compiled],
   )
 
   // Scope and current matches own selection; hidden/deleted resources cannot be batch targets.
@@ -614,13 +609,7 @@ export function WorkloadsDeploymentsPage() {
         render: (name: string, record: Deployment) => (
           <ResourceNameLink
             name={name}
-            to={buildWorkloadDetailPath(
-              'deployments',
-              name,
-              namespace,
-              record.namespace,
-              clusterId,
-            )}
+            to={buildWorkloadDetailPath('deployments', name, record.namespace, clusterId)}
             onNavigate={navigate}
           />
         ),
@@ -703,7 +692,6 @@ export function WorkloadsDeploymentsPage() {
     [
       localeCode,
       t,
-      namespace,
       clusterId,
       navigate,
       targetFor,
@@ -732,7 +720,6 @@ export function WorkloadsDeploymentsPage() {
         sourceRoute: buildWorkloadDetailPath(
           'deployments',
           record.name,
-          namespace,
           record.namespace,
           clusterId,
         ),
@@ -745,7 +732,7 @@ export function WorkloadsDeploymentsPage() {
         timeRangeMinutes: 60,
       }),
     }),
-    [clusterId, namespace],
+    [clusterId],
   )
   const tableEmpty = useMemo(
     () => (
@@ -783,44 +770,11 @@ export function WorkloadsDeploymentsPage() {
     ],
   )
 
-  const deploymentQueryPanel = (
-    <WorkloadQueryPanel
-      hasActiveFilters={Boolean(searchKeyword.trim()) || healthFilter !== 'all'}
-      localeCode={localeCode}
-      onReset={() => {
-        setSearchKeyword('')
-        setHealthFilter('all')
-      }}
-    >
-      <WorkloadSearchInput
-        label={localeCode === 'zh_CN' ? '名称' : 'Name'}
-        value={searchKeyword}
-        onChange={setSearchKeyword}
-        placeholder={localeCode === 'zh_CN' ? '搜索 Deployment 名称' : 'Search deployment name'}
-      />
-      <ManagementQueryField label={localeCode === 'zh_CN' ? '健康状态' : 'Health'}>
-        <Select
-          className="soha-platform-compact-field"
-          size="small"
-          value={healthFilter}
-          onChange={(value) => setHealthFilter(String(value || 'all'))}
-          options={[
-            { value: 'all', label: localeCode === 'zh_CN' ? '全部健康状态' : 'All health states' },
-            { value: 'healthy', label: localeCode === 'zh_CN' ? '健康' : 'Healthy' },
-            { value: 'progressing', label: localeCode === 'zh_CN' ? '进行中' : 'Progressing' },
-            { value: 'degraded', label: localeCode === 'zh_CN' ? '异常' : 'Degraded' },
-            { value: 'scaled-down', label: localeCode === 'zh_CN' ? '已缩容为 0' : 'Scaled down' },
-          ]}
-        />
-      </ManagementQueryField>
-    </WorkloadQueryPanel>
-  )
-
   const batchActions = [
     {
       key: 'restart',
       label: localeCode === 'zh_CN' ? '批量重启' : 'Restart selected',
-      icon: <ReloadOutlined aria-hidden />,
+      icon: <AnimatedIcon name="refresh-cw" />,
       allowed: canBatchRestart,
       run: () =>
         batchRestartMutation.mutate({ items: selectedDeployments, clusterId, selectionScope }),
@@ -828,7 +782,7 @@ export function WorkloadsDeploymentsPage() {
     {
       key: 'scale',
       label: localeCode === 'zh_CN' ? '批量扩缩' : 'Scale selected',
-      icon: <EditOutlined aria-hidden />,
+      icon: <AnimatedIcon name="pencil" />,
       allowed: canBatchScale,
       run: () =>
         setBatchScaleDraft({
@@ -841,7 +795,7 @@ export function WorkloadsDeploymentsPage() {
     {
       key: 'rollback',
       label: localeCode === 'zh_CN' ? '批量回滚' : 'Roll back selected',
-      icon: <UndoOutlined aria-hidden />,
+      icon: <AnimatedIcon name="undo-2" />,
       allowed: canBatchRollback,
       run: () => void openBatchRollbackModal(),
     },
@@ -877,7 +831,9 @@ export function WorkloadsDeploymentsPage() {
               platformWriteBlocked || !action.allowed
                 ? actionLabel(
                     action.label,
-                    action.allowed ? workloadMutationCapability.reason : batchMutationDisabledReason,
+                    action.allowed
+                      ? workloadMutationCapability.reason
+                      : batchMutationDisabledReason,
                   )
                 : action.label,
             disabled: platformWriteBlocked || !action.allowed,
@@ -900,7 +856,6 @@ export function WorkloadsDeploymentsPage() {
     ) : null
   const deploymentToolbarExtra = (
     <ManagementTableToolbar>
-      <WorkloadCreateEntry kind="Deployment" />
       {workloadMutationDisabled && workloadMutationCapability.reason ? (
         <Text type="danger" style={{ fontSize: 12 }}>
           {workloadMutationCapability.reason}
@@ -924,254 +879,290 @@ export function WorkloadsDeploymentsPage() {
   )
 
   return (
-    <div className="soha-page">
-      {restartMutation.feedback}
-      {scaleMutation.feedback}
-      {rollbackMutation.feedback}
-      {!deleteTarget ? deleteMutation.feedback : null}
-      {batchRestartMutation.feedback}
-      {batchScaleMutation.feedback}
-      {batchRollbackMutation.feedback}
+    <ResourceNamespaceProvider value={resourceNamespace.contextValue}>
+      <div className="soha-page">
+        {restartMutation.feedback}
+        {scaleMutation.feedback}
+        {rollbackMutation.feedback}
+        {!deleteTarget ? deleteMutation.feedback : null}
+        {batchRestartMutation.feedback}
+        {batchScaleMutation.feedback}
+        {batchRollbackMutation.feedback}
 
-      {deploymentQueryPanel}
-      <KubernetesResourceTable
-        selectionToolbar={selectionToolbar}
-        resourceKey={'deployments'}
-        resourceLabel={'Deployments'}
-        hideNamespaceWhenScoped={false}
-        allRows={deployments}
-        filterKey={JSON.stringify([searchKeyword, healthFilter])}
-        error={deploymentsQuery.isEnabled === false ? null : deploymentsQuery.error}
-        hasReadData={deploymentsQuery.data !== undefined}
-        onRetry={
-          deploymentsQuery.isEnabled === false ? undefined : () => deploymentsQuery.refetch()
-        }
-        className="soha-deployments-table soha-platform-table"
-        columnSettingIconOnly
-        columnSettingPlacement="header"
-        shellClassName="soha-management-table-shell"
-        headerExtra={deploymentToolbarExtra}
-        columns={visibleColumns}
-        dataSource={filteredDeployments}
-        rowKey={getNamespacedResourceKey}
-        onRow={rowProps}
-        loading={isLoading}
-        localSorting
-        empty={tableEmpty}
-        tableSize={tableSize}
-        scroll={{ x: 'max-content' }}
-        rowSelection={rowSelection}
-      />
-      <Modal
-        title={
-          localeCode === 'zh_CN'
-            ? `确认删除 ${deleteTarget?.name ?? ''}？`
-            : `Delete ${deleteTarget?.name ?? ''}?`
-        }
-        open={Boolean(deleteTarget)}
-        okText={localeCode === 'zh_CN' ? '删除' : 'Delete'}
-        cancelText={localeCode === 'zh_CN' ? '取消' : 'Cancel'}
-        okButtonProps={{
-          danger: true,
-          disabled: platformWriteBlocked || workloadMutationDisabled || !canConfirmDelete,
-        }}
-        confirmLoading={deleteMutation.isPending}
-        onOk={() => {
-          if (
-            deleteTarget &&
-            canConfirmDelete &&
-            !platformWriteBlocked &&
-            !workloadMutationDisabled
-          )
-            deleteMutation.mutate(deleteTarget, { onSuccess: () => setDeleteTarget(null) })
-        }}
-        onCancel={() => {
-          if (!deleteMutation.isPending) setDeleteTarget(null)
-        }}
-      >
-        <p>
-          {localeCode === 'zh_CN'
-            ? '此操作不可恢复，删除后集群资源立即消失。'
-            : 'This deletes the resource immediately and cannot be undone.'}
-        </p>
-        <Text type="secondary">
-          {deleteTarget?.scope.namespace} / {deleteTarget?.name}
-        </Text>
-        {deleteMutation.feedback}
-      </Modal>
-      <Modal
-        okButtonProps={{ disabled: platformWriteBlocked }}
-        title={localeCode === 'zh_CN' ? '扩缩容' : 'Scale deployment'}
-        open={!!scaleTarget}
-        onOk={() => {
-          if (scaleTarget && !platformWriteBlocked) {
-            scaleMutation.mutate(
-              {
-                ...targetFor(scaleTarget.name, scaleTarget.namespace),
-                replicas: scaleTarget.replicas,
-              },
-              {
-                onSuccess: () => {
-                  setScaleTarget(null)
-                },
-              },
-            )
+        <KubernetesResourceTable
+          selectionToolbar={selectionToolbar}
+          resourceKey={'deployments'}
+          resourceLabel={'Deployments'}
+          hideNamespaceWhenScoped={false}
+          allRows={deployments}
+          filterKey={search.filterKey}
+          toolbarLeading={
+            <>
+              <ResourceNamespaceSelect
+                bare
+                clusterId={clusterId}
+                selectedList={resourceNamespace.selectedList}
+                isAll={resourceNamespace.isAll}
+                namespaces={resourceNamespace.namespaces}
+                namespacesLoading={resourceNamespace.namespacesLoading}
+                onChange={resourceNamespace.setSelection}
+              />
+              <ResourceSearchInput
+                value={search.keyword}
+                onChange={search.setKeyword}
+                regexMode={search.regexMode}
+                onRegexModeChange={search.setRegexMode}
+                invalid={search.compiled.invalid}
+                invalidMessage={search.compiled.error}
+                placeholder={
+                  localeCode === 'zh_CN' ? '搜索 Deployment 名称' : 'Search deployment name'
+                }
+              />
+            </>
           }
-        }}
-        onCancel={() => {
-          if (!platformWriteBlocked) (() => setScaleTarget(null))?.()
-        }}
-        confirmLoading={scaleMutation.isPending}
-      >
-        {restartMutation.feedback}
-        {scaleMutation.feedback}
-        {rollbackMutation.feedback}
-        {deleteMutation.feedback}
-        {batchRestartMutation.feedback}
-        {batchScaleMutation.feedback}
-        {batchRollbackMutation.feedback}
-
-        <div className="soha-inline-row">
-          <Text>{localeCode === 'zh_CN' ? '副本数:' : 'Replicas:'}</Text>
-          <InputNumber
-            value={scaleTarget?.replicas ?? 1}
-            min={0}
-            onChange={(v) =>
-              scaleTarget && setScaleTarget({ ...scaleTarget, replicas: v as number })
-            }
-          />
-        </div>
-      </Modal>
-      {editTarget ? (
-        <WorkloadQuickEditModal
-          kind="deployments"
-          name={editTarget.name}
-          namespace={editTarget.namespace}
-          onClose={() => setEditTarget(null)}
+          error={deploymentsQuery.isEnabled === false ? null : deploymentsQuery.error}
+          hasReadData={deploymentsQuery.data !== undefined}
+          onRetry={
+            deploymentsQuery.isEnabled === false ? undefined : () => deploymentsQuery.refetch()
+          }
+          className="soha-deployments-table soha-platform-table"
+          columnSettingIconOnly
+          columnSettingPlacement="header"
+          shellClassName="soha-management-table-shell"
+          headerExtra={deploymentToolbarExtra}
+          columns={visibleColumns}
+          dataSource={filteredDeployments}
+          rowKey={getNamespacedResourceKey}
+          onRow={rowProps}
+          loading={isLoading}
+          localSorting
+          empty={tableEmpty}
+          tableSize={tableSize}
+          scroll={{ x: 'max-content' }}
+          rowSelection={rowSelection}
         />
-      ) : null}
-      <Modal
-        okButtonProps={{ disabled: !canConfirmBatchRollback }}
-        title={localeCode === 'zh_CN' ? '批量回滚' : 'Batch rollback deployments'}
-        open={Boolean(currentRollback)}
-        onOk={() => {
-          if (canConfirmBatchRollback && currentRollback?.items)
-            batchRollbackMutation.mutate({ ...currentRollback, items: currentRollback.items })
-        }}
-        onCancel={() => {
-          if (!platformWriteBlocked) setBatchRollbackDraft(null)
-        }}
-        confirmLoading={batchRollbackMutation.isPending}
-        width={900}
-      >
-        {restartMutation.feedback}
-        {scaleMutation.feedback}
-        {rollbackMutation.feedback}
-        {deleteMutation.feedback}
-        {batchRestartMutation.feedback}
-        {batchScaleMutation.feedback}
-        {batchRollbackMutation.feedback}
-
-        {batchRollbackLoading ? (
-          <div className="soha-section-center soha-section-center--compact">
-            <Spin size="large" />
-          </div>
-        ) : currentRollback?.error ? (
-          <Text type="danger">{currentRollback.error}</Text>
-        ) : (
-          <AdminTable
-            shellClassName="soha-management-table-shell"
-            columns={[
-              { title: localeCode === 'zh_CN' ? 'Deployment' : 'Deployment', dataIndex: 'name' },
-              { title: localeCode === 'zh_CN' ? '命名空间' : 'Namespace', dataIndex: 'namespace' },
-              {
-                title: localeCode === 'zh_CN' ? '目标 Revision' : 'Target Revision',
-                dataIndex: 'revision',
-                render: (_: string, record: RollbackItem) => (
-                  <Select
-                    value={record.revision || undefined}
-                    disabled={platformWriteBlocked}
-                    options={record.options}
-                    style={{ width: 260 }}
-                    placeholder={localeCode === 'zh_CN' ? '选择回滚版本' : 'Select revision'}
-                    onChange={(value) =>
-                      setBatchRollbackDraft((current) =>
-                        current && current.requestId === currentRollback?.requestId
-                          ? {
-                              ...current,
-                              items: current.items?.map((item) =>
-                                item.key === record.key
-                                  ? { ...item, revision: String(value || '') }
-                                  : item,
-                              ),
-                            }
-                          : current,
-                      )
-                    }
-                  />
-                ),
-              },
-            ]}
-            dataSource={currentRollback?.items ?? []}
-            rowKey="key"
-            pageSize={10}
-            enableColumnSelection={false}
-          />
-        )}
-      </Modal>
-      <Modal
-        okButtonProps={{
-          disabled: platformWriteBlocked || workloadMutationDisabled || !canConfirmBatchScale,
-        }}
-        title={localeCode === 'zh_CN' ? '批量扩缩容' : 'Batch scale deployments'}
-        open={Boolean(batchScaleDraft)}
-        onOk={() => {
-          if (
-            batchScaleDraft &&
-            canConfirmBatchScale &&
-            !platformWriteBlocked &&
-            !workloadMutationDisabled
-          )
-            batchScaleMutation.mutate({
-              items: batchScaleDraft.items,
-              clusterId: batchScaleDraft.clusterId,
-              selectionScope: batchScaleDraft.scope,
-              replicas: batchScaleDraft.replicas,
-            })
-        }}
-        onCancel={() => {
-          if (!platformWriteBlocked) (() => setBatchScaleDraft(null))?.()
-        }}
-        confirmLoading={batchScaleMutation.isPending}
-      >
-        {restartMutation.feedback}
-        {scaleMutation.feedback}
-        {rollbackMutation.feedback}
-        {deleteMutation.feedback}
-        {batchRestartMutation.feedback}
-        {batchScaleMutation.feedback}
-        {batchRollbackMutation.feedback}
-
-        <div className="soha-stack-md">
-          <Text type="secondary">
+        <Modal
+          title={
+            localeCode === 'zh_CN'
+              ? `确认删除 ${deleteTarget?.name ?? ''}？`
+              : `Delete ${deleteTarget?.name ?? ''}?`
+          }
+          open={Boolean(deleteTarget)}
+          okText={localeCode === 'zh_CN' ? '删除' : 'Delete'}
+          cancelText={localeCode === 'zh_CN' ? '取消' : 'Cancel'}
+          okButtonProps={{
+            danger: true,
+            disabled: platformWriteBlocked || workloadMutationDisabled || !canConfirmDelete,
+          }}
+          confirmLoading={deleteMutation.isPending}
+          onOk={() => {
+            if (
+              deleteTarget &&
+              canConfirmDelete &&
+              !platformWriteBlocked &&
+              !workloadMutationDisabled
+            )
+              deleteMutation.mutate(deleteTarget, { onSuccess: () => setDeleteTarget(null) })
+          }}
+          onCancel={() => {
+            if (!deleteMutation.isPending) setDeleteTarget(null)
+          }}
+          style={viewportModalStyle}
+          styles={operationModalStyles}
+        >
+          <p>
             {localeCode === 'zh_CN'
-              ? `将对 ${batchScaleDraft?.items.length ?? 0} 个 Deployment 应用相同副本数`
-              : `Apply the same replica count to ${batchScaleDraft?.items.length ?? 0} deployments`}
+              ? '此操作不可恢复，删除后集群资源立即消失。'
+              : 'This deletes the resource immediately and cannot be undone.'}
+          </p>
+          <Text type="secondary">
+            {deleteTarget?.scope.namespace} / {deleteTarget?.name}
           </Text>
+          {deleteMutation.feedback}
+        </Modal>
+        <Modal
+          okButtonProps={{ disabled: platformWriteBlocked }}
+          title={localeCode === 'zh_CN' ? '扩缩容' : 'Scale deployment'}
+          open={!!scaleTarget}
+          onOk={() => {
+            if (scaleTarget && !platformWriteBlocked) {
+              scaleMutation.mutate(
+                {
+                  ...targetFor(scaleTarget.name, scaleTarget.namespace),
+                  replicas: scaleTarget.replicas,
+                },
+                {
+                  onSuccess: () => {
+                    setScaleTarget(null)
+                  },
+                },
+              )
+            }
+          }}
+          onCancel={() => {
+            if (!platformWriteBlocked) (() => setScaleTarget(null))?.()
+          }}
+          confirmLoading={scaleMutation.isPending}
+          style={viewportModalStyle}
+          styles={operationModalStyles}
+        >
+          {restartMutation.feedback}
+          {scaleMutation.feedback}
+          {rollbackMutation.feedback}
+          {deleteMutation.feedback}
+          {batchRestartMutation.feedback}
+          {batchScaleMutation.feedback}
+          {batchRollbackMutation.feedback}
+
           <div className="soha-inline-row">
             <Text>{localeCode === 'zh_CN' ? '副本数:' : 'Replicas:'}</Text>
             <InputNumber
-              value={batchScaleDraft?.replicas ?? 1}
+              value={scaleTarget?.replicas ?? 1}
               min={0}
-              onChange={(value) =>
-                setBatchScaleDraft((current) =>
-                  current ? { ...current, replicas: Number(value) || 0 } : current,
-                )
+              onChange={(v) =>
+                scaleTarget && setScaleTarget({ ...scaleTarget, replicas: v as number })
               }
             />
           </div>
-        </div>
-      </Modal>
-    </div>
+        </Modal>
+        {editTarget ? (
+          <WorkloadQuickEditModal
+            kind="deployments"
+            name={editTarget.name}
+            namespace={editTarget.namespace}
+            onClose={() => setEditTarget(null)}
+          />
+        ) : null}
+        <Modal
+          okButtonProps={{ disabled: !canConfirmBatchRollback }}
+          title={localeCode === 'zh_CN' ? '批量回滚' : 'Batch rollback deployments'}
+          open={Boolean(currentRollback)}
+          onOk={() => {
+            if (canConfirmBatchRollback && currentRollback?.items)
+              batchRollbackMutation.mutate({ ...currentRollback, items: currentRollback.items })
+          }}
+          onCancel={() => {
+            if (!platformWriteBlocked) setBatchRollbackDraft(null)
+          }}
+          confirmLoading={batchRollbackMutation.isPending}
+          width={900}
+          style={viewportModalStyle}
+          styles={operationModalStyles}
+        >
+          {restartMutation.feedback}
+          {scaleMutation.feedback}
+          {rollbackMutation.feedback}
+          {deleteMutation.feedback}
+          {batchRestartMutation.feedback}
+          {batchScaleMutation.feedback}
+          {batchRollbackMutation.feedback}
+
+          {batchRollbackLoading ? (
+            <div className="soha-section-center soha-section-center--compact">
+              <Spin size="large" />
+            </div>
+          ) : currentRollback?.error ? (
+            <Text type="danger">{currentRollback.error}</Text>
+          ) : (
+            <AdminTable
+              shellClassName="soha-management-table-shell"
+              columns={[
+                { title: localeCode === 'zh_CN' ? 'Deployment' : 'Deployment', dataIndex: 'name' },
+                {
+                  title: localeCode === 'zh_CN' ? '命名空间' : 'Namespace',
+                  dataIndex: 'namespace',
+                },
+                {
+                  title: localeCode === 'zh_CN' ? '目标 Revision' : 'Target Revision',
+                  dataIndex: 'revision',
+                  render: (_: string, record: RollbackItem) => (
+                    <Select
+                      value={record.revision || undefined}
+                      disabled={platformWriteBlocked}
+                      options={record.options}
+                      style={{ width: 260 }}
+                      placeholder={localeCode === 'zh_CN' ? '选择回滚版本' : 'Select revision'}
+                      onChange={(value) =>
+                        setBatchRollbackDraft((current) =>
+                          current && current.requestId === currentRollback?.requestId
+                            ? {
+                                ...current,
+                                items: current.items?.map((item) =>
+                                  item.key === record.key
+                                    ? { ...item, revision: String(value || '') }
+                                    : item,
+                                ),
+                              }
+                            : current,
+                        )
+                      }
+                    />
+                  ),
+                },
+              ]}
+              dataSource={currentRollback?.items ?? []}
+              rowKey="key"
+              pageSize={10}
+              enableColumnSelection={false}
+            />
+          )}
+        </Modal>
+        <Modal
+          okButtonProps={{
+            disabled: platformWriteBlocked || workloadMutationDisabled || !canConfirmBatchScale,
+          }}
+          title={localeCode === 'zh_CN' ? '批量扩缩容' : 'Batch scale deployments'}
+          open={Boolean(batchScaleDraft)}
+          onOk={() => {
+            if (
+              batchScaleDraft &&
+              canConfirmBatchScale &&
+              !platformWriteBlocked &&
+              !workloadMutationDisabled
+            )
+              batchScaleMutation.mutate({
+                items: batchScaleDraft.items,
+                clusterId: batchScaleDraft.clusterId,
+                selectionScope: batchScaleDraft.scope,
+                replicas: batchScaleDraft.replicas,
+              })
+          }}
+          onCancel={() => {
+            if (!platformWriteBlocked) (() => setBatchScaleDraft(null))?.()
+          }}
+          confirmLoading={batchScaleMutation.isPending}
+          style={viewportModalStyle}
+          styles={operationModalStyles}
+        >
+          {restartMutation.feedback}
+          {scaleMutation.feedback}
+          {rollbackMutation.feedback}
+          {deleteMutation.feedback}
+          {batchRestartMutation.feedback}
+          {batchScaleMutation.feedback}
+          {batchRollbackMutation.feedback}
+
+          <div className="soha-stack-md">
+            <Text type="secondary">
+              {localeCode === 'zh_CN'
+                ? `将对 ${batchScaleDraft?.items.length ?? 0} 个 Deployment 应用相同副本数`
+                : `Apply the same replica count to ${batchScaleDraft?.items.length ?? 0} deployments`}
+            </Text>
+            <div className="soha-inline-row">
+              <Text>{localeCode === 'zh_CN' ? '副本数:' : 'Replicas:'}</Text>
+              <InputNumber
+                value={batchScaleDraft?.replicas ?? 1}
+                min={0}
+                onChange={(value) =>
+                  setBatchScaleDraft((current) =>
+                    current ? { ...current, replicas: Number(value) || 0 } : current,
+                  )
+                }
+              />
+            </div>
+          </div>
+        </Modal>
+      </div>
+    </ResourceNamespaceProvider>
   )
 }

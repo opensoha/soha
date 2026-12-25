@@ -37,3 +37,17 @@
     grid-template-columns: minmax(0, 1fr);
   }
 }
+
+@container soha-stage (max-width: 540px) {
+  .endpoint-response-form-grid,
+  .endpoint-response-step {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+@container soha-inspector (max-width: 480px) {
+  .endpoint-response-form-grid,
+  .endpoint-response-step {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}

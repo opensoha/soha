@@ -14,7 +14,7 @@ export function writeOutcomeUnknown(error?: Error | null) {
     error.requestOutcome !== 'rejected' &&
     error.method?.toUpperCase() !== 'GET' &&
     !(error.status === 501 && error.code === 'unsupported_operation') &&
-    ![400, 401, 403, 404, 409, 422, 429].includes(error.status),
+    ![400, 401, 403, 404, 409, 410, 422, 429].includes(error.status),
   )
 }
 

@@ -27,7 +27,7 @@
   display: inline-block;
   padding: 2px 8px;
   border-radius: var(--soha-radius-control);
-  background: var(--soha-fill-weak);
+  background: var(--soha-slot);
 }
 
 .soha-rbac-subject-list.is-compact {
@@ -48,8 +48,8 @@
   padding-inline: 8px;
   border-color: transparent;
   border-radius: var(--soha-radius-control);
-  background: var(--soha-fill-weak);
-  color: var(--soha-text-secondary);
+  background: var(--soha-slot);
+  color: var(--soha-muted);
   line-height: 20px;
   white-space: normal;
 }
@@ -62,7 +62,7 @@
 
 .soha-rbac-scope-note {
   max-width: 360px;
-  color: var(--soha-text-tertiary);
+  color: var(--soha-muted);
   font-size: 12px;
   text-align: right;
 }
@@ -75,11 +75,17 @@
 .soha-access-control-rule-item {
   padding: 10px 12px;
   border-radius: var(--soha-radius-control);
-  background: var(--soha-fill-weak);
+  background: var(--soha-slot);
   overflow-wrap: anywhere;
 }
 
 @media (max-width: 768px) {
+  .soha-rbac-scope-note {
+    max-width: none;
+    text-align: left;
+  }
+}
+@container soha-stage (max-width: 650px) {
   .soha-rbac-scope-note {
     max-width: none;
     text-align: left;

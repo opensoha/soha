@@ -1,6 +1,5 @@
 import { Button, Card, Tooltip } from 'antd'
 import { MetadataTag } from '@/components/status-tag'
-import { QuestionCircleOutlined } from '@ant-design/icons'
 import { Link } from 'react-router-dom'
 import { hasPermission, usePermissionSnapshot } from '@/features/auth'
 import { useI18n } from '@/i18n'
@@ -13,6 +12,7 @@ import {
 } from '../../workloads/shared/workload-overview'
 import type { ServiceAccountDetail } from './types'
 import type { SaConfiguration } from './detail-model'
+import { AnimatedIcon } from '@/components/animated-icon'
 
 export function SaOverview({
   detail,
@@ -92,7 +92,7 @@ export function SaOverview({
               <Button
                 type="text"
                 size="small"
-                icon={<QuestionCircleOutlined />}
+                icon={<AnimatedIcon name="circle-help" />}
                 aria-label={zh ? '自动挂载说明' : 'Automount information'}
               />
             </Tooltip>

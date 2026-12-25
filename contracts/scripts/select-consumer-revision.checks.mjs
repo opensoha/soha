@@ -17,8 +17,8 @@ test('pinned is the default and latest is explicit', () => {
 
 test('App is included with an immutable baseline and explicit latest mode', () => {
   const manifest = JSON.parse(readFileSync(new URL('../compat/consumer-revisions.json', import.meta.url), 'utf8'))
-  assert.match(selectConsumerRevision(manifest, 'soha-app'), /^[a-f0-9]{40}$/)
-  assert.equal(selectConsumerRevision(manifest, 'soha-app', 'latest'), 'main')
+  assert.match(selectConsumerRevision(manifest, 'soha-connect'), /^[a-f0-9]{40}$/)
+  assert.equal(selectConsumerRevision(manifest, 'soha-connect', 'latest'), 'main')
 })
 
 test('missing consumers never silently fall back to main', () => {
@@ -48,10 +48,10 @@ test('prototype keys are not consumers', () => {
 test('external consumer manifest pins only external consumers and maps to their repositories', () => {
   const manifest = JSON.parse(readFileSync(new URL('../compat/consumer-revisions.json', import.meta.url), 'utf8'))
   assert.deepEqual(manifest, {
-    'soha-app': '34d071373eba31d1e328dca9255a61a8cbc6fc53',
+    'soha-connect': '67eb859dcb63ed05250bdec1a6a0d77ae5d804e5',
   })
-  assert.equal(selectConsumerRepository('soha-app'), 'opensoha/soha-app')
-  assert.equal(selectConsumerRevision(manifest, 'soha-app'), manifest['soha-app'])
+  assert.equal(selectConsumerRepository('soha-connect'), 'opensoha/soha-connect')
+  assert.equal(selectConsumerRevision(manifest, 'soha-connect'), manifest['soha-connect'])
   for (const unknown of ['soha', 'soha-web', 'other', 'toString']) {
     assert.throws(() => selectConsumerRepository(unknown), /Unknown consumer/)
   }
@@ -63,19 +63,19 @@ test('trusted selector reads the original source pins and always emits App repos
   const manifest = join(directory, 'original-pins.json')
   const output = join(directory, 'output')
   const original = 'c'.repeat(40)
-  writeFileSync(manifest, JSON.stringify({ 'soha-app': original }))
+  writeFileSync(manifest, JSON.stringify({ 'soha-connect': original }))
   const script = fileURLToPath(new URL('./select-consumer-revision.mjs', import.meta.url))
   const run = (args) => spawnSync(process.execPath, [script, ...args], { encoding: 'utf8',
-    env: { ...process.env, CONSUMER: 'soha-app', CONSUMER_REVISION_MODE: 'pinned', GITHUB_OUTPUT: output } })
+    env: { ...process.env, CONSUMER: 'soha-connect', CONSUMER_REVISION_MODE: 'pinned', GITHUB_OUTPUT: output } })
   const result = run(['--revisions-file', manifest])
   assert.equal(result.status, 0, result.stderr)
-  assert.equal(readFileSync(output, 'utf8'), `ref=${original}\nrepository=opensoha/soha-app\n`)
+  assert.equal(readFileSync(output, 'utf8'), `ref=${original}\nrepository=opensoha/soha-connect\n`)
   for (const args of [['--revisions-file'], ['--revisions-file', manifest, '--other'], ['--revisions-file', join(directory, 'missing')]]) {
     writeFileSync(output, '')
     assert.notEqual(run(args).status, 0)
     assert.equal(readFileSync(output, 'utf8'), '')
   }
-  for (const pins of [{}, { 'soha-app': 'main' }, { 'soha-app': '0'.repeat(40) }]) {
+  for (const pins of [{}, { 'soha-connect': 'main' }, { 'soha-connect': '0'.repeat(40) }]) {
     writeFileSync(manifest, JSON.stringify(pins))
     assert.notEqual(run(['--revisions-file', manifest]).status, 0)
     assert.equal(readFileSync(output, 'utf8'), '')

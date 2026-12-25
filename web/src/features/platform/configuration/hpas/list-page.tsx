@@ -3,16 +3,18 @@ import { useState } from 'react'
 import { TableCellText } from '@/components/table-cell-content'
 import { useI18n } from '@/i18n'
 import { usePlatformScopeStore } from '@/stores/platform-scope-store'
+import { useResourceNamespaceParam } from '@/features/platform/shared/use-resource-namespaces'
 import { formatAgeSeconds } from '@/utils/time'
 import { tableColumnPresets } from '@/utils/table-columns'
 import type { TableColumnsType } from 'antd'
 import { ConfigurationNameLink, ConfigurationResourceListPage } from '../shared/list-page'
 import { ConfigurationQuickEditModal } from '../shared/configuration-quick-edit-modal'
-import { HPA_TEMPLATE, type HorizontalPodAutoscalerResource } from './types'
+import { type HorizontalPodAutoscalerResource } from './types'
 export function ConfigurationHPAPage() {
   const { localeCode } = useI18n(),
     zh = localeCode === 'zh_CN'
-  const { clusterId, namespace } = usePlatformScopeStore()
+  const { clusterId } = usePlatformScopeStore()
+  const namespace = useResourceNamespaceParam('configuration:hpas')
   const [editing, setEditing] = useState<HorizontalPodAutoscalerResource | null>(null)
   const [editingScope, setEditingScope] = useState('')
   const scopeKey = JSON.stringify([clusterId, namespace])
@@ -72,8 +74,6 @@ export function ConfigurationHPAPage() {
         columns={columns}
         autoRefresh
         permissionKey="platform.configuration.horizontal-pod-autoscalers"
-        defaultTemplate={HPA_TEMPLATE}
-        singularLabel="HorizontalPodAutoscaler"
         emptyDescription={{
           zh_CN: '当前范围没有 HPA',
           en_US: 'No HPA resources in the current scope',

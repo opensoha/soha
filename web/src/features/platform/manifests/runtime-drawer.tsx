@@ -1,3 +1,4 @@
+import { SplitInspector } from '@/components/split-card-drawer'
 import { ContextFeedback } from '@/components/context-feedback'
 import { AdminTable } from '@/components/admin-table'
 import { ReadFeedback } from '@/components/request-feedback'
@@ -7,9 +8,7 @@ import { NamespaceScopeTag } from '@/features/platform/shared/namespace-scope-ta
 import { useI18n } from '@/i18n'
 import { formatDateTime } from '@/utils/time'
 import type { TableColumnsType } from 'antd'
-import { Button, Card, Descriptions, Drawer, Space, Tabs, Tooltip, Typography } from 'antd'
-import { FullscreenExitOutlined, FullscreenOutlined } from '@ant-design/icons'
-import { useState } from 'react'
+import { Card, Descriptions, Space, Tabs, Tooltip, Typography } from 'antd'
 import type { UseQueryResult } from '@tanstack/react-query'
 import { formatManifestValue, manifestDiffRows, type ManifestRuntimeRow } from './runtime-model'
 import './styles.css'
@@ -32,7 +31,6 @@ export function ManifestRuntimeDrawer({
   onClose: () => void
 }) {
   const { localeCode } = useI18n()
-  const [expanded, setExpanded] = useState(false)
   const text = (zh: string, en: string) => (localeCode === 'zh_CN' ? zh : en)
   const deployment = selected?.deployment
   const ready = selected?.readState === 'ready'
@@ -87,32 +85,11 @@ export function ManifestRuntimeDrawer({
   ]
 
   return (
-    <Drawer
+    <SplitInspector
       open={Boolean(selected)}
-      size={expanded ? '100vw' : 'min(1040px, 100vw)'}
-      classNames={{
-        header: 'soha-platform-manifest-drawer-header',
-        title: 'soha-platform-manifest-drawer-title',
-        body: 'soha-platform-manifest-drawer-body',
-      }}
-      extra={
-        <Tooltip
-          title={expanded ? text('恢复宽度', 'Restore width') : text('放大查看', 'Expand view')}
-          trigger={['hover', 'focus']}
-        >
-          <Button
-            type="text"
-            aria-label={
-              expanded
-                ? text('恢复抽屉宽度', 'Restore drawer width')
-                : text('放大抽屉', 'Expand drawer')
-            }
-            aria-pressed={expanded}
-            icon={expanded ? <FullscreenExitOutlined /> : <FullscreenOutlined />}
-            onClick={() => setExpanded((value) => !value)}
-          />
-        </Tooltip>
-      }
+      destroyOnHidden
+      width={400}
+      defaultWide
       title={
         selected ? (
           <div className="soha-platform-manifest-identity">
@@ -135,6 +112,7 @@ export function ManifestRuntimeDrawer({
         ) : undefined
       }
       onClose={onClose}
+      dataTestId="platform-manifest-runtime-inspector"
     >
       {selected ? (
         <div className="soha-platform-manifest-detail">
@@ -482,6 +460,6 @@ export function ManifestRuntimeDrawer({
           />
         </div>
       ) : null}
-    </Drawer>
+    </SplitInspector>
   )
 }

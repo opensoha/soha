@@ -1,5 +1,4 @@
 import { useEffect, useMemo, useState } from 'react'
-import { Color } from 'three'
 import { usePreferencesStore } from '@/stores/preferences-store'
 
 export type OverviewArtworkVariant =
@@ -80,14 +79,6 @@ const DOMAIN_DEFAULTS: Record<
   },
 }
 
-function safeHex(input: string, fallback: string): string {
-  try {
-    return `#${new Color(input).getHexString()}`
-  } catch {
-    return fallback
-  }
-}
-
 export function statusColorHex(status: SpatialNodeStatus, palette: OverviewR3FPalette): string {
   if (status === 'critical') return palette.critical
   if (status === 'warning') return palette.warning
@@ -99,9 +90,6 @@ export function statusColorHex(status: SpatialNodeStatus, palette: OverviewR3FPa
 export function useOverviewR3FTheme(variant: OverviewArtworkVariant): OverviewR3FPalette {
   const themeMode = usePreferencesStore((s) => s.themeMode)
   const accentColor = usePreferencesStore((s) => s.accentColor)
-  const overviewHeroStyle = usePreferencesStore((s) => s.overviewHeroStyle)
-  const overviewGradientPreset = usePreferencesStore((s) => s.overviewGradientPreset)
-  const overviewGradientStops = usePreferencesStore((s) => s.overviewGradientStops)
   const [domTick, setDomTick] = useState(0)
 
   useEffect(() => {
@@ -109,7 +97,7 @@ export function useOverviewR3FTheme(variant: OverviewArtworkVariant): OverviewR3
     const observer = new MutationObserver(() => setDomTick((n) => n + 1))
     observer.observe(root, {
       attributes: true,
-      attributeFilter: ['data-theme-mode', 'data-overview-hero', 'data-overview-gradient', 'style'],
+      attributeFilter: ['data-theme-mode', 'style'],
     })
     return () => observer.disconnect()
   }, [])
@@ -120,23 +108,14 @@ export function useOverviewR3FTheme(variant: OverviewArtworkVariant): OverviewR3
     void domTick
 
     const root = document.documentElement
-    const isDarkTheme = root.getAttribute('data-theme-mode') === 'dark'
-    const heroMode = root.dataset.overviewHero ?? overviewHeroStyle
-    const isLight = heroMode !== 'spotlight' && !isDarkTheme
+    const isLight = root.getAttribute('data-theme-mode') !== 'dark'
 
     const domainColors = DOMAIN_DEFAULTS[variant] ?? DOMAIN_DEFAULTS.platform
     const baseTriple = isLight ? domainColors.light : domainColors.dark
-    const useCustomGradient = overviewGradientPreset !== 'workbench'
 
-    const primary = useCustomGradient
-      ? safeHex(overviewGradientStops[0], baseTriple[0])
-      : baseTriple[0]
-    const secondary = useCustomGradient
-      ? safeHex(overviewGradientStops[1], baseTriple[1])
-      : baseTriple[1]
-    const tertiary = useCustomGradient
-      ? safeHex(overviewGradientStops[2], baseTriple[2])
-      : baseTriple[2]
+    const primary = baseTriple[0]
+    const secondary = baseTriple[1]
+    const tertiary = baseTriple[2]
 
     return {
       isLight,
@@ -156,13 +135,5 @@ export function useOverviewR3FTheme(variant: OverviewArtworkVariant): OverviewR3
       rimIntensity: isLight ? 0.7 : 1.35,
       envIntensity: isLight ? 1.0 : 1.15,
     }
-  }, [
-    themeMode,
-    accentColor,
-    overviewHeroStyle,
-    overviewGradientPreset,
-    overviewGradientStops,
-    variant,
-    domTick,
-  ])
+  }, [themeMode, accentColor, variant, domTick])
 }

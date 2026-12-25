@@ -793,6 +793,7 @@ func TestChannelReprobeUpdatesOnlyPendingPublication(t *testing.T) {
 		{"conflicting claims", `{"version":"v2","manifestDigest":"wrong"}`, nil},
 		{"oversized body", `{"publicationId":"` + pub.ID + `"}` + strings.Repeat(" ", maxChannelProbeBody), nil},
 		{"different publication header", "", http.Header{"X-Soha-Publication-Id": []string{"other"}}},
+		{"version only without strong identity", `{"version":"` + pub.Version + `"}`, nil},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			probeBody, probeHeader = tc.body, tc.header
@@ -810,7 +811,6 @@ func TestChannelReprobeUpdatesOnlyPendingPublication(t *testing.T) {
 	}{
 		{"same digest", `{"sha256":"` + strings.TrimPrefix(pub.ManifestDigest, "sha256:") + `"}`, nil},
 		{"same publication header", "", http.Header{"X-Soha-Publication-Id": []string{pub.ID}}},
-		{"same version", `{"version":"` + pub.Version + `"}`, nil},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			pub.UpdatedAt = repo.rows[pub.ID].UpdatedAt
@@ -922,4 +922,195 @@ func TestChannelTraceEnrichesVisibleBundleWithMatchingPublications(t *testing.T)
 			repo.bundle.PackageFiles = nil
 		}
 	}
+}
+
+type channelSoftwarePublishDeleteStub struct {
+	publish func(context.Context, domainidentity.Principal, ChannelSoftwareUploadRequest, io.Reader) (ChannelSoftwareUploadReceipt, error)
+	del     func(context.Context, domainidentity.Principal, string) error
+}
+
+func (s channelSoftwarePublishDeleteStub) PublishFile(ctx context.Context, p domainidentity.Principal, req ChannelSoftwareUploadRequest, r io.Reader) (ChannelSoftwareUploadReceipt, error) {
+	return s.publish(ctx, p, req, r)
+}
+
+func (s channelSoftwarePublishDeleteStub) DeletePackage(ctx context.Context, p domainidentity.Principal, id string) error {
+	return s.del(ctx, p, id)
+}
+
+type channelObjectStoreMapStub struct {
+	mu      sync.Mutex
+	objects map[string][]byte
+	deleted []string
+}
+
+func (s *channelObjectStoreMapStub) Put(_ context.Context, _, key string, content io.Reader) (int64, string, error) {
+	data, err := io.ReadAll(content)
+	if err != nil {
+		return 0, "", err
+	}
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if s.objects == nil {
+		s.objects = map[string][]byte{}
+	}
+	s.objects[key] = data
+	return int64(len(data)), "", nil
+}
+
+func (s *channelObjectStoreMapStub) Open(_ context.Context, _, key string) (io.ReadCloser, error) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	data, ok := s.objects[key]
+	if !ok {
+		return nil, apperrors.ErrNotFound
+	}
+	return io.NopCloser(strings.NewReader(string(data))), nil
+}
+
+func (s *channelObjectStoreMapStub) Delete(_ context.Context, _, key string) error {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	s.deleted = append(s.deleted, key)
+	delete(s.objects, key)
+	return nil
+}
+
+type channelAppHostingRevertStub struct {
+	publish  func(context.Context, domainidentity.Principal, string, string, string, string, io.Reader) (ChannelAppHostingPublishReceipt, error)
+	reverted []string
+}
+
+func (s *channelAppHostingRevertStub) PublishStaticBundle(ctx context.Context, p domainidentity.Principal, appID, fileName, version, notes string, content io.Reader) (ChannelAppHostingPublishReceipt, error) {
+	return s.publish(ctx, p, appID, fileName, version, notes, content)
+}
+
+func (s *channelAppHostingRevertStub) RevertStaticRevision(_ context.Context, _ domainidentity.Principal, appID, revID, _ string) (string, error) {
+	s.reverted = append(s.reverted, appID+":"+revID)
+	return "rev-prev", nil
+}
+
+func TestWithdrawChannelPublicationSoftwareLibraryDeletesPackages(t *testing.T) {
+	s, _, input := channelFixture(t, sohaapi.ArtifactPublishConfiguration{
+		ChannelKind: "soha_software_library", SoftwareID: "desktop",
+	}, nil)
+	var deleted []string
+	seq := 0
+	s.SetChannelSoftwarePublisher(channelSoftwarePublishDeleteStub{
+		publish: func(_ context.Context, _ domainidentity.Principal, req ChannelSoftwareUploadRequest, _ io.Reader) (ChannelSoftwareUploadReceipt, error) {
+			seq++
+			id := "pkg-" + strconv.Itoa(seq)
+			return ChannelSoftwareUploadReceipt{PackageID: id, DownloadPath: "/dl/" + id, SHA256: channelDigest()}, nil
+		},
+		del: func(_ context.Context, _ domainidentity.Principal, id string) error {
+			deleted = append(deleted, id)
+			return nil
+		},
+	})
+	principal := deliveryActionPrincipal()
+	pub, err := s.PublishChannelArtifact(t.Context(), principal, input)
+	require.NoError(t, err)
+	withdrawn, err := s.WithdrawChannelPublication(t.Context(), principal, pub.ID, domaindelivery.ChannelWithdrawInput{Reason: "bad build"})
+	require.NoError(t, err)
+	require.Equal(t, "withdrawn", withdrawn.TargetEffectiveStatus)
+	require.Equal(t, []string{"pkg-1"}, deleted)
+	require.Equal(t, []string{"pkg-1"}, withdrawn.Metadata["withdrawnSoftwarePackageIds"])
+}
+
+func TestWithdrawChannelPublicationObjectStorageRollsBackOrDeletesLatest(t *testing.T) {
+	s, repo, input := channelFixture(t, sohaapi.ArtifactPublishConfiguration{
+		ChannelKind: "object_storage_or_apphosting", StoragePrefix: "apps/demo",
+	}, nil)
+	store := &channelObjectStoreMapStub{objects: map[string][]byte{}}
+	s.SetArtifactObjectStorage(channelObjectOpenFunc(func(ctx context.Context, integration, key string) (io.ReadCloser, error) {
+		if strings.HasPrefix(key, "apps/demo/") {
+			return store.Open(ctx, integration, key)
+		}
+		return io.NopCloser(strings.NewReader(channelFixtureContent)), nil
+	}))
+	s.SetChannelObjectWriter(store)
+	principal := deliveryActionPrincipal()
+
+	v1Input := input
+	v1Input.Version = "1.0.0"
+	v1, err := s.PublishChannelArtifact(t.Context(), principal, v1Input)
+	require.NoError(t, err)
+
+	v2Input := input
+	v2Input.Version = "2.0.0"
+	v2, err := s.PublishChannelArtifact(t.Context(), principal, v2Input)
+	require.NoError(t, err)
+
+	// Withdrawing v2 deletes v2 manifest and rolls latest.json back to v1.
+	withdrawnV2, err := s.WithdrawChannelPublication(t.Context(), principal, v2.ID, domaindelivery.ChannelWithdrawInput{})
+	require.NoError(t, err)
+	require.Equal(t, "withdrawn", withdrawnV2.TargetEffectiveStatus)
+	require.Equal(t, "1.0.0", withdrawnV2.Metadata["latestRolledBackToVersion"])
+	_, v2Exists := store.objects["apps/demo/versions/2.0.0/manifest.json"]
+	require.False(t, v2Exists)
+	require.Contains(t, string(store.objects["apps/demo/latest.json"]), `"version":"1.0.0"`)
+
+	// Withdrawing v1 when no prior publication remains deletes latest.json too.
+	withdrawnV1, err := s.WithdrawChannelPublication(t.Context(), principal, v1.ID, domaindelivery.ChannelWithdrawInput{})
+	require.NoError(t, err)
+	require.Equal(t, true, withdrawnV1.Metadata["latestObjectDeleted"])
+	_, latestExists := store.objects["apps/demo/latest.json"]
+	require.False(t, latestExists)
+	require.Equal(t, "withdrawn", repo.rows[v1.ID].TargetEffectiveStatus)
+}
+
+func TestWithdrawChannelPublicationAppHostingRevertsRevision(t *testing.T) {
+	s, repo, input := channelFixture(t, sohaapi.ArtifactPublishConfiguration{
+		ChannelKind: "object_storage_or_apphosting", AppHostingAppID: "hosted-1",
+	}, nil)
+	repo.bundle.PackageFiles[0].Path = "dist/app.zip"
+	repo.bundle.ManifestDigest = domaindelivery.ComputeManifestDigest(repo.bundle.PackageFiles)
+	reverter := &channelAppHostingRevertStub{
+		publish: func(context.Context, domainidentity.Principal, string, string, string, string, io.Reader) (ChannelAppHostingPublishReceipt, error) {
+			return ChannelAppHostingPublishReceipt{RevisionID: "rev-2", PreviewURL: "https://app.example.test"}, nil
+		},
+	}
+	s.SetChannelAppHostingPublisher(reverter)
+	principal := deliveryActionPrincipal()
+	pub, err := s.PublishChannelArtifact(t.Context(), principal, input)
+	require.NoError(t, err)
+	withdrawn, err := s.WithdrawChannelPublication(t.Context(), principal, pub.ID, domaindelivery.ChannelWithdrawInput{Reason: "rollback"})
+	require.NoError(t, err)
+	require.Equal(t, []string{"hosted-1:rev-2"}, reverter.reverted)
+	require.Equal(t, "rev-prev", withdrawn.Metadata["revertedToRevisionId"])
+}
+
+func TestWithdrawChannelPublicationWebhookSendsSignedWithdrawEvent(t *testing.T) {
+	s, _, input := channelFixture(t, sohaapi.ArtifactPublishConfiguration{
+		ChannelKind: "controlled_webhook", WebhookURL: "https://hooks.example.com/publish",
+		WithdrawWebhookURL: "https://hooks.example.com/withdraw", WebhookSecretRef: "key",
+		AllowedWebhookHosts: []string{"hooks.example.com"},
+	}, nil)
+	setChannelTestSecret(s)
+	var withdrawEvent, withdrawURL, withdrawSig string
+	var withdrawBody []byte
+	s.SetChannelHTTPClientFactory(channelHTTPFixture(func(req *http.Request) (*http.Response, error) {
+		if req.Header.Get("X-Soha-Event") == "delivery.channel.withdraw" {
+			withdrawEvent = req.Header.Get("X-Soha-Event")
+			withdrawURL = req.URL.String()
+			withdrawSig = req.Header.Get("X-Soha-Signature-256")
+			withdrawBody, _ = io.ReadAll(req.Body)
+			require.Equal(t, testChannelSignature("fixture-secret", req.Header.Get("X-Soha-Timestamp"), withdrawEvent, req.Header.Get("X-Soha-Publication-Id"), withdrawBody), withdrawSig)
+		}
+		return channelHTTPResponse(http.StatusOK), nil
+	}))
+	principal := deliveryActionPrincipal()
+	pub, err := s.PublishChannelArtifact(t.Context(), principal, input)
+	require.NoError(t, err)
+	withdrawn, err := s.WithdrawChannelPublication(t.Context(), principal, pub.ID, domaindelivery.ChannelWithdrawInput{Reason: "superseded"})
+	require.NoError(t, err)
+	require.Equal(t, "delivery.channel.withdraw", withdrawEvent)
+	require.Equal(t, "https://hooks.example.com/withdraw", withdrawURL)
+	require.NotEmpty(t, withdrawSig)
+	require.Contains(t, string(withdrawBody), `"reason":"superseded"`)
+	require.Equal(t, true, withdrawn.Metadata["withdrawWebhookDispatched"])
+}
+
+func channelDigest() string {
+	sum := sha256.Sum256([]byte(channelFixtureContent))
+	return "sha256:" + hex.EncodeToString(sum[:])
 }

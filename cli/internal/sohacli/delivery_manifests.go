@@ -99,15 +99,17 @@ func deliveryManifestDeploymentRequest(action, id string, opt deliveryWorkbenchO
 
 func deliveryManifestFilters(deployments bool, opt deliveryWorkbenchOptions) (url.Values, error) {
 	maximum := 200
-	filters := map[string]string{"applicationId": opt.application, "clusterId": opt.cluster, "namespace": opt.namespace}
+	filters := map[string]string{"applicationId": opt.application, "clusterId": opt.cluster}
 	if deployments {
 		maximum = 100
+		filters["namespace"] = opt.namespace
 		filters["packageId"], filters["applicationEnvironmentId"], filters["phase"], filters["sourceMode"] = opt.packageID, opt.binding, opt.phase, opt.sourceMode
 		if opt.phase != "" && !sohaapi.ManifestDeploymentPhase(opt.phase).Valid() || opt.sourceMode != "" && !sohaapi.ManifestSourceMode(opt.sourceMode).Valid() {
 			return nil, usageError{message: "unsupported manifest phase or source mode"}
 		}
 	} else {
 		filters["serviceId"] = opt.service
+		filters["namespaces"] = opt.namespace
 	}
 	if opt.page < 1 || opt.pageSize < 1 || opt.pageSize > maximum || len(opt.search) > 1024 {
 		return nil, usageError{message: "invalid manifest page or page size; search is bounded to 1024 bytes"}

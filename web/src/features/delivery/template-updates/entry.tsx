@@ -1,6 +1,6 @@
 import { lazy, Suspense, useState } from 'react'
 import { Button } from 'antd'
-import { DiffOutlined } from '@ant-design/icons'
+import { AnimatedIcon } from '@/components/animated-icon'
 import { hasPermission, usePermissionSnapshot } from '@/features/auth'
 import { ManagementIconButton, ManagementState } from '@/components/management-list'
 import type { TemplateUpdateScope } from './api'
@@ -54,11 +54,11 @@ export function TemplateUpdateEntry({
           aria-label={label}
           tooltip={label}
           size="small"
-          icon={<DiffOutlined />}
+          icon={<AnimatedIcon name="diff" />}
           onClick={() => setOpen(true)}
         />
       ) : (
-        <Button icon={<DiffOutlined />} onClick={() => setOpen(true)}>
+        <Button icon={<AnimatedIcon name="diff" />} onClick={() => setOpen(true)}>
           {label}
         </Button>
       )}

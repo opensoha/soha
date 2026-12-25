@@ -22,7 +22,7 @@
 }
 .soha-pod-detail-metric-card .ant-card-extra {
   font-size: 12px;
-  color: var(--soha-text-secondary);
+  color: var(--soha-muted);
 }
 .soha-pod-detail-metric-values {
   display: flex;
@@ -46,11 +46,11 @@
 }
 .soha-pod-detail-metric-values span {
   font-size: 12px;
-  color: var(--soha-text-secondary);
+  color: var(--soha-muted);
 }
 .soha-pod-detail-metric-values > .ant-typography {
   margin-left: auto;
-  font-size: 11px;
+  font-size: 12px;
   text-align: right;
   max-width: 145px;
 }
@@ -75,8 +75,8 @@
   gap: 18px;
   justify-content: center;
   align-items: center;
-  font-size: 11px;
-  color: var(--soha-text-secondary);
+  font-size: 12px;
+  color: var(--soha-muted);
 }
 .soha-pod-detail-metrics-message {
   display: block;
@@ -100,7 +100,7 @@
 .soha-pod-detail-timeline h3 {
   font-size: 12px;
   font-weight: 500;
-  color: var(--soha-text-secondary);
+  color: var(--soha-muted);
   margin: 18px 0;
 }
 .soha-pod-detail-timeline-item {
@@ -108,7 +108,7 @@
 }
 .soha-pod-detail-timeline time {
   font-size: 12px;
-  color: var(--soha-text-secondary);
+  color: var(--soha-muted);
   font-variant-numeric: tabular-nums;
 }
 .soha-pod-detail-event-heading {
@@ -118,8 +118,8 @@
   flex-wrap: wrap;
 }
 .soha-pod-detail-event-heading > span:last-child {
-  font-size: 11px;
-  color: var(--soha-text-secondary);
+  font-size: 12px;
+  color: var(--soha-muted);
 }
 .soha-pod-detail-timeline article > p {
   margin: 7px 0;
@@ -127,7 +127,7 @@
   overflow-wrap: anywhere;
 }
 .soha-pod-detail-timeline article > .ant-typography {
-  font-size: 11px;
+  font-size: 12px;
 }
 
 .soha-workload-detail-metrics .soha-pod-detail-metrics-grid {
@@ -155,6 +155,28 @@
     width: 100%;
     order: 3;
   }
+  .soha-pod-detail-event-toolbar > .ant-select {
+    margin-left: auto;
+  }
+}
+
+@container soha-stage (max-width: 810px) {
+  .soha-pod-detail-metrics-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@container soha-stage (max-width: 650px) {
+  .soha-pod-detail-metrics-grid,
+  .soha-workload-detail-metrics .soha-pod-detail-metrics-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .soha-pod-detail-event-toolbar > .ant-input-affix-wrapper {
+    width: 100%;
+    order: 3;
+  }
+
   .soha-pod-detail-event-toolbar > .ant-select {
     margin-left: auto;
   }

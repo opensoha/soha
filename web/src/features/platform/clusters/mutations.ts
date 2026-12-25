@@ -19,7 +19,7 @@ import {
   upgradeAgent,
 } from './api'
 import { clusterKeys } from './keys'
-import { monitoringKeys } from '../resource-monitoring/keys'
+import { monitoringKeys } from '../node-metrics/keys'
 import type {
   ClusterPayload,
   ClusterTarget,

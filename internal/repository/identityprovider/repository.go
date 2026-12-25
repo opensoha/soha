@@ -330,7 +330,8 @@ func (r *Repository) ListOIDCClients(ctx context.Context, providerID string) ([]
 		       COALESCE(client_secret_ciphertext, ''), COALESCE(client_secret_hash_at_encryption, ''),
 		       redirect_uris, redirect_uri_regexes, post_logout_redirect_uris, allowed_scopes,
 		       allowed_grant_types, require_pkce, access_token_ttl_seconds, id_token_ttl_seconds,
-		       refresh_token_ttl_seconds, status, created_at, updated_at
+		       refresh_token_ttl_seconds, consent_policy, backchannel_logout_uri,
+		       backchannel_logout_session_required, status, created_at, updated_at
 		FROM identity_oidc_clients`
 	args := make([]any, 0, 1)
 	if providerID = strings.TrimSpace(providerID); providerID != "" {
@@ -360,7 +361,8 @@ func (r *Repository) GetOIDCClient(ctx context.Context, id string) (domainprovid
 		       COALESCE(client_secret_ciphertext, ''), COALESCE(client_secret_hash_at_encryption, ''),
 		       redirect_uris, redirect_uri_regexes, post_logout_redirect_uris, allowed_scopes,
 		       allowed_grant_types, require_pkce, access_token_ttl_seconds, id_token_ttl_seconds,
-		       refresh_token_ttl_seconds, status, created_at, updated_at
+		       refresh_token_ttl_seconds, consent_policy, backchannel_logout_uri,
+		       backchannel_logout_session_required, status, created_at, updated_at
 		FROM identity_oidc_clients
 		WHERE id = ?
 		LIMIT 1
@@ -381,7 +383,8 @@ func (r *Repository) GetOIDCClientByClientID(ctx context.Context, clientID strin
 		       COALESCE(client_secret_ciphertext, ''), COALESCE(client_secret_hash_at_encryption, ''),
 		       redirect_uris, redirect_uri_regexes, post_logout_redirect_uris, allowed_scopes,
 		       allowed_grant_types, require_pkce, access_token_ttl_seconds, id_token_ttl_seconds,
-		       refresh_token_ttl_seconds, status, created_at, updated_at
+		       refresh_token_ttl_seconds, consent_policy, backchannel_logout_uri,
+		       backchannel_logout_session_required, status, created_at, updated_at
 		FROM identity_oidc_clients
 		WHERE client_id = ?
 		LIMIT 1
@@ -422,12 +425,14 @@ func (r *Repository) CreateOIDCClient(ctx context.Context, item domainprovider.O
 			id, provider_id, client_id, client_type, client_secret_hash, client_secret_ciphertext, client_secret_hash_at_encryption,
 			redirect_uris, redirect_uri_regexes, post_logout_redirect_uris, allowed_scopes,
 			allowed_grant_types, require_pkce, access_token_ttl_seconds, id_token_ttl_seconds,
-			refresh_token_ttl_seconds, status, created_at, updated_at
+			refresh_token_ttl_seconds, consent_policy, backchannel_logout_uri, backchannel_logout_session_required,
+			status, created_at, updated_at
 		)
-		VALUES (?, ?, ?, ?, ?, ?, ?, ?::jsonb, ?::jsonb, ?::jsonb, ?::jsonb, ?::jsonb, ?, ?, ?, ?, ?, ?, ?)
+		VALUES (?, ?, ?, ?, ?, ?, ?, ?::jsonb, ?::jsonb, ?::jsonb, ?::jsonb, ?::jsonb, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
 	`, item.ID, item.ProviderID, item.ClientID, item.ClientType, item.ClientSecretHash,
 		nullableString(item.ClientSecretCiphertext), nullableString(item.ClientSecretHashAtEncryption), redirectURIs, redirectURIRegexes, postLogoutRedirectURIs, scopes, grantTypes,
 		item.RequirePKCE, item.AccessTokenTTLSeconds, item.IDTokenTTLSeconds, item.RefreshTokenTTLSeconds,
+		firstNonEmpty(item.ConsentPolicy, domainprovider.OIDCConsentPolicySkip), strings.TrimSpace(item.BackchannelLogoutURI), item.BackchannelLogoutSessionRequired,
 		item.Status, item.CreatedAt, item.UpdatedAt).Error; err != nil {
 		return domainprovider.OIDCClient{}, err
 	}
@@ -461,11 +466,13 @@ func (r *Repository) UpdateOIDCClient(ctx context.Context, item domainprovider.O
 		    client_secret_ciphertext = ?, client_secret_hash_at_encryption = ?, redirect_uris = ?::jsonb,
 		    redirect_uri_regexes = ?::jsonb, post_logout_redirect_uris = ?::jsonb, allowed_scopes = ?::jsonb, allowed_grant_types = ?::jsonb, require_pkce = ?,
 		    access_token_ttl_seconds = ?, id_token_ttl_seconds = ?, refresh_token_ttl_seconds = ?,
+		    consent_policy = ?, backchannel_logout_uri = ?, backchannel_logout_session_required = ?,
 		    status = ?, updated_at = ?
 		WHERE id = ?
 	`, item.ProviderID, item.ClientID, item.ClientType, item.ClientSecretHash,
 		nullableString(item.ClientSecretCiphertext), nullableString(item.ClientSecretHashAtEncryption), redirectURIs, redirectURIRegexes, postLogoutRedirectURIs, scopes, grantTypes,
 		item.RequirePKCE, item.AccessTokenTTLSeconds, item.IDTokenTTLSeconds, item.RefreshTokenTTLSeconds,
+		firstNonEmpty(item.ConsentPolicy, domainprovider.OIDCConsentPolicySkip), strings.TrimSpace(item.BackchannelLogoutURI), item.BackchannelLogoutSessionRequired,
 		item.Status, item.UpdatedAt, item.ID)
 	if result.Error != nil {
 		return domainprovider.OIDCClient{}, result.Error
@@ -1075,6 +1082,9 @@ func scanOIDCClient(row scanner) (domainprovider.OIDCClient, error) {
 		&item.AccessTokenTTLSeconds,
 		&item.IDTokenTTLSeconds,
 		&item.RefreshTokenTTLSeconds,
+		&item.ConsentPolicy,
+		&item.BackchannelLogoutURI,
+		&item.BackchannelLogoutSessionRequired,
 		&item.Status,
 		&item.CreatedAt,
 		&item.UpdatedAt,
@@ -1110,6 +1120,9 @@ func scanOIDCClient(row scanner) (domainprovider.OIDCClient, error) {
 	}
 	if item.AllowedGrantTypes == nil {
 		item.AllowedGrantTypes = []string{}
+	}
+	if strings.TrimSpace(item.ConsentPolicy) == "" {
+		item.ConsentPolicy = domainprovider.OIDCConsentPolicySkip
 	}
 	return item, nil
 }

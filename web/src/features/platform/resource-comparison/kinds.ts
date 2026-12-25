@@ -53,22 +53,8 @@ export const comparisonViewPermissions = Object.values(comparisonKinds).map(
   (item) => item.permission,
 )
 
-export function comparisonKindFromName(kind: string) {
-  return (Object.keys(comparisonKinds) as ComparisonKind[]).find(
-    (id) => comparisonKinds[id].kind === kind,
-  )
-}
-
 export interface ComparisonTarget {
   clusterId?: string | null
   namespace?: string | null
   name: string
-}
-
-export function buildResourceComparisonPath(kind: ComparisonKind, target?: ComparisonTarget) {
-  const params = new URLSearchParams({ kind })
-  if (target?.clusterId) params.set('clusterId', target.clusterId)
-  if (target?.namespace) params.set('namespace', target.namespace)
-  if (target?.name) params.set('name', target.name)
-  return `/resource-comparison?${params.toString()}`
 }

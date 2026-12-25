@@ -10,7 +10,10 @@ import (
 
 func (h *persistentVolumeClaimResourceHandler) ListPersistentVolumeClaims(c *gin.Context) {
 	principal := apiMiddleware.PrincipalFromContext(c)
-	namespace := c.Query("namespace")
+	namespace, ok := parseListNamespaces(c)
+	if !ok {
+		return
+	}
 	items, err := h.service.ListPersistentVolumeClaims(c.Request.Context(), principal, c.Param("clusterID"), namespace)
 	if err != nil {
 		writeError(c, err)

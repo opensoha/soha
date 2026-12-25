@@ -188,6 +188,12 @@ func listGatewayResources[T any](ctx context.Context, network *Network, principa
 	)
 }
 
+func listNamespacedGatewayResources[T any](ctx context.Context, network *Network, principal domainidentity.Principal, clusterID, namespace string, buildSpec func(ns string) gatewayListSpec[T]) ([]T, error) {
+	return listInNamespaces(ctx, namespace, func(ns string) ([]T, error) {
+		return listGatewayResources(ctx, network, principal, clusterID, ns, buildSpec(ns))
+	})
+}
+
 func (n *Network) ListGatewayClasses(ctx context.Context, principal domainidentity.Principal, clusterID string) ([]domainresource.GatewayClassView, error) {
 	return listGatewayResources(ctx, n, principal, clusterID, "", gatewayListSpec[domainresource.GatewayClassView]{
 		kind:       "GatewayClass",
@@ -213,14 +219,16 @@ func (n *Network) GetGatewayClassDetail(ctx context.Context, principal domainide
 }
 
 func (n *Network) ListGateways(ctx context.Context, principal domainidentity.Principal, clusterID, namespace string) ([]domainresource.GatewayView, error) {
-	return listGatewayResources(ctx, n, principal, clusterID, namespace, gatewayListSpec[domainresource.GatewayView]{
-		kind:        "Gateway",
-		auditText:   "listed gateways",
-		agentCall:   bindNamespacedAgentList(ctx, namespace, NetworkAgent.ListGateways),
-		directCall:  bindNamespacedDirectList(ctx, clusterID, namespace, DirectGatewayReader.ListGateways),
-		namespaceOf: gatewayNamespace,
-		actionsOf:   gatewayActions,
-		setActions:  setGatewayActions,
+	return listNamespacedGatewayResources(ctx, n, principal, clusterID, namespace, func(ns string) gatewayListSpec[domainresource.GatewayView] {
+		return gatewayListSpec[domainresource.GatewayView]{
+			kind:        "Gateway",
+			auditText:   "listed gateways",
+			agentCall:   bindNamespacedAgentList(ctx, ns, NetworkAgent.ListGateways),
+			directCall:  bindNamespacedDirectList(ctx, clusterID, ns, DirectGatewayReader.ListGateways),
+			namespaceOf: gatewayNamespace,
+			actionsOf:   gatewayActions,
+			setActions:  setGatewayActions,
+		}
 	})
 }
 
@@ -238,14 +246,16 @@ func (n *Network) GetGatewayDetail(ctx context.Context, principal domainidentity
 }
 
 func (n *Network) ListHTTPRoutes(ctx context.Context, principal domainidentity.Principal, clusterID, namespace string) ([]domainresource.HTTPRouteView, error) {
-	return listGatewayResources(ctx, n, principal, clusterID, namespace, gatewayListSpec[domainresource.HTTPRouteView]{
-		kind:        "HTTPRoute",
-		auditText:   "listed httproutes",
-		agentCall:   bindNamespacedAgentList(ctx, namespace, NetworkAgent.ListHTTPRoutes),
-		directCall:  bindNamespacedDirectList(ctx, clusterID, namespace, DirectGatewayReader.ListHTTPRoutes),
-		namespaceOf: httpRouteNamespace,
-		actionsOf:   httpRouteActions,
-		setActions:  setHTTPRouteActions,
+	return listNamespacedGatewayResources(ctx, n, principal, clusterID, namespace, func(ns string) gatewayListSpec[domainresource.HTTPRouteView] {
+		return gatewayListSpec[domainresource.HTTPRouteView]{
+			kind:        "HTTPRoute",
+			auditText:   "listed httproutes",
+			agentCall:   bindNamespacedAgentList(ctx, ns, NetworkAgent.ListHTTPRoutes),
+			directCall:  bindNamespacedDirectList(ctx, clusterID, ns, DirectGatewayReader.ListHTTPRoutes),
+			namespaceOf: httpRouteNamespace,
+			actionsOf:   httpRouteActions,
+			setActions:  setHTTPRouteActions,
+		}
 	})
 }
 
@@ -263,14 +273,16 @@ func (n *Network) GetHTTPRouteDetail(ctx context.Context, principal domainidenti
 }
 
 func (n *Network) ListBackendTLSPolicies(ctx context.Context, principal domainidentity.Principal, clusterID, namespace string) ([]domainresource.BackendTLSPolicyView, error) {
-	return listGatewayResources(ctx, n, principal, clusterID, namespace, gatewayListSpec[domainresource.BackendTLSPolicyView]{
-		kind:        "BackendTLSPolicy",
-		auditText:   "listed backendtlspolicies",
-		agentCall:   bindNamespacedAgentList(ctx, namespace, NetworkAgent.ListBackendTLSPolicies),
-		directCall:  bindNamespacedDirectList(ctx, clusterID, namespace, DirectGatewayReader.ListBackendTLSPolicies),
-		namespaceOf: backendTLSPolicyNamespace,
-		actionsOf:   backendTLSPolicyActions,
-		setActions:  setBackendTLSPolicyActions,
+	return listNamespacedGatewayResources(ctx, n, principal, clusterID, namespace, func(ns string) gatewayListSpec[domainresource.BackendTLSPolicyView] {
+		return gatewayListSpec[domainresource.BackendTLSPolicyView]{
+			kind:        "BackendTLSPolicy",
+			auditText:   "listed backendtlspolicies",
+			agentCall:   bindNamespacedAgentList(ctx, ns, NetworkAgent.ListBackendTLSPolicies),
+			directCall:  bindNamespacedDirectList(ctx, clusterID, ns, DirectGatewayReader.ListBackendTLSPolicies),
+			namespaceOf: backendTLSPolicyNamespace,
+			actionsOf:   backendTLSPolicyActions,
+			setActions:  setBackendTLSPolicyActions,
+		}
 	})
 }
 
@@ -288,14 +300,16 @@ func (n *Network) GetBackendTLSPolicyDetail(ctx context.Context, principal domai
 }
 
 func (n *Network) ListGRPCRoutes(ctx context.Context, principal domainidentity.Principal, clusterID, namespace string) ([]domainresource.GRPCRouteView, error) {
-	return listGatewayResources(ctx, n, principal, clusterID, namespace, gatewayListSpec[domainresource.GRPCRouteView]{
-		kind:        "GRPCRoute",
-		auditText:   "listed grpcroutes",
-		agentCall:   bindNamespacedAgentList(ctx, namespace, NetworkAgent.ListGRPCRoutes),
-		directCall:  bindNamespacedDirectList(ctx, clusterID, namespace, DirectGatewayReader.ListGRPCRoutes),
-		namespaceOf: grpcRouteNamespace,
-		actionsOf:   grpcRouteActions,
-		setActions:  setGRPCRouteActions,
+	return listNamespacedGatewayResources(ctx, n, principal, clusterID, namespace, func(ns string) gatewayListSpec[domainresource.GRPCRouteView] {
+		return gatewayListSpec[domainresource.GRPCRouteView]{
+			kind:        "GRPCRoute",
+			auditText:   "listed grpcroutes",
+			agentCall:   bindNamespacedAgentList(ctx, ns, NetworkAgent.ListGRPCRoutes),
+			directCall:  bindNamespacedDirectList(ctx, clusterID, ns, DirectGatewayReader.ListGRPCRoutes),
+			namespaceOf: grpcRouteNamespace,
+			actionsOf:   grpcRouteActions,
+			setActions:  setGRPCRouteActions,
+		}
 	})
 }
 
@@ -313,14 +327,16 @@ func (n *Network) GetGRPCRouteDetail(ctx context.Context, principal domainidenti
 }
 
 func (n *Network) ListReferenceGrants(ctx context.Context, principal domainidentity.Principal, clusterID, namespace string) ([]domainresource.ReferenceGrantView, error) {
-	return listGatewayResources(ctx, n, principal, clusterID, namespace, gatewayListSpec[domainresource.ReferenceGrantView]{
-		kind:        "ReferenceGrant",
-		auditText:   "listed referencegrants",
-		agentCall:   bindNamespacedAgentList(ctx, namespace, NetworkAgent.ListReferenceGrants),
-		directCall:  bindNamespacedDirectList(ctx, clusterID, namespace, DirectGatewayReader.ListReferenceGrants),
-		namespaceOf: referenceGrantNamespace,
-		actionsOf:   referenceGrantActions,
-		setActions:  setReferenceGrantActions,
+	return listNamespacedGatewayResources(ctx, n, principal, clusterID, namespace, func(ns string) gatewayListSpec[domainresource.ReferenceGrantView] {
+		return gatewayListSpec[domainresource.ReferenceGrantView]{
+			kind:        "ReferenceGrant",
+			auditText:   "listed referencegrants",
+			agentCall:   bindNamespacedAgentList(ctx, ns, NetworkAgent.ListReferenceGrants),
+			directCall:  bindNamespacedDirectList(ctx, clusterID, ns, DirectGatewayReader.ListReferenceGrants),
+			namespaceOf: referenceGrantNamespace,
+			actionsOf:   referenceGrantActions,
+			setActions:  setReferenceGrantActions,
+		}
 	})
 }
 

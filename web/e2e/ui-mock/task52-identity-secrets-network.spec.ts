@@ -2,6 +2,7 @@ import { test, expect, type BrowserContext, type Page } from '@playwright/test'
 import { chooseRowAction } from '../fixtures/row-actions'
 import { installMocks, verifyBrowserEvidence } from '../fixtures/mock-app'
 import { verifyGeometry } from '../fixtures/geometry'
+import { activeInspector, closeInspectorButton, switchThemeMode } from '../fixtures/shell'
 
 const base = '/api/v1'
 const application = {
@@ -395,7 +396,7 @@ test('dark network revision view remains usable at 125 percent zoom', async ({
 }, info) => {
   const { evidence } = await mocks(context, page)
   await page.goto('/network-access/vpn/profiles')
-  await page.getByRole('button', { name: '切换到深色模式' }).click()
+  await switchThemeMode(page, 'dark')
   await expect(page.locator('body')).toContainText(profile.configuration.name)
   await page.addStyleTag({ content: 'html {zoom: 1.25}' })
   await verifyGeometry(
@@ -527,9 +528,9 @@ test('Secret version history preserves cached rows with a warning and hides refu
   await page.clock.install()
   await page.goto('/settings/secrets')
   await chooseRowAction(page, '部署工具凭据', '版本')
-  const drawer = page.locator('.ant-drawer-open')
+  const drawer = activeInspector(page, 'secrets-versions-inspector')
   await expect(drawer.getByText('v3', { exact: true })).toBeVisible()
-  await drawer.locator('.ant-drawer-close').click()
+  await closeInspectorButton(drawer).click()
   await expect(drawer).toHaveCount(0)
   state.failedPath = '/secrets/secret-deploy/versions'
   state.status = 503

@@ -6,7 +6,7 @@ import { tableColumnPresets } from '@/utils/table-columns'
 import type { TableColumnsType } from 'antd'
 import { useNavigate } from 'react-router-dom'
 import { ConfigurationNameLink, ConfigurationResourceListPage } from '../shared/list-page'
-import { LIMIT_RANGE_TEMPLATE, type LimitRangeResource } from './types'
+import { type LimitRangeResource } from './types'
 
 export function ConfigurationLimitRangesPage() {
   const { localeCode } = useI18n()
@@ -55,8 +55,6 @@ export function ConfigurationLimitRangesPage() {
       columns={columns}
       autoRefresh
       permissionKey="platform.configuration.limit-ranges"
-      defaultTemplate={LIMIT_RANGE_TEMPLATE}
-      singularLabel="LimitRange"
       emptyDescription={{
         zh_CN: '当前范围没有 LimitRange',
         en_US: 'No limit ranges in the current scope',

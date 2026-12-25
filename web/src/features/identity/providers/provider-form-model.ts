@@ -2,6 +2,7 @@ import type { StructuredJSONMap } from '@opensoha/contracts/gen/ts/sohaapi'
 import type {
   IdentityOIDCClient,
   IdentityOIDCClientInput,
+  IdentityOIDCConsentPolicy,
   IdentityOIDCRedirectMatchMode,
   IdentityOIDCClientStatus,
   IdentityOIDCClientType,
@@ -93,9 +94,12 @@ export interface OIDCClientFormValues {
   accessTokenTtlSeconds: number
   allowedGrantTypes: string[]
   allowedScopes: string[]
+  backchannelLogoutSessionRequired: boolean
+  backchannelLogoutUri: string
   clientId: string
   clientSecret: string
   clientType: IdentityOIDCClientType
+  consentPolicy: IdentityOIDCConsentPolicy
   idTokenTtlSeconds: number
   postLogoutRedirectUris: string[]
   redirectRules: Array<{ mode: IdentityOIDCRedirectMatchMode; value: string }>
@@ -103,6 +107,15 @@ export interface OIDCClientFormValues {
   requirePkce: boolean
   status: IdentityOIDCClientStatus
 }
+
+export const oidcConsentPolicyOptions: Array<{
+  label: string
+  value: IdentityOIDCConsentPolicy
+}> = [
+  { label: '跳过确认（企业无感 SSO）', value: 'skip' },
+  { label: '首次或权限扩大时确认（推荐第三方应用）', value: 'first_time' },
+  { label: '每次登录均需确认', value: 'always' },
+]
 
 export const oidcRedirectMatchModeOptions: Array<{
   label: string
@@ -486,9 +499,12 @@ export function defaultOIDCClientValues(): OIDCClientFormValues {
     accessTokenTtlSeconds: 3600,
     allowedGrantTypes: defaultGrantTypes,
     allowedScopes: defaultScopes,
+    backchannelLogoutSessionRequired: false,
+    backchannelLogoutUri: '',
     clientId: '',
     clientSecret: '',
     clientType: 'confidential',
+    consentPolicy: 'skip',
     idTokenTtlSeconds: 300,
     postLogoutRedirectUris: [],
     redirectRules: [{ mode: 'strict', value: '' }],
@@ -505,9 +521,12 @@ export function oidcClientValuesFor(client: IdentityOIDCClient): OIDCClientFormV
       ? client.allowedGrantTypes
       : defaultGrantTypes,
     allowedScopes: client.allowedScopes ?? defaultScopes,
+    backchannelLogoutSessionRequired: Boolean(client.backchannelLogoutSessionRequired),
+    backchannelLogoutUri: client.backchannelLogoutUri ?? '',
     clientId: client.clientId,
     clientSecret: '',
     clientType: client.clientType || 'confidential',
+    consentPolicy: client.consentPolicy || 'skip',
     idTokenTtlSeconds: client.idTokenTtlSeconds,
     postLogoutRedirectUris: client.postLogoutRedirectUris ?? [],
     redirectRules: [
@@ -526,6 +545,7 @@ export function oidcClientInputFromValues(
 ): IdentityOIDCClientInput {
   const clientSecret = values.clientSecret.trim()
   const clientId = values.clientId.trim()
+  const backchannelLogoutUri = values.backchannelLogoutUri.trim()
   const redirectRules = values.redirectRules ?? []
   return {
     accessTokenTtlSeconds: Number(values.accessTokenTtlSeconds || 3600),
@@ -535,9 +555,12 @@ export function oidcClientInputFromValues(
       return value
     }),
     allowedScopes: compactStrings(values.allowedScopes),
+    backchannelLogoutSessionRequired: Boolean(values.backchannelLogoutSessionRequired),
+    ...(backchannelLogoutUri ? { backchannelLogoutUri } : { backchannelLogoutUri: '' }),
     ...(clientId ? { clientId } : {}),
     clientSecret: clientSecret || undefined,
     clientType: values.clientType || 'confidential',
+    consentPolicy: values.consentPolicy || 'skip',
     idTokenTtlSeconds: Number(values.idTokenTtlSeconds || 300),
     providerId,
     postLogoutRedirectUris: compactStrings(values.postLogoutRedirectUris),

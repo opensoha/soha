@@ -50,13 +50,6 @@ func (c *Client) ListConfigReferences(ctx context.Context, namespace, name strin
 	err := c.request(ctx, http.MethodGet, basicMutationPath+"/configuration/"+kind+"/"+url.PathEscape(name)+"/references?namespace="+url.QueryEscape(namespace), nil, &payload)
 	return payload.Items, err
 }
-func (c *Client) CreateNamespace(ctx context.Context, input domainresource.NamespaceUpsertInput) (domainresource.NamespaceView, error) {
-	var payload struct {
-		Data domainresource.NamespaceView `json:"data"`
-	}
-	err := c.request(ctx, http.MethodPost, basicMutationPath+"/namespaces", input, &payload)
-	return payload.Data, err
-}
 func (c *Client) UpdateNamespace(ctx context.Context, name string, input domainresource.NamespaceUpsertInput) (domainresource.NamespaceView, error) {
 	var payload struct {
 		Data domainresource.NamespaceView `json:"data"`

@@ -6,6 +6,7 @@ import { act } from 'react'
 import { createRoot, type Root } from 'react-dom/client'
 import { MemoryRouter } from 'react-router-dom'
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
+import { SplitCardDrawerHost, useSplitCardDrawerStore } from '@/components/split-card-drawer'
 import { I18nProvider } from '@/i18n'
 import { ApiError } from '@/services/api-error'
 import { usePreferencesStore } from '@/stores/preferences-store'
@@ -97,14 +98,21 @@ async function flush() {
   await act(async () => new Promise((resolve) => setTimeout(resolve, 15)))
 }
 
-async function render() {
+async function render(withHost = false) {
   await act(async () => {
     root.render(
       <AntdApp>
         <QueryClientProvider client={client}>
           <MemoryRouter initialEntries={['/portal/inbox']}>
             <I18nProvider>
-              <PortalInboxPage />
+              {withHost ? (
+                <div className="soha-workspace-body">
+                  <PortalInboxPage />
+                  <SplitCardDrawerHost />
+                </div>
+              ) : (
+                <PortalInboxPage />
+              )}
             </I18nProvider>
           </MemoryRouter>
         </QueryClientProvider>
@@ -164,7 +172,7 @@ beforeEach(() => {
   wide = true
   mocks.allowed = true
   items = [release, inquiry]
-  usePreferencesStore.setState({ localeCode: 'en_US' })
+  usePreferencesStore.setState({ drawerPresentation: 'split-card', localeCode: 'en_US' })
   client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
   container = document.createElement('div')
   document.body.appendChild(container)
@@ -189,6 +197,7 @@ beforeEach(() => {
 
 afterEach(async () => {
   await act(async () => root.unmount())
+  useSplitCardDrawerStore.getState().resetSplitCard()
   client.clear()
   container.remove()
   usePreferencesStore.setState({ localeCode: 'zh_CN' })
@@ -198,12 +207,14 @@ describe('PortalInboxPage', () => {
   it('shows actionable counts, source degradation, and detail, then approves with the digest', async () => {
     await render()
     expect(mocks.get).toHaveBeenCalledWith('/portal/inbox?view=actionable&limit=200')
-    expect(container.querySelector('.soha-inbox-toolbar h1')?.textContent).toBe('Inbox')
+    expect(container.querySelector('section[aria-label="Inbox"]')).not.toBeNull()
+    expect(container.querySelector('.soha-inbox-queue .soha-inbox-views')).not.toBeNull()
+    expect(container.querySelector('h1')).toBeNull()
     expect(container.textContent).toContain('Governance source timed out.')
     expect(container.querySelector('article')?.textContent).toContain('Billing engineering')
     expect(container.querySelector('article')?.textContent).toContain('billing-api@sha256:6046')
     expect(container.querySelector('article a')?.getAttribute('href')).toBe(release.targetPath)
-    expect(container.querySelectorAll('.soha-inbox-filter__count')).toHaveLength(6)
+    expect(container.querySelectorAll('.soha-inbox-filter__count')).toHaveLength(7)
 
     await click(button('Approve'))
     expect(mocks.post).toHaveBeenCalledWith('/portal/inbox/delivery%2Frelease%3A42/decide', {
@@ -294,7 +305,11 @@ describe('PortalInboxPage', () => {
     await click(container.querySelectorAll<HTMLButtonElement>('.soha-inbox-filter')[1])
     const search = container.querySelector<HTMLInputElement>('input[aria-label="Search inbox"]')!
     await typeInto(search, '  billing-api  ')
-    await click(button('Run search'))
+    await act(async () => {
+      search.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }))
+      search.dispatchEvent(new KeyboardEvent('keypress', { key: 'Enter', bubbles: true }))
+    })
+    await flush()
     expect(mocks.get).toHaveBeenCalledWith(
       '/portal/inbox?category=delivery&view=submitted&query=billing-api&limit=200',
     )
@@ -335,5 +350,24 @@ describe('PortalInboxPage', () => {
     expect(container.textContent).toContain('No matching items from the available sources.')
     expect(container.textContent).toContain('Governance source timed out.')
     expect(container.querySelectorAll('.soha-inbox-row')).toHaveLength(0)
+  })
+
+  it('opens and closes narrow-screen inbox details inside SplitCardDrawerHost', async () => {
+    wide = false
+    items = [inquiry]
+    await render(true)
+    await click(container.querySelector<HTMLButtonElement>('button[aria-haspopup="dialog"]')!)
+
+    const inspector = container.querySelector<HTMLElement>('[data-testid="inbox-item-inspector"]')
+    expect(inspector).not.toBeNull()
+    expect(inspector?.hidden).toBe(false)
+    expect(inspector?.textContent).toContain(inquiry.title)
+
+    const closeBtn = inspector?.querySelector<HTMLButtonElement>(
+      '.soha-split-card-drawer__close-btn',
+    )
+    expect(closeBtn).not.toBeNull()
+    await click(closeBtn!)
+    expect(inspector?.hidden).toBe(true)
   })
 })

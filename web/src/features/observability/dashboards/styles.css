@@ -25,6 +25,7 @@
 
 .soha-dashboard-panel,
 .soha-dashboard-panel.ant-card {
+  contain: layout style;
   min-width: 0;
   min-height: 160px;
   overflow: hidden;
@@ -42,13 +43,14 @@
   min-width: 0;
   padding: 8px 0 6px;
   overflow: hidden;
-  color: var(--soha-text-primary);
+  color: var(--soha-text);
   font-size: 13px;
   font-weight: 600;
-  border-bottom: 1px solid var(--soha-border-secondary);
+  border-bottom: 1px solid var(--soha-line);
 }
 
 .soha-dashboard-chart {
+  contain: layout style;
   width: 100%;
   height: calc(100% - 32px);
   min-height: 120px;
@@ -77,7 +79,7 @@
 .soha-dashboard-data-table td {
   padding: 6px 8px;
   text-align: start;
-  border-bottom: 1px solid var(--soha-border-secondary);
+  border-bottom: 1px solid var(--soha-line);
 }
 
 .soha-dashboard-stat-values {
@@ -87,7 +89,7 @@
 
 .soha-dashboard-stat-value {
   margin-top: 4px;
-  color: var(--soha-text-primary);
+  color: var(--soha-text);
   font-size: 24px;
   font-weight: 600;
 }
@@ -98,7 +100,33 @@
   overflow-wrap: anywhere;
 }
 
+.soha-shell.is-immersive-fullscreen .soha-dashboard-detail-page {
+  width: 100%;
+  max-width: none;
+}
+
+.soha-shell.is-immersive-fullscreen .soha-dashboard-grid {
+  grid-template-columns: repeat(24, minmax(0, 1fr));
+}
+
 @media (max-width: 767px) {
+  .soha-dashboard-grid {
+    display: flex;
+    flex-direction: column;
+  }
+
+  .soha-dashboard-panel,
+  .soha-dashboard-row {
+    width: 100%;
+    min-height: 240px;
+  }
+
+  .soha-dashboard-row {
+    min-height: 0;
+  }
+}
+
+@container soha-stage (max-width: 650px) {
   .soha-dashboard-grid {
     display: flex;
     flex-direction: column;

@@ -295,8 +295,8 @@ async function selectOption(select: Element | null | undefined, optionLabel: str
   return options.map((item) => item.textContent)
 }
 
-function pointerEvent(type: string, clientY: number) {
-  const event = new MouseEvent(type, { bubbles: true, button: 0, clientY })
+function pointerEvent(type: string, clientY: number, clientX = 0) {
+  const event = new MouseEvent(type, { bubbles: true, button: 0, clientY, clientX })
   Object.defineProperty(event, 'pointerId', { value: 1 })
   return event
 }
@@ -367,7 +367,10 @@ describe('realtime session dock', () => {
   it('opens the empty dock on the first trigger click', async () => {
     const container = await renderDock()
 
-    await click(container.querySelector('.soha-header-realtime-sessions'))
+    const trigger = container.querySelector('.soha-header-realtime-sessions')
+    expect(trigger?.getAttribute('aria-label')).toBe('实时会话')
+    expect(trigger?.querySelector('.ant-badge-count')).toBeNull()
+    await click(trigger)
     await act(async () => {
       await vi.dynamicImportSettled()
     })
@@ -377,7 +380,14 @@ describe('realtime session dock', () => {
     expect(dock?.textContent).toContain('当前集群暂无实时会话')
   })
 
-  it('keeps sessions mounted across tabs, minimizing and cluster changes', async () => {
+  it('keeps sessions mounted across tabs, minimizing and cluster changes', async ({
+    onTestFinished,
+  }) => {
+    const previousHeight = window.innerHeight
+    Object.defineProperty(window, 'innerHeight', { configurable: true, value: 1000 })
+    onTestFinished(() => {
+      Object.defineProperty(window, 'innerHeight', { configurable: true, value: previousHeight })
+    })
     const container = await renderDock()
     const buttonByText = (value: string) =>
       Array.from(container.querySelectorAll('button')).find((button) =>
@@ -393,32 +403,63 @@ describe('realtime session dock', () => {
     const clusterA = container.querySelector<HTMLElement>('[data-cluster-id="cluster-a"]')
     expect(dock?.hidden).toBe(false)
     expect(clusterA?.querySelectorAll('[role="tab"]')).toHaveLength(2)
+    expect(dock?.querySelector('.soha-realtime-session-dock__identity')?.textContent).not.toContain(
+      'cluster-a',
+    )
+    const tabLabels = clusterA!.querySelectorAll('.soha-realtime-session-tab-label')
+    expect(Array.from(tabLabels, (label) => label.firstElementChild?.textContent)).toEqual([
+      '终端',
+      '日志',
+    ])
+    expect(Array.from(tabLabels, (label) => label.querySelector('svg'))).toEqual([null, null])
+    expect(tabLabels[0].getAttribute('title')).toBe('终端 / cluster-a / team-a / pod-a / api')
     expect(container.querySelector('[data-testid="terminal:cluster-a:pod-a"]')).not.toBeNull()
     expect(container.querySelector('[data-testid="logs:cluster-a:pod-b"]')).not.toBeNull()
+    const sessionTrigger = container.querySelector('.soha-header-realtime-sessions')
+    expect(sessionTrigger?.getAttribute('aria-label')).toBe('实时会话 (2)')
+    expect(
+      sessionTrigger?.querySelector<HTMLElement>('.ant-badge-count')?.style.backgroundColor,
+    ).toBe('var(--soha-primary-active)')
 
-    const resizeHandle = container.querySelector('[aria-label="调整实时会话高度"]')
-    vi.spyOn(dock as HTMLElement, 'getBoundingClientRect').mockReturnValue({
-      ...dock?.getBoundingClientRect(),
-      height: 400,
-    } as DOMRect)
+    const resizeHandle = container.querySelector('[aria-label="调整停靠区高度"]')
     await act(async () => {
-      resizeHandle?.dispatchEvent(pointerEvent('pointerdown', 400))
+      resizeHandle?.dispatchEvent(pointerEvent('pointerdown', 500))
       window.dispatchEvent(pointerEvent('pointermove', 300))
+      await new Promise(requestAnimationFrame)
+    })
+    const rootStyle = document.documentElement.style
+    expect(dock?.style.height).toBe('500px')
+    expect(rootStyle.getPropertyValue('--soha-session-dock-bottom-offset')).toBe('508px')
+    await act(async () => {
       window.dispatchEvent(pointerEvent('pointerup', 300))
     })
-    expect(dock?.style.getPropertyValue('--soha-realtime-session-height')).toBe('500px')
+    expect(dock?.style.height).toBe('500px')
+    expect(resizeHandle?.getAttribute('aria-valuenow')).toBe('500')
+    expect(rootStyle.getPropertyValue('--soha-session-dock-bottom-offset')).toBe('508px')
 
     await act(async () => {
       resizeHandle?.dispatchEvent(pointerEvent('pointerdown', 300))
+      window.dispatchEvent(pointerEvent('pointermove', 250))
+      await new Promise(requestAnimationFrame)
+    })
+    expect(rootStyle.getPropertyValue('--soha-session-dock-bottom-offset')).toBe('558px')
+    await act(async () => {
       resizeHandle?.dispatchEvent(pointerEvent('lostpointercapture', 300))
       window.dispatchEvent(pointerEvent('pointermove', 250))
     })
-    expect(dock?.style.getPropertyValue('--soha-realtime-session-height')).toBe('500px')
+    expect(dock?.style.height).toBe('500px')
+    expect(resizeHandle?.getAttribute('aria-valuenow')).toBe('500')
+    expect(rootStyle.getPropertyValue('--soha-session-dock-bottom-offset')).toBe('508px')
 
     await act(async () => {
       resizeHandle?.dispatchEvent(new KeyboardEvent('keydown', { bubbles: true, key: 'ArrowUp' }))
     })
-    expect(dock?.style.getPropertyValue('--soha-realtime-session-height')).toBe('532px')
+    expect(dock?.style.height).toBe('532px')
+
+    await act(async () => {
+      resizeHandle?.dispatchEvent(new KeyboardEvent('keydown', { bubbles: true, key: 'End' }))
+    })
+    expect(dock?.style.height).toBe('560px')
 
     await click(container.querySelector('[aria-label="最大化实时会话"]'))
     expect(dock?.classList.contains('is-maximized')).toBe(true)
@@ -429,6 +470,9 @@ describe('realtime session dock', () => {
     )
     expect(container.querySelector('[data-testid="terminal:cluster-a:pod-a"]')).not.toBeNull()
     expect(container.querySelector('[data-testid="logs:cluster-a:pod-b"]')).not.toBeNull()
+    expect(
+      sessionTrigger?.querySelector<HTMLElement>('.ant-badge-count')?.style.backgroundColor,
+    ).toBe('var(--soha-primary-active)')
 
     const validationReads = authorization.refetch.mock.calls.length
     await click(buttonByText('terminal-a'))
@@ -457,6 +501,39 @@ describe('realtime session dock', () => {
     await click(removeButtons?.item(1))
     expect(container.querySelector('[data-testid="logs:cluster-a:pod-b"]')).toBeNull()
     expect(container.querySelector('[data-testid="terminal:cluster-a:pod-a"]')).not.toBeNull()
+  })
+
+  it('moves the right workspace edge during drag and releases the offset when the dock switches sides', async () => {
+    const container = await renderDock()
+    await click(container.querySelector('.soha-header-realtime-sessions'))
+    await click(container.querySelector('[aria-label="切换为右侧停靠"]'))
+
+    const dock = container.querySelector<HTMLElement>('section[aria-label="实时会话"]')!
+    const resizeHandle = dock.querySelector('[aria-label="调整停靠区宽度"]')!
+    const originalWidth = Number(resizeHandle.getAttribute('aria-valuenow'))
+    const rootStyle = document.documentElement.style
+    expect(rootStyle.getPropertyValue('--soha-session-dock-right-offset')).toBe(
+      `${originalWidth + 8}px`,
+    )
+    await act(async () => {
+      resizeHandle.dispatchEvent(pointerEvent('pointerdown', 200, 400))
+      window.dispatchEvent(pointerEvent('pointermove', 200, 430))
+      await new Promise(requestAnimationFrame)
+    })
+    expect(dock.style.width).toBe(`${originalWidth - 30}px`)
+    expect(rootStyle.getPropertyValue('--soha-session-dock-right-offset')).toBe(
+      `${originalWidth - 30 + 8}px`,
+    )
+    expect(rootStyle.getPropertyValue('--soha-session-dock-bottom-offset')).toBe('0px')
+
+    await click(dock.querySelector('[aria-label="切换为底部停靠"]'))
+    expect(dock.dataset.placement).toBe('bottom')
+    expect(rootStyle.getPropertyValue('--soha-session-dock-right-offset')).toBe('0px')
+    expect(rootStyle.getPropertyValue('--soha-session-dock-bottom-offset')).toBe('308px')
+    await act(async () => {
+      window.dispatchEvent(pointerEvent('pointerup', 200, 430))
+    })
+    expect(rootStyle.getPropertyValue('--soha-session-dock-right-offset')).toBe('0px')
   })
 
   it('shows application sessions from multiple clusters in one tab strip and selects the remaining tab on close', async () => {

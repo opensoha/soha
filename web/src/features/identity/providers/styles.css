@@ -87,11 +87,12 @@
 }
 
 .soha-identity-providers-page .soha-resource-tabs.ant-tabs > .ant-tabs-nav {
-  padding: 0 18px;
-  min-height: 44px;
-  border: 1px solid var(--soha-border-color);
-  border-radius: var(--soha-radius-panel, var(--soha-radius-lg, 12px));
-  background: var(--soha-bg-surface);
+  padding: 0 var(--soha-band-px, 0px);
+  min-height: 42px;
+  border: 0;
+  border-bottom: 1px solid var(--soha-line);
+  border-radius: 0;
+  background: transparent;
   margin-bottom: 0;
 }
 
@@ -113,6 +114,16 @@
 }
 
 @media (max-width: 1000px) {
+  .soha-identity-providers-page .soha-identity-provider-workspace {
+    grid-template-columns: 1fr;
+  }
+
+  .soha-identity-providers-page .soha-management-searchable-list-pane {
+    max-height: 320px;
+  }
+}
+
+@container soha-stage (max-width: 810px) {
   .soha-identity-providers-page .soha-identity-provider-workspace {
     grid-template-columns: 1fr;
   }
@@ -159,7 +170,7 @@
 
 .soha-identity-provider-section-title {
   margin: 14px 0 10px;
-  color: var(--soha-text-color);
+  color: var(--soha-text);
   font-size: 13px;
   font-weight: 600;
 }
@@ -229,15 +240,15 @@
 
 .soha-proxy-snippet {
   min-width: 0;
-  border: 1px solid var(--soha-border-color);
+  border: 1px solid var(--soha-border);
   border-radius: var(--soha-radius-control, 8px);
   overflow: hidden;
 }
 
 .soha-proxy-snippet-toolbar {
   padding: 8px 10px;
-  border-bottom: 1px solid var(--soha-border-color);
-  background: var(--soha-fill-weak);
+  border-bottom: 1px solid var(--soha-border);
+  background: var(--soha-slot);
 }
 
 .soha-proxy-snippet pre {
@@ -245,8 +256,8 @@
   margin: 0;
   padding: 14px;
   overflow: auto;
-  color: var(--soha-text-color);
-  background: var(--soha-bg-surface);
+  color: var(--soha-text);
+  background: var(--soha-paper);
   font:
     12px/1.6 ui-monospace,
     SFMono-Regular,
@@ -264,9 +275,9 @@
 .soha-identity-secret-value.ant-typography {
   margin: 4px 0 0;
   padding: 8px 10px;
-  border: 1px solid var(--soha-border-color);
+  border: 1px solid var(--soha-border);
   border-radius: var(--soha-radius-control, 8px);
-  background: var(--soha-fill-weak);
+  background: var(--soha-slot);
 }
 
 @media (max-width: 760px) {
@@ -278,6 +289,38 @@
 
   .soha-identity-redirect-rule {
     grid-template-columns: 120px minmax(0, 1fr) 32px;
+  }
+
+  .soha-proxy-setup-heading,
+  .soha-proxy-endpoint-row {
+    align-items: stretch;
+    flex-direction: column;
+  }
+}
+
+@container soha-stage (max-width: 650px) {
+  .soha-identity-provider-form-grid,
+  .soha-identity-provider-form-grid.is-three,
+  .soha-identity-provider-json-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .soha-identity-redirect-rule {
+    grid-template-columns: 120px minmax(0, 1fr) 32px;
+  }
+
+  .soha-proxy-setup-heading,
+  .soha-proxy-endpoint-row {
+    align-items: stretch;
+    flex-direction: column;
+  }
+}
+
+@container soha-inspector (max-width: 480px) {
+  .soha-identity-provider-form-grid,
+  .soha-identity-provider-form-grid.is-three,
+  .soha-identity-provider-json-grid {
+    grid-template-columns: 1fr;
   }
 
   .soha-proxy-setup-heading,

@@ -869,7 +869,7 @@ func pack01BuildHandlers(t *testing.T, store *dbstore.Store, seed *pack01Seed, t
 	return &pack01Handlers{
 		announcements: apiHandlers.NewAnnouncementHandler(appannouncement.New(repoannouncement.New(store.DB()), permissions, nil, nil)),
 		applications:  apiHandlers.NewApplicationHandlerWithServices(appService, appService, appService),
-		auth: apiHandlers.NewAuthHandlerWithServices(pack01Identity{}, nil, nil, nil, nil, nil, nil,
+		auth: apiHandlers.NewAuthHandlerWithServices(pack01Identity{}, nil, nil, nil, nil, nil,
 			config.AuthConfig{}),
 		catalog:  apiHandlers.NewCatalogHandler(catalogService),
 		delivery: apiHandlers.NewDeliveryHandlerWithServices(pack01DeliveryServices(deliveryService), keyring.Ring{}),

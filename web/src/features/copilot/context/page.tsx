@@ -2,7 +2,7 @@ import { ManagementState } from '@/components/management-list'
 import { ReadFeedback } from '@/components/request-feedback'
 import { useOperationMutation } from '@/components/use-operation-mutation'
 import { queryAccessDenied, readableQueryData } from '@/utils/query-feedback'
-import { BugOutlined } from '@ant-design/icons'
+import { AnimatedIcon } from '@/components/animated-icon'
 import { useQuery } from '@tanstack/react-query'
 import { Button, Card, Form, Input, InputNumber, Select, Space, Typography } from 'antd'
 import { useEffect } from 'react'
@@ -124,7 +124,7 @@ export function ContextInspectorPage({
             <Button
               type="primary"
               htmlType="submit"
-              icon={<BugOutlined />}
+              icon={<AnimatedIcon name="bug" />}
               loading={inspectMutation.isPending}
             >
               生成上下文预览

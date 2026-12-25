@@ -65,3 +65,43 @@
     grid-template-columns: 1fr;
   }
 }
+
+@container soha-stage (max-width: 810px) {
+  .soha-delivery-workbench-page .soha-delivery-workbench-grid,
+  .soha-application-runtime-delivery-summary,
+  .soha-delivery-blueprint-form-grid,
+  .soha-build-template-form-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@container soha-stage (max-width: 650px) {
+  .soha-delivery-workbench-page .soha-delivery-workbench-grid,
+  .soha-application-card-grid,
+  .soha-application-card-list,
+  .soha-application-lane-grid,
+  .soha-application-runtime-service-summary,
+  .soha-application-runtime-delivery-summary,
+  .soha-application-delivery-actions__grid,
+  .soha-application-runtime-overview-grid,
+  .soha-application-runtime-delivery-grid,
+  .soha-application-runtime-pipeline-grid,
+  .soha-application-runtime-settings-grid,
+  .soha-application-runtime-verification-grid,
+  .soha-application-service-form-grid,
+  .soha-application-service-container-editor__grid,
+  .soha-build-template-form-grid,
+  .soha-delivery-blueprint-form-grid,
+  .soha-workflow-template-settings-form__grid,
+  .soha-delivery-action-grid {
+    grid-template-columns: 1fr;
+  }
+  .soha-application-delivery-actions__footer,
+  .soha-delivery-blueprint-repeat-list__toolbar,
+  .soha-delivery-blueprint-repeat-item__head,
+  .soha-build-template-variable-list__toolbar,
+  .soha-build-template-variable-item__head {
+    align-items: stretch;
+    flex-direction: column;
+  }
+}

@@ -100,13 +100,15 @@ func TestLegacyAuthV1AndPlaintextConfigAreRejected(t *testing.T) {
 			w.WriteHeader(http.StatusInternalServerError)
 		}))
 		defer server.Close()
-		var out, diagnostic bytes.Buffer
-		code := Run(t.Context(), []string{
-			"login", "--server", server.URL, "--method", "legacy-password",
-			"--login", "ada", "--password-stdin", "--credential-store", "file",
-		}, Runtime{In: strings.NewReader("secret\n"), Out: &out, Err: &diagnostic, ConfigPath: authV2ConfigPath(t)})
-		if code == 0 || calls.Load() != 0 || !strings.Contains(diagnostic.String(), "invalid --method") {
-			t.Fatalf("legacy-password was not rejected before HTTP: code=%d calls=%d stderr=%q", code, calls.Load(), diagnostic.String())
+		for _, method := range []string{"password", "legacy-password"} {
+			var out, diagnostic bytes.Buffer
+			code := Run(t.Context(), []string{
+				"login", "--server", server.URL, "--method", method,
+				"--credential-store", "file",
+			}, Runtime{In: strings.NewReader(""), Out: &out, Err: &diagnostic, ConfigPath: authV2ConfigPath(t)})
+			if code == 0 || calls.Load() != 0 || !strings.Contains(diagnostic.String(), "invalid --method") {
+				t.Fatalf("%s was not rejected before HTTP: code=%d calls=%d stderr=%q", method, code, calls.Load(), diagnostic.String())
+			}
 		}
 	})
 
@@ -326,17 +328,17 @@ func TestV2CredentialStorageAndKeyringFailure(t *testing.T) {
 }
 
 func TestEphemeralLoginRevokesOnlyItsTemporarySession(t *testing.T) {
-	for _, method := range []string{"password", "device", "key", "cleanup-failure"} {
+	for _, method := range []string{"device", "key", "cleanup-failure"} {
 		t.Run(method, func(t *testing.T) {
 			var revocations atomic.Int32
 			var server *httptest.Server
 			server = httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 				switch r.URL.Path {
 				case "/api/v1/auth/cli/options":
-					_ = json.NewEncoder(w).Encode(map[string]any{"data": map[string]any{"protocolVersion": 2, "supportedMethods": []string{"password", "device_code"}, "verificationOrigin": server.URL}})
+					_ = json.NewEncoder(w).Encode(map[string]any{"data": map[string]any{"enabled": true, "protocolVersion": 2, "supportedMethods": []string{"browser_pkce", "device_code", "key"}, "verificationOrigin": server.URL}})
 				case "/api/v1/auth/cli/device-authorizations":
 					_ = json.NewEncoder(w).Encode(sohaapi.CLIDeviceAuthorizationEnvelope{Data: sohaapi.CLIDeviceAuthorization{GrantID: uuid.New(), DeviceCode: strings.Repeat("d", 43), UserCode: "000042", VerificationURI: server.URL + "/auth/device#handle=" + strings.Repeat("h", 43), ExpiresAt: time.Now().Add(time.Minute), ExpiresIn: 60, Interval: 1}})
-				case "/api/v1/auth/cli/password", "/api/v1/auth/cli/device-token":
+				case "/api/v1/auth/cli/device-token":
 					result := authV2Result()
 					result.Data.Tokens.AccessToken = "temporary-access"
 					result.Data.Tokens.RefreshToken = "temporary-refresh"
@@ -371,19 +373,13 @@ func TestEphemeralLoginRevokesOnlyItsTemporarySession(t *testing.T) {
 				t.Fatal(err)
 			}
 			args := []string{"login", "--server", server.URL, "--profile", "local", "--credential-store", "ephemeral", "--json"}
-			input := "test-password\n"
+			input := ""
 			switch method {
 			case "key":
 				args = append(args, "--with-token")
 				input = "imported-key\n"
-			case "device":
-				args = append(args, "--device-code", "--no-browser")
 			default:
-				selected := method
-				if selected == "cleanup-failure" {
-					selected = "password"
-				}
-				args = append(args, "--method", selected, "--login", "test", "--password-stdin")
+				args = append(args, "--device-code", "--no-browser")
 			}
 			var out, diagnostics bytes.Buffer
 			code := Run(context.Background(), args, Runtime{In: strings.NewReader(input), Out: &out, Err: &diagnostics, ConfigPath: path})
@@ -680,12 +676,15 @@ func TestLoginCredentialCommitFailureDoesNotRevokeCommittedSession(t *testing.T)
 		}
 		t.Run(name, func(t *testing.T) {
 			var logouts atomic.Int32
-			server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			var server *httptest.Server
+			server = httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 				w.Header().Set("Content-Type", "application/json")
 				switch r.URL.Path {
 				case "/api/v1/auth/cli/options":
-					_ = json.NewEncoder(w).Encode(map[string]any{"data": map[string]any{"protocolVersion": 2, "enabled": true, "supportedMethods": []string{"password", "key"}}})
-				case "/api/v1/auth/cli/password":
+					_ = json.NewEncoder(w).Encode(map[string]any{"data": map[string]any{"protocolVersion": 2, "enabled": true, "supportedMethods": []string{"device_code", "key"}, "verificationOrigin": server.URL}})
+				case "/api/v1/auth/cli/device-authorizations":
+					_ = json.NewEncoder(w).Encode(sohaapi.CLIDeviceAuthorizationEnvelope{Data: sohaapi.CLIDeviceAuthorization{GrantID: uuid.New(), DeviceCode: strings.Repeat("d", 43), UserCode: "000042", VerificationURI: server.URL + "/auth/device#handle=" + strings.Repeat("h", 43), ExpiresAt: time.Now().Add(time.Minute), ExpiresIn: 60, Interval: 1}})
+				case "/api/v1/auth/cli/device-token":
 					_ = json.NewEncoder(w).Encode(authV2Result())
 				case "/api/v1/auth/cli/logout":
 					logouts.Add(1)
@@ -705,7 +704,7 @@ func TestLoginCredentialCommitFailureDoesNotRevokeCommittedSession(t *testing.T)
 			}
 			oldRef := priorCfg.Profiles["local"].CredentialRef
 			var out, diagnostics bytes.Buffer
-			rt := Runtime{In: strings.NewReader("test-password\n"), Out: &out, Err: &diagnostics, ConfigPath: path, credentialConfigWrite: func(path string, cfg Config) error {
+			rt := Runtime{In: strings.NewReader(""), Out: &out, Err: &diagnostics, ConfigPath: path, credentialConfigWrite: func(path string, cfg Config) error {
 				if committed {
 					if err := saveConfig(path, cfg); err != nil {
 						return err
@@ -713,7 +712,7 @@ func TestLoginCredentialCommitFailureDoesNotRevokeCommittedSession(t *testing.T)
 				}
 				return errors.New("injected config commit failure")
 			}}
-			code := Run(context.Background(), []string{"login", "--server", server.URL, "--profile", "local", "--method", "password", "--login", "test", "--password-stdin", "--credential-store", "file"}, rt)
+			code := Run(context.Background(), []string{"login", "--server", server.URL, "--profile", "local", "--device-code", "--no-browser", "--credential-store", "file"}, rt)
 			if code != 1 {
 				t.Fatal("save failure must not claim successful login")
 			}
@@ -742,7 +741,7 @@ func TestLoginCredentialCommitFailureDoesNotRevokeCommittedSession(t *testing.T)
 					t.Fatal("uncommitted credential entry remains")
 				}
 			}
-			if strings.Contains(out.String()+diagnostics.String(), "test-access-new") || strings.Contains(out.String()+diagnostics.String(), "test-refresh-new") || strings.Contains(out.String()+diagnostics.String(), "test-password") {
+			if strings.Contains(out.String()+diagnostics.String(), "test-access-new") || strings.Contains(out.String()+diagnostics.String(), "test-refresh-new") {
 				t.Fatal("commit diagnostics exposed credentials")
 			}
 		})

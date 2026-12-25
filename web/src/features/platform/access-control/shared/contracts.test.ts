@@ -20,7 +20,7 @@ describe('access-control contracts', () => {
       namespace: null,
     })
     expect(buildAccessControlListPath('roles', namespacedScope)).toBe(
-      '/clusters/cluster-a/access-control/roles?namespace=team%2Fa',
+      '/clusters/cluster-a/access-control/roles?namespaces=team%2Fa',
     )
     expect(buildAccessControlListPath('clusterroles', namespacedScope)).toBe(
       '/clusters/cluster-a/access-control/clusterroles',

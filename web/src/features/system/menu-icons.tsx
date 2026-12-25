@@ -9,6 +9,7 @@ const WORKBENCH_ICONS: Record<string, AnimatedIconName> = {
   compute: 'server',
   ai: 'bot',
   security: 'shield',
+  asset: 'boxes',
   settings: 'settings',
   account: 'user',
 }
@@ -61,9 +62,18 @@ export const MENU_ICON_OPTIONS = MENU_ICONS.map((item) => ({
   preview: resolveMenuIcon(item.value),
 }))
 
+const SHORTCUT_ICON_ALIASES: Record<string, AnimatedIconName> = {
+  map: 'map',
+  mail: 'mail',
+  sparkles: 'sparkles',
+}
+
 export function resolveMenuIcon(iconKey?: string) {
   const key = String(iconKey || '').trim()
-  return <AnimatedIcon name={isKnownMenuIcon(key) ? (key as AnimatedIconName) : 'menu-square'} />
+  const name = isKnownMenuIcon(key)
+    ? (key as AnimatedIconName)
+    : (SHORTCUT_ICON_ALIASES[key] ?? 'menu-square')
+  return <AnimatedIcon name={name} />
 }
 
 export function resolveWorkbenchIcon(workbenchId: string) {

@@ -332,17 +332,6 @@ export function GatewayRouteDetailPage({ kind }: { kind: 'httproutes' | 'grpcrou
                   queries={activeQueries}
                   resourceLabel={label}
                   onRefresh={() => Promise.all(activeQueries.map((q) => q.refetch()))}
-                  beforeRefresh={
-                    canUpdate ? (
-                      <Button
-                        disabled={remove.blocked}
-                        aria-label={zh ? `编辑 ${label}` : `Edit ${label}`}
-                        onClick={() => setTab('yaml')}
-                      >
-                        {zh ? '编辑' : 'Edit'}
-                      </Button>
-                    ) : undefined
-                  }
                 />
                 {canDelete && (
                   <Button

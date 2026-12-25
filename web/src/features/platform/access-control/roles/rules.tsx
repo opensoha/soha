@@ -1,11 +1,11 @@
 import { useState } from 'react'
 import { Button, Card, Tooltip } from 'antd'
-import { QuestionCircleOutlined } from '@ant-design/icons'
 import { AdminTable } from '@/components/admin-table'
 import { ManagementState, ManagementToolbarSearch } from '@/components/management-list'
 import { MetadataTag } from '@/components/status-tag'
 import { useI18n } from '@/i18n'
 import type { RoleConfiguration, PolicyRule } from './detail-model'
+import { AnimatedIcon } from '@/components/animated-icon'
 
 function Values({ values, core = false }: { values?: string[]; core?: boolean }) {
   return (
@@ -61,7 +61,7 @@ export function RoleRules({ configuration }: { configuration?: RoleConfiguration
             <Button
               type="text"
               size="small"
-              icon={<QuestionCircleOutlined />}
+              icon={<AnimatedIcon name="circle-help" />}
               aria-label={zh ? '权限规则说明' : 'About permission rules'}
             />
           </Tooltip>

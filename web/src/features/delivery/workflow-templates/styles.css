@@ -1,7 +1,7 @@
 @import '../styles/shared.css';
 
 .soha-workflow-template-impact-inline {
-  color: var(--soha-text-secondary);
+  color: var(--soha-muted);
   font-size: 12px;
 }
 
@@ -22,9 +22,9 @@
   align-items: center;
   gap: 6px;
   padding: 4px 6px;
-  border: 1px solid var(--soha-border-color);
+  border: 1px solid var(--soha-border);
   border-radius: var(--soha-radius);
-  background: var(--soha-fill-weak);
+  background: var(--soha-slot);
 }
 
 .soha-workflow-template-usage-chip .ant-typography {

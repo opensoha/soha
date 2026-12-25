@@ -6,11 +6,7 @@ import {
   getNamespacedResourceKey,
 } from '@/features/platform/shared/use-kubernetes-resource-actions'
 import { KubernetesResourceTable } from '@/features/platform/shared/kubernetes-resource-table'
-import {
-  ManagementDensityButton,
-  ManagementState,
-  ManagementTableToolbar,
-} from '@/components/management-list'
+import { ManagementState, ManagementTableToolbar } from '@/components/management-list'
 import {
   ResourceNamespaceCell as NamespaceScopeTag,
   ResourceStatusCell as StatusTag,
@@ -25,26 +21,36 @@ import {
   usePlatformMutation,
 } from '@/features/platform/shared/use-platform-mutation'
 import { useI18n } from '@/i18n'
+import { ResourceNamespaceSelect } from '@/features/platform/shared/resource-namespace-select'
+import {
+  ResourceNamespaceProvider,
+  useResourceNamespaces,
+} from '@/features/platform/shared/use-resource-namespaces'
 import { usePlatformScopeStore } from '@/stores/platform-scope-store'
 import { readableQueryData } from '@/utils/query-feedback'
 import { tableColumnPresets } from '@/utils/table-columns'
 import { formatAgeSeconds } from '@/utils/time'
-import { DeleteOutlined, EditOutlined, EyeOutlined } from '@ant-design/icons'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import type { TableColumnsType } from 'antd'
 
-import { useCallback, useDeferredValue, useMemo, useState } from 'react'
+import { useCallback, useMemo } from 'react'
 import { useNavigate } from 'react-router-dom'
-import { ResourceQueryPanel } from '../../shared/resource-query-panel'
-import { includesSearch, normalizeSearchKeyword } from '../../shared/search'
+import { ResourceSearchInput } from '@/features/platform/shared/resource-search-input'
+import {
+  matchesCompiledSearch,
+  useResourceSearch,
+} from '@/features/platform/shared/resource-search'
 import { helmMutations } from '../mutations'
 import { buildHelmReleaseRoutePath } from '../paths'
 import { helmQueries } from '../queries'
 import type { HelmRelease } from '../types'
+import { AnimatedIcon } from '@/components/animated-icon'
 
 export function HelmReleasesPage() {
   const { t, localeCode } = useI18n()
-  const { clusterId, namespace } = usePlatformScopeStore()
+  const { clusterId } = usePlatformScopeStore()
+  const resourceNamespace = useResourceNamespaces('helm:releases')
+  const namespace = resourceNamespace.namespacesParam
   const navigate = useNavigate()
   const queryClient = useQueryClient()
   const permissionSnapshot = readableQueryData(usePermissionSnapshot())?.data
@@ -53,9 +59,7 @@ export function HelmReleasesPage() {
   const canDelete = hasPermission(permissionSnapshot, 'platform.helm.releases.delete')
   const canViewValues = hasPermission(permissionSnapshot, 'platform.helm.values.view')
   const capability = useClusterCapability('helm.releases', localeCode)
-  const [searchKeyword, setSearchKeyword] = useState('')
-  const [tableSize, setTableSize] = useState<'small' | 'middle'>('small')
-  const normalizedKeyword = normalizeSearchKeyword(useDeferredValue(searchKeyword))
+  const search = useResourceSearch()
   const refresh = useWorkloadRefresh()
   const releaseOptions = helmQueries.releases(clusterId, namespace)
   const releasesQuery = useQuery({
@@ -73,19 +77,18 @@ export function HelmReleasesPage() {
   const filteredItems = useMemo(
     () =>
       rawItems.filter((item) =>
-        includesSearch(
+        matchesCompiledSearch(
           [item.name, item.namespace, item.chart, item.revision, item.status, item.appVersion],
-          normalizedKeyword,
+          search.compiled,
         ),
       ),
-    [normalizedKeyword, rawItems],
+    [rawItems, search.compiled],
   )
   const mutationsDisabled = capability.status !== 'available'
   const capabilityReason = mutationsDisabled ? capability.reason : ''
-  const densityLabel = localeCode === 'zh_CN' ? '切换表格密度' : 'Toggle table density'
   const emptyTitle = !clusterId
     ? t('platformScope.clusterPlaceholder', 'Select cluster')
-    : normalizedKeyword && rawItems.length
+    : search.compiled.query && !search.compiled.invalid && rawItems.length
       ? localeCode === 'zh_CN'
         ? '没有匹配的 Helm Release'
         : 'No matching Helm releases'
@@ -98,7 +101,7 @@ export function HelmReleasesPage() {
             {
               key: 'values',
               label: localeCode === 'zh_CN' ? '查看 values.yaml' : 'View values.yaml',
-              icon: <EyeOutlined />,
+              icon: <AnimatedIcon name="eye" />,
               run: () =>
                 navigate(
                   buildHelmReleaseRoutePath(record.name, record.namespace, {
@@ -116,7 +119,7 @@ export function HelmReleasesPage() {
               key: 'edit',
               label:
                 localeCode === 'zh_CN' ? '编辑并比对 values.yaml' : 'Edit and compare values.yaml',
-              icon: <EditOutlined />,
+              icon: <AnimatedIcon name="pencil" />,
               disabled: mutationsDisabled || platformWriteBlocked,
               reason: capabilityReason,
               run: () =>
@@ -135,7 +138,7 @@ export function HelmReleasesPage() {
             {
               key: 'delete',
               label: localeCode === 'zh_CN' ? '卸载 Helm Release' : 'Uninstall Helm release',
-              icon: <DeleteOutlined />,
+              icon: <AnimatedIcon name="trash-2" />,
               danger: true,
               disabled: mutationsDisabled || platformWriteBlocked || !clusterId,
               reason: capabilityReason,
@@ -280,68 +283,81 @@ export function HelmReleasesPage() {
   }
 
   return (
-    <div className="soha-page">
-      {resourceActions.confirmation}
-      {!resourceActions.isConfirming && deleteMutation.feedback}
+    <ResourceNamespaceProvider value={resourceNamespace.contextValue}>
+      <div className="soha-page">
+        {resourceActions.confirmation}
+        {!resourceActions.isConfirming && deleteMutation.feedback}
 
-      <ResourceQueryPanel
-        placeholder={
-          localeCode === 'zh_CN'
-            ? '搜索 Release / Namespace / Chart / 状态 / 版本'
-            : 'Search release / namespace / chart / status / version'
-        }
-        searchKeyword={searchKeyword}
-        setSearchKeyword={setSearchKeyword}
-      />
-      {capabilityReason ? (
-        <ContextFeedback
-          showIcon
-          type="warning"
-          style={{ marginBottom: 12 }}
-          title={localeCode === 'zh_CN' ? '当前连接模式限制 Helm 写入' : 'Helm writes limited'}
-          description={capabilityReason}
+        {capabilityReason ? (
+          <ContextFeedback
+            showIcon
+            type="warning"
+            style={{ marginBottom: 12 }}
+            title={localeCode === 'zh_CN' ? '当前连接模式限制 Helm 写入' : 'Helm writes limited'}
+            description={capabilityReason}
+          />
+        ) : null}
+        <KubernetesResourceTable
+          resourceKey={'helm-releases'}
+          resourceLabel={'Helm Releases'}
+          allRows={rawItems}
+          filterKey={search.filterKey}
+          toolbarLeading={
+            <>
+              <ResourceNamespaceSelect
+                bare
+                clusterId={clusterId}
+                selectedList={resourceNamespace.selectedList}
+                isAll={resourceNamespace.isAll}
+                namespaces={resourceNamespace.namespaces}
+                namespacesLoading={resourceNamespace.namespacesLoading}
+                onChange={resourceNamespace.setSelection}
+              />
+              <ResourceSearchInput
+                value={search.keyword}
+                onChange={search.setKeyword}
+                regexMode={search.regexMode}
+                onRegexModeChange={search.setRegexMode}
+                invalid={search.compiled.invalid}
+                invalidMessage={search.compiled.error}
+                placeholder={
+                  localeCode === 'zh_CN'
+                    ? '搜索 Release / Namespace / Chart / 状态 / 版本'
+                    : 'Search release / namespace / chart / status / version'
+                }
+              />
+            </>
+          }
+          error={releasesQuery.isEnabled === false ? null : releasesQuery.error}
+          hasReadData={releasesQuery.data !== undefined}
+          onRetry={releasesQuery.isEnabled === false ? undefined : () => releasesQuery.refetch()}
+          className="soha-platform-table"
+          columnSettingIconOnly
+          columnSettingPlacement="header"
+          shellClassName="soha-management-table-shell"
+          columns={displayedColumns}
+          dataSource={clusterId ? filteredItems : []}
+          rowKey={rowKey}
+          loading={releasesQuery.isLoading}
+          localSorting
+          tableSize="small"
+          scroll={{ x: 'max-content' }}
+          headerExtra={
+            <ManagementTableToolbar>
+              <WorkloadRefresh
+                settings={refresh}
+                queries={[releasesQuery]}
+                resourceLabel="Helm Releases"
+                label={t('common.refresh', 'Refresh')}
+                compact
+                disabled={!clusterId || !canView}
+                onRefresh={() => releasesQuery.refetch()}
+              />
+            </ManagementTableToolbar>
+          }
+          empty={empty}
         />
-      ) : null}
-      <KubernetesResourceTable
-        resourceKey={'helm-releases'}
-        resourceLabel={'Helm Releases'}
-        allRows={rawItems}
-        filterKey={searchKeyword}
-        error={releasesQuery.isEnabled === false ? null : releasesQuery.error}
-        hasReadData={releasesQuery.data !== undefined}
-        onRetry={releasesQuery.isEnabled === false ? undefined : () => releasesQuery.refetch()}
-        className="soha-platform-table"
-        columnSettingIconOnly
-        columnSettingPlacement="header"
-        shellClassName="soha-management-table-shell"
-        columns={displayedColumns}
-        dataSource={clusterId ? filteredItems : []}
-        rowKey={rowKey}
-        loading={releasesQuery.isLoading}
-        localSorting
-        tableSize={tableSize}
-        scroll={{ x: 'max-content' }}
-        headerExtra={
-          <ManagementTableToolbar>
-            <ManagementDensityButton
-              aria-label={densityLabel}
-              title={densityLabel}
-              tooltip={densityLabel}
-              onClick={() => setTableSize((current) => (current === 'middle' ? 'small' : 'middle'))}
-            />
-            <WorkloadRefresh
-              settings={refresh}
-              queries={[releasesQuery]}
-              resourceLabel="Helm Releases"
-              label={t('common.refresh', 'Refresh')}
-              compact
-              disabled={!clusterId || !canView}
-              onRefresh={() => releasesQuery.refetch()}
-            />
-          </ManagementTableToolbar>
-        }
-        empty={empty}
-      />
-    </div>
+      </div>
+    </ResourceNamespaceProvider>
   )
 }

@@ -1,18 +1,3 @@
-import {
-  BuildOutlined,
-  CheckOutlined,
-  CloseOutlined,
-  DeleteOutlined,
-  EditOutlined,
-  PlusOutlined,
-  RedoOutlined,
-  ReloadOutlined,
-  RobotOutlined,
-  SearchOutlined,
-  SmileOutlined,
-  UndoOutlined,
-  UserOutlined,
-} from '@ant-design/icons'
 import type {
   SpaceMapActivityState,
   SpaceMapFloor,
@@ -27,9 +12,11 @@ import {
   App,
   Avatar,
   Button,
+  Dropdown,
   Empty,
   Input,
   InputNumber,
+  Segmented,
   Select,
   Skeleton,
   Space,
@@ -40,20 +27,18 @@ import {
 import { Suspense, lazy, useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import type { KeyboardEvent } from 'react'
 import { Link, Navigate, useLocation, useNavigate, useSearchParams } from 'react-router-dom'
+import { AnimatedIcon } from '@/components/animated-icon'
 import { ContextFeedback } from '@/components/context-feedback'
+import { ManagementIconButton, ManagementRefreshButton } from '@/components/management-list'
 import { ReadFeedback } from '@/components/request-feedback'
+import { SplitInspector } from '@/components/split-card-drawer'
 import { hasPermission, usePermissionSnapshot } from '@/features/auth'
 import { localeText, useI18n } from '@/i18n'
 import { useAuthStore } from '@/stores/auth-store'
 import { queryAccessDenied, readableQueryData } from '@/utils/query-feedback'
 import { AvatarCustomizerModal } from './avatar-customizer-modal'
 import { FloorLayoutEditor } from './floor-layout-editor'
-import {
-  deriveDeviceTelemetry,
-  deriveRackTelemetry,
-  ratioColor,
-  telemetryColor,
-} from './rack-telemetry'
+import { deriveRackCapacity, ratioColor } from './rack-telemetry'
 import {
   activityLabel,
   floorKindLabel,
@@ -64,7 +49,7 @@ import {
   type Translate,
 } from './labels'
 import { spaceMapKeys } from './keys'
-import { getAllOfficeHQFloors, getEnterpriseHQFloors } from './office-building'
+import type { HQFloorDataset } from './office-building'
 import { RackElevationPanel, drawToolsForFloorKind } from './rack-elevation-panel'
 import { SPACE_OFFICE_PATH, spaceFloorPath } from './routes'
 import { spaceMapQueries } from './queries'
@@ -77,7 +62,61 @@ import './space-map.css'
 const SpaceMapScene = lazy(() => import('./scene'))
 const { Text } = Typography
 
-const PLACEMENT_KINDS = ['seat', 'rack', 'server', 'switch', 'network_device'] as const
+const OFFICE_PLACEMENT_KINDS = ['seat'] as const
+const MACHINE_ROOM_PLACEMENT_KINDS = ['rack', 'server', 'switch', 'network_device'] as const
+
+function resolveOfficeFloorMeta(
+  floor: Pick<SpaceMapFloor, 'id' | 'name' | 'width'>,
+  fallbackIndex: number,
+): { floorKey: HQFloorDataset['floorKey']; floorNumber: HQFloorDataset['floorNumber'] } {
+  const lower = `${floor.id} ${floor.name}`.toLowerCase()
+  if (lower.includes('12f') || lower.includes('floor-12') || floor.width >= 50) {
+    return { floorKey: '12f', floorNumber: 12 }
+  }
+  if (lower.includes('3f') || lower.includes('floor-3')) return { floorKey: '3f', floorNumber: 3 }
+  if (lower.includes('2f') || lower.includes('floor-2')) return { floorKey: '2f', floorNumber: 2 }
+  if (lower.includes('1f') || lower.includes('floor-1')) return { floorKey: '1f', floorNumber: 1 }
+  if (fallbackIndex === 1) return { floorKey: '2f', floorNumber: 2 }
+  if (fallbackIndex === 2) return { floorKey: '3f', floorNumber: 3 }
+  return { floorKey: '1f', floorNumber: 1 }
+}
+
+function toBuildingFloorDataset(item: SpaceMapFloor, fallbackIndex: number): HQFloorDataset {
+  const { floorKey, floorNumber } = resolveOfficeFloorMeta(item, fallbackIndex)
+  const peopleMap = new Map(item.people.map((person) => [person.userId, person]))
+  return {
+    id: item.id,
+    name: item.name,
+    floorKey,
+    floorNumber,
+    kind: 'office',
+    version: item.version,
+    width: item.width,
+    depth: item.depth,
+    placements: item.placements.map((placement) => {
+      const person = placement.userId ? peopleMap.get(placement.userId) : undefined
+      return {
+        id: placement.id,
+        label: placement.label,
+        kind: placement.kind,
+        x: placement.x,
+        y: placement.y,
+        ...(placement.userId ? { userId: placement.userId } : {}),
+        ...(person?.displayName ? { personName: person.displayName } : {}),
+        ...(placement.rackId ? { rackId: placement.rackId } : {}),
+        ...(placement.rackUnits !== undefined ? { rackUnits: placement.rackUnits } : {}),
+        ...(placement.startUnit !== undefined ? { startUnit: placement.startUnit } : {}),
+        ...(placement.unitHeight !== undefined ? { unitHeight: placement.unitHeight } : {}),
+        ...(placement.userId ? { activity: person?.activity ?? 'unknown' } : {}),
+      }
+    }),
+    people: item.people.map((person) => ({
+      userId: person.userId,
+      displayName: person.displayName,
+      activity: person.activity,
+    })),
+  }
+}
 
 function moveListFocus(event: KeyboardEvent<HTMLButtonElement>, index: number, length: number) {
   const positions: Partial<Record<string, number>> = {
@@ -141,6 +180,7 @@ function SpaceMapPage({ scenario }: { scenario?: SpaceMapFloorKind }) {
   const [editor, setEditor] = useState<{ mode: 'create' | 'edit'; nonce: number }>()
   const [importModalOpen, setImportModalOpen] = useState(false)
   const [avatarModalOpen, setAvatarModalOpen] = useState(false)
+  const [detailsOpen, setDetailsOpen] = useState(false)
   const [officeViewScope, setOfficeViewScope] = useState<'building' | 'floor'>(() =>
     routeFloorId ? 'floor' : 'building',
   )
@@ -261,6 +301,10 @@ function SpaceMapPage({ scenario }: { scenario?: SpaceMapFloorKind }) {
       return
     }
     setSelectedId(routePlacementId)
+    setDetailsOpen(true)
+    setEditor(undefined)
+    setImportModalOpen(false)
+    setAvatarModalOpen(false)
     setSelectionNotice(undefined)
     setFocusRequest((current) => current + 1)
   }, [floor, routePlacementId, setLocation, text])
@@ -271,7 +315,10 @@ function SpaceMapPage({ scenario }: { scenario?: SpaceMapFloorKind }) {
     if (floor.placements.some((placement) => placement.id === selectedId)) return
     setSelectedId(undefined)
     setSelectionNotice(
-      text('所选位置已被移除或不再可见。', 'The selected placement was removed or is no longer visible.'),
+      text(
+        '所选位置已被移除或不再可见。',
+        'The selected placement was removed or is no longer visible.',
+      ),
     )
     setLocation({ placementId: undefined })
   }, [draw.active, floor, selectedId, setLocation, text])
@@ -321,18 +368,42 @@ function SpaceMapPage({ scenario }: { scenario?: SpaceMapFloorKind }) {
   }, [activeFloor?.placements, keyword, peopleById, text])
 
   const otherOfficeFloors = useMemo(
-    () => floors.filter((item) => item.kind === 'office' && item.id !== floor?.id),
-    [floors, floor?.id],
+    () =>
+      scenario === 'office'
+        ? floors.filter((item) => item.kind === 'office' && item.id !== floor?.id)
+        : [],
+    [floors, floor?.id, scenario],
   )
   const lookupQueries = useQueries({
     queries: otherOfficeFloors.map((item) =>
       spaceMapQueries.floorForLookup(
         userId,
         item.id,
-        canRead && Boolean(committedSearch) && Boolean(floor),
+        canRead &&
+          Boolean(floor) &&
+          scenario === 'office' &&
+          (Boolean(committedSearch) || scenarioFloors.length >= 2),
       ),
     ),
   })
+  const buildingFloors = useMemo<HQFloorDataset[] | undefined>(() => {
+    if (activeFloor?.kind !== 'office' || scenarioFloors.length < 2) return undefined
+    const loaded = new Map<string, SpaceMapFloor>([[activeFloor.id, activeFloor]])
+    lookupQueries.forEach((query, index) => {
+      const summary = otherOfficeFloors[index]
+      const item = query.isError ? undefined : readableQueryData(query)?.item
+      if (summary && item) loaded.set(summary.id, item)
+    })
+    const datasets: HQFloorDataset[] = []
+    scenarioFloors.forEach((summary, index) => {
+      const resolved = loaded.get(summary.id)
+      if (!resolved) return
+      datasets.push(toBuildingFloorDataset(resolved, index))
+    })
+    if (datasets.length < 2) return undefined
+    datasets.sort((a, b) => a.floorNumber - b.floorNumber || a.id.localeCompare(b.id))
+    return datasets
+  }, [activeFloor, lookupQueries, otherOfficeFloors, scenarioFloors])
   const crossFloorMatches = useMemo(() => {
     if (!committedSearch) return []
     const term = committedSearch.toLocaleLowerCase()
@@ -362,7 +433,9 @@ function SpaceMapPage({ scenario }: { scenario?: SpaceMapFloorKind }) {
   const crossFloorPending = lookupQueries.some((query) => query.isLoading)
 
   const selectedPlacement = activeFloor?.placements.find((placement) => placement.id === selectedId)
-  const selectedDraftPlacement = draw.draft?.placements.find((placement) => placement.id === selectedId)
+  const selectedDraftPlacement = draw.draft?.placements.find(
+    (placement) => placement.id === selectedId,
+  )
   const selectedPerson = selectedPlacement?.userId
     ? peopleById.get(selectedPlacement.userId)
     : undefined
@@ -381,8 +454,39 @@ function SpaceMapPage({ scenario }: { scenario?: SpaceMapFloorKind }) {
           : undefined
       : undefined
 
+  function openEditor(mode: 'create' | 'edit') {
+    setDetailsOpen(false)
+    setImportModalOpen(false)
+    setAvatarModalOpen(false)
+    setEditor({ mode, nonce: Date.now() })
+  }
+
+  function openAvatarInspector() {
+    setDetailsOpen(false)
+    setEditor(undefined)
+    setImportModalOpen(false)
+    setAvatarModalOpen(true)
+  }
+
+  function openImportInspector() {
+    setDetailsOpen(false)
+    setEditor(undefined)
+    setAvatarModalOpen(false)
+    setImportModalOpen(true)
+  }
+
+  function openFloorOverview() {
+    setEditor(undefined)
+    setImportModalOpen(false)
+    setAvatarModalOpen(false)
+    setSelectedId(undefined)
+    setLocation({ floorId: floor?.id, placementId: undefined })
+    setDetailsOpen(true)
+  }
+
   function selectFloor(floorId: string) {
     if (draw.active) draw.cancel()
+    setDetailsOpen(false)
     setOfficeViewScope('floor')
     setSelectionNotice(undefined)
     setLocation({ floorId, placementId: undefined })
@@ -390,6 +494,10 @@ function SpaceMapPage({ scenario }: { scenario?: SpaceMapFloorKind }) {
 
   function selectPlacement(placementId: string) {
     setSelectionNotice(undefined)
+    setEditor(undefined)
+    setImportModalOpen(false)
+    setAvatarModalOpen(false)
+    setDetailsOpen(true)
     if (draw.active) {
       setSelectedId(placementId)
       return
@@ -398,15 +506,22 @@ function SpaceMapPage({ scenario }: { scenario?: SpaceMapFloorKind }) {
   }
 
   function enterDrawMode() {
+    setEditor(undefined)
+    setImportModalOpen(false)
+    setAvatarModalOpen(false)
     if (floor) {
       draw.startFromFloor(floor)
       setDrawTool(floor.kind === 'machine_room' ? 'rack' : 'select')
+      setDetailsOpen(true)
     } else if (scenario) {
       draw.startNewFloor(
         scenario,
-        scenario === 'machine_room' ? text('新建机房', 'New Machine Room') : text('新建办公区', 'New Office'),
+        scenario === 'machine_room'
+          ? text('新建机房', 'New Machine Room')
+          : text('新建办公区', 'New Office'),
       )
       setDrawTool(scenario === 'machine_room' ? 'rack' : 'seat')
+      setDetailsOpen(true)
     }
   }
 
@@ -431,68 +546,159 @@ function SpaceMapPage({ scenario }: { scenario?: SpaceMapFloorKind }) {
     />
   )
 
+  const manageMenuItems = [
+    ...(scenario !== 'machine_room' && canUseAI
+      ? [
+          {
+            key: 'import',
+            icon: <AnimatedIcon name="bot" />,
+            label: text('AI 导入座位图', 'AI Import Seat Map'),
+          },
+        ]
+      : []),
+    {
+      key: 'create',
+      icon: <AnimatedIcon name="file-plus" />,
+      label: text('新增楼层', 'New floor'),
+    },
+    {
+      key: 'edit',
+      icon: <AnimatedIcon name="pencil" />,
+      label: text('编辑当前楼层', 'Edit floor'),
+      disabled: !floor,
+    },
+  ]
+
   const headerActions = (
-    <div className="soha-space-map-toolbar__actions">
+    <div className="soha-space-map-stage__actions">
       {scenario !== 'machine_room' && !draw.active && userId ? (
-        <Button
-          icon={<SmileOutlined />}
-          onClick={() => setAvatarModalOpen(true)}
-        >
+        <Button icon={<AnimatedIcon name="smile" />} onClick={openAvatarInspector}>
           {text('形象', 'Avatar')}
         </Button>
       ) : null}
-      <Button
+      {canManage && !draw.active ? (
+        <Button icon={<AnimatedIcon name="blocks" />} type="primary" onClick={enterDrawMode}>
+          {text('3D 绘制', '3D Draw')}
+        </Button>
+      ) : null}
+      {canManage ? (
+        <Dropdown
+          trigger={['click']}
+          disabled={draw.active}
+          menu={{
+            items: manageMenuItems,
+            onClick: ({ key }) => {
+              if (key === 'import') openImportInspector()
+              else if (key === 'create') openEditor('create')
+              else if (key === 'edit') openEditor('edit')
+            },
+          }}
+        >
+          <Button
+            icon={<AnimatedIcon name="more-horizontal" />}
+            aria-label={text('管理布局', 'Manage layout')}
+            disabled={draw.active}
+          >
+            {text('管理', 'Manage')}
+          </Button>
+        </Dropdown>
+      ) : null}
+    </div>
+  )
+
+  const listHeadTools = (
+    <div className="soha-space-map-list-panel__floor-row">
+      {floorSelector}
+      <ManagementIconButton
+        aria-label={text('楼层概览', 'Floor overview')}
+        tooltip={text('楼层概览', 'Floor overview')}
+        icon={<AnimatedIcon name="info" />}
+        disabled={!activeFloor || draw.active}
+        onClick={openFloorOverview}
+      />
+      <ManagementRefreshButton
         aria-label={text('刷新空间地图', 'Refresh space map')}
-        title={text('刷新空间地图', 'Refresh space map')}
+        tooltip={text('刷新空间地图', 'Refresh space map')}
         disabled={draw.active}
-        icon={<ReloadOutlined />}
         loading={floorsQuery.isFetching || floorQuery.isFetching}
         onClick={() => {
           void floorsQuery.refetch()
           if (selectedFloorId) void floorQuery.refetch()
         }}
       />
-      {canManage ? (
-        <>
-          {scenario !== 'machine_room' && canUseAI && !draw.active ? (
-            <Button
-              icon={<RobotOutlined />}
-              type="primary"
-              onClick={() => setImportModalOpen(true)}
-            >
-              {text('AI 导入', 'AI Import')}
-            </Button>
-          ) : null}
-          {!draw.active ? (
-            <Button
-              icon={<BuildOutlined />}
-              type={scenario === 'machine_room' ? 'primary' : 'default'}
-              onClick={enterDrawMode}
-            >
-              {text('3D 绘制', '3D Draw')}
-            </Button>
-          ) : null}
-          <Button
-            disabled={draw.active}
-            icon={<PlusOutlined />}
-            onClick={() => setEditor({ mode: 'create', nonce: Date.now() })}
-          >
-            {text('新增', 'New')}
-          </Button>
-          <Button
-            disabled={!floor || draw.active}
-            icon={<EditOutlined />}
-            onClick={() => setEditor({ mode: 'edit', nonce: Date.now() })}
-          >
-            {text('编辑', 'Edit')}
-          </Button>
-        </>
-      ) : null}
     </div>
   )
 
+  const stageSummary = activeFloor ? (
+    activeFloor.kind === 'machine_room' ? (
+      <div className="soha-space-map-stage__title">
+        <strong>{activeFloor.name}</strong>
+        <span>
+          {text(
+            `${activeFloor.placements.filter((item) => item.kind === 'rack').length} 机柜 · ${activeFloor.placements.filter((item) => item.kind !== 'rack').length} 设备`,
+            `${activeFloor.placements.filter((item) => item.kind === 'rack').length} racks · ${activeFloor.placements.filter((item) => item.kind !== 'rack').length} devices`,
+          )}
+        </span>
+      </div>
+    ) : (
+      <div className="soha-space-map-stage__title">
+        <strong>{activeFloor.name}</strong>
+        <span>
+          {text(
+            `${activeFloor.placements.filter((item) => item.kind === 'seat').length} 工位 · ${activeFloor.people.length} 人`,
+            `${activeFloor.placements.filter((item) => item.kind === 'seat').length} seats · ${activeFloor.people.length} people`,
+          )}
+        </span>
+      </div>
+    )
+  ) : null
+
+  const stackedBuildingCount = buildingFloors
+    ? buildingFloors.filter((item) => item.floorNumber <= 3).length
+    : 0
+  const totalBuildingPeople = buildingFloors
+    ? buildingFloors
+        .filter((item) => item.floorNumber <= 3)
+        .reduce((acc, item) => acc + item.people.length, 0)
+    : 0
+
+  const detailsContent = activeFloor ? (
+    draw.active && draw.draft ? (
+      <DrawInspectorPanel
+        draftPlacements={draw.draft.placements}
+        floor={activeFloor}
+        selected={selectedDraftPlacement}
+        selectedRack={selectedDraftRack}
+        text={text}
+        onMountAsset={(asset) => {
+          draw.addMountedAsset(asset)
+          setSelectedId(asset.id)
+        }}
+        onRemove={(id) => {
+          draw.removePlacement(id)
+          if (selectedId === id) setSelectedId(undefined)
+        }}
+        onSelect={setSelectedId}
+        onUpdate={draw.updatePlacement}
+      />
+    ) : selectedPlacement ? (
+      <SelectedPlacementDetails
+        floor={activeFloor}
+        peopleById={peopleById}
+        person={selectedPerson}
+        placement={selectedPlacement}
+        rackParent={rackParent}
+        text={text}
+        userId={userId}
+        onSelectPlacement={selectPlacement}
+      />
+    ) : (
+      <FloorSummary floor={activeFloor} text={text} />
+    )
+  ) : null
+
   return (
-    <div className="soha-page soha-space-map-page">
+    <div className="soha-page soha-floating-split-page soha-space-map-page">
       <ReadFeedback
         query={floorsQuery}
         canRead={canRead}
@@ -506,71 +712,65 @@ function SpaceMapPage({ scenario }: { scenario?: SpaceMapFloorKind }) {
 
       {!canRead ? (
         permissionQuery.isPending ? (
-          <div className="soha-space-map-loading" role="status" aria-busy="true">
+          <div className="soha-space-map-state-card" role="status" aria-busy="true">
             <Spin size="small" /> {text('正在检查门户权限', 'Checking portal permissions')}
           </div>
         ) : (
-          <ContextFeedback
-            type={permissionQuery.isError ? 'error' : 'warning'}
-            showIcon
-            title={
-              permissionQuery.isError
-                ? text('门户权限读取失败', 'Could not read portal permissions')
-                : text('无法访问空间地图', 'Space map unavailable')
-            }
-            description={
-              permissionQuery.isError
-                ? permissionQuery.error?.message
-                : scenario === 'machine_room'
-                  ? text(
-                      '需要组织门户访问权限和机房查看权限。',
-                      'Organization portal access and machine-room view permission are required.',
-                    )
-                  : text(
-                      '需要组织门户访问权限（identity.portal.view）。',
-                      'Organization portal access (identity.portal.view) is required.',
-                    )
-            }
-          />
+          <div className="soha-space-map-state-card">
+            <ContextFeedback
+              type={permissionQuery.isError ? 'error' : 'warning'}
+              showIcon
+              title={
+                permissionQuery.isError
+                  ? text('门户权限读取失败', 'Could not read portal permissions')
+                  : text('无法访问空间地图', 'Space map unavailable')
+              }
+              description={
+                permissionQuery.isError
+                  ? permissionQuery.error?.message
+                  : scenario === 'machine_room'
+                    ? text(
+                        '需要组织门户访问权限和机房查看权限。',
+                        'Organization portal access and machine-room view permission are required.',
+                      )
+                    : text(
+                        '需要组织门户访问权限（identity.portal.view）。',
+                        'Organization portal access (identity.portal.view) is required.',
+                      )
+              }
+            />
+          </div>
         )
       ) : floorsQuery.isLoading ? (
-        <div className="soha-space-map-loading" aria-busy="true">
+        <div className="soha-space-map-state-card is-stretch" aria-busy="true">
           <Skeleton active paragraph={{ rows: 6 }} />
         </div>
       ) : floorsDenied ? (
-        <ContextFeedback
-          type="error"
-          showIcon
-          title={text('无法访问空间地图', 'Space map unavailable')}
-          description={text(
-            '需要组织门户访问权限（identity.portal.view）。',
-            'Organization portal access (identity.portal.view) is required.',
-          )}
-        />
+        <div className="soha-space-map-state-card">
+          <ContextFeedback
+            type="error"
+            showIcon
+            title={text('无法访问空间地图', 'Space map unavailable')}
+            description={text(
+              '需要组织门户访问权限（identity.portal.view）。',
+              'Organization portal access (identity.portal.view) is required.',
+            )}
+          />
+        </div>
       ) : floorsFailed ? (
-        <ContextFeedback
-          type="error"
-          showIcon
-          title={text('无法加载楼层列表', 'Could not load floors')}
-          description={floorsQuery.error?.message}
-          action={<Button onClick={() => void floorsQuery.refetch()}>{text('重试', 'Retry')}</Button>}
-        />
+        <div className="soha-space-map-state-card">
+          <ContextFeedback
+            type="error"
+            showIcon
+            title={text('无法加载楼层列表', 'Could not load floors')}
+            description={floorsQuery.error?.message}
+            action={
+              <Button onClick={() => void floorsQuery.refetch()}>{text('重试', 'Retry')}</Button>
+            }
+          />
+        </div>
       ) : (
         <>
-          <div className="soha-space-map-toolbar">
-            {floorSelector}
-            <Input
-              allowClear
-              aria-label={text('筛选位置或人员', 'Filter placements or people')}
-              className="soha-space-map-search"
-              placeholder={text('筛选工位、设备或人员', 'Filter seats, devices or people')}
-              prefix={<SearchOutlined />}
-              value={searchText}
-              onChange={(event) => setSearchText(event.target.value)}
-            />
-            {headerActions}
-          </div>
-
           {routeFloorUnknown && !draw.active ? (
             <ContextFeedback
               type="warning"
@@ -603,16 +803,16 @@ function SpaceMapPage({ scenario }: { scenario?: SpaceMapFloorKind }) {
                     {scenario !== 'machine_room' ? (
                       canUseAI ? (
                         <Button
-                          icon={<RobotOutlined />}
+                          icon={<AnimatedIcon name="bot" />}
                           type="primary"
-                          onClick={() => setImportModalOpen(true)}
+                          onClick={openImportInspector}
                         >
                           {text('AI 导入座位图', 'AI Import Seat Map')}
                         </Button>
                       ) : null
                     ) : (
                       <Button
-                        icon={<BuildOutlined />}
+                        icon={<AnimatedIcon name="blocks" />}
                         type="primary"
                         onClick={enterDrawMode}
                       >
@@ -620,8 +820,8 @@ function SpaceMapPage({ scenario }: { scenario?: SpaceMapFloorKind }) {
                       </Button>
                     )}
                     <Button
-                      icon={<PlusOutlined />}
-                      onClick={() => setEditor({ mode: 'create', nonce: Date.now() })}
+                      icon={<AnimatedIcon name="plus" />}
+                      onClick={() => openEditor('create')}
                     >
                       {text('创建第一个楼层', 'Create the first floor')}
                     </Button>
@@ -632,26 +832,23 @@ function SpaceMapPage({ scenario }: { scenario?: SpaceMapFloorKind }) {
           ) : !selectedFloorId && !draw.active ? (
             <div className="soha-space-map-empty">
               <Empty
-                description={text(
-                  '该区域还没有楼层。',
-                  'This area does not have any floors yet.',
-                )}
+                description={text('该区域还没有楼层。', 'This area does not have any floors yet.')}
               >
                 {canManage ? (
                   <Space wrap>
                     {scenario !== 'machine_room' ? (
                       canUseAI ? (
                         <Button
-                          icon={<RobotOutlined />}
+                          icon={<AnimatedIcon name="bot" />}
                           type="primary"
-                          onClick={() => setImportModalOpen(true)}
+                          onClick={openImportInspector}
                         >
                           {text('AI 导入座位图', 'AI Import Seat Map')}
                         </Button>
                       ) : null
                     ) : (
                       <Button
-                        icon={<BuildOutlined />}
+                        icon={<AnimatedIcon name="blocks" />}
                         type="primary"
                         onClick={enterDrawMode}
                       >
@@ -659,8 +856,8 @@ function SpaceMapPage({ scenario }: { scenario?: SpaceMapFloorKind }) {
                       </Button>
                     )}
                     <Button
-                      icon={<PlusOutlined />}
-                      onClick={() => setEditor({ mode: 'create', nonce: Date.now() })}
+                      icon={<AnimatedIcon name="plus" />}
+                      onClick={() => openEditor('create')}
                     >
                       {text('新增楼层', 'Create floor')}
                     </Button>
@@ -696,7 +893,10 @@ function SpaceMapPage({ scenario }: { scenario?: SpaceMapFloorKind }) {
                     <Button
                       onClick={() => {
                         const next = floors.find((item) => item.kind === 'office')
-                        setLocation({ floorId: next?.id, placementId: undefined }, SPACE_OFFICE_PATH)
+                        setLocation(
+                          { floorId: next?.id, placementId: undefined },
+                          SPACE_OFFICE_PATH,
+                        )
                       }}
                     >
                       {text('返回办公区', 'Back to office')}
@@ -706,171 +906,49 @@ function SpaceMapPage({ scenario }: { scenario?: SpaceMapFloorKind }) {
               }
             />
           ) : activeFloor ? (
-            <>
-              {selectionNotice ? (
-                <ContextFeedback
-                  type="warning"
-                  showIcon
-                  title={text('位置不可用', 'Placement unavailable')}
-                  description={selectionNotice}
-                  closable
-                  onClose={() => setSelectionNotice(undefined)}
-                />
-              ) : null}
-
-              {draw.active && draw.draft ? (
-                <div className="soha-space-map-drawbar" role="region" aria-label={text('3D 布局绘制工具栏', '3D layout drawing bar')}>
-                  <div className="soha-space-map-drawbar__row">
-                    <div className="soha-space-map-drawbar__tools">
-                      <Tag color="blue">
-                        {draw.draft.kind === 'machine_room'
-                          ? text('机房绘制模式', 'Machine Room Draw')
-                          : text('办公区 3D 图层草稿', 'Office 3D Draft')}
-                      </Tag>
-                      <Button
-                        size="small"
-                        type={drawTool === 'select' ? 'primary' : 'default'}
-                        onClick={() => setDrawTool('select')}
-                      >
-                        {text('选择 / 拖拽', 'Select / Drag')}
-                      </Button>
-                      {drawToolsForFloorKind(draw.draft.kind).map((kind) => (
-                        <Button
-                          key={kind}
-                          size="small"
-                          type={drawTool === kind ? 'primary' : 'default'}
-                          onClick={() => setDrawTool(kind)}
-                        >
-                          + {placementKindLabel(kind, text)}
-                        </Button>
-                      ))}
-                    </div>
-
-                    <div className="soha-space-map-drawbar__actions">
-                      <Space size={6} wrap>
-                        <Input
-                          size="small"
-                          style={{ width: 140 }}
-                          aria-label={text('楼层名称', 'Floor name')}
-                          value={draw.draft.name}
-                          onChange={(e) => draw.updateFloorMeta({ name: e.target.value })}
-                        />
-                        <InputNumber
-                          size="small"
-                          min={2}
-                          max={500}
-                          step={1}
-                          prefix={text('宽', 'W')}
-                          suffix="m"
-                          style={{ width: 100 }}
-                          value={draw.draft.width}
-                          onChange={(v) => draw.updateFloorMeta({ width: Number(v ?? draw.draft?.width ?? 14) })}
-                        />
-                        <InputNumber
-                          size="small"
-                          min={2}
-                          max={500}
-                          step={1}
-                          prefix={text('深', 'D')}
-                          suffix="m"
-                          style={{ width: 100 }}
-                          value={draw.draft.depth}
-                          onChange={(v) => draw.updateFloorMeta({ depth: Number(v ?? draw.draft?.depth ?? 10) })}
-                        />
-                        <Select<number>
-                          size="small"
-                          style={{ width: 96 }}
-                          aria-label={text('吸附网格', 'Grid snap')}
-                          value={snapStep}
-                          options={[
-                            { value: 0.25, label: '0.25m' },
-                            { value: 0.5, label: '0.5m' },
-                            { value: 1, label: '1.0m' },
-                          ]}
-                          onChange={setSnapStep}
-                        />
-                        <Button
-                          size="small"
-                          icon={<UndoOutlined />}
-                          disabled={!draw.canUndo}
-                          aria-label={text('撤销', 'Undo')}
-                          onClick={draw.undo}
-                        />
-                        <Button
-                          size="small"
-                          icon={<RedoOutlined />}
-                          disabled={!draw.canRedo}
-                          aria-label={text('重做', 'Redo')}
-                          onClick={draw.redo}
-                        />
-                        <Button
-                          size="small"
-                          icon={<CloseOutlined />}
-                          onClick={draw.cancel}
-                        >
-                          {text('退出绘制', 'Cancel')}
-                        </Button>
-                        <Button
-                          size="small"
-                          type="primary"
-                          icon={<CheckOutlined />}
-                          loading={draw.saving}
-                          onClick={draw.save}
-                        >
-                          {text('保存布局', 'Save layout')}
-                        </Button>
-                      </Space>
-                    </div>
-                  </div>
-                  {draw.aiSourceNote ? (
-                    <Text type="secondary" style={{ fontSize: 12 }}>
-                      {draw.aiSourceNote}
+            <div className="soha-space-map-workspace">
+              <aside
+                className="soha-space-map-list-panel"
+                aria-label={text('楼层位置列表', 'Floor placements')}
+              >
+                <div className="soha-space-map-list-panel__head">
+                  {listHeadTools}
+                  <Input
+                    allowClear
+                    aria-label={text('筛选位置或人员', 'Filter placements or people')}
+                    className="soha-space-map-search"
+                    placeholder={text('筛选工位、设备或人员', 'Filter seats, devices or people')}
+                    prefix={<AnimatedIcon name="search" />}
+                    value={searchText}
+                    onChange={(event) => setSearchText(event.target.value)}
+                  />
+                  <div className="soha-space-map-list-panel__meta">
+                    <Text type="secondary">
+                      {floorKindLabel(activeFloor.kind, text)} · {activeFloor.width} ×{' '}
+                      {activeFloor.depth} m
                     </Text>
-                  ) : null}
-                  {draw.conflict ? (
+                    <Text type="secondary">{filteredPlacements.length}</Text>
+                  </div>
+                </div>
+                <div className="soha-space-map-list-panel__body">
+                  {selectionNotice ? (
                     <ContextFeedback
                       type="warning"
                       showIcon
-                      title={text('布局版本冲突（409）', 'Layout version conflict (409)')}
-                      description={text(
-                        '楼层已被其他人更新，或存在人员/机柜/资源冲突。请调整或退出后刷新重试。',
-                        'This floor changed elsewhere or has a seat/rack/resource conflict. Review and retry.',
-                      )}
+                      title={text('位置不可用', 'Placement unavailable')}
+                      description={selectionNotice}
+                      closable
+                      onClose={() => setSelectionNotice(undefined)}
                     />
                   ) : null}
-                  {draw.saveError ? (
-                    <ContextFeedback
-                      type="error"
-                      showIcon
-                      title={text('保存布局失败', 'Failed to save layout')}
-                      description={draw.saveError.message}
-                    />
-                  ) : null}
-                  {draw.issues.length ? (
-                    <ContextFeedback
-                      type="error"
-                      showIcon
-                      title={text(`草稿存在 ${draw.issues.length} 项校验问题，请修正后再保存。`, `${draw.issues.length} validation issue(s) found before saving.`)}
-                    />
-                  ) : null}
-                </div>
-              ) : null}
-
-              <div className="soha-space-map-workspace">
-                <aside className="soha-space-map-list-panel" aria-label={text('楼层位置列表', 'Floor placements')}>
-                  <div className="soha-space-map-section-heading">
-                    <h2>{activeFloor.name}</h2>
-                    <Text type="secondary">
-                      {floorKindLabel(activeFloor.kind, text)} · {activeFloor.width} × {activeFloor.depth} m
-                    </Text>
-                  </div>
                   {filteredPlacements.length ? (
                     <ul className="soha-space-map-placement-list">
                       {filteredPlacements.map((placement, index) => {
                         const person = placement.userId
                           ? peopleById.get(placement.userId)
                           : undefined
-                        const activity = person?.activity ?? (placement.userId ? 'unknown' : undefined)
+                        const activity =
+                          person?.activity ?? (placement.userId ? 'unknown' : undefined)
                         return (
                           <li key={placement.id}>
                             <button
@@ -925,7 +1003,9 @@ function SpaceMapPage({ scenario }: { scenario?: SpaceMapFloorKind }) {
                       className="soha-space-map-cross-floor"
                       aria-labelledby="space-map-cross-floor-title"
                     >
-                      <h3 id="space-map-cross-floor-title">{text('其他办公楼层', 'Other office floors')}</h3>
+                      <h3 id="space-map-cross-floor-title">
+                        {text('其他办公楼层', 'Other office floors')}
+                      </h3>
                       {crossFloorPending ? <Spin size="small" /> : null}
                       {crossFloorMatches.length ? (
                         <ul>
@@ -959,9 +1039,183 @@ function SpaceMapPage({ scenario }: { scenario?: SpaceMapFloorKind }) {
                       ) : null}
                     </section>
                   ) : null}
-                </aside>
+                </div>
+              </aside>
 
-                <div className="soha-space-map-stage">
+              <div className="soha-space-map-stage">
+                {draw.active && draw.draft ? (
+                  <div
+                    className="soha-space-map-stage__drawbar"
+                    role="region"
+                    aria-label={text('3D 布局绘制工具栏', '3D layout drawing bar')}
+                  >
+                    <div className="soha-space-map-drawbar__row">
+                      <div className="soha-space-map-drawbar__tools">
+                        <Tag color="blue">
+                          {draw.draft.kind === 'machine_room'
+                            ? text('机房绘制模式', 'Machine Room Draw')
+                            : text('办公区 3D 图层草稿', 'Office 3D Draft')}
+                        </Tag>
+                        <Button
+                          type={drawTool === 'select' ? 'primary' : 'default'}
+                          onClick={() => setDrawTool('select')}
+                        >
+                          {text('选择 / 拖拽', 'Select / Drag')}
+                        </Button>
+                        {drawToolsForFloorKind(draw.draft.kind).map((kind) => (
+                          <Button
+                            key={kind}
+                            type={drawTool === kind ? 'primary' : 'default'}
+                            onClick={() => setDrawTool(kind)}
+                          >
+                            + {placementKindLabel(kind, text)}
+                          </Button>
+                        ))}
+                      </div>
+
+                      <div className="soha-space-map-drawbar__actions">
+                        <Space size={6} wrap>
+                          <Input
+                            style={{ width: 148 }}
+                            aria-label={text('楼层名称', 'Floor name')}
+                            value={draw.draft.name}
+                            onChange={(e) => draw.updateFloorMeta({ name: e.target.value })}
+                          />
+                          <InputNumber
+                            min={2}
+                            max={500}
+                            step={1}
+                            prefix={text('宽', 'W')}
+                            suffix="m"
+                            style={{ width: 104 }}
+                            value={draw.draft.width}
+                            onChange={(v) =>
+                              draw.updateFloorMeta({ width: Number(v ?? draw.draft?.width ?? 14) })
+                            }
+                          />
+                          <InputNumber
+                            min={2}
+                            max={500}
+                            step={1}
+                            prefix={text('深', 'D')}
+                            suffix="m"
+                            style={{ width: 104 }}
+                            value={draw.draft.depth}
+                            onChange={(v) =>
+                              draw.updateFloorMeta({ depth: Number(v ?? draw.draft?.depth ?? 10) })
+                            }
+                          />
+                          <Select<number>
+                            style={{ width: 96 }}
+                            aria-label={text('吸附网格', 'Grid snap')}
+                            value={snapStep}
+                            options={[
+                              { value: 0.25, label: '0.25m' },
+                              { value: 0.5, label: '0.5m' },
+                              { value: 1, label: '1.0m' },
+                            ]}
+                            onChange={setSnapStep}
+                          />
+                          <Button
+                            icon={<AnimatedIcon name="undo-2" />}
+                            disabled={!draw.canUndo}
+                            aria-label={text('撤销', 'Undo')}
+                            onClick={draw.undo}
+                          />
+                          <Button
+                            icon={<AnimatedIcon name="rotate-cw" />}
+                            disabled={!draw.canRedo}
+                            aria-label={text('重做', 'Redo')}
+                            onClick={draw.redo}
+                          />
+                          <Button icon={<AnimatedIcon name="x" />} onClick={draw.cancel}>
+                            {text('退出绘制', 'Cancel')}
+                          </Button>
+                          <Button
+                            type="primary"
+                            icon={<AnimatedIcon name="check" />}
+                            loading={draw.saving}
+                            onClick={draw.save}
+                          >
+                            {text('保存布局', 'Save layout')}
+                          </Button>
+                        </Space>
+                      </div>
+                    </div>
+                    {draw.aiSourceNote ? (
+                      <Text type="secondary" style={{ fontSize: 12 }}>
+                        {draw.aiSourceNote}
+                      </Text>
+                    ) : null}
+                    {draw.conflict ? (
+                      <ContextFeedback
+                        type="warning"
+                        showIcon
+                        title={text('布局版本冲突（409）', 'Layout version conflict (409)')}
+                        description={text(
+                          '楼层已被其他人更新，或存在人员/机柜/资源冲突。请调整或退出后刷新重试。',
+                          'This floor changed elsewhere or has a seat/rack/resource conflict. Review and retry.',
+                        )}
+                      />
+                    ) : null}
+                    {draw.saveError ? (
+                      <ContextFeedback
+                        type="error"
+                        showIcon
+                        title={text('保存布局失败', 'Failed to save layout')}
+                        description={draw.saveError.message}
+                      />
+                    ) : null}
+                    {draw.issues.length ? (
+                      <ContextFeedback
+                        type="error"
+                        showIcon
+                        title={text(
+                          `草稿存在 ${draw.issues.length} 项校验问题，请修正后再保存。`,
+                          `${draw.issues.length} validation issue(s) found before saving.`,
+                        )}
+                      />
+                    ) : null}
+                  </div>
+                ) : (
+                  <div className="soha-space-map-stage__head">
+                    <div className="soha-space-map-stage__scope">
+                      {activeFloor.kind === 'office' &&
+                      buildingFloors &&
+                      buildingFloors.length >= 2 ? (
+                        <Segmented<string>
+                          aria-label={text('楼栋与楼层切换', 'Building and floor switcher')}
+                          value={officeViewScope === 'building' ? '__building__' : activeFloor.id}
+                          options={[
+                            {
+                              value: '__building__',
+                              label: text(
+                                `整栋总览 (${stackedBuildingCount}F · ${totalBuildingPeople}人)`,
+                                `All Floors (${stackedBuildingCount}F · ${totalBuildingPeople})`,
+                              ),
+                            },
+                            ...buildingFloors.map((item) => ({
+                              value: item.id,
+                              label: `${item.floorNumber}F (${item.people.length})`,
+                            })),
+                          ]}
+                          onChange={(value) => {
+                            if (value === '__building__') {
+                              setOfficeViewScope('building')
+                            } else {
+                              selectFloor(value)
+                            }
+                          }}
+                        />
+                      ) : (
+                        stageSummary
+                      )}
+                    </div>
+                    {headerActions}
+                  </div>
+                )}
+
+                <div className="soha-space-map-stage__body">
                   <Suspense
                     fallback={
                       <div className="soha-space-map-scene-loading">
@@ -971,13 +1225,7 @@ function SpaceMapPage({ scenario }: { scenario?: SpaceMapFloorKind }) {
                   >
                     <SpaceMapScene
                       activeTool={drawTool}
-                      buildingFloors={
-                        activeFloor.kind === 'office' && scenarioFloors.length >= 2
-                          ? scenarioFloors.some((f) => f.id === 'hq-12f')
-                            ? getAllOfficeHQFloors()
-                            : getEnterpriseHQFloors()
-                          : undefined
-                      }
+                      buildingFloors={buildingFloors}
                       currentUserId={userId}
                       depth={activeFloor.depth}
                       drawMode={draw.active}
@@ -989,15 +1237,22 @@ function SpaceMapPage({ scenario }: { scenario?: SpaceMapFloorKind }) {
                       snapStep={snapStep}
                       viewScope={officeViewScope}
                       width={activeFloor.width}
-                      onClearSelection={() => setSelectedId(undefined)}
+                      onClearSelection={() => {
+                        setDetailsOpen(false)
+                        setSelectedId(undefined)
+                      }}
                       onMovePlacement={draw.movePlacement}
                       onPlaceAt={(x, y) => {
                         if (drawTool === 'select') return
                         const newId = draw.placeAt(drawTool, x, y)
-                        if (newId) setSelectedId(newId)
+                        if (newId) {
+                          setSelectedId(newId)
+                          setDetailsOpen(true)
+                        }
                       }}
                       onSelect={selectPlacement}
                       onSelectFloor={(nextId) => {
+                        setDetailsOpen(false)
                         setOfficeViewScope('floor')
                         setSelectedId(undefined)
                         setLocation({ floorId: nextId, placementId: undefined })
@@ -1006,43 +1261,8 @@ function SpaceMapPage({ scenario }: { scenario?: SpaceMapFloorKind }) {
                     />
                   </Suspense>
                 </div>
-
-                <aside className="soha-space-map-details" aria-label={text('位置详情', 'Placement details')}>
-                  {draw.active && draw.draft ? (
-                    <DrawInspectorPanel
-                      draftPlacements={draw.draft.placements}
-                      floor={activeFloor}
-                      selected={selectedDraftPlacement}
-                      selectedRack={selectedDraftRack}
-                      text={text}
-                      onMountAsset={(asset) => {
-                        draw.addMountedAsset(asset)
-                        setSelectedId(asset.id)
-                      }}
-                      onRemove={(id) => {
-                        draw.removePlacement(id)
-                        if (selectedId === id) setSelectedId(undefined)
-                      }}
-                      onSelect={setSelectedId}
-                      onUpdate={draw.updatePlacement}
-                    />
-                  ) : selectedPlacement ? (
-                    <SelectedPlacementDetails
-                      floor={activeFloor}
-                      peopleById={peopleById}
-                      person={selectedPerson}
-                      placement={selectedPlacement}
-                      rackParent={rackParent}
-                      text={text}
-                      userId={userId}
-                      onSelectPlacement={selectPlacement}
-                    />
-                  ) : (
-                    <FloorSummary floor={activeFloor} text={text} />
-                  )}
-                </aside>
               </div>
-            </>
+            </div>
           ) : null}
         </>
       )}
@@ -1064,6 +1284,26 @@ function SpaceMapPage({ scenario }: { scenario?: SpaceMapFloorKind }) {
           }}
         />
       ) : null}
+
+      <SplitInspector
+        ariaLabel={text('位置详情', 'Placement details')}
+        dataTestId="space-map-details-inspector"
+        destroyOnHidden
+        open={
+          !editor && !importModalOpen && !avatarModalOpen && detailsOpen && Boolean(activeFloor)
+        }
+        title={
+          draw.active
+            ? text('绘制助手', 'Draw Inspector')
+            : selectedPlacement
+              ? selectedPlacement.label
+              : (activeFloor?.name ?? text('楼层概览', 'Floor overview'))
+        }
+        width={400}
+        onClose={() => setDetailsOpen(false)}
+      >
+        {detailsContent}
+      </SplitInspector>
 
       <SeatMapImportModal
         open={importModalOpen}
@@ -1141,12 +1381,7 @@ function DrawInspectorPanel({
           <h2>{selected.label || text('未命名对象', 'Untitled')}</h2>
           <Tag>{placementKindLabel(selected.kind, text)}</Tag>
         </div>
-        <Button
-          danger
-          size="small"
-          icon={<DeleteOutlined />}
-          onClick={() => onRemove(selected.id)}
-        >
+        <Button danger icon={<AnimatedIcon name="trash-2" />} onClick={() => onRemove(selected.id)}>
           {text('删除', 'Delete')}
         </Button>
       </div>
@@ -1222,12 +1457,17 @@ function FloorSummary({ floor, text }: { floor: SpaceMapFloor; text: Translate }
     counts.set(placement.kind, (counts.get(placement.kind) ?? 0) + 1)
   }
   const assigned = floor.placements.filter((placement) => placement.userId).length
+  const relevantKinds =
+    floor.kind === 'machine_room' ? MACHINE_ROOM_PLACEMENT_KINDS : OFFICE_PLACEMENT_KINDS
+  const activeCount = floor.people.filter((person) => person.activity === 'active').length
+  const inactiveCount = floor.people.filter((person) => person.activity === 'inactive').length
   return (
     <div className="soha-space-map-detail-stack">
       <div className="soha-space-map-section-heading">
         <h2>{floor.name}</h2>
         <Text type="secondary">
-          {floorKindLabel(floor.kind, text)} · {text(`版本 ${floor.version}`, `Version ${floor.version}`)}
+          {floorKindLabel(floor.kind, text)} ·{' '}
+          {text(`版本 ${floor.version}`, `Version ${floor.version}`)}
         </Text>
       </div>
       <dl className="soha-space-map-summary-grid">
@@ -1238,22 +1478,43 @@ function FloorSummary({ floor, text }: { floor: SpaceMapFloor; text: Translate }
           </dd>
         </div>
         <div>
-          <dt>{text('位置', 'Placements')}</dt>
+          <dt>{text('位置总数', 'Placements')}</dt>
           <dd>{floor.placements.length}</dd>
         </div>
-        <div>
-          <dt>{text('已分配工位', 'Assigned seats')}</dt>
-          <dd>{assigned}</dd>
-        </div>
-        <div>
-          <dt>{text('人员', 'People')}</dt>
-          <dd>{floor.people.length}</dd>
-        </div>
+        {floor.kind === 'office' ? (
+          <>
+            <div>
+              <dt>{text('已分配工位', 'Assigned seats')}</dt>
+              <dd>{assigned}</dd>
+            </div>
+            <div>
+              <dt>{text('在线 / 离线', 'Active / Offline')}</dt>
+              <dd>
+                {activeCount} / {inactiveCount}
+              </dd>
+            </div>
+          </>
+        ) : (
+          <>
+            <div>
+              <dt>{text('机柜数', 'Racks')}</dt>
+              <dd>{counts.get('rack') ?? 0}</dd>
+            </div>
+            <div>
+              <dt>{text('已上架设备', 'Mounted assets')}</dt>
+              <dd>
+                {(counts.get('server') ?? 0) +
+                  (counts.get('switch') ?? 0) +
+                  (counts.get('network_device') ?? 0)}
+              </dd>
+            </div>
+          </>
+        )}
       </dl>
       <div>
         <h3>{text('位置构成', 'Placement mix')}</h3>
         <ul className="soha-space-map-kind-counts">
-          {PLACEMENT_KINDS.map((kind) => (
+          {relevantKinds.map((kind) => (
             <li key={kind}>
               <span>{placementKindLabel(kind, text)}</span>
               <Text type="secondary">{counts.get(kind) ?? 0}</Text>
@@ -1261,29 +1522,6 @@ function FloorSummary({ floor, text }: { floor: SpaceMapFloor; text: Translate }
           ))}
         </ul>
       </div>
-      <div>
-        <h3>{text('活动状态', 'Activity')}</h3>
-        <ul className="soha-space-map-legend">
-          <li>
-            <ActivityTag activity="active" text={text} />
-            <span>{text('最近 5 分钟内有 Soha Web 前台交互', 'Soha Web interaction in the last 5 minutes')}</span>
-          </li>
-          <li>
-            <ActivityTag activity="inactive" text={text} />
-            <span>{text('最近 5 分钟内暂无活动记录', 'No Soha Web activity recorded in the last 5 minutes')}</span>
-          </li>
-          <li>
-            <ActivityTag activity="unknown" text={text} />
-            <span>{text('暂时无法读取活动状态', 'Activity data is temporarily unavailable')}</span>
-          </li>
-        </ul>
-      </div>
-      <Text type="secondary">
-        {text(
-          '选择左侧列表或地图中的对象以查看详情。',
-          'Select an item in the list or on the map to see details.',
-        )}
-      </Text>
     </div>
   )
 }
@@ -1333,15 +1571,12 @@ function SelectedPlacementDetails({
   text: Translate
   onSelectPlacement?: (id: string) => void
 }) {
-  const activity: SpaceMapActivityState = person?.activity ?? (placement.userId ? 'unknown' : 'unknown')
+  const activity: SpaceMapActivityState =
+    person?.activity ?? (placement.userId ? 'unknown' : 'unknown')
   const href = resourceLocationHref(placement)
   const isRack = placement.kind === 'rack'
-  const isInfraDevice =
-    placement.kind === 'server' ||
-    placement.kind === 'switch' ||
-    placement.kind === 'network_device'
-  const rackSummary = useMemo(
-    () => (isRack ? deriveRackTelemetry(placement, floor.placements) : null),
+  const rackCapacity = useMemo(
+    () => (isRack ? deriveRackCapacity(placement, floor.placements) : null),
     [floor.placements, isRack, placement],
   )
   const rackMountedItems = useMemo(
@@ -1353,10 +1588,6 @@ function SelectedPlacementDetails({
         : [],
     [floor.placements, isRack, placement.id],
   )
-  const deviceTelemetry = useMemo(
-    () => (isInfraDevice ? deriveDeviceTelemetry(placement) : null),
-    [isInfraDevice, placement],
-  )
 
   return (
     <div className="soha-space-map-detail-stack">
@@ -1366,25 +1597,11 @@ function SelectedPlacementDetails({
           <Space size={4} wrap>
             <Tag>{placementKindLabel(placement.kind, text)}</Tag>
             {rackParent ? <Tag>{rackParent.label}</Tag> : null}
-            {rackSummary ? (
-              <Tag color={rackSummary.health === 'critical' ? 'red' : rackSummary.health === 'warning' ? 'orange' : 'green'}>
-                {rackSummary.health === 'critical'
-                  ? text('高负载告警', 'High Load')
-                  : rackSummary.health === 'warning'
-                    ? text('偏高', 'Elevated')
-                    : text('正常', 'Healthy')}
-              </Tag>
-            ) : null}
-            {deviceTelemetry ? (
-              <Tag color={deviceTelemetry.health === 'critical' ? 'red' : deviceTelemetry.health === 'warning' ? 'orange' : 'green'}>
-                {deviceTelemetry.snmpStatus.toUpperCase()}
-              </Tag>
-            ) : null}
           </Space>
         </div>
         {placement.kind === 'seat' ? (
           <div className="soha-space-map-detail-person">
-            <Avatar icon={<UserOutlined />} size={32} src={person?.avatarUrl} />
+            <Avatar icon={<AnimatedIcon name="identity" />} size={32} src={person?.avatarUrl} />
             <div>
               <strong>{person?.displayName ?? text('人员不可见', 'Person not visible')}</strong>
               <ActivityTag activity={activity} text={text} />
@@ -1420,82 +1637,46 @@ function SelectedPlacementDetails({
           <div>
             <dt>{text('容量', 'Capacity')}</dt>
             <dd>
-              {rackSummary
-                ? `${rackSummary.usedUnits} / ${rackSummary.totalUnits}U`
+              {rackCapacity
+                ? `${rackCapacity.usedUnits} / ${rackCapacity.totalUnits}U`
                 : `${placement.rackUnits ?? '-'}U`}
             </dd>
           </div>
         ) : null}
       </dl>
 
-      {rackSummary ? (
+      {rackCapacity ? (
         <>
           <div className="soha-rack-telemetry-card">
             <div className="soha-rack-telemetry-card__head">
-              <h3>{text('算力与环境遥测', 'Compute & Thermal')}</h3>
-              <Tag color="geekblue">Prometheus</Tag>
+              <h3>{text('机柜 U 位容量', 'Rack U Capacity')}</h3>
+              <Text type="secondary">{rackCapacity.utilizationPct}%</Text>
             </div>
             <TelemetryMeterRow
-              label={text('平均 CPU 负载', 'Avg CPU Load')}
-              valueText={`${rackSummary.avgCpuPct}%`}
-              pct={rackSummary.avgCpuPct}
-            />
-            <TelemetryMeterRow
-              label={text('平均内存占用', 'Avg Memory')}
-              valueText={`${rackSummary.avgMemPct}%`}
-              pct={rackSummary.avgMemPct}
-            />
-            <TelemetryMeterRow
-              label={text('机柜实时功耗', 'Rack Power')}
-              valueText={`${rackSummary.powerKw} / ${rackSummary.powerCapKw} kW`}
-              pct={(rackSummary.powerKw / rackSummary.powerCapKw) * 100}
+              label={text('U 位占用', 'Used Units')}
+              valueText={`${rackCapacity.usedUnits} / ${rackCapacity.totalUnits} U`}
+              pct={rackCapacity.utilizationPct}
             />
             <dl className="soha-rack-kv-grid">
               <div>
-                <dt>{text('进 / 出风温', 'In / Out Temp')}</dt>
-                <dd>{rackSummary.inletTempC}°C → {rackSummary.outletTempC}°C</dd>
+                <dt>{text('已上架设备', 'Mounted Devices')}</dt>
+                <dd>{text(`${rackCapacity.mountedCount} 台`, `${rackCapacity.mountedCount}`)}</dd>
               </div>
               <div>
-                <dt>{text('供电 / 风扇', 'PSU / Fan')}</dt>
-                <dd>{rackSummary.psuStatus}</dd>
+                <dt>{text('剩余空闲', 'Free Units')}</dt>
+                <dd>{rackCapacity.freeUnits} U</dd>
               </div>
             </dl>
           </div>
 
           <div className="soha-rack-telemetry-card">
             <div className="soha-rack-telemetry-card__head">
-              <h3>{text('网络与硬件传感器', 'Network & Sensors')}</h3>
-              <Tag color="cyan">SNMP v3</Tag>
-            </div>
-            <dl className="soha-rack-kv-grid">
-              <div>
-                <dt>{text('活跃端口', 'Ports Up')}</dt>
-                <dd>{rackSummary.portsUp} / {rackSummary.portsTotal}</dd>
-              </div>
-              <div>
-                <dt>{text('吞吐 RX / TX', 'Traffic RX / TX')}</dt>
-                <dd>{rackSummary.rxGbps} / {rackSummary.txGbps} Gbps</dd>
-              </div>
-              <div>
-                <dt>{text('错包 / 丢包', 'Packet Errors')}</dt>
-                <dd>{rackSummary.packetErrors}</dd>
-              </div>
-              <div>
-                <dt>{text('风扇转速', 'Fan Speed')}</dt>
-                <dd>{rackSummary.fanStatus}</dd>
-              </div>
-            </dl>
-          </div>
-
-          <div className="soha-rack-telemetry-card">
-            <div className="soha-rack-telemetry-card__head">
-              <h3>{text('机柜 U 位设备（点击查看指标）', 'Rack Mounted Devices')}</h3>
+              <h3>{text('机柜 U 位设备（点击查看）', 'Rack Mounted Devices')}</h3>
               <Text type="secondary">{rackMountedItems.length}</Text>
             </div>
             {rackMountedItems.length > 0 ? (
               <div className="soha-rack-device-list">
                 {rackMountedItems.map((dev) => {
-                  const m = deriveDeviceTelemetry(dev)
                   const uSpan =
                     dev.startUnit !== undefined
                       ? `U${dev.startUnit}${dev.unitHeight && dev.unitHeight > 1 ? `–${dev.startUnit + dev.unitHeight - 1}` : ''}`
@@ -1507,75 +1688,27 @@ function SelectedPlacementDetails({
                       className="soha-rack-device-row"
                       onClick={() => onSelectPlacement?.(dev.id)}
                     >
-                      <span
-                        className="soha-rack-device-row__dot"
-                        style={{ backgroundColor: telemetryColor(m.health) }}
-                      />
                       <span className="soha-rack-device-row__u">{uSpan}</span>
                       <span className="soha-rack-device-row__name">{dev.label}</span>
-                      <span className="soha-rack-device-row__metric">
-                        {dev.kind === 'switch'
-                          ? `${(m.rxMbps / 1000).toFixed(1)}G`
-                          : `${m.cpuPct}%`}
-                      </span>
+                      <Tag>{placementKindLabel(dev.kind, text)}</Tag>
+                      {dev.resourceStatus ? <Tag>{dev.resourceStatus}</Tag> : null}
                     </button>
                   )
                 })}
               </div>
             ) : (
-              <Text type="secondary">{text('当前机柜暂无已上架设备。', 'No mounted devices yet.')}</Text>
+              <Text type="secondary">
+                {text('当前机柜暂无已上架设备。', 'No mounted devices yet.')}
+              </Text>
             )}
           </div>
         </>
       ) : null}
 
-      {deviceTelemetry ? (
-        <div className="soha-rack-telemetry-card">
-          <div className="soha-rack-telemetry-card__head">
-            <h3>{text('节点监控指标', 'Device Telemetry')}</h3>
-            <Space size={4}>
-              <Tag color="geekblue">Prometheus</Tag>
-              <Tag color="cyan">SNMP</Tag>
-            </Space>
-          </div>
-          <TelemetryMeterRow
-            label="CPU"
-            valueText={`${deviceTelemetry.cpuPct}%`}
-            pct={deviceTelemetry.cpuPct}
-          />
-          <TelemetryMeterRow
-            label={text('内存', 'Memory')}
-            valueText={`${deviceTelemetry.memPct}%`}
-            pct={deviceTelemetry.memPct}
-          />
-          <dl className="soha-rack-kv-grid">
-            <div>
-              <dt>{text('温度 / 功耗', 'Temp / Power')}</dt>
-              <dd>{deviceTelemetry.tempC}°C · {deviceTelemetry.powerW}W</dd>
-            </div>
-            <div>
-              <dt>{text('SNMP 端口', 'SNMP Ports')}</dt>
-              <dd>{deviceTelemetry.portsUp}/{deviceTelemetry.portsTotal} UP</dd>
-            </div>
-            <div>
-              <dt>{text('网卡 RX / TX', 'NIC RX / TX')}</dt>
-              <dd>{deviceTelemetry.rxMbps} / {deviceTelemetry.txMbps} Mbps</dd>
-            </div>
-            <div>
-              <dt>{text('1m Load / 错包', 'Load / Err')}</dt>
-              <dd>{deviceTelemetry.load1m} · {deviceTelemetry.packetErrors}</dd>
-            </div>
-          </dl>
-          <Text type="secondary" style={{ fontSize: 11, fontFamily: 'var(--soha-font-mono)' }}>
-            target: {deviceTelemetry.prometheusTarget}
-          </Text>
-        </div>
-      ) : null}
-
       {placement.resourceKind ? (
         <div className="soha-space-map-resource">
           <h3>{text('关联资源', 'Linked resource')}</h3>
-          <Space direction="vertical" size={4}>
+          <Space orientation="vertical" size={4}>
             <span>
               <Tag>{resourceKindLabel(placement.resourceKind, text)}</Tag>
               {placement.resourceStatus ? (
@@ -1595,12 +1728,7 @@ function SelectedPlacementDetails({
 
       {placement.kind === 'seat' ? (
         placement.userId ? (
-          <SeatShowcase
-            enabled
-            floorId={floor.id}
-            seatId={placement.id}
-            userId={userId}
-          />
+          <SeatShowcase enabled floorId={floor.id} seatId={placement.id} userId={userId} />
         ) : (
           <Text type="secondary">
             {text('该工位尚未分配人员。', 'This seat is not assigned to a person.')}

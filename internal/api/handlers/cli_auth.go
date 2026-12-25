@@ -13,7 +13,6 @@ import (
 	"strings"
 
 	"github.com/gin-gonic/gin"
-	"github.com/opensoha/soha/internal/api/dto"
 	apiMiddleware "github.com/opensoha/soha/internal/api/middleware"
 	apiresponse "github.com/opensoha/soha/internal/api/response"
 	domainidentity "github.com/opensoha/soha/internal/domain/identity"
@@ -29,7 +28,6 @@ type IdentityCLIDeviceService interface {
 }
 
 type IdentityCLISessionService interface {
-	LoginCLIWithPassword(context.Context, string, string, string) (domainidentity.AuthResult, error)
 	RefreshCLISession(context.Context, domainidentity.CLIRefreshRequest) (domainidentity.AuthResult, error)
 	LogoutCLISession(context.Context, string) error
 	GetAuthContext(context.Context, domainidentity.Principal, domainidentity.AccessContext) (domainidentity.CLIAuthContext, error)
@@ -164,14 +162,6 @@ func (h *CLIAuthHandler) Cancel(c *gin.Context) {
 		return
 	}
 	result, err := h.devices.CancelCLIDeviceAuthorization(c.Request.Context(), input)
-	writeCLIAuthResult(c, result, err)
-}
-func (h *CLIAuthHandler) Password(c *gin.Context) {
-	var input dto.PasswordLoginRequest
-	if !bindCLIAuthJSON(c, &input) {
-		return
-	}
-	result, err := h.sessions.LoginCLIWithPassword(c.Request.Context(), input.Login, input.Password, c.ClientIP())
 	writeCLIAuthResult(c, result, err)
 }
 func (h *CLIAuthHandler) Refresh(c *gin.Context) {

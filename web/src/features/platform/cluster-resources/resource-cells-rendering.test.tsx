@@ -45,6 +45,7 @@ const usage: ComponentProps<typeof NodeUsageCell>['usage'] = {
   quality: 'valid',
   reason: undefined,
   sampledAt: '2026-11-17T01:00:00Z',
+  points: undefined,
   total: 4,
   percent: 25,
 }

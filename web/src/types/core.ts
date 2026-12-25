@@ -1,7 +1,4 @@
-import type {
-  BrandingSettings as ContractBrandingSettings,
-  LoginOptions as ContractLoginOptions,
-} from '@opensoha/contracts/gen/ts/sohaapi'
+import type { LoginOptions as ContractLoginOptions } from '@opensoha/contracts/gen/ts/sohaapi'
 
 export type {
   ApiItemsResponse,
@@ -93,6 +90,19 @@ export interface UserProfile {
   tags: string[]
   identities: LinkedIdentity[]
   sessions: UserSession[]
+  uiPreferences?: {
+    themeMode?: 'light' | 'dark' | 'system'
+    localeCode?: 'zh_CN' | 'en_US'
+    accentColor?: string
+    lightCanvasColor?: string
+    darkCanvasColor?: string
+    cornerRadius?: number
+    themeColors?: {
+      light?: Record<string, string>
+      dark?: Record<string, string>
+    }
+  }
+  createdAt?: string
   lastLoginAt?: string
 }
 
@@ -146,15 +156,7 @@ export interface PermissionSnapshot {
   visibleMenus: VisibleMenu[]
 }
 
-// Optional additions also work with the currently published contracts package.
-export interface BrandingSettings extends ContractBrandingSettings {
-  darkExpandedLogoUrl?: string
-  darkCollapsedLogoUrl?: string
-}
-
-export type LoginOptions = Omit<ContractLoginOptions, 'branding'> & {
-  branding?: BrandingSettings
-}
+export type LoginOptions = ContractLoginOptions
 
 export interface PaginatedResponse<T = unknown> {
   items: T[]

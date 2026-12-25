@@ -13,26 +13,33 @@ import {
   platformResourceTarget,
   usePlatformMutation,
 } from '@/features/platform/shared/use-platform-mutation'
-import { includesSearch, normalizeSearchKeyword } from '@/features/platform/workloads-model'
 import { useI18n } from '@/i18n'
 import { usePlatformScopeStore } from '@/stores/platform-scope-store'
+import { ResourceNamespaceSelect } from '@/features/platform/shared/resource-namespace-select'
+import { ResourceSearchInput } from '@/features/platform/shared/resource-search-input'
+import {
+  matchesCompiledSearch,
+  useResourceSearch,
+} from '@/features/platform/shared/resource-search'
+import {
+  ResourceNamespaceProvider,
+  useResourceNamespaces,
+} from '@/features/platform/shared/use-resource-namespaces'
 import { toScopeKey } from '@/types'
 import { readableQueryData } from '@/utils/query-feedback'
-import { DeleteOutlined } from '@ant-design/icons'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import type { TableColumnsType } from 'antd'
-import { useCallback, useMemo, useState } from 'react'
+import { useCallback, useMemo } from 'react'
 import {
   useWorkloadListAIContext,
   useWorkloadTableDensity,
-  WorkloadQueryPanel,
   workloadRowAIContext,
-  WorkloadSearchInput,
   WorkloadTableEmpty,
 } from './list-controls'
 import { workloadMutations } from './mutations'
 import { workloadQueries } from './queries'
 import type { WorkloadKind } from './types'
+import { AnimatedIcon } from '@/components/animated-icon'
 
 export interface ReplicaControllerRecord {
   ageSeconds: number
@@ -51,8 +58,9 @@ export function ReplicaControllerListPage<T extends ReplicaControllerRecord>({
   label: string
 }) {
   const { localeCode } = useI18n()
-  const { clusterId, namespace } = usePlatformScopeStore()
-  const scope = toScopeKey(clusterId, namespace)
+  const { clusterId } = usePlatformScopeStore()
+  const resourceNamespace = useResourceNamespaces(`workloads:${kind}`)
+  const scope = toScopeKey(clusterId, resourceNamespace.namespacesParam)
   const queryClient = useQueryClient()
   const listRefresh = useWorkloadRefresh()
   const listQuery = useQuery({
@@ -67,24 +75,23 @@ export function ReplicaControllerListPage<T extends ReplicaControllerRecord>({
   })
   const platformWriteBlocked = removeMutation.blocked
   const capability = useClusterCapability('workload.mutations', localeCode)
-  const [searchKeyword, setSearchKeyword] = useState('')
-  const normalizedKeyword = normalizeSearchKeyword(searchKeyword)
+  const search = useResourceSearch()
   const { densityButton, tableSize } = useWorkloadTableDensity(localeCode)
   const records = visibleListQueryData ?? []
   const filteredRecords = useMemo(
     () =>
       records.filter((record) =>
-        includesSearch([record.name, record.namespace], normalizedKeyword),
+        matchesCompiledSearch([record.name, record.namespace], search.compiled),
       ),
-    [normalizedKeyword, records],
+    [records, search.compiled],
   )
   useWorkloadListAIContext({
     clusterId,
     itemCount: records.length,
     kind,
     label,
-    namespace,
-    searchKeyword,
+    namespace: resourceNamespace.namespacesParam,
+    searchKeyword: search.keyword,
   })
   const {
     feedback: removeMutationFeedback,
@@ -100,7 +107,7 @@ export function ReplicaControllerListPage<T extends ReplicaControllerRecord>({
             {
               key: 'delete',
               label: localeCode === 'zh_CN' ? '删除' : 'Delete',
-              icon: <DeleteOutlined aria-hidden />,
+              icon: <AnimatedIcon name="trash-2" />,
               danger: true,
               disabled: platformWriteBlocked || capability.disabled,
               reason: capability.reason,
@@ -165,60 +172,74 @@ export function ReplicaControllerListPage<T extends ReplicaControllerRecord>({
   )
 
   return (
-    <div className="soha-page">
-      {resourceActions.isConfirming ? null : removeMutation.feedback}
-      {resourceActions.confirmation}
+    <ResourceNamespaceProvider value={resourceNamespace.contextValue}>
+      <div className="soha-page">
+        {resourceActions.isConfirming ? null : removeMutation.feedback}
+        {resourceActions.confirmation}
 
-      <WorkloadQueryPanel
-        hasActiveFilters={Boolean(searchKeyword.trim())}
-        localeCode={localeCode}
-        onReset={() => setSearchKeyword('')}
-      >
-        <WorkloadSearchInput
-          label={localeCode === 'zh_CN' ? '关键词' : 'Keyword'}
-          value={searchKeyword}
-          onChange={setSearchKeyword}
-          placeholder={
-            localeCode === 'zh_CN' ? `搜索 ${label} / Namespace` : `Search ${label} / namespace`
+        <KubernetesResourceTable
+          resourceKey={kind}
+          resourceLabel={label}
+          allRows={records}
+          filterKey={search.filterKey}
+          toolbarLeading={
+            <>
+              <ResourceNamespaceSelect
+                bare
+                clusterId={clusterId}
+                selectedList={resourceNamespace.selectedList}
+                isAll={resourceNamespace.isAll}
+                namespaces={resourceNamespace.namespaces}
+                namespacesLoading={resourceNamespace.namespacesLoading}
+                onChange={resourceNamespace.setSelection}
+              />
+              <ResourceSearchInput
+                value={search.keyword}
+                onChange={search.setKeyword}
+                regexMode={search.regexMode}
+                onRegexModeChange={search.setRegexMode}
+                invalid={search.compiled.invalid}
+                invalidMessage={search.compiled.error}
+                placeholder={
+                  localeCode === 'zh_CN'
+                    ? `搜索 ${label} / Namespace`
+                    : `Search ${label} / namespace`
+                }
+              />
+            </>
+          }
+          error={listQuery.isEnabled === false ? null : listQuery.error}
+          hasReadData={listQuery.data !== undefined}
+          onRetry={listQuery.isEnabled === false ? undefined : () => listQuery.refetch()}
+          className="soha-workload-replica-table soha-platform-table"
+          columnSettingIconOnly
+          columnSettingPlacement="header"
+          shellClassName="soha-management-table-shell"
+          columns={visibleColumns}
+          dataSource={clusterId ? filteredRecords : []}
+          rowKey={getNamespacedResourceKey}
+          onRow={rowProps}
+          loading={listQuery.isLoading}
+          localSorting
+          empty={tableEmpty}
+          tableSize={tableSize}
+          scroll={{ x: 'max-content' }}
+          headerExtra={
+            <ManagementTableToolbar>
+              {densityButton}
+              <WorkloadRefresh
+                compact
+                settings={listRefresh}
+                queries={[listQuery]}
+                resourceLabel={label}
+                disabled={!clusterId}
+                label={localeCode === 'zh_CN' ? '刷新' : 'Refresh'}
+                onRefresh={() => listQuery.refetch()}
+              />
+            </ManagementTableToolbar>
           }
         />
-      </WorkloadQueryPanel>
-      <KubernetesResourceTable
-        resourceKey={kind}
-        resourceLabel={label}
-        allRows={records}
-        filterKey={searchKeyword}
-        error={listQuery.isEnabled === false ? null : listQuery.error}
-        hasReadData={listQuery.data !== undefined}
-        onRetry={listQuery.isEnabled === false ? undefined : () => listQuery.refetch()}
-        className="soha-workload-replica-table soha-platform-table"
-        columnSettingIconOnly
-        columnSettingPlacement="header"
-        shellClassName="soha-management-table-shell"
-        columns={visibleColumns}
-        dataSource={clusterId ? filteredRecords : []}
-        rowKey={getNamespacedResourceKey}
-        onRow={rowProps}
-        loading={listQuery.isLoading}
-        localSorting
-        empty={tableEmpty}
-        tableSize={tableSize}
-        scroll={{ x: 'max-content' }}
-        headerExtra={
-          <ManagementTableToolbar>
-            {densityButton}
-            <WorkloadRefresh
-              compact
-              settings={listRefresh}
-              queries={[listQuery]}
-              resourceLabel={label}
-              disabled={!clusterId}
-              label={localeCode === 'zh_CN' ? '刷新' : 'Refresh'}
-              onRefresh={() => listQuery.refetch()}
-            />
-          </ManagementTableToolbar>
-        }
-      />
-    </div>
+      </div>
+    </ResourceNamespaceProvider>
   )
 }

@@ -220,9 +220,9 @@ func TestRegisterComputeRoutesAlwaysRegistersStableSurface(t *testing.T) {
 		cfg  cfgpkg.Config
 		want int
 	}{
-		{name: "disabled", cfg: cfgpkg.Config{}, want: 17},
-		{name: "virtualization", cfg: cfgpkg.Config{Modules: cfgpkg.ModulesConfig{Virtualization: cfgpkg.ModuleToggleConfig{Enabled: true}}}, want: 17},
-		{name: "docker", cfg: cfgpkg.Config{Modules: cfgpkg.ModulesConfig{Docker: cfgpkg.ModuleToggleConfig{Enabled: true}}}, want: 17},
+		{name: "disabled", cfg: cfgpkg.Config{}, want: 11},
+		{name: "virtualization", cfg: cfgpkg.Config{Modules: cfgpkg.ModulesConfig{Virtualization: cfgpkg.ModuleToggleConfig{Enabled: true}}}, want: 11},
+		{name: "docker", cfg: cfgpkg.Config{Modules: cfgpkg.ModulesConfig{Docker: cfgpkg.ModuleToggleConfig{Enabled: true}}}, want: 11},
 	} {
 		t.Run(test.name, func(t *testing.T) {
 			router := gin.New()
@@ -249,11 +249,6 @@ func TestRegisterComputeRoutesAlwaysRegistersStableSurface(t *testing.T) {
 					"GET /api/v1/compute/resources/:domain/:kind/:id",
 					"GET /api/v1/compute/resources/:domain/:kind/:id/relations",
 					"POST /api/v1/compute/resources/:domain/:kind/:id/actions/:action",
-					"GET /api/v1/compute/tasks/:domain/:id",
-					"GET /api/v1/compute/tasks/:domain/:id/logs",
-					"GET /api/v1/compute/tasks/:domain/:id/stream",
-					"POST /api/v1/compute/tasks/:domain/:id/cancel",
-					"POST /api/v1/compute/tasks/:domain/:id/retry",
 				} {
 					if !slices.Contains(registered, route) {
 						t.Fatalf("missing route %s", route)
@@ -934,7 +929,6 @@ func TestNonPlatformMutationSecuritySurfaceClassifiesScopedRoutes(t *testing.T) 
 		{name: "proxy deployment control updates existing instance", method: "POST", path: "/api/v1/network-access/proxy-instances/:instanceID/deployment/control", resourceKind: "NetworkProxyInstance", action: "update", permission: appaccess.PermNetworkAccessProxyInstancesUpdate, scoped: true},
 		{name: "proxy command cancellation updates existing instance", method: "POST", path: "/api/v1/network-access/proxy-instances/:instanceID/commands/:commandID/cancel", resourceKind: "NetworkProxyInstance", action: "update", permission: appaccess.PermNetworkAccessProxyInstancesUpdate, scoped: true},
 		{name: "application create", method: "POST", path: "/api/v1/applications", resourceKind: "Application", action: "create", permission: appaccess.PermDeliveryApplicationsCreate, scoped: true},
-		{name: "original workflow request", method: "POST", path: "/api/v1/workflow-requests", resourceKind: "WorkflowRequest", action: "trigger", permission: appaccess.PermDeliveryWorkflowsTrigger, scoped: true},
 		{name: "gateway approval approve", method: "POST", path: "/api/v1/ai-gateway/approval-requests/:requestID/approve", resourceKind: "AIGatewayApprovalRequest", action: "approve", permission: "ai.gateway.approvals.approve", scoped: true},
 		{name: "gateway llm relay invoke", method: "POST", path: "/api/v1/ai-gateway/llm/openai/v1/chat/completions", resourceKind: "AIGatewayLLMRelayInvocation", action: "invoke", permission: appaccess.PermAIGatewayRelayInvoke, scoped: true},
 		{name: "gateway llm relay embeddings invoke", method: "POST", path: "/api/v1/ai-gateway/llm/openai/v1/embeddings", resourceKind: "AIGatewayLLMRelayInvocation", action: "invoke", permission: appaccess.PermAIGatewayRelayInvoke, scoped: true},
@@ -996,10 +990,7 @@ func TestDeliveryMutationSecuritySurfaceRules(t *testing.T) {
 		{name: "service reference preview", method: "POST", path: "/api/v1/application-environments/:applicationEnvironmentID/service-reference-previews", resourceKind: "ApplicationEnvironment", action: "view", permission: "delivery.application-environments.update", scoped: true},
 		{name: "build template", method: "POST", path: "/api/v1/build-templates", resourceKind: "BuildTemplate", action: "create", permission: "delivery.build-templates.create", scoped: true},
 		{name: "workflow template", method: "PUT", path: "/api/v1/workflow-templates/:templateID", resourceKind: "WorkflowTemplate", action: "update", permission: "delivery.workflow-templates.update", scoped: true},
-		{name: "build trigger", method: "POST", path: "/api/v1/builds/trigger", resourceKind: "Build", action: "trigger", permission: appaccess.PermDeliveryBuildsTrigger, scoped: true},
-		{name: "workflow approve", method: "POST", path: "/api/v1/workflows/:workflowID/approve", resourceKind: "WorkflowApproval", action: "approve", permission: appaccess.PermDeliveryWorkflowsTrigger, scoped: true},
 		{name: "registry is global", method: "POST", path: "/api/v1/registries", resourceKind: "RegistryConnection", action: "create", permission: "delivery.registries.create"},
-		{name: "release trigger", method: "POST", path: "/api/v1/releases/trigger", resourceKind: "Release", action: "trigger", permission: appaccess.PermDeliveryReleasesTrigger, scoped: true},
 		{name: "execution task action-scoped control", method: "POST", path: "/api/v1/delivery/execution-tasks/:taskID/control", resourceKind: "ExecutionTask", action: "control", permission: "delivery.execution-tasks.<action>", scoped: true},
 		{name: "manifest update", method: "PUT", path: "/api/v1/delivery/manifest-packages/:manifestPackageID", resourceKind: "ManifestPackage", action: "update", permission: appaccess.PermDeliveryApplicationsUpdate, scoped: true},
 		{name: "manifest source update", method: "PUT", path: "/api/v1/delivery/manifest-packages/:manifestPackageID/source", resourceKind: "ManifestSource", action: "update", permission: "delivery.manifest-sources.update", scoped: true},
@@ -1209,6 +1200,7 @@ func allRoutesEnabledConfig() cfgpkg.Config {
 			AIGateway:      cfgpkg.ModuleToggleConfig{Enabled: true},
 			Virtualization: cfgpkg.ModuleToggleConfig{Enabled: true},
 			Docker:         cfgpkg.ModuleToggleConfig{Enabled: true},
+			Asset:          cfgpkg.ModuleToggleConfig{Enabled: true},
 		},
 	}
 }
@@ -1244,7 +1236,6 @@ func routeTestDependencies() Dependencies {
 		DeliveryBatches:            &apiHandlers.DeliveryBatchHandler{},
 		DeliveryTriggers:           &apiHandlers.DeliveryTriggerHandler{},
 		Registries:                 &apiHandlers.RegistryHandler{},
-		Releases:                   &apiHandlers.ReleaseHandler{},
 		Copilot:                    &apiHandlers.CopilotHandler{},
 		PersonalGuestPreparation:   apiHandlers.NewPersonalGuestPreparationHandler(nil),
 		AIGateway:                  &apiHandlers.AIGatewayHandler{},
@@ -1263,6 +1254,8 @@ func routeTestDependencies() Dependencies {
 		PortalInbox:                &portalinboxhandler.Handler{},
 		PortalOnboarding:           &portalonboardinghandler.Handler{},
 		SpaceMap:                   &spacemaphandler.Handler{},
+		Asset:                      apiHandlers.NewAssetHandler(nil),
+		Collaboration:              apiHandlers.NewCollaborationHandler(nil, nil),
 		ControlPlaneBackup:         &backuphandler.Handler{},
 		ProviderPortal:             &providerportalhandler.Handler{},
 	}

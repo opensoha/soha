@@ -1,5 +1,4 @@
 import { ContextFeedback } from '@/components/context-feedback'
-import { PlusOutlined } from '@ant-design/icons'
 import { useEffect, useId, useMemo, useRef, useState } from 'react'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { Button, Card, Form, Input, Modal, Select, Space, Spin, Typography } from 'antd'
@@ -14,6 +13,8 @@ import { clusterQueries } from './queries'
 import { clusterTypeOf, clusterTypeOptions } from './presentation'
 import { PrometheusCheckResult, useClusterPrometheusCheck } from './prometheus-check'
 import type { Cluster, ClusterFormValues, ConnectionMode } from './types'
+import { AnimatedIcon } from '@/components/animated-icon'
+import { operationModalStyles, viewportModalStyle } from '@/components/modal-styles'
 
 const { Text } = Typography
 
@@ -166,12 +167,11 @@ export function ClusterEditor({
       open
       destroyOnHidden
       width={840}
-      style={{ top: 32 }}
+      style={viewportModalStyle}
       styles={{
+        ...operationModalStyles,
         container: { maxHeight: '85dvh', display: 'flex', flexDirection: 'column' },
         header: { flexShrink: 0 },
-        body: { minHeight: 0, overflowY: 'auto' },
-        footer: { flexShrink: 0 },
       }}
       onCancel={close}
       mask={{ closable: !platformWriteBlocked }}
@@ -553,7 +553,7 @@ export function ClusterEditor({
                         </div>
                       ))}
                       <Button
-                        icon={<PlusOutlined />}
+                        icon={<AnimatedIcon name="plus" />}
                         onClick={() =>
                           add({
                             apiGroup: '',

@@ -27,7 +27,7 @@ describe('Network Topology contracts', () => {
     const controller = new AbortController()
     await expect(getNetworkTopology(scope, controller.signal)).resolves.toBe(topology)
     expect(apiMocks.get).toHaveBeenCalledWith(
-      '/clusters/cluster-a/network/topology?namespace=team-a',
+      '/clusters/cluster-a/network/topology?namespaces=team-a',
       { signal: controller.signal },
     )
     expect(topologyKeys.detail(scope)).toEqual([

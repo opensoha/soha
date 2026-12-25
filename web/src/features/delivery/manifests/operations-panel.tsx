@@ -16,18 +16,7 @@ import {
   Typography,
 } from 'antd'
 import type { TableColumnsType } from 'antd'
-import {
-  CheckOutlined,
-  PlusOutlined,
-  CloudSyncOutlined,
-  ImportOutlined,
-  PlayCircleOutlined,
-  ReloadOutlined,
-  RollbackOutlined,
-  SafetyCertificateOutlined,
-  StopOutlined,
-  ToolOutlined,
-} from '@ant-design/icons'
+import { AnimatedIcon } from '@/components/animated-icon'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { StatusTag } from '@/components/status-tag'
 import { AdminTable } from '@/components/admin-table'
@@ -50,6 +39,7 @@ import type {
   ManifestSource,
   ManifestSyncRun,
 } from './types'
+import { operationModalStyles, viewportModalStyle } from '@/components/modal-styles'
 
 const { Text } = Typography
 
@@ -70,6 +60,8 @@ interface SourceFormValue {
 interface BindingFormValue {
   enabled: boolean
   overlay: string
+  driftPolicy: ManifestDeployment['spec']['driftPolicy']
+  deletionPolicy: ManifestDeployment['spec']['deletionPolicy']
   kustomize?: ManifestKustomizeOptions
 }
 
@@ -93,7 +85,7 @@ export function parseBindingOverlay(value?: string): Record<string, string> {
 }
 
 export function ManifestOperationsPanel({ item }: { item: ManifestPackage }) {
-  const { message } = App.useApp()
+  const { message, modal } = App.useApp()
   const queryClient = useQueryClient()
   const [sourceForm] = Form.useForm<SourceFormValue>()
   const [bindingForm] = Form.useForm<BindingFormValue>()
@@ -162,6 +154,8 @@ export function ManifestOperationsPanel({ item }: { item: ManifestPackage }) {
     bindingForm.setFieldsValue({
       enabled: selectedBinding.enabled,
       overlay: JSON.stringify(selectedBinding.overlay ?? {}, null, 2),
+      driftPolicy: selectedBinding.driftPolicy,
+      deletionPolicy: selectedBinding.deletionPolicy,
       kustomize: selectedBinding.kustomize ?? { entryPath: '', images: [] },
     })
   }, [bindingForm, selectedBinding])
@@ -218,8 +212,8 @@ export function ManifestOperationsPanel({ item }: { item: ManifestPackage }) {
         kustomize: item.renderer === 'kustomize' ? values.kustomize : undefined,
         rolloutStrategyId: selectedBinding.rolloutStrategyId,
         verificationPolicyId: selectedBinding.verificationPolicyId,
-        driftPolicy: selectedBinding.driftPolicy,
-        deletionPolicy: selectedBinding.deletionPolicy,
+        driftPolicy: values.driftPolicy ?? selectedBinding.driftPolicy,
+        deletionPolicy: values.deletionPolicy ?? selectedBinding.deletionPolicy,
         enabled: values.enabled,
         expectedVersion: selectedBinding.version,
       },
@@ -337,7 +331,7 @@ export function ManifestOperationsPanel({ item }: { item: ManifestPackage }) {
         ) : null}
         {canSyncSource && sourceQuery.data?.mode === 'git_synced' ? (
           <Button
-            icon={<CloudSyncOutlined />}
+            icon={<AnimatedIcon name="sync" />}
             loading={syncMutation.isPending}
             onClick={async () => {
               await syncMutation.mutateAsync({
@@ -409,13 +403,14 @@ export function ManifestOperationsPanel({ item }: { item: ManifestPackage }) {
                 ? {
                     key: 'reconcile',
                     label: '协调',
-                    icon: <ReloadOutlined />,
+                    icon: <AnimatedIcon name="refresh-cw" />,
                     onClick: () =>
                       void runDeploymentAction(
                         value,
                         'reconcile',
                         deploymentMutation,
                         message.success,
+                        message.error,
                       ),
                   }
                 : null,
@@ -423,13 +418,14 @@ export function ManifestOperationsPanel({ item }: { item: ManifestPackage }) {
                 ? {
                     key: 'repair',
                     label: '修复',
-                    icon: <ToolOutlined />,
+                    icon: <AnimatedIcon name="wrench" />,
                     onClick: () =>
                       void runDeploymentAction(
                         value,
                         'repair',
                         deploymentMutation,
                         message.success,
+                        message.error,
                       ),
                   }
                 : null,
@@ -437,13 +433,14 @@ export function ManifestOperationsPanel({ item }: { item: ManifestPackage }) {
                 ? {
                     key: 'adopt',
                     label: '采纳',
-                    icon: <ImportOutlined />,
+                    icon: <AnimatedIcon name="import" />,
                     onClick: () =>
                       void runDeploymentAction(
                         value,
                         'adopt',
                         deploymentMutation,
                         message.success,
+                        message.error,
                       ),
                   }
                 : null,
@@ -451,14 +448,39 @@ export function ManifestOperationsPanel({ item }: { item: ManifestPackage }) {
                 ? {
                     key: 'rollback',
                     label: '回滚',
-                    icon: <RollbackOutlined />,
+                    icon: <AnimatedIcon name="rotate-ccw" />,
                     onClick: () =>
                       void runDeploymentAction(
                         value,
                         'rollback',
                         deploymentMutation,
                         message.success,
+                        message.error,
                       ),
+                  }
+                : null,
+              canTriggerDeployment
+                ? {
+                    key: 'delete',
+                    label: '删除托管资源',
+                    danger: true,
+                    icon: <AnimatedIcon name="trash-2" />,
+                    onClick: () =>
+                      modal.confirm({
+                        title: '确认删除托管资源？',
+                        content: `将排队删除绑定 ${value.bindingId} 对应的托管资源，请确认操作。`,
+                        okText: '确认删除',
+                        okButtonProps: { danger: true },
+                        cancelText: '取消',
+                        onOk: () =>
+                          runDeploymentAction(
+                            value,
+                            'delete',
+                            deploymentMutation,
+                            message.success,
+                            message.error,
+                          ),
+                      }),
                   }
                 : null,
             ]}
@@ -498,6 +520,33 @@ export function ManifestOperationsPanel({ item }: { item: ManifestPackage }) {
                 disabled={!canUpdateDeployment}
                 checkedChildren="启用"
                 unCheckedChildren="停用"
+              />
+            </Form.Item>
+            <Form.Item
+              label="漂移策略"
+              name="driftPolicy"
+              tooltip="自动自愈仅在策略门控允许且无需审批时触发。"
+            >
+              <Select
+                disabled={!canUpdateDeployment}
+                options={[
+                  { value: 'report', label: '仅上报漂移' },
+                  { value: 'repair', label: '策略门控自动自愈' },
+                  { value: 'adopt', label: '采纳集群变更' },
+                ]}
+              />
+            </Form.Item>
+            <Form.Item
+              label="孤儿资源清理"
+              name="deletionPolicy"
+              tooltip="delete_managed 会在应用成功后安全 Prune 已移除的托管资源。"
+            >
+              <Select
+                disabled={!canUpdateDeployment}
+                options={[
+                  { value: 'orphan', label: '保留孤儿资源' },
+                  { value: 'delete_managed', label: '安全 Prune 托管孤儿资源' },
+                ]}
               />
             </Form.Item>
             {item.renderer === 'kustomize' ? (
@@ -568,7 +617,7 @@ export function ManifestOperationsPanel({ item }: { item: ManifestPackage }) {
                       ))}
                       {canUpdateDeployment ? (
                         <Button
-                          icon={<PlusOutlined />}
+                          icon={<AnimatedIcon name="plus" />}
                           disabled={fields.length >= 50}
                           onClick={() => add()}
                         >
@@ -660,7 +709,7 @@ export function ManifestOperationsPanel({ item }: { item: ManifestPackage }) {
             <Button
               size="small"
               type="primary"
-              icon={<CheckOutlined />}
+              icon={<AnimatedIcon name="check" />}
               onClick={() =>
                 void decideIntent(value, 'accept', item, intentMutation, message.success)
               }
@@ -677,7 +726,7 @@ export function ManifestOperationsPanel({ item }: { item: ManifestPackage }) {
                 void decideIntent(value, 'reject', item, intentMutation, message.success)
               }
             >
-              <Button size="small" danger icon={<StopOutlined />}>
+              <Button size="small" danger icon={<AnimatedIcon name="circle-stop" />}>
                 拒绝
               </Button>
             </Popconfirm>
@@ -717,12 +766,12 @@ export function ManifestOperationsPanel({ item }: { item: ManifestPackage }) {
                     onChange={(value) => setRevision(value ?? 1)}
                     prefix="v"
                   />
-                  <Button icon={<PlayCircleOutlined />} disabled={!bindingId} onClick={runRender}>
+                  <Button icon={<AnimatedIcon name="play-circle" />} disabled={!bindingId} onClick={runRender}>
                     渲染
                   </Button>
                   {canPreflightDeployment ? (
                     <Button
-                      icon={<SafetyCertificateOutlined />}
+                      icon={<AnimatedIcon name="shield-check" />}
                       disabled={!bindingId}
                       loading={preflightMutation.isPending}
                       onClick={runPreflight}
@@ -733,7 +782,7 @@ export function ManifestOperationsPanel({ item }: { item: ManifestPackage }) {
                   {canUpdateDeployment ? (
                     <Button
                       type="primary"
-                      icon={<CloudSyncOutlined />}
+                      icon={<AnimatedIcon name="sync" />}
                       disabled={
                         !bindingId ||
                         !selectedBinding?.enabled ||
@@ -801,6 +850,8 @@ export function ManifestOperationsPanel({ item }: { item: ManifestPackage }) {
         footer={null}
         title="渲染结果"
         onCancel={() => setRendered(null)}
+        style={viewportModalStyle}
+        styles={operationModalStyles}
       >
         {rendered ? (
           <>
@@ -841,22 +892,27 @@ function splitPatterns(value?: string) {
 
 async function runDeploymentAction(
   deployment: ManifestDeployment,
-  action: 'reconcile' | 'repair' | 'adopt' | 'rollback',
+  action: 'reconcile' | 'repair' | 'adopt' | 'rollback' | 'delete',
   mutation: {
     mutateAsync: (variables: {
       id: string
-      action: 'reconcile' | 'repair' | 'adopt' | 'rollback'
+      action: 'reconcile' | 'repair' | 'adopt' | 'rollback' | 'delete'
       input: Record<string, unknown>
     }) => Promise<{ task: ManifestExecutionTask }>
   },
   notify: (content: string) => unknown,
+  notifyError: (content: string) => unknown,
 ) {
   const input =
     action === 'rollback'
       ? { expectedGeneration: deployment.generation, useLastKnownGood: true }
       : { expectedGeneration: deployment.generation }
-  const result = await mutation.mutateAsync({ id: deployment.id, action, input })
-  notify(`任务已创建：${result.task.id}`)
+  try {
+    const result = await mutation.mutateAsync({ id: deployment.id, action, input })
+    notify(`任务已创建：${result.task.id}`)
+  } catch (err) {
+    notifyError(err instanceof Error && err.message ? err.message : '操作执行失败')
+  }
 }
 
 async function decideIntent(

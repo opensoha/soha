@@ -1,7 +1,8 @@
+import { operationModalStyles, viewportModalStyle } from '@/components/modal-styles'
 import { useEffect, useRef, useState } from 'react'
 import { useInfiniteQuery } from '@tanstack/react-query'
 import { Button, Empty, Input, Modal, Spin, Typography, type InputRef } from 'antd'
-import { CommentOutlined, SearchOutlined } from '@ant-design/icons'
+import { AnimatedIcon } from '@/components/animated-icon'
 import type { WorkbenchMessageSearchHit } from '@opensoha/contracts/gen/ts/sohaapi'
 import type { WorkbenchSession } from '../types'
 import { workbenchQueries } from '../queries'
@@ -96,6 +97,8 @@ export function MessageSearch({
       onCancel={onClose}
       width={560}
       destroyOnHidden
+      style={viewportModalStyle}
+      styles={operationModalStyles}
       className="soha-message-search"
       afterOpenChange={(open) => open && inputRef.current?.focus()}
     >
@@ -104,7 +107,7 @@ export function MessageSearch({
         autoFocus
         aria-label="搜索消息"
         placeholder="搜索消息内容"
-        prefix={<SearchOutlined />}
+        prefix={<AnimatedIcon name="search" />}
         maxLength={120}
         allowClear
         value={input}
@@ -150,7 +153,7 @@ export function MessageSearch({
               onFocus={() => setActive(index)}
               onClick={() => select(index)}
             >
-              <CommentOutlined />
+              <AnimatedIcon name="chat" />
               <span>
                 <strong>
                   {displayWorkbenchSessionTitle(hit?.sessionTitle ?? session?.title ?? '')}

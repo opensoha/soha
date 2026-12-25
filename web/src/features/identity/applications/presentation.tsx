@@ -1,9 +1,9 @@
 import { Avatar, Space } from 'antd'
-import { AppstoreOutlined } from '@ant-design/icons'
 import { Link } from 'react-router-dom'
 import { MetadataTag, StatusTag } from '@/components/status-tag'
 import { TableCellText } from '@/components/table-cell-content'
 import type { IdentityApplication, IdentityApplicationStatus } from '../shared/types'
+import { AnimatedIcon } from '@/components/animated-icon'
 
 const statusLabels: Record<IdentityApplicationStatus, string> = {
   draft: 'Draft',
@@ -29,7 +29,7 @@ export function IdentityApplicationNameCell({ application }: { application: Iden
     <div className="soha-identity-app-name-cell">
       <Avatar
         alt={application.name}
-        icon={application.iconUrl ? undefined : <AppstoreOutlined />}
+        icon={application.iconUrl ? undefined : <AnimatedIcon name="layout-grid" />}
         shape="square"
         size={40}
         src={application.iconUrl || undefined}

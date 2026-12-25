@@ -50,7 +50,6 @@ const COMPUTE_ROUTE_LEAF_IMPORTS = new Set([
   'src/features/docker/hosts/page.tsx',
   'src/features/docker/projects/list-page.tsx',
   'src/features/docker/projects/detail-page.tsx',
-  'src/features/docker/templates/page.tsx',
 ])
 
 function isComputeRouteLeafImport(sourcePath, targetPath, referenceKind) {

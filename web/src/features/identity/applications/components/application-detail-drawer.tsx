@@ -1,11 +1,12 @@
 import { ContextFeedback } from '@/components/context-feedback'
 import { ManagementState } from '@/components/management-list'
 import { ReadFeedback } from '@/components/request-feedback'
+import { SplitInspector } from '@/components/split-card-drawer'
 import { useOperationMutation } from '@/components/use-operation-mutation'
 import { hasPermission, usePermissionSnapshot } from '@/features/auth'
 import { queryAccessDenied, readableQueryData } from '@/utils/query-feedback'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
-import { Button, Descriptions, Drawer, Space, Tabs, Typography } from 'antd'
+import { Button, Descriptions, Space, Tabs, Typography } from 'antd'
 import { useState } from 'react'
 import { Link } from 'react-router-dom'
 import { identityOutpostQueries } from '../../outposts'
@@ -149,17 +150,21 @@ export function ApplicationDetailDrawer({
   const conditions = application ? identityApplicationAccessPolicyFor(application) : null
   return (
     <>
-      <Drawer
+      <SplitInspector
+        canClose={() => !createProvider.blocked && !updateApplication.blocked}
+        dataTestId="identity-application-inspector"
+        defaultWide
         open={Boolean(id)}
         onClose={() => {
           if (!createProvider.blocked && !updateApplication.blocked) onClose()
         }}
         title={application?.name ?? '应用详情'}
-        size={860}
+        width={400}
         destroyOnHidden
         extra={
           application && (
             <Button
+              size="small"
               disabled={
                 operationBlocked || !hasPermission(snapshot, 'identity.applications.update')
               }
@@ -301,7 +306,7 @@ export function ApplicationDetailDrawer({
             ]}
           />
         )}
-      </Drawer>
+      </SplitInspector>
       {application && application.providerType !== 'link' && (
         <ProviderFormModal
           blocked={operationBlocked}

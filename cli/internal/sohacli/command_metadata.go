@@ -40,9 +40,9 @@ var topLevelCommandSpecs = []commandSpec{
 		Summary: "Authenticate and store a local profile",
 		Examples: []string{
 			"soha login --server https://soha.example.com",
+			"soha login --method auto --profile local",
 			"soha login --profile codex --governed-ai --ai-client-id codex --skill-id soha --device-code --no-browser --credential-store file",
 			"soha login --device-code --no-browser --credential-store file",
-			"soha login --method password --login ada --password-stdin",
 			"soha login --with-token --credential-store file",
 		},
 		Handler: runLogin,
@@ -163,7 +163,7 @@ var topLevelCommandSpecs = []commandSpec{
 		Usage:   "soha delivery <executions|applications|services|environments|environment-catalog|tasks|blueprints|manifests|manifest-bindings|manifest-deployments|batches|workflows|plans|documents|build-templates|deployment-templates|template-sources|template-updates|triggers> <action> [options]",
 		Summary: "Manage application configuration, reviewed delivery plans and durable execution tasks",
 		Subcommands: []commandSpec{
-			catalogSpec("executions", "soha delivery executions <list|get|trigger|request|approve|reject|runtime> [RUN] [options]", "Read or explicitly operate workflow executions; trigger input requires idempotencyKey and workflow, request KEY reads the original receipt without replay", "list", "get", "trigger", "request", "approve", "reject", "runtime"),
+			catalogSpec("executions", "soha delivery executions list [options]", "List delivery execution history across applications, batches, and builds", "list"),
 			{Name: "applications", Usage: "soha delivery applications <list|get|detail|runtime|environments|runtime-summary|pods|service-directory|create|update|delete> [id] [options]", Summary: "Read or change scoped application configuration, environment runtime summaries, pods, and service directory", CompletionWords: []string{"list", "get", "detail", "runtime", "environments", "runtime-summary", "pods", "service-directory", "create", "update", "delete"}, Examples: []string{"soha delivery applications list --search api --limit 20 --profile local", "soha delivery applications runtime-summary app-1 --application-environment-id env-1 --profile local", "soha delivery applications update app-1 --input reviewed-app.json --yes --profile local"}},
 			{Name: "services", Usage: "soha delivery services <list|get|create|update|delete> [id] --application-id <id> [options]", Summary: "Manage application services with an explicit owning application and reviewed update version", CompletionWords: []string{"list", "get", "create", "update", "delete"}, Examples: []string{"soha delivery services list --application-id app-1 --profile local", "soha delivery services create --application-id app-1 --input service.json --yes --profile local"}},
 			{Name: "environments", Usage: "soha delivery environments <list|get|detail|create|update|delete> [id] [options]", Summary: "Manage application environment bindings; updates require the reviewed expectedUpdatedAt", CompletionWords: []string{"list", "get", "detail", "create", "update", "delete"}, Examples: []string{"soha delivery environments list --application-id app-1 --environment-id env-dev --profile local", "soha delivery environments update binding-1 --input reviewed-binding.json --yes --profile local"}},

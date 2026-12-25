@@ -4,6 +4,7 @@ import { act } from 'react'
 import { createRoot } from 'react-dom/client'
 import { MemoryRouter, Route, Routes, useSearchParams } from 'react-router-dom'
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
+import { usePreferencesStore } from '@/stores/preferences-store'
 import { StepUpPage } from './step-up-page'
 import { providerPortalMFA } from '@/features/provider-portal'
 
@@ -51,7 +52,7 @@ async function renderStepUp(initialPath: string) {
         <Routes>
           <Route path="/auth/step-up" element={<StepUpPage />} />
           <Route path="/portal" element={<div data-testid="portal-home">Portal Home</div>} />
-          <Route path="/portal/security" element={<PortalSecurityRoute />} />
+          <Route path="/portal/profile" element={<PortalProfileSecurityRoute />} />
         </Routes>
       </MemoryRouter>,
     )
@@ -60,11 +61,15 @@ async function renderStepUp(initialPath: string) {
   return container
 }
 
-function PortalSecurityRoute() {
+function PortalProfileSecurityRoute() {
   const [searchParams] = useSearchParams()
   return (
-    <div data-testid="portal-security" data-return-to={searchParams.get('return_to') ?? ''}>
-      Portal Security
+    <div
+      data-testid="portal-security"
+      data-tab={searchParams.get('tab') ?? ''}
+      data-return-to={searchParams.get('return_to') ?? ''}
+    >
+      Portal Profile Security
     </div>
   )
 }
@@ -88,6 +93,7 @@ beforeAll(() => {
 
 beforeEach(() => {
   vi.clearAllMocks()
+  usePreferencesStore.setState({ themeMode: 'light', localeCode: 'zh_CN' })
 })
 
 afterEach(async () => {
@@ -118,6 +124,9 @@ describe('StepUpPage', () => {
       enrollBtn?.click()
     })
     await flushReact()
+    expect(
+      container.querySelector('[data-testid="portal-security"]')?.getAttribute('data-tab'),
+    ).toBe('security')
     expect(
       container.querySelector('[data-testid="portal-security"]')?.getAttribute('data-return-to'),
     ).toBe('/portal/my-apps?tab=active')
@@ -218,5 +227,18 @@ describe('StepUpPage', () => {
 
     expect(providerPortalMFA.stepUp).toHaveBeenCalledWith({ method: 'totp', code: '654321' })
     expect(container.querySelector('[data-testid="portal-home"]')).toBeTruthy()
+  })
+
+  it('renders unified AuthStageShell in English without top-right toggles when localeCode is en_US', async () => {
+    usePreferencesStore.setState({ themeMode: 'dark', localeCode: 'en_US' })
+    vi.mocked(providerPortalMFA.credentials).mockResolvedValueOnce([])
+    const container = await renderStepUp('/auth/step-up?return_to=%2Fportal')
+
+    expect(container.querySelector('.soha-auth-shell')).not.toBeNull()
+    expect(container.querySelector('.soha-auth-theme-toggle')).toBeNull()
+    expect(container.querySelector('.soha-auth-locale-toggle')).toBeNull()
+    expect(container.textContent).toContain('Additional verification')
+    expect(container.textContent).toContain('No MFA method enrolled')
+    expect(container.textContent).toContain('Set up MFA')
   })
 })

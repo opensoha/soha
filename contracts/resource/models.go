@@ -931,6 +931,7 @@ type NetworkTopologyView struct {
 }
 
 type NodeView struct {
+	UID            string                  `json:"uid,omitempty"`
 	Labels         map[string]string       `json:"labels,omitempty"`
 	Name           string                  `json:"name"`
 	Status         string                  `json:"status"`
@@ -962,6 +963,7 @@ type NodePodView struct {
 }
 
 type NodeDetailView struct {
+	UID               string                  `json:"uid,omitempty"`
 	Name              string                  `json:"name"`
 	Status            string                  `json:"status"`
 	Unschedulable     bool                    `json:"unschedulable"`

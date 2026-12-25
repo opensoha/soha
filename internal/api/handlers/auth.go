@@ -24,7 +24,6 @@ import (
 	domainaccess "github.com/opensoha/soha/internal/domain/access"
 	domainidentity "github.com/opensoha/soha/internal/domain/identity"
 	domainportal "github.com/opensoha/soha/internal/domain/providerportal"
-	domainsettings "github.com/opensoha/soha/internal/domain/settings"
 	cfgpkg "github.com/opensoha/soha/internal/infrastructure/config"
 	"github.com/opensoha/soha/internal/platform/apperrors"
 )
@@ -41,6 +40,11 @@ type IdentityProfileService interface {
 	CurrentProfile(context.Context, domainidentity.Principal) (domainidentity.UserProfile, error)
 	UpdateCurrentProfile(context.Context, domainidentity.Principal, domainidentity.ProfileUpdate) (domainidentity.UserProfile, error)
 	ChangeCurrentPassword(context.Context, domainidentity.Principal, domainidentity.PasswordChange) error
+}
+
+type identityUIPreferencesService interface {
+	CurrentUIPreferences(context.Context, domainidentity.Principal) (*domainidentity.UIPreferences, error)
+	UpdateCurrentUIPreferences(context.Context, domainidentity.Principal, domainidentity.UIPreferences) (*domainidentity.UIPreferences, error)
 }
 
 type IdentityFederationService interface {
@@ -67,6 +71,15 @@ type IdentityDesktopAuthService interface {
 	CreateDesktopAuthAttempt(context.Context, domainidentity.DesktopAuthAttemptCreate) (domainidentity.DesktopAuthAttempt, error)
 	BeginDesktopAuthAttempt(context.Context, string) (string, error)
 	ConsumeDesktopAuthAttempt(context.Context, string, string, string) (domainidentity.AuthResult, error)
+}
+
+type identityDesktopAuthOriginService interface {
+	BeginDesktopAuthAttemptWithOrigin(context.Context, string, string) (string, error)
+}
+
+type identityDesktopWebConsentService interface {
+	InspectDesktopWebConsent(context.Context, domainidentity.Principal, domainidentity.AccessContext, string, string, domainidentity.DesktopWebConsentInspect) (domainidentity.DesktopWebConsentView, error)
+	DecideDesktopWebConsent(context.Context, domainidentity.Principal, domainidentity.AccessContext, string, string, domainidentity.DesktopWebConsentDecision) (domainidentity.DesktopWebConsentDecisionResult, error)
 }
 
 type IdentityBrowserHandoffService interface {
@@ -96,15 +109,11 @@ type AuthBootstrapAccessService interface {
 	PermissionSnapshot(context.Context, domainidentity.Principal) (domainaccess.PermissionSnapshot, error)
 }
 
-type AuthBootstrapSettingsService interface {
-	ResolveBrandingSettings(context.Context) (domainsettings.BrandingSettings, error)
-}
-
 type authBootstrapResponse struct {
 	User               domainidentity.Principal        `json:"user"`
 	CurrentUser        domainidentity.Principal        `json:"currentUser"`
 	PermissionSnapshot domainaccess.PermissionSnapshot `json:"permissionSnapshot"`
-	Branding           domainsettings.BrandingSettings `json:"branding"`
+	UIPreferences      *domainidentity.UIPreferences   `json:"uiPreferences,omitempty"`
 }
 
 const (
@@ -126,16 +135,21 @@ type AuthHandler struct {
 	streamTickets       IdentityStreamTicketService
 	access              AuthBootstrapAccessService
 	workbench           AuthApplicationWorkbenchServices
-	settings            AuthBootstrapSettingsService
 	loginOptions        dto.LoginOptionsResponse
 	refreshCookieMaxAge int
+	authCfgReader       func() cfgpkg.AuthConfig
 }
 
-func NewAuthHandler(identity IdentityService, access AuthBootstrapAccessService, settings AuthBootstrapSettingsService, authCfg cfgpkg.AuthConfig) *AuthHandler {
-	return NewAuthHandlerWithServices(identity, identity, identity, identity, identity, access, settings, authCfg)
+func (h *AuthHandler) WithRuntimeAuthConfig(reader func() cfgpkg.AuthConfig) *AuthHandler {
+	h.authCfgReader = reader
+	return h
 }
 
-func NewAuthHandlerWithServices(auth IdentityAuthService, profile IdentityProfileService, federation IdentityFederationService, sessions IdentitySessionService, streamTickets IdentityStreamTicketService, access AuthBootstrapAccessService, settings AuthBootstrapSettingsService, authCfg cfgpkg.AuthConfig) *AuthHandler {
+func NewAuthHandler(identity IdentityService, access AuthBootstrapAccessService, authCfg cfgpkg.AuthConfig) *AuthHandler {
+	return NewAuthHandlerWithServices(identity, identity, identity, identity, identity, access, authCfg)
+}
+
+func NewAuthHandlerWithServices(auth IdentityAuthService, profile IdentityProfileService, federation IdentityFederationService, sessions IdentitySessionService, streamTickets IdentityStreamTicketService, access AuthBootstrapAccessService, authCfg cfgpkg.AuthConfig) *AuthHandler {
 	refreshCookieMaxAge := int(authCfg.JWT.RefreshTTL / time.Second)
 	if refreshCookieMaxAge <= 0 {
 		refreshCookieMaxAge = int((7 * 24 * time.Hour) / time.Second)
@@ -150,12 +164,12 @@ func NewAuthHandlerWithServices(auth IdentityAuthService, profile IdentityProfil
 		sessions:            sessions,
 		streamTickets:       streamTickets,
 		access:              access,
-		settings:            settings,
 		refreshCookieMaxAge: refreshCookieMaxAge,
 		loginOptions: dto.LoginOptionsResponse{
 			Verification: dto.LoginVerificationOptions{
 				SliderEnabled: authCfg.LoginVerification.SliderEnabled,
 			},
+			AutoRedirectSingleProvider: authCfg.Login.AutoRedirectSingleProvider,
 		},
 	}
 }
@@ -176,7 +190,13 @@ func browserHandoffService(auth IdentityAuthService) IdentityBrowserHandoffServi
 }
 
 func (h *AuthHandler) setRefreshCookie(c *gin.Context, result domainidentity.AuthResult) {
-	apiMiddleware.SetRefreshCookie(c, result.Tokens.RefreshToken, h.refreshCookieMaxAge)
+	maxAge := h.refreshCookieMaxAge
+	if h.authCfgReader != nil {
+		if ttl := int(h.authCfgReader().JWT.RefreshTTL / time.Second); ttl > 0 {
+			maxAge = ttl
+		}
+	}
+	apiMiddleware.SetRefreshCookie(c, result.Tokens.RefreshToken, maxAge)
 }
 
 func (h *AuthHandler) setProtocolAccessCookie(c *gin.Context, result domainidentity.AuthResult) {
@@ -217,14 +237,14 @@ func (h *AuthHandler) ListProviders(c *gin.Context) {
 
 func (h *AuthHandler) LoginOptions(c *gin.Context) {
 	options := h.loginOptions
+	if h.authCfgReader != nil {
+		runtimeAuth := h.authCfgReader()
+		options.Verification.SliderEnabled = runtimeAuth.LoginVerification.SliderEnabled
+		options.AutoRedirectSingleProvider = runtimeAuth.Login.AutoRedirectSingleProvider
+	}
 	options.LocalPasswordLoginEnabled = slices.ContainsFunc(h.auth.ListProviders(c.Request.Context()), func(provider domainidentity.Provider) bool {
 		return provider.Type == "password" && provider.Enabled
 	})
-	if h.settings != nil {
-		if branding, err := h.settings.ResolveBrandingSettings(c.Request.Context()); err == nil {
-			options.Branding = &branding
-		}
-	}
 	apiresponse.Item(c, http.StatusOK, options)
 }
 
@@ -331,6 +351,44 @@ func (h *AuthHandler) UpdateProfile(c *gin.Context) {
 	apiresponse.Item(c, http.StatusOK, profile)
 }
 
+func (h *AuthHandler) UIPreferences(c *gin.Context) {
+	c.Header("Cache-Control", "private, no-store")
+	c.Header("Pragma", "no-cache")
+	svc, ok := h.profile.(identityUIPreferencesService)
+	if !ok {
+		apiresponse.Item(c, http.StatusOK, nil)
+		return
+	}
+	prefs, err := svc.CurrentUIPreferences(c.Request.Context(), apiMiddleware.PrincipalFromContext(c))
+	if err != nil {
+		writeError(c, err)
+		return
+	}
+	apiresponse.Item(c, http.StatusOK, prefs)
+}
+
+func (h *AuthHandler) UpdateUIPreferences(c *gin.Context) {
+	c.Header("Cache-Control", "private, no-store")
+	c.Header("Pragma", "no-cache")
+	svc, ok := h.profile.(identityUIPreferencesService)
+	if !ok {
+		writeError(c, fmt.Errorf("%w: ui preferences sync is unavailable", apperrors.ErrUnsupportedOperation))
+		return
+	}
+	c.Request.Body = http.MaxBytesReader(c.Writer, c.Request.Body, 8<<10)
+	var req domainidentity.UIPreferences
+	if err := c.ShouldBindJSON(&req); err != nil {
+		apiresponse.Error(c, http.StatusBadRequest, "invalid_argument", "invalid ui preferences payload")
+		return
+	}
+	prefs, err := svc.UpdateCurrentUIPreferences(c.Request.Context(), apiMiddleware.PrincipalFromContext(c), req)
+	if err != nil {
+		writeError(c, err)
+		return
+	}
+	apiresponse.Item(c, http.StatusOK, prefs)
+}
+
 func (h *AuthHandler) ChangePassword(c *gin.Context) {
 	var req dto.ChangePasswordRequest
 	if err := c.ShouldBindJSON(&req); err != nil {
@@ -371,20 +429,16 @@ func (h *AuthHandler) Bootstrap(c *gin.Context) {
 		}
 	}
 
-	branding := domainsettings.BrandingSettings{}
-	if h.settings != nil {
-		branding, err = h.settings.ResolveBrandingSettings(c.Request.Context())
-		if err != nil {
-			writeError(c, err)
-			return
-		}
+	var uiPrefs *domainidentity.UIPreferences
+	if svc, ok := h.profile.(identityUIPreferencesService); ok {
+		uiPrefs, _ = svc.CurrentUIPreferences(c.Request.Context(), current)
 	}
 
 	apiresponse.Item(c, http.StatusOK, authBootstrapResponse{
 		User:               current,
 		CurrentUser:        current,
 		PermissionSnapshot: snapshot,
-		Branding:           branding,
+		UIPreferences:      uiPrefs,
 	})
 }
 
@@ -438,8 +492,9 @@ func (h *AuthHandler) CreateDesktopAuthAttempt(c *gin.Context) {
 		return
 	}
 	attempt, err := h.desktop.CreateDesktopAuthAttempt(c.Request.Context(), domainidentity.DesktopAuthAttemptCreate{
-		ProviderID: req.ProviderID, RedirectURI: req.RedirectURI,
-		CodeChallenge: req.CodeChallenge, CodeChallengeMethod: req.CodeChallengeMethod,
+		ProviderID: req.ProviderID, ClientID: req.ClientID, DeviceName: req.DeviceName, ClientVersion: req.ClientVersion,
+		RedirectURI: req.RedirectURI, CodeChallenge: req.CodeChallenge, CodeChallengeMethod: req.CodeChallengeMethod,
+		PermissionKeys: req.PermissionKeys, AccessMode: req.AccessMode, GovernedAI: req.GovernedAI,
 	})
 	if err != nil {
 		writeError(c, err)
@@ -455,17 +510,90 @@ func (h *AuthHandler) StartDesktopAuthAttempt(c *gin.Context) {
 		writeError(c, fmt.Errorf("%w: desktop authentication is not enabled", apperrors.ErrUnsupportedOperation))
 		return
 	}
-	txCtx, err := h.issueFederationTxContext(c, false)
-	if err != nil {
-		writeError(c, err)
-		return
+	attemptID := c.Param("attemptID")
+	providerID := ""
+	isSAML := false
+	if inspector, ok := h.desktop.(interface {
+		DesktopAuthAttemptProviderKind(context.Context, string) (string, bool)
+	}); ok {
+		providerID, isSAML = inspector.DesktopAuthAttemptProviderKind(c.Request.Context(), attemptID)
 	}
-	loginURL, err := h.desktop.BeginDesktopAuthAttempt(txCtx, c.Param("attemptID"))
+	txCtx := c.Request.Context()
+	if providerID != "soha" {
+		var err error
+		txCtx, err = h.issueFederationTxContext(c, isSAML)
+		if err != nil {
+			writeError(c, err)
+			return
+		}
+	}
+	var loginURL string
+	var err error
+	if originSvc, ok := h.desktop.(identityDesktopAuthOriginService); ok {
+		fallbackOrigin, _ := authRequestOrigin(c)
+		loginURL, err = originSvc.BeginDesktopAuthAttemptWithOrigin(txCtx, attemptID, fallbackOrigin)
+	} else {
+		loginURL, err = h.desktop.BeginDesktopAuthAttempt(txCtx, attemptID)
+	}
 	if err != nil {
 		writeError(c, err)
 		return
 	}
 	c.Redirect(http.StatusTemporaryRedirect, loginURL)
+}
+
+func (h *AuthHandler) InspectDesktopWebConsent(c *gin.Context) {
+	setBrowserHandoffResponseHeaders(c)
+	consentSvc, ok := h.desktop.(identityDesktopWebConsentService)
+	if !ok {
+		writeError(c, fmt.Errorf("%w: desktop web consent is not enabled", apperrors.ErrUnsupportedOperation))
+		return
+	}
+	var req dto.DesktopWebConsentInspectRequest
+	if !bindDesktopAuthJSON(c, &req) {
+		return
+	}
+	fallbackOrigin, _ := authRequestOrigin(c)
+	view, err := consentSvc.InspectDesktopWebConsent(
+		c.Request.Context(),
+		apiMiddleware.PrincipalFromContext(c),
+		apiMiddleware.AccessContextFromContext(c),
+		browserHandoffRequestOrigin(c),
+		fallbackOrigin,
+		domainidentity.DesktopWebConsentInspect{ConsentToken: req.ConsentToken},
+	)
+	if err != nil {
+		writeError(c, err)
+		return
+	}
+	apiresponse.Item(c, http.StatusOK, view)
+}
+
+func (h *AuthHandler) DecideDesktopWebConsent(c *gin.Context) {
+	setBrowserHandoffResponseHeaders(c)
+	consentSvc, ok := h.desktop.(identityDesktopWebConsentService)
+	if !ok {
+		writeError(c, fmt.Errorf("%w: desktop web consent is not enabled", apperrors.ErrUnsupportedOperation))
+		return
+	}
+	var req dto.DesktopWebConsentDecisionRequest
+	if !bindDesktopAuthJSON(c, &req) {
+		return
+	}
+	fallbackOrigin, _ := authRequestOrigin(c)
+	result, err := consentSvc.DecideDesktopWebConsent(
+		c.Request.Context(),
+		apiMiddleware.PrincipalFromContext(c),
+		apiMiddleware.AccessContextFromContext(c),
+		browserHandoffRequestOrigin(c),
+		fallbackOrigin,
+		domainidentity.DesktopWebConsentDecision{ConsentToken: req.ConsentToken, Decision: req.Decision},
+	)
+	if err != nil {
+		writeError(c, err)
+		return
+	}
+	apiresponse.Item(c, http.StatusOK, result)
 }
 
 func (h *AuthHandler) ExchangeDesktopAuthAttempt(c *gin.Context) {

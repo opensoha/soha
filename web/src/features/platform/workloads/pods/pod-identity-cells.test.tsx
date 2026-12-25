@@ -36,7 +36,7 @@ vi.mock('antd', async (importOriginal) => {
   return {
     ...actual,
     Tag: (props: ComponentProps<typeof actual.Tag>) => {
-      if (!props.className) renders.restarts++
+      if (props.className?.includes('soha-pod-restart-tag')) renders.restarts++
       return <actual.Tag {...props} />
     },
     Typography: {

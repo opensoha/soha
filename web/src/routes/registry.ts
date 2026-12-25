@@ -1,10 +1,12 @@
 import { accessRoutes } from '@/features/access/routes'
+import { assetRoutes } from '@/features/asset/routes'
 import { authRoutes, authUtilityRoutes } from '@/features/auth/routes'
 import { copilotRouteManifests } from '@/features/copilot/routes'
 import { companionRoutes } from '@/features/companion/routes'
 import { computeRoutes } from '@/features/compute/routes'
 import { deliveryRoutes } from '@/features/delivery/routes'
 import { identityRouteManifests } from '@/features/identity/routes'
+import { mobileAssetRoutes } from '@/features/mobile-assets/routes'
 import { observabilityRouteManifests } from '@/features/observability/routes'
 import { networkAccessRoutes } from '@/features/network-access/routes'
 import { platformRouteManifests, platformShellRoutes } from '@/features/platform/routes'
@@ -23,6 +25,8 @@ import type { AppRouteDefinition, AppRouteShell } from './route-types'
 
 export const featureRouteManifests = [
   accessRoutes,
+  assetRoutes,
+  mobileAssetRoutes,
   authRoutes,
   companionRoutes,
   ...copilotRouteManifests,

@@ -1,9 +1,5 @@
 export const settingsKeys = {
   all: ['settings'] as const,
-  branding: {
-    all: ['settings', 'branding'] as const,
-    detail: () => ['settings', 'branding', 'detail'] as const,
-  },
   identity: {
     all: ['settings', 'identity'] as const,
     detail: () => ['settings', 'identity', 'detail'] as const,
@@ -26,7 +22,6 @@ export const settingsKeys = {
 }
 
 export const settingsMutationKeys = {
-  branding: (action: 'save' | 'upload') => ['settings', 'branding', 'mutation', action] as const,
   identity: (action: 'save') => ['settings', 'identity', 'mutation', action] as const,
   ai: (action: string) => ['settings', 'ai', 'mutation', action] as const,
 }

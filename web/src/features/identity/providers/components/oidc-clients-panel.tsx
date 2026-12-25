@@ -14,13 +14,6 @@ import { useI18n } from '@/i18n'
 import { isApiError } from '@/services/api-error'
 import { queryAccessDenied, readableQueryData } from '@/utils/query-feedback'
 import { tableColumnPresets } from '@/utils/table-columns'
-import {
-  DeleteOutlined,
-  EditOutlined,
-  EyeOutlined,
-  KeyOutlined,
-  PlusOutlined,
-} from '@ant-design/icons'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import type { TableColumnsType } from 'antd'
 import { App, Button, Popconfirm, Space, Typography } from 'antd'
@@ -38,6 +31,7 @@ import type {
 } from '../types'
 import { OIDCClientFormModal } from './oidc-client-form-modal'
 import type { IdentityOIDCSecretReveal } from './secret-reveal-modal'
+import { AnimatedIcon } from '@/components/animated-icon'
 const { Text } = Typography
 interface OIDCClientsPanelProps {
   canCreate: boolean
@@ -247,6 +241,15 @@ export function OIDCClientsPanel({
               label={record.requirePkce ? 'PKCE' : 'No PKCE'}
               tone={record.requirePkce ? 'blue' : 'default'}
             />
+            {record.consentPolicy && record.consentPolicy !== 'skip' ? (
+              <MetadataTag
+                label={record.consentPolicy === 'always' ? '每次确认' : '首次确认'}
+                tone="default"
+              />
+            ) : null}
+            {record.backchannelLogoutUri ? (
+              <MetadataTag label="BCL" tone="default" />
+            ) : null}
           </Space>
         ),
       },
@@ -266,7 +269,7 @@ export function OIDCClientsPanel({
             items={[
               {
                 key: 'reveal',
-                icon: <EyeOutlined />,
+                icon: <AnimatedIcon name="eye" />,
                 label: '查看 Client Secret',
                 disabled:
                   operationBlocked ||
@@ -285,7 +288,7 @@ export function OIDCClientsPanel({
               },
               {
                 key: 'edit',
-                icon: <EditOutlined />,
+                icon: <AnimatedIcon name="pencil" />,
                 label: '编辑',
                 disabled: operationBlocked || !canUpdate,
                 onClick: () => openEdit(record),
@@ -293,7 +296,7 @@ export function OIDCClientsPanel({
               { type: 'divider' },
               {
                 key: 'delete',
-                icon: <DeleteOutlined />,
+                icon: <AnimatedIcon name="trash-2" />,
                 label: '删除',
                 danger: true,
                 disabled: operationBlocked || !canDelete,
@@ -408,13 +411,13 @@ export function OIDCClientsPanel({
               <ManagementIconButton
                 aria-label="轮换签名密钥"
                 disabled={!canRotate}
-                icon={<KeyOutlined />}
+                icon={<AnimatedIcon name="key" />}
                 tooltip="轮换签名密钥"
               />
             </Popconfirm>
             <Button
               disabled={operationBlocked || !canCreate}
-              icon={<PlusOutlined />}
+              icon={<AnimatedIcon name="plus" />}
               onClick={openCreate}
               type="primary"
             >

@@ -1,4 +1,4 @@
-import { SafetyOutlined } from '@ant-design/icons'
+import { AnimatedIcon } from '@/components/animated-icon'
 import { localeText, useI18n } from '@/i18n'
 
 export function EnvironmentNotice({
@@ -19,7 +19,7 @@ export function EnvironmentNotice({
     : localeText(localeCode, '环境类型未确认', 'Environment type unverified')
   return (
     <div className="soha-production-notice" role="note" aria-label={label}>
-      <SafetyOutlined />
+      <AnimatedIcon name="shield" />
       <strong>
         {label} · {name}
       </strong>

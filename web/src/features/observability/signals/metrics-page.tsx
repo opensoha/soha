@@ -18,7 +18,7 @@ import type {
 import { useQuery } from '@tanstack/react-query'
 import { LineChart } from '@visactor/react-vchart'
 import { Card, Form, Select, Typography } from 'antd'
-import { useCallback, useEffect, useRef, useState } from 'react'
+import { memo, useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useSearchParams } from 'react-router-dom'
 import { signalSearchParams } from './model'
 import { observabilitySignalQueries } from './queries'
@@ -170,18 +170,7 @@ export function ObservabilityMetricsPage({ embedded = false }: { embedded?: bool
       <SignalState error={null} idle={!request} loading={metrics.isFetching && !result} />
       {result ? (
         <div className="soha-signal-metric-grid">
-          {result.series.map((series: ObservabilityMetricSeries) => {
-            const lines: CompactChartLine[] = [
-              {
-                color: compactMetricColors.default,
-                fill: true,
-                key: series.key,
-                label: series.label,
-                points: series.points,
-                unit: series.unit ?? '',
-              },
-            ]
-            return (
+          {result.series.map((series: ObservabilityMetricSeries) => (
               <Card
                 className="soha-signal-metric-card"
                 key={series.key}
@@ -197,17 +186,11 @@ export function ObservabilityMetricsPage({ embedded = false }: { embedded?: bool
                   区间共 {series.points.length} 个数据点
                 </Text>
                 <div aria-hidden="true" className="soha-signal-metric-chart">
-                  <LineChart
-                    spec={{
-                      ...buildCompactChartSpec(lines, series.unit ?? '', 'zh_CN'),
-                      background: 'transparent',
-                    }}
-                  />
+                  <MetricSeriesLineChart series={series} />
                 </div>
                 <MetricSeriesDataDetails series={series} />
               </Card>
-            )
-          })}
+          ))}
           {result.series.length === 0 ? (
             <ManagementState bordered={false} compact description="当前范围暂无指标数据" />
           ) : null}
@@ -216,6 +199,30 @@ export function ObservabilityMetricsPage({ embedded = false }: { embedded?: bool
     </div>
   )
 }
+
+const MetricSeriesLineChart = memo(function MetricSeriesLineChart({
+  series,
+}: {
+  series: ObservabilityMetricSeries
+}) {
+  const spec = useMemo(() => {
+    const lines: CompactChartLine[] = [
+      {
+        color: compactMetricColors.default,
+        fill: true,
+        key: series.key,
+        label: series.label,
+        points: series.points,
+        unit: series.unit ?? '',
+      },
+    ]
+    return {
+      ...buildCompactChartSpec(lines, series.unit ?? '', 'zh_CN'),
+      background: 'transparent',
+    }
+  }, [series])
+  return <LineChart spec={spec} />
+})
 
 function MetricSeriesDataDetails({ series }: { series: ObservabilityMetricSeries }) {
   const [visible, setVisible] = useState(false)

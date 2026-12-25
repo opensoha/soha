@@ -1,7 +1,17 @@
+import { lazy, Suspense } from 'react'
 import { Button } from 'antd'
-import { ManagementRefreshButton, ManagementState } from '@/components/management-list'
+import { useNavigate } from 'react-router-dom'
+import { ManagementState } from '@/components/management-list'
+import type { ServiceSlot } from './service-slot-projection'
 import { ServiceCards } from './service-cards'
+import { applicationWorkspacePath } from './workspace-navigation'
 import type { useApplicationServiceWorkspace } from './service-workspace-model'
+
+const ServiceEnvironmentMatrix = lazy(() =>
+  import('./service-environment-matrix').then((module) => ({
+    default: module.ServiceEnvironmentMatrix,
+  })),
+)
 
 type Workspace = ReturnType<typeof useApplicationServiceWorkspace>
 
@@ -32,17 +42,25 @@ export function ServiceDirectoryFeedback({ workspace }: { workspace: Workspace }
 
 export function ServiceOverviewPanel({
   workspace,
+  serviceSlots,
+  slotCounts,
   canConfigure,
   onConfigure,
   onRefreshRuntime,
 }: {
   workspace: Workspace
+  serviceSlots?: Map<string, ServiceSlot>
+  slotCounts?: { local: number; reference: number; unconfigured: number; unknown: number }
   canConfigure: boolean
   onConfigure: (serviceId: string) => void
   onRefreshRuntime: () => void
 }) {
+  const navigate = useNavigate()
   const {
+    application,
     activeEnvironment,
+    activeEnvironmentId,
+    environments,
     filteredServiceCards,
     services,
     servicesPending,
@@ -50,8 +68,13 @@ export function ServiceOverviewPanel({
     servicesQuery,
     runtimeQuery,
     selectService,
+    selectionValue,
+    serviceSearch,
+    setServiceSearch,
     serviceStatus,
     visibleServiceCards,
+    isMatrixView,
+    setMatrixView,
   } = workspace
 
   return (
@@ -59,16 +82,44 @@ export function ServiceOverviewPanel({
       <ServiceDirectoryFeedback workspace={workspace} />
       {visibleServiceCards.length ? (
         <ServiceCards
-          refreshAction={
-            <ManagementRefreshButton
-              aria-label="刷新当前环境"
-              tooltip="刷新当前环境"
-              loading={runtimeQuery.isFetching || servicesQuery.isFetching}
-              onClick={() => {
-                onRefreshRuntime()
-                if (servicesQuery.isEnabled) void servicesQuery.refetch()
-              }}
-            />
+          search={serviceSearch}
+          onSearchChange={setServiceSearch}
+          totalCount={visibleServiceCards.length}
+          selectedServiceId={selectionValue}
+          serviceSlots={serviceSlots}
+          slotCounts={activeEnvironmentId && services.length ? slotCounts : undefined}
+          matrixActive={isMatrixView}
+          onMatrixActiveChange={setMatrixView}
+          refreshing={runtimeQuery.isFetching || servicesQuery.isFetching}
+          onRefresh={() => {
+            onRefreshRuntime()
+            if (servicesQuery.isEnabled) void servicesQuery.refetch()
+          }}
+          renderMatrix={
+            application?.id
+              ? () => (
+                  <Suspense
+                    fallback={<ManagementState compact bordered={false} kind="loading" />}
+                  >
+                    <ServiceEnvironmentMatrix
+                      applicationId={application.id}
+                      cards={filteredServiceCards}
+                      environments={environments}
+                      activeEnvironmentId={activeEnvironmentId}
+                      selectedServiceId={selectionValue}
+                      onSelectCell={(serviceId, applicationEnvironmentId) => {
+                        const target = applicationWorkspacePath(
+                          application.id,
+                          'services',
+                          applicationEnvironmentId,
+                          serviceId,
+                        )
+                        navigate(`${target}&view=matrix`)
+                      }}
+                    />
+                  </Suspense>
+                )
+              : undefined
           }
           cards={filteredServiceCards}
           statusFor={serviceStatus}

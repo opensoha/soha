@@ -126,7 +126,7 @@ calling code in the consumer until those APIs are promoted into the supported
 client surface. Redirect-oriented flows such as OIDC provider redirects should
 not use the JSON-only `doJSON` helper until a non-JSON client mode is added.
 
-The Go generator and generated DTO checks run with Go 1.27.4 in CI.
+The Go generator and generated DTO checks run with Go 1.27.5 in CI.
 
 ## Validation
 
@@ -194,7 +194,7 @@ Root owns publishing as declared in `.github/release-components.json`.
 Network runtime schemas and network-access DTOs require `0.1.17` or later;
 they are absent from npm `0.1.16` and Go `v0.1.15`. For unpublished changes,
 use the local consumer matrix below: it packs this checkout for external npm
-consumers (`soha-app`) and runs the five monorepo consumers (`soha`, `soha-web`,
+consumers (`soha-connect`) and runs the five monorepo consumers (`soha`, `soha-web`,
 `soha-cli`, `soha-agent`, `soha-skills`) through `--internal-source`. After
 publishing, update external consumer versions and lockfiles and verify them
 without the local override.
@@ -205,11 +205,11 @@ external consumer validation:
 | Scope | Consumers | Report modes |
 | --- | --- | --- |
 | Monorepo (`internal-source`) | Core, Web, CLI, Agent, Skills | Same-commit Root source (`internal-source`) |
-| External (`consumers`) | App (`opensoha/soha-app`) | Pinned external source with original dependencies (`declared`) and candidate SDK tarball (`candidate-source`) |
+| External (`consumers`) | App (`opensoha/soha-connect`) | Pinned external source with original dependencies (`declared`) and candidate SDK tarball (`candidate-source`) |
 
 Place pinned external checkouts outside the source pnpm workspace and set
 `SOHA_CONSUMER_ROOT` for external checks. External consumer commit pins live in
-`compat/consumer-revisions.json` (`soha-app` in `opensoha/soha-app`).
+`compat/consumer-revisions.json` (`soha-connect` in `opensoha/soha-connect`).
 External candidate checks require an explicitly prepared, isolated checkout group.
 The checker's default lookup is the parent of `contracts/` (the source Root), not an
 automatic checkout. Without `--require-all`,
@@ -219,12 +219,12 @@ to its isolated checkout group and uses the strict form:
 
 ```sh
 env -u SOHA_CONSUMER_ROOT pnpm run check:consumers --internal-source --require-all
-pnpm run check:consumers --consumer soha-app --require-all
+pnpm run check:consumers --consumer soha-connect --require-all
 ```
 
 Local external Go candidate checks use a temporary `go.work` and require a consumer
 that already imports `github.com/opensoha/soha/contracts`. For external npm
-consumers (`soha-app`), the checker packs this checkout, temporarily
+consumers (`soha-connect`), the checker packs this checkout, temporarily
 resolves the SDK tarball into `package.json` and `package-lock.json` with
 `npm install --package-lock-only --ignore-scripts`, then runs `npm ci` and the
 consumer build. Both files are restored byte-for-byte on success or failure.

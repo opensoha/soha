@@ -17,6 +17,8 @@ const testState = vi.hoisted(() => ({
 }))
 const apiGetMock = vi.hoisted(() =>
   vi.fn(async (path: string) => {
+    if (path.endsWith('/namespaces'))
+      return { data: [{ name: 'default' }, { name: 'selected-ns' }] }
     if (path.includes('persistentvolumeclaims')) {
       return {
         data: [
@@ -46,6 +48,10 @@ vi.mock('@/components/k8s-yaml-editor', () => {
 vi.mock('@/stores/platform-scope-store', () => ({
   usePlatformScopeStore: () => ({
     ...testState.scope,
+    resourceNamespaces: {
+      'cluster-a::storage:PersistentVolumeClaim': ['selected-ns'],
+      'cluster-b::storage:PersistentVolumeClaim': ['selected-ns'],
+    },
     setNamespace: (namespace: string) => {
       testState.scope.namespace = namespace
     },
@@ -210,7 +216,7 @@ describe('storage list pages', () => {
   it('uses selected namespace for PVC list and row namespace for delete', async () => {
     const { container } = await renderPage(<StoragePvcPage />)
     expect(apiGetMock).toHaveBeenCalledWith(
-      '/clusters/cluster-a/storage/persistentvolumeclaims?namespace=selected-ns',
+      '/clusters/cluster-a/storage/persistentvolumeclaims?namespaces=selected-ns',
     )
     await act(async () => {
       container.querySelector<HTMLButtonElement>('button[aria-label="更多操作：claim-a"]')!.click()
@@ -310,7 +316,7 @@ it('does not show a previous cluster delete as loading on an identically named P
   testState.scope.clusterId = 'cluster-b'
   await rerender()
   expect(apiGetMock).toHaveBeenCalledWith(
-    '/clusters/cluster-b/storage/persistentvolumeclaims?namespace=selected-ns',
+    '/clusters/cluster-b/storage/persistentvolumeclaims?namespaces=selected-ns',
   )
   await act(async () =>
     container.querySelector<HTMLButtonElement>('[aria-label="更多操作：claim-a"]')!.click(),

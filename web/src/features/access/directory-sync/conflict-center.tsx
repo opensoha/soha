@@ -1,6 +1,6 @@
 import { AdminTable } from '@/components/admin-table'
 import type { TableColumnsType } from 'antd'
-import { RedoOutlined, StopOutlined } from '@ant-design/icons'
+import { AnimatedIcon } from '@/components/animated-icon'
 import { ManagementState } from '@/components/management-list'
 import { StatusTag } from '@/components/status-tag'
 import { TableRowActionMenu } from '@/components/table-row-action-menu'
@@ -50,13 +50,13 @@ export function DirectoryConflictCenter({
                   {
                     key: 'retry',
                     label: '重试',
-                    icon: <RedoOutlined />,
+                    icon: <AnimatedIcon name="rotate-cw" />,
                     onClick: () => onResolve(record.id, 'retry'),
                   },
                   {
                     key: 'ignore',
                     label: '忽略',
-                    icon: <StopOutlined />,
+                    icon: <AnimatedIcon name="circle-stop" />,
                     onClick: () => onResolve(record.id, 'ignore'),
                   },
                 ]

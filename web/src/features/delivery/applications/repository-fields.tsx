@@ -20,11 +20,27 @@ export function RepositoryFields({
     'settings.system-integrations.update',
   )
   const fieldName = (...path: (string | number)[]) => [...prefix, ...path]
-  const selectedRepositoryProvider = Form.useWatch(fieldName('provider'), form)
+  const selectedRepositoryProvider = Form.useWatch(fieldName('provider'), form) as
+    | string
+    | undefined
+  const isManagedGitProvider =
+    selectedRepositoryProvider === 'gitlab' ||
+    selectedRepositoryProvider === 'github' ||
+    selectedRepositoryProvider === 'gitea'
   const sourceConnectionId = Form.useWatch(fieldName('sourceConnectionId'), form) as
     | string
     | undefined
-  const selectedGitLabProjectId = Form.useWatch(fieldName('gitlabProjectId'), form)
+  const selectedGitLabProjectId = Form.useWatch(fieldName('gitlabProjectId'), form) as
+    | string
+    | undefined
+  const providerRepositoryId = Form.useWatch(fieldName('providerRepositoryId'), form) as
+    | string
+    | undefined
+  const selectedRepoId = sourceConnectionId
+    ? selectedRepositoryProvider === 'gitlab'
+      ? selectedGitLabProjectId || providerRepositoryId
+      : providerRepositoryId
+    : selectedGitLabProjectId
   const gitProjectsQuery = useQuery(
     deliveryQueries.repositories.gitProjects(
       {},
@@ -47,7 +63,7 @@ export function RepositoryFields({
   const sourceBranches = useQuery(
     sourceControlQueries.branches(
       sourceConnectionId ?? '',
-      selectedGitLabProjectId ?? '',
+      selectedRepoId ?? '',
       active && canMapConnection,
     ),
   )
@@ -58,6 +74,12 @@ export function RepositoryFields({
   const setRepositoryFields = (values: Record<string, unknown>) => {
     for (const [key, value] of Object.entries(values)) form.setFieldValue(fieldName(key), value)
   }
+  const showRepoSelector =
+    selectedRepositoryProvider === 'gitlab' ||
+    (isManagedGitProvider && Boolean(sourceConnectionId))
+  const showBranchSelector =
+    selectedRepositoryProvider === 'gitlab' ||
+    (isManagedGitProvider && Boolean(sourceConnectionId))
   return (
     <div className="soha-application-service-form-grid">
       <Form.Item name={fieldName('provider')} label="提供方" rules={[{ required: true }]}>
@@ -72,6 +94,8 @@ export function RepositoryFields({
           }
           options={[
             { value: 'gitlab', label: 'GitLab' },
+            { value: 'github', label: 'GitHub' },
+            { value: 'gitea', label: 'Gitea' },
             { value: 'git', label: 'Git URL' },
           ]}
         />
@@ -84,18 +108,18 @@ export function RepositoryFields({
           ]}
         />
       </Form.Item>
-      {selectedRepositoryProvider === 'gitlab' && canMapConnection ? (
+      {isManagedGitProvider && canMapConnection ? (
         <Form.Item
           name={fieldName('sourceConnectionId')}
           label="代码源连接"
-          extra="关联后，当前应用的授权成员可以分析该仓库。"
+          extra="关联后，当前应用的授权成员可以浏览与分析该仓库。"
         >
           <Select
             allowClear
             loading={connections.isFetching}
             placeholder="选择明确授权的连接"
             options={(connections.data ?? [])
-              .filter((item) => item.providerType === 'gitlab')
+              .filter((item) => item.providerType === selectedRepositoryProvider)
               .map((item) => ({ value: item.id, label: item.name }))}
             onChange={() =>
               setRepositoryFields({ gitlabProjectId: undefined, providerRepositoryId: undefined })
@@ -107,21 +131,25 @@ export function RepositoryFields({
           <Input />
         </Form.Item>
       )}
-      <Form.Item name={fieldName('providerRepositoryId')} hidden>
-        <Input />
-      </Form.Item>
-      {selectedRepositoryProvider === 'gitlab' ? (
+      {selectedRepositoryProvider === 'gitlab' || !showRepoSelector ? (
+        <Form.Item name={fieldName('providerRepositoryId')} hidden>
+          <Input />
+        </Form.Item>
+      ) : null}
+      {showRepoSelector ? (
         <Form.Item
-          name={fieldName('gitlabProjectId')}
+          name={fieldName(
+            selectedRepositoryProvider === 'gitlab' ? 'gitlabProjectId' : 'providerRepositoryId',
+          )}
           label="代码源仓库"
-          rules={[{ required: true, message: '请选择代码源仓库' }]}
+          rules={[{ required: selectedRepositoryProvider === 'gitlab', message: '请选择代码源仓库' }]}
         >
           <Select
             showSearch={{ optionFilterProp: 'label' }}
             loading={sourceConnectionId ? sourceProjects.isFetching : gitProjectsQuery.isFetching}
             placeholder="选择设置中心已配置的仓库"
             notFoundContent={
-              gitProjectsQuery.isFetching ? (
+              gitProjectsQuery.isFetching || sourceProjects.isFetching ? (
                 '正在读取代码源…'
               ) : (
                 <Space orientation="vertical" size={2} align="center">
@@ -166,7 +194,7 @@ export function RepositoryFields({
         <Input placeholder="https://git.example.com/group/project.git" />
       </Form.Item>
       <Form.Item name={fieldName('defaultBranch')} label="默认分支" rules={[{ required: true }]}>
-        {selectedRepositoryProvider === 'gitlab' ? (
+        {showBranchSelector ? (
           <Select
             showSearch={{ optionFilterProp: 'label' }}
             loading={sourceConnectionId ? sourceBranches.isFetching : gitBranchesQuery.isFetching}

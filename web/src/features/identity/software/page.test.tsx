@@ -583,6 +583,7 @@ describe('SoftwareLibraryPage', () => {
     const closeBtn = splitCard?.querySelector<HTMLButtonElement>('.soha-split-card-drawer__close-btn')
     await act(async () => closeBtn?.click())
     await flush()
-    expect(container.querySelector('.soha-split-card-drawer')).toBeNull()
+    expect(container.querySelector('.soha-split-card-drawer.is-closed')).not.toBeNull()
+    expect(container.querySelector('.soha-split-card-drawer__inner')).toBeNull()
   })
 })

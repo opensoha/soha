@@ -5,6 +5,7 @@
     "registry": "src/routes/registry.ts",
     "manifests": [
       "src/features/access/routes.ts",
+      "src/features/asset/routes.ts",
       "src/features/auth/routes.ts",
       "src/features/companion/routes.ts",
       "src/features/compute/routes.ts",
@@ -19,6 +20,7 @@
       "src/features/identity/providers/routes.ts",
       "src/features/identity/routes.ts",
       "src/features/identity/software/routes.ts",
+      "src/features/mobile-assets/routes.ts",
       "src/features/network-access/routes.ts",
       "src/features/observability/alerts/routes.ts",
       "src/features/observability/dashboards/routes.ts",
@@ -42,7 +44,6 @@
       "src/features/platform/network/routes.ts",
       "src/features/platform/resource-comparison/routes.ts",
       "src/features/platform/resource-creation/routes.ts",
-      "src/features/platform/resource-monitoring/routes.ts",
       "src/features/platform/routes.ts",
       "src/features/platform/storage/routes.ts",
       "src/features/platform/workloads/routes.ts",
@@ -56,14 +57,14 @@
     ]
   },
   "summary": {
-    "runtimePaths": 295,
-    "metadataPaths": 295,
-    "overlappingPaths": 295,
+    "runtimePaths": 300,
+    "metadataPaths": 300,
+    "overlappingPaths": 300,
     "runtimeOnlyPaths": 0,
     "metadataOnlyPaths": 0,
     "inlineJsxPaths": 0,
-    "lazyRouteLoads": 248,
-    "lazySourceModules": 231
+    "lazyRouteLoads": 252,
+    "lazySourceModules": 241
   },
   "paths": {
     "runtime": [
@@ -106,17 +107,29 @@
       "/ai-workbench/skills",
       "/ai-workbench/tasks",
       "/ai-workbench/tool-settings",
-      "/application-environments",
+      "/ai-workbench/work-governance",
       "/applications",
       "/applications/:applicationId",
       "/applications/:applicationId/application-environments/:applicationEnvironmentId/workloads/:workloadName",
       "/applications/:applicationId/workflows/design",
+      "/assets",
+      "/assets/audits",
+      "/assets/consumables",
+      "/assets/contracts",
+      "/assets/discovery",
+      "/assets/fixed",
+      "/assets/it",
+      "/assets/labels",
+      "/assets/lease-waste",
+      "/assets/leased",
+      "/assets/master-data",
+      "/assets/overview",
+      "/assets/requests",
+      "/assets/settings",
       "/auth/browser-handoff/:handoffId",
       "/auth/device",
       "/auth/oidc/callback",
       "/auth/step-up",
-      "/build-templates",
-      "/builds/:buildId",
       "/cluster-resources",
       "/cluster-resources/namespaces",
       "/cluster-resources/nodes",
@@ -131,10 +144,6 @@
       "/compute/runtimes/hosts/:id",
       "/compute/runtimes/projects",
       "/compute/runtimes/projects/:projectId",
-      "/compute/runtimes/templates",
-      "/compute/tasks/build",
-      "/compute/tasks/operations",
-      "/compute/tasks/sync",
       "/compute/virtualization",
       "/compute/virtualization/clusters",
       "/compute/virtualization/flavors",
@@ -166,20 +175,27 @@
       "/configuration/validatingwebhookconfigurations",
       "/configuration/validatingwebhookconfigurations/:name",
       "/delivery/analysis",
+      "/delivery/artifacts",
+      "/delivery/batches",
       "/delivery/batches/:batchId",
       "/delivery/blueprints",
+      "/delivery/build-templates",
+      "/delivery/channels",
+      "/delivery/deployment-templates",
       "/delivery/environments",
       "/delivery/execution-tasks",
       "/delivery/execution-tasks/:executionTaskId",
-      "/delivery/infrastructure",
-      "/delivery/manifests",
       "/delivery/overview",
+      "/delivery/quality-gates",
+      "/delivery/registries",
       "/delivery/release-bundles",
       "/delivery/release-bundles/:releaseBundleId",
-      "/delivery/templates",
-      "/delivery/testing",
-      "/deployment-templates",
-      "/execution-history",
+      "/delivery/runners",
+      "/delivery/signing-keys",
+      "/delivery/test-plans",
+      "/delivery/test-runs",
+      "/delivery/workflow-templates",
+      "/delivery/workflows",
       "/extensions",
       "/extensions/apis/:groupName",
       "/helm",
@@ -199,6 +215,9 @@
       "/internal-workbench/software",
       "/login",
       "/login/callback",
+      "/m/assets/audit/:auditId",
+      "/m/assets/scan/:code",
+      "/m/assets/signoff/:requestId",
       "/manifests",
       "/monitoring-workbench",
       "/monitoring-workbench/alerting",
@@ -276,6 +295,7 @@
       "/network/services/:serviceName",
       "/network/tls-certificates",
       "/network/topology",
+      "/oauth2/consent",
       "/platform-access-control",
       "/platform-access-control/clusterrolebindings",
       "/platform-access-control/clusterrolebindings/:name",
@@ -298,23 +318,11 @@
       "/portal/inbox",
       "/portal/my-apps",
       "/portal/profile",
-      "/portal/security",
       "/portal/space-map",
-      "/registries",
-      "/release-board",
-      "/releases",
-      "/releases/:releaseId",
       "/resource-comparison",
       "/resource-creation",
-      "/resource-monitoring",
-      "/resource-monitoring/conntrack",
-      "/resource-monitoring/cpu",
-      "/resource-monitoring/memory",
-      "/resource-monitoring/overview",
-      "/resource-monitoring/pods",
       "/settings",
       "/settings/backup",
-      "/settings/branding",
       "/settings/extensions",
       "/settings/login",
       "/settings/overview",
@@ -342,8 +350,6 @@
       "/system/menus",
       "/system/online-users",
       "/system/operations",
-      "/workflow-templates",
-      "/workflows/:workflowId",
       "/workloads",
       "/workloads/cronjobs",
       "/workloads/cronjobs/:cronJobName",
@@ -403,17 +409,29 @@
       "/ai-workbench/skills",
       "/ai-workbench/tasks",
       "/ai-workbench/tool-settings",
-      "/application-environments",
+      "/ai-workbench/work-governance",
       "/applications",
       "/applications/:applicationId",
       "/applications/:applicationId/application-environments/:applicationEnvironmentId/workloads/:workloadName",
       "/applications/:applicationId/workflows/design",
+      "/assets",
+      "/assets/audits",
+      "/assets/consumables",
+      "/assets/contracts",
+      "/assets/discovery",
+      "/assets/fixed",
+      "/assets/it",
+      "/assets/labels",
+      "/assets/lease-waste",
+      "/assets/leased",
+      "/assets/master-data",
+      "/assets/overview",
+      "/assets/requests",
+      "/assets/settings",
       "/auth/browser-handoff/:handoffId",
       "/auth/device",
       "/auth/oidc/callback",
       "/auth/step-up",
-      "/build-templates",
-      "/builds/:buildId",
       "/cluster-resources",
       "/cluster-resources/namespaces",
       "/cluster-resources/nodes",
@@ -428,10 +446,6 @@
       "/compute/runtimes/hosts/:id",
       "/compute/runtimes/projects",
       "/compute/runtimes/projects/:projectId",
-      "/compute/runtimes/templates",
-      "/compute/tasks/build",
-      "/compute/tasks/operations",
-      "/compute/tasks/sync",
       "/compute/virtualization",
       "/compute/virtualization/clusters",
       "/compute/virtualization/flavors",
@@ -463,20 +477,27 @@
       "/configuration/validatingwebhookconfigurations",
       "/configuration/validatingwebhookconfigurations/:name",
       "/delivery/analysis",
+      "/delivery/artifacts",
+      "/delivery/batches",
       "/delivery/batches/:batchId",
       "/delivery/blueprints",
+      "/delivery/build-templates",
+      "/delivery/channels",
+      "/delivery/deployment-templates",
       "/delivery/environments",
       "/delivery/execution-tasks",
       "/delivery/execution-tasks/:executionTaskId",
-      "/delivery/infrastructure",
-      "/delivery/manifests",
       "/delivery/overview",
+      "/delivery/quality-gates",
+      "/delivery/registries",
       "/delivery/release-bundles",
       "/delivery/release-bundles/:releaseBundleId",
-      "/delivery/templates",
-      "/delivery/testing",
-      "/deployment-templates",
-      "/execution-history",
+      "/delivery/runners",
+      "/delivery/signing-keys",
+      "/delivery/test-plans",
+      "/delivery/test-runs",
+      "/delivery/workflow-templates",
+      "/delivery/workflows",
       "/extensions",
       "/extensions/apis/:groupName",
       "/helm",
@@ -496,6 +517,9 @@
       "/internal-workbench/software",
       "/login",
       "/login/callback",
+      "/m/assets/audit/:auditId",
+      "/m/assets/scan/:code",
+      "/m/assets/signoff/:requestId",
       "/manifests",
       "/monitoring-workbench",
       "/monitoring-workbench/alerting",
@@ -573,6 +597,7 @@
       "/network/services/:serviceName",
       "/network/tls-certificates",
       "/network/topology",
+      "/oauth2/consent",
       "/platform-access-control",
       "/platform-access-control/clusterrolebindings",
       "/platform-access-control/clusterrolebindings/:name",
@@ -595,23 +620,11 @@
       "/portal/inbox",
       "/portal/my-apps",
       "/portal/profile",
-      "/portal/security",
       "/portal/space-map",
-      "/registries",
-      "/release-board",
-      "/releases",
-      "/releases/:releaseId",
       "/resource-comparison",
       "/resource-creation",
-      "/resource-monitoring",
-      "/resource-monitoring/conntrack",
-      "/resource-monitoring/cpu",
-      "/resource-monitoring/memory",
-      "/resource-monitoring/overview",
-      "/resource-monitoring/pods",
       "/settings",
       "/settings/backup",
-      "/settings/branding",
       "/settings/extensions",
       "/settings/login",
       "/settings/overview",
@@ -639,8 +652,6 @@
       "/system/menus",
       "/system/online-users",
       "/system/operations",
-      "/workflow-templates",
-      "/workflows/:workflowId",
       "/workloads",
       "/workloads/cronjobs",
       "/workloads/cronjobs/:cronJobName",
@@ -700,17 +711,29 @@
       "/ai-workbench/skills",
       "/ai-workbench/tasks",
       "/ai-workbench/tool-settings",
-      "/application-environments",
+      "/ai-workbench/work-governance",
       "/applications",
       "/applications/:applicationId",
       "/applications/:applicationId/application-environments/:applicationEnvironmentId/workloads/:workloadName",
       "/applications/:applicationId/workflows/design",
+      "/assets",
+      "/assets/audits",
+      "/assets/consumables",
+      "/assets/contracts",
+      "/assets/discovery",
+      "/assets/fixed",
+      "/assets/it",
+      "/assets/labels",
+      "/assets/lease-waste",
+      "/assets/leased",
+      "/assets/master-data",
+      "/assets/overview",
+      "/assets/requests",
+      "/assets/settings",
       "/auth/browser-handoff/:handoffId",
       "/auth/device",
       "/auth/oidc/callback",
       "/auth/step-up",
-      "/build-templates",
-      "/builds/:buildId",
       "/cluster-resources",
       "/cluster-resources/namespaces",
       "/cluster-resources/nodes",
@@ -725,10 +748,6 @@
       "/compute/runtimes/hosts/:id",
       "/compute/runtimes/projects",
       "/compute/runtimes/projects/:projectId",
-      "/compute/runtimes/templates",
-      "/compute/tasks/build",
-      "/compute/tasks/operations",
-      "/compute/tasks/sync",
       "/compute/virtualization",
       "/compute/virtualization/clusters",
       "/compute/virtualization/flavors",
@@ -760,20 +779,27 @@
       "/configuration/validatingwebhookconfigurations",
       "/configuration/validatingwebhookconfigurations/:name",
       "/delivery/analysis",
+      "/delivery/artifacts",
+      "/delivery/batches",
       "/delivery/batches/:batchId",
       "/delivery/blueprints",
+      "/delivery/build-templates",
+      "/delivery/channels",
+      "/delivery/deployment-templates",
       "/delivery/environments",
       "/delivery/execution-tasks",
       "/delivery/execution-tasks/:executionTaskId",
-      "/delivery/infrastructure",
-      "/delivery/manifests",
       "/delivery/overview",
+      "/delivery/quality-gates",
+      "/delivery/registries",
       "/delivery/release-bundles",
       "/delivery/release-bundles/:releaseBundleId",
-      "/delivery/templates",
-      "/delivery/testing",
-      "/deployment-templates",
-      "/execution-history",
+      "/delivery/runners",
+      "/delivery/signing-keys",
+      "/delivery/test-plans",
+      "/delivery/test-runs",
+      "/delivery/workflow-templates",
+      "/delivery/workflows",
       "/extensions",
       "/extensions/apis/:groupName",
       "/helm",
@@ -793,6 +819,9 @@
       "/internal-workbench/software",
       "/login",
       "/login/callback",
+      "/m/assets/audit/:auditId",
+      "/m/assets/scan/:code",
+      "/m/assets/signoff/:requestId",
       "/manifests",
       "/monitoring-workbench",
       "/monitoring-workbench/alerting",
@@ -870,6 +899,7 @@
       "/network/services/:serviceName",
       "/network/tls-certificates",
       "/network/topology",
+      "/oauth2/consent",
       "/platform-access-control",
       "/platform-access-control/clusterrolebindings",
       "/platform-access-control/clusterrolebindings/:name",
@@ -892,23 +922,11 @@
       "/portal/inbox",
       "/portal/my-apps",
       "/portal/profile",
-      "/portal/security",
       "/portal/space-map",
-      "/registries",
-      "/release-board",
-      "/releases",
-      "/releases/:releaseId",
       "/resource-comparison",
       "/resource-creation",
-      "/resource-monitoring",
-      "/resource-monitoring/conntrack",
-      "/resource-monitoring/cpu",
-      "/resource-monitoring/memory",
-      "/resource-monitoring/overview",
-      "/resource-monitoring/pods",
       "/settings",
       "/settings/backup",
-      "/settings/branding",
       "/settings/extensions",
       "/settings/login",
       "/settings/overview",
@@ -936,8 +954,6 @@
       "/system/menus",
       "/system/online-users",
       "/system/operations",
-      "/workflow-templates",
-      "/workflows/:workflowId",
       "/workloads",
       "/workloads/cronjobs",
       "/workloads/cronjobs/:cronJobName",
@@ -989,6 +1005,11 @@
         "source": "@/features/access/users/page"
       },
       {
+        "exportName": "account-endpoint-devices:default",
+        "moduleExport": "default",
+        "source": "@/features/network-access/endpoint-devices-redirect"
+      },
+      {
         "exportName": "AgentRuntimeHubPage",
         "moduleExport": "AgentRuntimeHubPage",
         "source": "@/features/copilot/hubs/agent-runtime-hub-page"
@@ -1034,6 +1055,11 @@
         "source": "@/features/copilot/workbench/pages/root-cause-page"
       },
       {
+        "exportName": "AIWorkGovernancePage",
+        "moduleExport": "AIWorkGovernancePage",
+        "source": "@/features/copilot/work-governance/page"
+      },
+      {
         "exportName": "AlertEventDetailPage",
         "moduleExport": "AlertEventDetailPage",
         "source": "@/features/observability/alerts/detail-page"
@@ -1059,11 +1085,6 @@
         "source": "@/features/system/announcements/page"
       },
       {
-        "exportName": "ApplicationEnvironmentsPage",
-        "moduleExport": "ApplicationEnvironmentsPage",
-        "source": "@/features/delivery/environments/list-page"
-      },
-      {
         "exportName": "ApplicationsPage",
         "moduleExport": "ApplicationsPage",
         "source": "@/features/delivery/applications/list-page"
@@ -1084,9 +1105,54 @@
         "source": "@/features/delivery/applications/workspace-page"
       },
       {
-        "exportName": "ArtifactCenterHub",
-        "moduleExport": "ArtifactCenterHub",
-        "source": "@/features/delivery/hubs/artifact-center-hub"
+        "exportName": "AssetAuditsPage",
+        "moduleExport": "AssetAuditsPage",
+        "source": "@/features/asset/audits-page"
+      },
+      {
+        "exportName": "AssetConsumablesPage",
+        "moduleExport": "AssetConsumablesPage",
+        "source": "@/features/asset/consumables-page"
+      },
+      {
+        "exportName": "AssetContractsPage",
+        "moduleExport": "AssetContractsPage",
+        "source": "@/features/asset/contracts-page"
+      },
+      {
+        "exportName": "AssetDiscoveryPage",
+        "moduleExport": "AssetDiscoveryPage",
+        "source": "@/features/asset/discovery-page"
+      },
+      {
+        "exportName": "AssetLabelsPage",
+        "moduleExport": "AssetLabelsPage",
+        "source": "@/features/asset/labels-page"
+      },
+      {
+        "exportName": "AssetLeaseWastePage",
+        "moduleExport": "AssetLeaseWastePage",
+        "source": "@/features/asset/lease-waste-page"
+      },
+      {
+        "exportName": "AssetMasterDataPage",
+        "moduleExport": "AssetMasterDataPage",
+        "source": "@/features/asset/master-data-page"
+      },
+      {
+        "exportName": "AssetOverviewPage",
+        "moduleExport": "AssetOverviewPage",
+        "source": "@/features/asset/overview-page"
+      },
+      {
+        "exportName": "AssetRequestsPage",
+        "moduleExport": "AssetRequestsPage",
+        "source": "@/features/asset/requests-page"
+      },
+      {
+        "exportName": "AssetSettingsPage",
+        "moduleExport": "AssetSettingsPage",
+        "source": "@/features/asset/settings-page"
       },
       {
         "exportName": "BackendTLSPolicyDetailPage",
@@ -1094,19 +1160,9 @@
         "source": "@/features/platform/network/gateway-api/backend-tls-policy-detail-page"
       },
       {
-        "exportName": "BrandingSettingsPage",
-        "moduleExport": "BrandingSettingsPage",
-        "source": "@/features/settings/branding/page"
-      },
-      {
         "exportName": "BrowserHandoffPage",
         "moduleExport": "BrowserHandoffPage",
         "source": "@/features/auth/browser-handoff-page"
-      },
-      {
-        "exportName": "BuildDetailPage",
-        "moduleExport": "BuildDetailPage",
-        "source": "@/features/delivery/builds/detail-page"
       },
       {
         "exportName": "BuildTemplatesPage",
@@ -1154,24 +1210,9 @@
         "source": "@/features/companion/window-page"
       },
       {
-        "exportName": "ComputeBuildTasksPage",
-        "moduleExport": "ComputeBuildTasksPage",
-        "source": "@/features/compute/tasks/build-page"
-      },
-      {
-        "exportName": "ComputeOperationRecordsPage",
-        "moduleExport": "ComputeOperationRecordsPage",
-        "source": "@/features/compute/tasks/operations-page"
-      },
-      {
         "exportName": "ComputeOverviewPage",
         "moduleExport": "ComputeOverviewPage",
         "source": "@/features/compute/overview/page"
-      },
-      {
-        "exportName": "ComputeSyncTasksPage",
-        "moduleExport": "ComputeSyncTasksPage",
-        "source": "@/features/compute/tasks/sync-page"
       },
       {
         "exportName": "ConfigMapDetailPage",
@@ -1309,6 +1350,11 @@
         "source": "@/features/delivery/workbench/analysis-page"
       },
       {
+        "exportName": "DeliveryArtifactsPage",
+        "moduleExport": "DeliveryArtifactsPage",
+        "source": "@/features/delivery/release-bundles/artifacts-page"
+      },
+      {
         "exportName": "DeliveryBatchDetailPage",
         "moduleExport": "DeliveryBatchDetailPage",
         "source": "@/features/delivery/batches/detail-page"
@@ -1319,19 +1365,39 @@
         "source": "@/features/delivery/blueprints/page"
       },
       {
+        "exportName": "DeliveryChannelsPage",
+        "moduleExport": "DeliveryChannelsPage",
+        "source": "@/features/delivery/release-bundles/channels-page"
+      },
+      {
         "exportName": "DeliveryOverviewPage",
         "moduleExport": "DeliveryOverviewPage",
         "source": "@/features/delivery/workbench/overview-page"
       },
       {
-        "exportName": "DeliveryRecordsHub",
-        "moduleExport": "DeliveryRecordsHub",
-        "source": "@/features/delivery/hubs/delivery-records-hub"
+        "exportName": "DeliveryQualityGatesPage",
+        "moduleExport": "DeliveryQualityGatesPage",
+        "source": "@/features/delivery/testing/gates-page"
       },
       {
-        "exportName": "DeliveryTestingPage",
-        "moduleExport": "DeliveryTestingPage",
-        "source": "@/features/delivery/workbench/testing-page"
+        "exportName": "DeliveryRunnersPage",
+        "moduleExport": "DeliveryRunnersPage",
+        "source": "@/features/delivery/runners/page"
+      },
+      {
+        "exportName": "DeliverySigningKeysPage",
+        "moduleExport": "DeliverySigningKeysPage",
+        "source": "@/features/delivery/signing-keys/page"
+      },
+      {
+        "exportName": "DeliveryTestPlansPage",
+        "moduleExport": "DeliveryTestPlansPage",
+        "source": "@/features/delivery/testing/plans-page"
+      },
+      {
+        "exportName": "DeliveryTestRunsPage",
+        "moduleExport": "DeliveryTestRunsPage",
+        "source": "@/features/delivery/testing/runs-page"
       },
       {
         "exportName": "DeploymentDetailPage",
@@ -1369,11 +1435,6 @@
         "source": "@/features/docker/projects/list-page"
       },
       {
-        "exportName": "DockerTemplatesPage",
-        "moduleExport": "DockerTemplatesPage",
-        "source": "@/features/docker/templates/page"
-      },
-      {
         "exportName": "EndpointSliceDetailPage",
         "moduleExport": "EndpointSliceDetailPage",
         "source": "@/features/platform/network/resources/endpointslice-detail-page"
@@ -1394,6 +1455,11 @@
         "source": "@/features/observability/events/page"
       },
       {
+        "exportName": "ExecutionHistoryPage",
+        "moduleExport": "ExecutionHistoryPage",
+        "source": "@/features/delivery/release-board/page"
+      },
+      {
         "exportName": "ExecutionTaskDetailPage",
         "moduleExport": "ExecutionTaskDetailPage",
         "source": "@/features/delivery/execution-tasks/detail-page"
@@ -1402,6 +1468,11 @@
         "exportName": "ExecutionTasksPage",
         "moduleExport": "ExecutionTasksPage",
         "source": "@/features/delivery/execution-tasks/list-page"
+      },
+      {
+        "exportName": "FixedAssetsPage",
+        "moduleExport": "FixedAssetsPage",
+        "source": "@/features/asset/fixed-assets-page"
       },
       {
         "exportName": "GatewayClassDetailPage",
@@ -1479,11 +1550,6 @@
         "source": "@/features/identity/providers/list-page"
       },
       {
-        "exportName": "InfrastructureHub",
-        "moduleExport": "InfrastructureHub",
-        "source": "@/features/delivery/hubs/infrastructure-hub"
-      },
-      {
         "exportName": "IngressClassDetailPage",
         "moduleExport": "IngressClassDetailPage",
         "source": "@/features/platform/network/resources/ingressclass-detail-page"
@@ -1504,6 +1570,11 @@
         "source": "@/features/identity/app-hosting/page"
       },
       {
+        "exportName": "ItAssetsPage",
+        "moduleExport": "ItAssetsPage",
+        "source": "@/features/asset/it-assets-page"
+      },
+      {
         "exportName": "JobDetailPage",
         "moduleExport": "JobDetailPage",
         "source": "@/features/platform/workloads/jobs/detail-page"
@@ -1512,6 +1583,11 @@
         "exportName": "KnowledgeHubPage",
         "moduleExport": "KnowledgeHubPage",
         "source": "@/features/copilot/hubs/knowledge-hub-page"
+      },
+      {
+        "exportName": "LeasedAssetsPage",
+        "moduleExport": "LeasedAssetsPage",
+        "source": "@/features/asset/leased-assets-page"
       },
       {
         "exportName": "LegacyModelSettingsRedirectPage",
@@ -1544,14 +1620,24 @@
         "source": "@/features/observability/logs/page"
       },
       {
-        "exportName": "ManifestLibraryPage",
-        "moduleExport": "ManifestLibraryPage",
-        "source": "@/features/delivery/manifests/library-page"
-      },
-      {
         "exportName": "MenusPage",
         "moduleExport": "MenusPage",
         "source": "@/features/system/menus/page"
+      },
+      {
+        "exportName": "MobileAssetAuditPage",
+        "moduleExport": "MobileAssetAuditPage",
+        "source": "@/features/mobile-assets/audit-page"
+      },
+      {
+        "exportName": "MobileAssetScanPage",
+        "moduleExport": "MobileAssetScanPage",
+        "source": "@/features/mobile-assets/scan-page"
+      },
+      {
+        "exportName": "MobileAssetSignoffPage",
+        "moduleExport": "MobileAssetSignoffPage",
+        "source": "@/features/mobile-assets/signoff-page"
       },
       {
         "exportName": "MonitoringPage",
@@ -1769,6 +1855,11 @@
         "source": "@/features/auth/oidc-callback-page"
       },
       {
+        "exportName": "OIDCConsentPage",
+        "moduleExport": "OIDCConsentPage",
+        "source": "@/features/auth/oidc-consent-page"
+      },
+      {
         "exportName": "OnCallBoardPage",
         "moduleExport": "OnCallBoardPage",
         "source": "@/features/observability/oncall/board-page"
@@ -1787,11 +1878,6 @@
         "exportName": "OverviewPage",
         "moduleExport": "OverviewPage",
         "source": "@/features/platform/overview-page"
-      },
-      {
-        "exportName": "OwnEndpointDevicesPage",
-        "moduleExport": "OwnEndpointDevicesPage",
-        "source": "@/features/network-access/endpoint-onboarding/page"
       },
       {
         "exportName": "PlatformAccessControlClusterRoleBindingDetailPage",
@@ -1889,11 +1975,6 @@
         "source": "@/features/provider-portal/my-apps/page"
       },
       {
-        "exportName": "PortalSecurityPage",
-        "moduleExport": "PortalSecurityPage",
-        "source": "@/features/provider-portal/security/page"
-      },
-      {
         "exportName": "PortalSpaceMapPage",
         "moduleExport": "PortalSpaceMapPage",
         "source": "@/features/space-map/page"
@@ -1914,14 +1995,9 @@
         "source": "@/features/delivery/release-bundles/detail-page"
       },
       {
-        "exportName": "ReleaseDetailPage",
-        "moduleExport": "ReleaseDetailPage",
-        "source": "@/features/delivery/releases/detail-page"
-      },
-      {
-        "exportName": "ReleasesPage",
-        "moduleExport": "ReleasesPage",
-        "source": "@/features/delivery/releases/list-page"
+        "exportName": "ReleaseBundlesPage",
+        "moduleExport": "ReleaseBundlesPage",
+        "source": "@/features/delivery/release-bundles/list-page"
       },
       {
         "exportName": "ReplicaSetDetailPage",
@@ -1942,36 +2018,6 @@
         "exportName": "ResourceCreationModalRedirect",
         "moduleExport": "ResourceCreationModalRedirect",
         "source": "@/features/platform/resource-creation/modal-redirect"
-      },
-      {
-        "exportName": "ResourceMonitoringConntrackPage",
-        "moduleExport": "ResourceMonitoringConntrackPage",
-        "source": "@/features/platform/resource-monitoring/page"
-      },
-      {
-        "exportName": "ResourceMonitoringCPUPage",
-        "moduleExport": "ResourceMonitoringCPUPage",
-        "source": "@/features/platform/resource-monitoring/page"
-      },
-      {
-        "exportName": "ResourceMonitoringEntry",
-        "moduleExport": "ResourceMonitoringEntry",
-        "source": "@/features/platform/resource-monitoring/page"
-      },
-      {
-        "exportName": "ResourceMonitoringMemoryPage",
-        "moduleExport": "ResourceMonitoringMemoryPage",
-        "source": "@/features/platform/resource-monitoring/page"
-      },
-      {
-        "exportName": "ResourceMonitoringOverviewPage",
-        "moduleExport": "ResourceMonitoringOverviewPage",
-        "source": "@/features/platform/resource-monitoring/page"
-      },
-      {
-        "exportName": "ResourceMonitoringPodsPage",
-        "moduleExport": "ResourceMonitoringPodsPage",
-        "source": "@/features/platform/resource-monitoring/page"
       },
       {
         "exportName": "RuntimeConfigurationPage",
@@ -2104,11 +2150,6 @@
         "source": "@/features/copilot/hubs/tasks-hub-page"
       },
       {
-        "exportName": "TemplateCenterHub",
-        "moduleExport": "TemplateCenterHub",
-        "source": "@/features/delivery/hubs/template-center-hub"
-      },
-      {
         "exportName": "UserProfilePage",
         "moduleExport": "UserProfilePage",
         "source": "@/features/auth/user-profile-page"
@@ -2147,11 +2188,6 @@
         "exportName": "WorkflowCatalog",
         "moduleExport": "WorkflowCatalog",
         "source": "@/features/delivery/release-board/workflow-catalog"
-      },
-      {
-        "exportName": "WorkflowDetailPage",
-        "moduleExport": "WorkflowDetailPage",
-        "source": "@/features/delivery/workflows/detail-page"
       },
       {
         "exportName": "WorkflowTemplatesPage",
@@ -2210,19 +2246,30 @@
       "@/features/access/roles/page",
       "@/features/access/teams/page",
       "@/features/access/users/page",
+      "@/features/asset/audits-page",
+      "@/features/asset/consumables-page",
+      "@/features/asset/contracts-page",
+      "@/features/asset/discovery-page",
+      "@/features/asset/fixed-assets-page",
+      "@/features/asset/it-assets-page",
+      "@/features/asset/labels-page",
+      "@/features/asset/lease-waste-page",
+      "@/features/asset/leased-assets-page",
+      "@/features/asset/master-data-page",
+      "@/features/asset/overview-page",
+      "@/features/asset/requests-page",
+      "@/features/asset/settings-page",
       "@/features/auth/about-page",
       "@/features/auth/browser-handoff-page",
       "@/features/auth/cli-device-page",
       "@/features/auth/login-page",
       "@/features/auth/oidc-callback-page",
+      "@/features/auth/oidc-consent-page",
       "@/features/auth/step-up-page",
       "@/features/auth/user-profile-page",
       "@/features/companion/settings-page",
       "@/features/companion/window-page",
       "@/features/compute/overview/page",
-      "@/features/compute/tasks/build-page",
-      "@/features/compute/tasks/operations-page",
-      "@/features/compute/tasks/sync-page",
       "@/features/copilot/gateway/pages/call-logs-page",
       "@/features/copilot/gateway/pages/governance-page",
       "@/features/copilot/gateway/pages/relay-page",
@@ -2235,6 +2282,7 @@
       "@/features/copilot/hubs/tasks-hub-page",
       "@/features/copilot/observe/operations/page",
       "@/features/copilot/observe/overview/page",
+      "@/features/copilot/work-governance/page",
       "@/features/copilot/workbench/pages/chat-page",
       "@/features/copilot/workbench/pages/heya-page",
       "@/features/copilot/workbench/pages/performance-page",
@@ -2245,33 +2293,30 @@
       "@/features/delivery/batches/detail-page",
       "@/features/delivery/blueprints/page",
       "@/features/delivery/build-templates/page",
-      "@/features/delivery/builds/detail-page",
       "@/features/delivery/deployment-templates/page",
       "@/features/delivery/environments/catalog-page",
-      "@/features/delivery/environments/list-page",
       "@/features/delivery/execution-tasks/detail-page",
       "@/features/delivery/execution-tasks/list-page",
-      "@/features/delivery/hubs/artifact-center-hub",
-      "@/features/delivery/hubs/delivery-records-hub",
-      "@/features/delivery/hubs/infrastructure-hub",
-      "@/features/delivery/hubs/template-center-hub",
-      "@/features/delivery/manifests/library-page",
       "@/features/delivery/registries/page",
+      "@/features/delivery/release-board/page",
       "@/features/delivery/release-board/workflow-catalog",
+      "@/features/delivery/release-bundles/artifacts-page",
+      "@/features/delivery/release-bundles/channels-page",
       "@/features/delivery/release-bundles/detail-page",
-      "@/features/delivery/releases/detail-page",
-      "@/features/delivery/releases/list-page",
+      "@/features/delivery/release-bundles/list-page",
+      "@/features/delivery/runners/page",
       "@/features/delivery/runtime/workload-detail-page",
+      "@/features/delivery/signing-keys/page",
+      "@/features/delivery/testing/gates-page",
+      "@/features/delivery/testing/plans-page",
+      "@/features/delivery/testing/runs-page",
       "@/features/delivery/workbench/analysis-page",
       "@/features/delivery/workbench/overview-page",
-      "@/features/delivery/workbench/testing-page",
       "@/features/delivery/workflow-templates/page",
-      "@/features/delivery/workflows/detail-page",
       "@/features/docker",
       "@/features/docker/hosts/page",
       "@/features/docker/projects/detail-page",
       "@/features/docker/projects/list-page",
-      "@/features/docker/templates/page",
       "@/features/identity/app-hosting/page",
       "@/features/identity/applications/list-page",
       "@/features/identity/login-records/page",
@@ -2279,8 +2324,12 @@
       "@/features/identity/overview/page",
       "@/features/identity/providers/list-page",
       "@/features/identity/software/page",
+      "@/features/mobile-assets/audit-page",
+      "@/features/mobile-assets/scan-page",
+      "@/features/mobile-assets/signoff-page",
       "@/features/network-access/admission-settings-redirect",
       "@/features/network-access/content-transfers/page",
+      "@/features/network-access/endpoint-devices-redirect",
       "@/features/network-access/endpoint-onboarding/page",
       "@/features/network-access/endpoint-response/page",
       "@/features/network-access/proxy-runtime/connections-page",
@@ -2380,7 +2429,6 @@
       "@/features/platform/overview-page",
       "@/features/platform/resource-comparison/page",
       "@/features/platform/resource-creation/modal-redirect",
-      "@/features/platform/resource-monitoring/page",
       "@/features/platform/storage/persistent-volume-claims/detail-page",
       "@/features/platform/storage/persistent-volume-claims/list-page",
       "@/features/platform/storage/persistent-volumes/detail-page",
@@ -2413,10 +2461,8 @@
       "@/features/provider-portal/colleague-works/list-page",
       "@/features/provider-portal/inbox/page",
       "@/features/provider-portal/my-apps/page",
-      "@/features/provider-portal/security/page",
       "@/features/secrets/page",
       "@/features/settings/backup/page",
-      "@/features/settings/branding/page",
       "@/features/settings/identity/page",
       "@/features/settings/overview/page",
       "@/features/settings/personal-tokens/page",
@@ -2443,19 +2489,30 @@
       "@/features/access/roles/page": ["AccessRolesPage"],
       "@/features/access/teams/page": ["AccessTeamsPage"],
       "@/features/access/users/page": ["AccessUsersPage"],
+      "@/features/asset/audits-page": ["AssetAuditsPage"],
+      "@/features/asset/consumables-page": ["AssetConsumablesPage"],
+      "@/features/asset/contracts-page": ["AssetContractsPage"],
+      "@/features/asset/discovery-page": ["AssetDiscoveryPage"],
+      "@/features/asset/fixed-assets-page": ["FixedAssetsPage"],
+      "@/features/asset/it-assets-page": ["ItAssetsPage"],
+      "@/features/asset/labels-page": ["AssetLabelsPage"],
+      "@/features/asset/lease-waste-page": ["AssetLeaseWastePage"],
+      "@/features/asset/leased-assets-page": ["LeasedAssetsPage"],
+      "@/features/asset/master-data-page": ["AssetMasterDataPage"],
+      "@/features/asset/overview-page": ["AssetOverviewPage"],
+      "@/features/asset/requests-page": ["AssetRequestsPage"],
+      "@/features/asset/settings-page": ["AssetSettingsPage"],
       "@/features/auth/about-page": ["AboutPage"],
       "@/features/auth/browser-handoff-page": ["BrowserHandoffPage"],
       "@/features/auth/cli-device-page": ["CLIDevicePage"],
       "@/features/auth/login-page": ["LoginPage"],
       "@/features/auth/oidc-callback-page": ["OIDCCallbackPage", "OIDCCallbackPage"],
+      "@/features/auth/oidc-consent-page": ["OIDCConsentPage"],
       "@/features/auth/step-up-page": ["StepUpPage"],
       "@/features/auth/user-profile-page": ["UserProfilePage"],
       "@/features/companion/settings-page": ["CompanionSettingsPage"],
       "@/features/companion/window-page": ["CompanionWindowPage"],
       "@/features/compute/overview/page": ["ComputeOverviewPage"],
-      "@/features/compute/tasks/build-page": ["ComputeBuildTasksPage"],
-      "@/features/compute/tasks/operations-page": ["ComputeOperationRecordsPage"],
-      "@/features/compute/tasks/sync-page": ["ComputeSyncTasksPage"],
       "@/features/copilot/gateway/pages/call-logs-page": ["AIGatewayCallLogsPage"],
       "@/features/copilot/gateway/pages/governance-page": ["AIGatewayGovernancePage"],
       "@/features/copilot/gateway/pages/relay-page": ["AIGatewayRelayPage"],
@@ -2471,6 +2528,7 @@
       "@/features/copilot/hubs/tasks-hub-page": ["TasksHubPage"],
       "@/features/copilot/observe/operations/page": ["AIOperationsPage"],
       "@/features/copilot/observe/overview/page": ["AIObserveOverviewPage"],
+      "@/features/copilot/work-governance/page": ["AIWorkGovernancePage"],
       "@/features/copilot/workbench/pages/chat-page": ["AIWorkbenchChatPage"],
       "@/features/copilot/workbench/pages/heya-page": ["HeyaPage", "HeyaPage"],
       "@/features/copilot/workbench/pages/performance-page": ["AIWorkbenchPerformancePage"],
@@ -2483,33 +2541,30 @@
       "@/features/delivery/batches/detail-page": ["DeliveryBatchDetailPage"],
       "@/features/delivery/blueprints/page": ["DeliveryBlueprintsPage"],
       "@/features/delivery/build-templates/page": ["BuildTemplatesPage"],
-      "@/features/delivery/builds/detail-page": ["BuildDetailPage"],
       "@/features/delivery/deployment-templates/page": ["DeploymentTemplatesPage"],
       "@/features/delivery/environments/catalog-page": ["EnvironmentCatalogPage"],
-      "@/features/delivery/environments/list-page": ["ApplicationEnvironmentsPage"],
       "@/features/delivery/execution-tasks/detail-page": ["ExecutionTaskDetailPage"],
       "@/features/delivery/execution-tasks/list-page": ["ExecutionTasksPage"],
-      "@/features/delivery/hubs/artifact-center-hub": ["ArtifactCenterHub"],
-      "@/features/delivery/hubs/delivery-records-hub": ["DeliveryRecordsHub"],
-      "@/features/delivery/hubs/infrastructure-hub": ["InfrastructureHub"],
-      "@/features/delivery/hubs/template-center-hub": ["TemplateCenterHub"],
-      "@/features/delivery/manifests/library-page": ["ManifestLibraryPage"],
       "@/features/delivery/registries/page": ["RegistriesPage"],
+      "@/features/delivery/release-board/page": ["ExecutionHistoryPage"],
       "@/features/delivery/release-board/workflow-catalog": ["WorkflowCatalog"],
+      "@/features/delivery/release-bundles/artifacts-page": ["DeliveryArtifactsPage"],
+      "@/features/delivery/release-bundles/channels-page": ["DeliveryChannelsPage"],
       "@/features/delivery/release-bundles/detail-page": ["ReleaseBundleDetailPage"],
-      "@/features/delivery/releases/detail-page": ["ReleaseDetailPage"],
-      "@/features/delivery/releases/list-page": ["ReleasesPage"],
+      "@/features/delivery/release-bundles/list-page": ["ReleaseBundlesPage"],
+      "@/features/delivery/runners/page": ["DeliveryRunnersPage"],
       "@/features/delivery/runtime/workload-detail-page": ["ApplicationWorkloadDetailPage"],
+      "@/features/delivery/signing-keys/page": ["DeliverySigningKeysPage"],
+      "@/features/delivery/testing/gates-page": ["DeliveryQualityGatesPage"],
+      "@/features/delivery/testing/plans-page": ["DeliveryTestPlansPage"],
+      "@/features/delivery/testing/runs-page": ["DeliveryTestRunsPage"],
       "@/features/delivery/workbench/analysis-page": ["DeliveryAnalysisPage"],
       "@/features/delivery/workbench/overview-page": ["DeliveryOverviewPage"],
-      "@/features/delivery/workbench/testing-page": ["DeliveryTestingPage"],
       "@/features/delivery/workflow-templates/page": ["WorkflowTemplatesPage"],
-      "@/features/delivery/workflows/detail-page": ["WorkflowDetailPage"],
       "@/features/docker": ["DockerHostDetailPage"],
       "@/features/docker/hosts/page": ["DockerHostsPage"],
       "@/features/docker/projects/detail-page": ["DockerProjectDetailPage"],
       "@/features/docker/projects/list-page": ["DockerProjectsPage"],
-      "@/features/docker/templates/page": ["DockerTemplatesPage"],
       "@/features/identity/app-hosting/page": ["InternalWorkbenchAppHostingPage"],
       "@/features/identity/applications/list-page": ["IdentityApplicationsPage"],
       "@/features/identity/login-records/page": ["IdentityLoginRecordsPage"],
@@ -2517,6 +2572,9 @@
       "@/features/identity/overview/page": ["IdentityOverviewPage"],
       "@/features/identity/providers/list-page": ["IdentityProvidersPage"],
       "@/features/identity/software/page": ["SoftwareLibraryPage"],
+      "@/features/mobile-assets/audit-page": ["MobileAssetAuditPage"],
+      "@/features/mobile-assets/scan-page": ["MobileAssetScanPage"],
+      "@/features/mobile-assets/signoff-page": ["MobileAssetSignoffPage"],
       "@/features/network-access/admission-settings-redirect": [
         "network-access-nas-bindings:default",
         "network-access-radius-services:default",
@@ -2525,9 +2583,9 @@
       "@/features/network-access/content-transfers/page": [
         "network-access-content-transfers:default"
       ],
+      "@/features/network-access/endpoint-devices-redirect": ["account-endpoint-devices:default"],
       "@/features/network-access/endpoint-onboarding/page": [
-        "network-access-endpoint-onboarding:default",
-        "OwnEndpointDevicesPage"
+        "network-access-endpoint-onboarding:default"
       ],
       "@/features/network-access/endpoint-response/page": [
         "network-access-endpoint-response:default"
@@ -2708,14 +2766,6 @@
       "@/features/platform/overview-page": ["OverviewPage"],
       "@/features/platform/resource-comparison/page": ["ResourceComparisonPage"],
       "@/features/platform/resource-creation/modal-redirect": ["ResourceCreationModalRedirect"],
-      "@/features/platform/resource-monitoring/page": [
-        "ResourceMonitoringConntrackPage",
-        "ResourceMonitoringCPUPage",
-        "ResourceMonitoringEntry",
-        "ResourceMonitoringMemoryPage",
-        "ResourceMonitoringOverviewPage",
-        "ResourceMonitoringPodsPage"
-      ],
       "@/features/platform/storage/persistent-volume-claims/detail-page": ["StoragePvcDetailPage"],
       "@/features/platform/storage/persistent-volume-claims/list-page": ["StoragePvcPage"],
       "@/features/platform/storage/persistent-volumes/detail-page": ["StoragePvDetailPage"],
@@ -2752,10 +2802,8 @@
       "@/features/provider-portal/colleague-works/list-page": ["PortalColleagueWorksPage"],
       "@/features/provider-portal/inbox/page": ["PortalInboxPage"],
       "@/features/provider-portal/my-apps/page": ["PortalMyHostedAppsPage"],
-      "@/features/provider-portal/security/page": ["PortalSecurityPage"],
       "@/features/secrets/page": ["SecretsPage"],
       "@/features/settings/backup/page": ["ControlPlaneBackupSettingsPage"],
-      "@/features/settings/branding/page": ["BrandingSettingsPage"],
       "@/features/settings/identity/page": ["LoginSettingsPage"],
       "@/features/settings/overview/page": ["SettingsOverviewPage"],
       "@/features/settings/personal-tokens/page": ["SettingsPersonalTokensPage"],
@@ -2784,5 +2832,5 @@
       "@/features/virtualization/virtual-machines/list-page": ["VirtualizationVmsPage"]
     }
   },
-  "generatedAt": "2026-12-09T11:07:37.097Z"
+  "generatedAt": "2026-12-24T11:25:11.937Z"
 }

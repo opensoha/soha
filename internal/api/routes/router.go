@@ -75,7 +75,6 @@ type Dependencies struct {
 	DeliveryBatches            *apiHandlers.DeliveryBatchHandler
 	Workflows                  *apiHandlers.WorkflowHandler
 	Registries                 *apiHandlers.RegistryHandler
-	Releases                   *apiHandlers.ReleaseHandler
 	Copilot                    *apiHandlers.CopilotHandler
 	AssistantMesh              *apiHandlers.AssistantMeshHandler
 	PersonalGuestPreparation   *apiHandlers.PersonalGuestPreparationHandler
@@ -91,6 +90,7 @@ type Dependencies struct {
 	ContentDLP                 *apiHandlers.ContentDLPHandler
 	ContentDLPWorkflow         *apiHandlers.ContentDLPWorkflowHandler
 	Companion                  *apiHandlers.CompanionHandler
+	Work                       *apiHandlers.WorkHandler
 	Compute                    *apiHandlers.ComputeHandler
 	Virtualization             *apiHandlers.VirtualizationHandler
 	Docker                     *apiHandlers.DockerHandler
@@ -117,6 +117,8 @@ type Dependencies struct {
 	PortalInbox                *portalinboxhandler.Handler
 	PortalOnboarding           *portalonboardinghandler.Handler
 	SpaceMap                   *spacemaphandler.Handler
+	Asset                      *apiHandlers.AssetHandler
+	Collaboration              *apiHandlers.CollaborationHandler
 	ControlPlaneBackup         *backuphandler.Handler
 	ProviderPortal             *providerportalhandler.Handler
 	Authn                      apiMiddleware.AccessTokenParser

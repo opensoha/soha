@@ -345,7 +345,7 @@ for (const root of roots) {
     if (tlsSource) {
       await expect(page.locator('.soha-workload-overview')).toContainText('TLS 证书')
       await expect.poll(() => fixture.state.tlsReads).toEqual([
-        `/api/v1/clusters/${clusterId}/network/tls-certificates?namespace=${namespace}&sourceKind=${root.kind}&sourceName=${name}&limit=25`,
+        `/api/v1/clusters/${clusterId}/network/tls-certificates?namespaces=${namespace}&sourceKind=${root.kind}&sourceName=${name}&limit=25`,
       ])
     }
     expect(fixture.state.graphReads).toEqual([])

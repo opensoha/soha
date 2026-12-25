@@ -10,7 +10,10 @@ import (
 
 func (h *networkOverviewResourceHandler) ListServices(c *gin.Context) {
 	principal := apiMiddleware.PrincipalFromContext(c)
-	namespace := c.Query("namespace")
+	namespace, ok := parseListNamespaces(c)
+	if !ok {
+		return
+	}
 	items, err := h.service.ListServices(c.Request.Context(), principal, c.Param("clusterID"), namespace)
 	if err != nil {
 		writeError(c, err)
@@ -29,7 +32,10 @@ func (h *networkOverviewResourceHandler) GetServiceDetail(c *gin.Context) {
 }
 func (h *networkOverviewResourceHandler) GetNetworkTopology(c *gin.Context) {
 	principal := apiMiddleware.PrincipalFromContext(c)
-	namespace := c.Query("namespace")
+	namespace, ok := parseListNamespaces(c)
+	if !ok {
+		return
+	}
 	item, err := h.service.GetNetworkTopology(c.Request.Context(), principal, c.Param("clusterID"), namespace)
 	if err != nil {
 		writeError(c, err)
@@ -50,7 +56,10 @@ func (h *networkOverviewResourceHandler) GetServiceMetrics(c *gin.Context) {
 }
 func (h *networkInventoryResourceHandler) ListIngresses(c *gin.Context) {
 	principal := apiMiddleware.PrincipalFromContext(c)
-	namespace := c.Query("namespace")
+	namespace, ok := parseListNamespaces(c)
+	if !ok {
+		return
+	}
 	items, err := h.service.ListIngresses(c.Request.Context(), principal, c.Param("clusterID"), namespace)
 	if err != nil {
 		writeError(c, err)
@@ -69,7 +78,10 @@ func (h *networkInventoryResourceHandler) GetIngressDetail(c *gin.Context) {
 }
 func (h *networkInventoryResourceHandler) ListEndpointSlices(c *gin.Context) {
 	principal := apiMiddleware.PrincipalFromContext(c)
-	namespace := c.Query("namespace")
+	namespace, ok := parseListNamespaces(c)
+	if !ok {
+		return
+	}
 	items, err := h.service.ListEndpointSlices(c.Request.Context(), principal, c.Param("clusterID"), namespace)
 	if err != nil {
 		writeError(c, err)
@@ -88,7 +100,10 @@ func (h *networkInventoryResourceHandler) GetEndpointSliceDetail(c *gin.Context)
 }
 func (h *networkInventoryResourceHandler) ListNetworkPolicies(c *gin.Context) {
 	principal := apiMiddleware.PrincipalFromContext(c)
-	namespace := c.Query("namespace")
+	namespace, ok := parseListNamespaces(c)
+	if !ok {
+		return
+	}
 	items, err := h.service.ListNetworkPolicies(c.Request.Context(), principal, c.Param("clusterID"), namespace)
 	if err != nil {
 		writeError(c, err)
@@ -143,7 +158,10 @@ func (h *gatewayResourceHandler) GetGatewayClassDetail(c *gin.Context) {
 }
 func (h *gatewayResourceHandler) ListGateways(c *gin.Context) {
 	principal := apiMiddleware.PrincipalFromContext(c)
-	namespace := c.Query("namespace")
+	namespace, ok := parseListNamespaces(c)
+	if !ok {
+		return
+	}
 	items, err := h.routing.ListGateways(c.Request.Context(), principal, c.Param("clusterID"), namespace)
 	if err != nil {
 		writeError(c, err)
@@ -162,7 +180,10 @@ func (h *gatewayResourceHandler) GetGatewayDetail(c *gin.Context) {
 }
 func (h *gatewayResourceHandler) ListHTTPRoutes(c *gin.Context) {
 	principal := apiMiddleware.PrincipalFromContext(c)
-	namespace := c.Query("namespace")
+	namespace, ok := parseListNamespaces(c)
+	if !ok {
+		return
+	}
 	items, err := h.routing.ListHTTPRoutes(c.Request.Context(), principal, c.Param("clusterID"), namespace)
 	if err != nil {
 		writeError(c, err)
@@ -181,7 +202,10 @@ func (h *gatewayResourceHandler) GetHTTPRouteDetail(c *gin.Context) {
 }
 func (h *gatewayResourceHandler) ListBackendTLSPolicies(c *gin.Context) {
 	principal := apiMiddleware.PrincipalFromContext(c)
-	namespace := c.Query("namespace")
+	namespace, ok := parseListNamespaces(c)
+	if !ok {
+		return
+	}
 	items, err := h.policy.ListBackendTLSPolicies(c.Request.Context(), principal, c.Param("clusterID"), namespace)
 	if err != nil {
 		writeError(c, err)
@@ -200,7 +224,10 @@ func (h *gatewayResourceHandler) GetBackendTLSPolicyDetail(c *gin.Context) {
 }
 func (h *gatewayResourceHandler) ListGRPCRoutes(c *gin.Context) {
 	principal := apiMiddleware.PrincipalFromContext(c)
-	namespace := c.Query("namespace")
+	namespace, ok := parseListNamespaces(c)
+	if !ok {
+		return
+	}
 	items, err := h.policy.ListGRPCRoutes(c.Request.Context(), principal, c.Param("clusterID"), namespace)
 	if err != nil {
 		writeError(c, err)
@@ -219,7 +246,10 @@ func (h *gatewayResourceHandler) GetGRPCRouteDetail(c *gin.Context) {
 }
 func (h *gatewayResourceHandler) ListReferenceGrants(c *gin.Context) {
 	principal := apiMiddleware.PrincipalFromContext(c)
-	namespace := c.Query("namespace")
+	namespace, ok := parseListNamespaces(c)
+	if !ok {
+		return
+	}
 	items, err := h.policy.ListReferenceGrants(c.Request.Context(), principal, c.Param("clusterID"), namespace)
 	if err != nil {
 		writeError(c, err)

@@ -8,9 +8,9 @@
 .soha-relation-canvas,
 .soha-relation-detail {
   min-width: 0;
-  border: 1px solid var(--soha-border-color);
+  border: 1px solid var(--soha-border);
   border-radius: var(--soha-radius-panel);
-  background: var(--soha-bg-surface);
+  background: var(--soha-paper);
 }
 .soha-relation-canvas__header,
 .soha-relation-detail > header {
@@ -20,7 +20,7 @@
   flex-wrap: wrap;
   gap: 12px;
   padding: 16px;
-  border-bottom: 1px solid var(--soha-border-color);
+  border-bottom: 1px solid var(--soha-border);
 }
 .soha-relation-canvas__header > div:first-child {
   display: grid;
@@ -29,14 +29,14 @@
 .soha-relation-canvas small,
 .soha-relation-group__heading > span,
 .soha-relation-canvas__footer {
-  color: var(--soha-text-secondary);
+  color: var(--soha-muted);
   font-size: var(--soha-font-size-supporting);
 }
 .soha-relation-group {
   padding: 16px;
 }
 .soha-relation-group + .soha-relation-group {
-  border-top: 1px solid var(--soha-border-color);
+  border-top: 1px solid var(--soha-border);
 }
 .soha-relation-group__heading {
   display: flex;
@@ -75,10 +75,10 @@
   padding: 12px;
   text-align: left;
   font: inherit;
-  color: var(--soha-text-primary);
-  border: 1px solid var(--soha-border-color);
+  color: var(--soha-text);
+  border: 1px solid var(--soha-border);
   border-radius: var(--soha-radius-control);
-  background: var(--soha-bg-surface);
+  background: var(--soha-paper);
   cursor: pointer;
   overflow-wrap: anywhere;
   transition: border-color var(--soha-motion-duration-fast) var(--soha-motion-ease);
@@ -97,7 +97,7 @@
 }
 .soha-relation-node[aria-pressed='true'] {
   border-color: var(--soha-primary);
-  background: var(--soha-primary-light-default);
+  background: var(--soha-nav-active-bg);
 }
 .soha-relation-node:focus-visible {
   outline: 2px solid var(--soha-primary);
@@ -109,7 +109,7 @@
   flex-wrap: wrap;
   justify-content: space-between;
   padding: 12px 16px;
-  border-top: 1px solid var(--soha-border-color);
+  border-top: 1px solid var(--soha-border);
 }
 .soha-relation-detail {
   padding: 0 16px 16px;
@@ -120,7 +120,7 @@
   margin-bottom: 16px;
 }
 .soha-relation-detail__kind {
-  color: var(--soha-text-secondary);
+  color: var(--soha-muted);
   font-size: var(--soha-font-size-supporting);
 }
 .soha-relation-detail h3 {
@@ -135,7 +135,7 @@
   font-size: var(--soha-font-size-supporting);
 }
 .soha-relation-detail dt {
-  color: var(--soha-text-secondary);
+  color: var(--soha-muted);
 }
 .soha-relation-detail dd {
   margin: 0;
@@ -143,10 +143,10 @@
 .soha-relation-detail > section {
   padding-top: 16px;
   margin-top: 16px;
-  border-top: 1px solid var(--soha-border-color);
+  border-top: 1px solid var(--soha-border);
 }
 .soha-relation-detail p {
-  color: var(--soha-text-secondary);
+  color: var(--soha-muted);
   font-size: var(--soha-font-size-supporting);
 }
 .soha-relation-detail__actions {

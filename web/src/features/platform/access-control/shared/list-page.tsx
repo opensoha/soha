@@ -9,9 +9,6 @@ import {
 import { KubernetesResourceTable } from '@/features/platform/shared/kubernetes-resource-table'
 import { ManagementDataPage } from '@/components/management-data-page'
 import {
-  ManagementDensityButton,
-  ManagementKeywordField,
-  ManagementQueryActions,
   ManagementRefreshButton,
   ManagementState,
   ManagementTableToolbar,
@@ -20,24 +17,33 @@ import { WorkloadRefresh, useWorkloadRefresh } from '../../workloads/shared/work
 import { hasPermission, usePermissionSnapshot, hasAllowedAction } from '@/features/auth'
 import { encodeAIContextForElement, useAIPageContext } from '@/features/copilot'
 import { useClusterCapability } from '@/features/platform/cluster-capabilities'
-import { CreateEntry } from '@/features/platform/resource-creation/components/create-entry'
 import {
   platformResourceTarget,
   usePlatformMutation,
 } from '@/features/platform/shared/use-platform-mutation'
 import { useI18n } from '@/i18n'
 import { usePlatformScopeStore } from '@/stores/platform-scope-store'
+import { ResourceNamespaceSelect } from '@/features/platform/shared/resource-namespace-select'
+import { ResourceSearchInput } from '@/features/platform/shared/resource-search-input'
+import {
+  matchesCompiledSearch,
+  useResourceSearch,
+} from '@/features/platform/shared/resource-search'
+import {
+  ResourceNamespaceProvider,
+  useResourceNamespaces,
+} from '@/features/platform/shared/use-resource-namespaces'
 import { readableQueryData } from '@/utils/query-feedback'
-import { DeleteOutlined } from '@ant-design/icons'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import type { TableColumnsType } from 'antd'
 
-import { useCallback, useDeferredValue, useMemo, useState } from 'react'
+import { useCallback, useMemo } from 'react'
 import '../styles.css'
 import { accessControlMutations } from './mutations'
 import { accessControlQueries } from './queries'
 import { accessControlScopeFromSelection, accessControlTargetFromRecord } from './scope'
 import type { AccessControlKind, AccessControlResourceRecord } from './types'
+import { AnimatedIcon } from '@/components/animated-icon'
 
 const EMPTY_ITEMS: never[] = []
 const TABLE_SCROLL = { x: 'max-content' } as const
@@ -50,21 +56,11 @@ const ACCESS_CONTROL_ENTITY_KINDS: Record<AccessControlKind, string> = {
   clusterrolebindings: 'ClusterRoleBinding',
 }
 
-function normalizeKeyword(value: string) {
-  return value.trim().toLowerCase()
-}
-
-function matchesSearchValues(values: Array<string | null | undefined>, keyword: string) {
-  if (!keyword) return true
-  return values.some((value) => (value ?? '').toLowerCase().includes(keyword))
-}
-
 export function AccessControlResourceListPage<T extends AccessControlResourceRecord>({
   columns,
   permissionKey,
   onEdit,
   autoRefresh = false,
-  defaultTemplate,
   emptyDescription,
   kind,
   label,
@@ -75,7 +71,6 @@ export function AccessControlResourceListPage<T extends AccessControlResourceRec
   onEdit?: (record: T) => void
   autoRefresh?: boolean
   columns: TableColumnsType<T>
-  defaultTemplate: string
   emptyDescription: { en_US: string; zh_CN: string }
   kind: AccessControlKind
   label: string
@@ -83,13 +78,14 @@ export function AccessControlResourceListPage<T extends AccessControlResourceRec
   searchValues: (record: T) => Array<string | null | undefined>
 }) {
   const { localeCode } = useI18n()
-  const { clusterId, namespace } = usePlatformScopeStore()
+  const { clusterId } = usePlatformScopeStore()
+  const resourceNamespace = useResourceNamespaces(`access-control:${kind}`, {
+    enabled: !kind.startsWith('cluster'),
+  })
   const queryClient = useQueryClient()
   const yamlCapability = useClusterCapability('resource.yaml.apply', localeCode)
-  const [searchKeyword, setSearchKeyword] = useState('')
-  const [tableSize, setTableSize] = useState<'small' | 'middle'>('small')
-  const deferredSearchKeyword = useDeferredValue(searchKeyword)
-  const scope = accessControlScopeFromSelection(kind, clusterId, namespace)
+  const search = useResourceSearch()
+  const scope = accessControlScopeFromSelection(kind, clusterId, resourceNamespace.namespacesParam)
   const permissions = readableQueryData(usePermissionSnapshot())?.data
   const canRead = !permissionKey || hasPermission(permissions, `${permissionKey}.view`)
   const refresh = useWorkloadRefresh()
@@ -106,10 +102,9 @@ export function AccessControlResourceListPage<T extends AccessControlResourceRec
   })
   const platformWriteBlocked = removeMutation.blocked
   const rawItems = canRead ? (visibleQueryData ?? EMPTY_ITEMS) : EMPTY_ITEMS
-  const normalizedKeyword = normalizeKeyword(deferredSearchKeyword)
   const filteredItems = useMemo(
-    () => rawItems.filter((item) => matchesSearchValues(searchValues(item), normalizedKeyword)),
-    [normalizedKeyword, rawItems, searchValues],
+    () => rawItems.filter((item) => matchesCompiledSearch(searchValues(item), search.compiled)),
+    [rawItems, search.compiled, searchValues],
   )
   const entityKind = ACCESS_CONTROL_ENTITY_KINDS[kind]
   useAIPageContext({
@@ -118,7 +113,7 @@ export function AccessControlResourceListPage<T extends AccessControlResourceRec
     entityKind,
     clusterId: clusterId || undefined,
     namespace: scope.namespace || undefined,
-    visibleFilters: { keyword: searchKeyword || undefined },
+    visibleFilters: { keyword: search.keyword || undefined },
     pinnedData: { itemCount: rawItems.length },
   })
   const effectiveEmptyDescription = !canRead
@@ -129,12 +124,11 @@ export function AccessControlResourceListPage<T extends AccessControlResourceRec
       ? localeCode === 'zh_CN'
         ? '请选择集群查看 RBAC 资源。'
         : 'Select a cluster to inspect RBAC resources.'
-      : normalizedKeyword && rawItems.length > 0
+      : search.compiled.query && !search.compiled.invalid && rawItems.length > 0
         ? localeCode === 'zh_CN'
           ? `没有匹配的 ${label}`
           : `No matching ${label}`
         : emptyDescription[localeCode]
-  const densityLabel = localeCode === 'zh_CN' ? '切换表格密度' : 'Toggle table density'
   const {
     isPending: removePending,
     variables: removeVariables,
@@ -153,7 +147,7 @@ export function AccessControlResourceListPage<T extends AccessControlResourceRec
               {
                 key: 'delete',
                 label: localeCode === 'zh_CN' ? '删除' : 'Delete',
-                icon: <DeleteOutlined />,
+                icon: <AnimatedIcon name="trash-2" />,
                 danger: true,
                 disabled:
                   platformWriteBlocked || yamlCapability.isLoading || yamlCapability.disabled,
@@ -244,7 +238,7 @@ export function AccessControlResourceListPage<T extends AccessControlResourceRec
   )
 
   return (
-    <>
+    <ResourceNamespaceProvider value={resourceNamespace.contextValue}>
       {resourceActions.confirmation}
       {!resourceActions.isConfirming && removeMutation.feedback}
       <ManagementDataPage
@@ -261,36 +255,37 @@ export function AccessControlResourceListPage<T extends AccessControlResourceRec
             ) : null}
           </>
         }
-        query={{
-          onFinish: () => undefined,
-          actions: (
-            <ManagementQueryActions
-              disabledReset={!searchKeyword.trim()}
-              onReset={() => setSearchKeyword('')}
-              resetLabel={localeCode === 'zh_CN' ? '重置' : 'Reset'}
-              submitLabel={localeCode === 'zh_CN' ? '查询' : 'Search'}
-            />
-          ),
-          children: (
-            <ManagementKeywordField
-              inputProps={{
-                className: 'soha-platform-compact-field soha-workload-search-input',
-                size: 'small',
-              }}
-              label={localeCode === 'zh_CN' ? '关键词' : 'Keyword'}
-              onChange={setSearchKeyword}
-              placeholder={localeCode === 'zh_CN' ? `搜索 ${label}` : `Search ${label}`}
-              value={searchKeyword}
-            />
-          ),
-        }}
         tableNode={
           <KubernetesResourceTable
             resourceKey={`rbac:${kind}`}
             resourceLabel={label}
             allRows={rawItems}
-            filterKey={normalizedKeyword}
+            filterKey={search.filterKey}
             scopeMode={kind.startsWith('cluster') ? 'cluster' : 'namespace'}
+            toolbarLeading={
+              <>
+                {!kind.startsWith('cluster') ? (
+                  <ResourceNamespaceSelect
+                    bare
+                    clusterId={clusterId}
+                    selectedList={resourceNamespace.selectedList}
+                    isAll={resourceNamespace.isAll}
+                    namespaces={resourceNamespace.namespaces}
+                    namespacesLoading={resourceNamespace.namespacesLoading}
+                    onChange={resourceNamespace.setSelection}
+                  />
+                ) : null}
+                <ResourceSearchInput
+                  value={search.keyword}
+                  onChange={search.setKeyword}
+                  regexMode={search.regexMode}
+                  onRegexModeChange={search.setRegexMode}
+                  invalid={search.compiled.invalid}
+                  invalidMessage={search.compiled.error}
+                  placeholder={localeCode === 'zh_CN' ? `搜索 ${label}` : `Search ${label}`}
+                />
+              </>
+            }
             error={query.isEnabled === false ? null : query.error}
             hasReadData={query.data !== undefined}
             onRetry={query.isEnabled === false ? undefined : () => query.refetch()}
@@ -302,40 +297,6 @@ export function AccessControlResourceListPage<T extends AccessControlResourceRec
             empty={empty}
             headerExtra={
               <ManagementTableToolbar>
-                <CreateEntry
-                  context={{
-                    clusterId: clusterId || '',
-                    defaultNamespace:
-                      kind === 'roles' || kind === 'rolebindings' || kind === 'serviceaccounts'
-                        ? namespace || undefined
-                        : undefined,
-                    expectedApiVersion:
-                      kind === 'serviceaccounts' ? 'v1' : 'rbac.authorization.k8s.io/v1',
-                    expectedKind: {
-                      serviceaccounts: 'ServiceAccount',
-                      roles: 'Role',
-                      rolebindings: 'RoleBinding',
-                      clusterroles: 'ClusterRole',
-                      clusterrolebindings: 'ClusterRoleBinding',
-                    }[kind],
-                    resourceGroup: 'access-control',
-                    scopeMode:
-                      kind === 'clusterroles' || kind === 'clusterrolebindings'
-                        ? 'cluster'
-                        : 'namespace',
-                    source: 'list',
-                  }}
-                  defaultTemplate={defaultTemplate}
-                  label={label.replace(/s$/, '')}
-                />
-                <ManagementDensityButton
-                  aria-label={densityLabel}
-                  onClick={() =>
-                    setTableSize((current) => (current === 'middle' ? 'small' : 'middle'))
-                  }
-                  title={densityLabel}
-                  tooltip={densityLabel}
-                />
                 {autoRefresh ? (
                   <WorkloadRefresh
                     compact
@@ -363,10 +324,10 @@ export function AccessControlResourceListPage<T extends AccessControlResourceRec
             rowKey={rowKey}
             onRow={rowProps}
             scroll={TABLE_SCROLL}
-            tableSize={tableSize}
+            tableSize="small"
           />
         }
       />
-    </>
+    </ResourceNamespaceProvider>
   )
 }

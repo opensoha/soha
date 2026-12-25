@@ -132,3 +132,48 @@ func newPipelineTrustServer(expectedToken *atomic.Value, hits *atomic.Int32, com
 	}))
 	return server
 }
+
+type webhookPipelineFactoryFake struct{}
+
+func (webhookPipelineFactoryFake) Build(domain.Integration, map[string]string, *http.Client) (domainbuild.PipelineProvider, error) {
+	return &pipelineTransportAdapter{}, nil
+}
+
+func TestWebhookExternalPipelinePrepareAndRecheck(t *testing.T) {
+	server := httptest.NewTLSServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.WriteHeader(http.StatusOK)
+	}))
+	defer server.Close()
+	repo := newMemoryIntegrationRepository()
+	service := testIntegrationService(t, repo)
+	service.RegisterExternalPipelineAdapter(domain.ProviderWebhook, webhookPipelineFactoryFake{})
+	ca := string(pem.EncodeToMemory(&pem.Block{Type: "CERTIFICATE", Bytes: server.Certificate().Raw}))
+	item := domain.Integration{
+		ID:           "wh-ci",
+		Category:     domain.CategoryCICD,
+		ProviderType: domain.ProviderWebhook,
+		Enabled:      true,
+		Configuration: []sohaapi.SystemIntegrationConfigurationField{
+			{Key: "base_url", Value: server.URL},
+			{Key: "git_allowed_cidrs", Value: "127.0.0.1/32"},
+			{Key: "git_ca_certificate", Value: ca},
+		},
+	}
+	repo.items[item.ID] = item
+	repo.credentials[item.ID], _ = service.encryptCredentialInputs([]sohaapi.SystemIntegrationCredentialInput{{Key: "token", Value: "ci-token"}})
+
+	commit := strings.Repeat("a", 40)
+	spec, err := service.PrepareExternalPipeline(t.Context(),
+		domainapp.SourceRepository{ID: "repo-1", URL: "https://git.example/team/app.git", Provider: "git"},
+		sohaapi.ExternalPipelineConfiguration{Provider: sohaapi.ExternalPipelineWebhook, PipelineTag: "release", ArtifactJob: "build", RegistryID: "reg-1", WebhookIntegrationID: "wh-ci"},
+		commit,
+	)
+	if err != nil || spec.SourceConnectionID != "wh-ci" || spec.PipelineCommit != commit {
+		t.Fatalf("PrepareExternalPipeline webhook failed: %+v %v", spec, err)
+	}
+	item.Enabled = false
+	repo.items[item.ID] = item
+	if _, _, err := service.ExternalPipelineProvider(t.Context(), spec); err == nil {
+		t.Fatal("disabled webhook pipeline integration was accepted")
+	}
+}

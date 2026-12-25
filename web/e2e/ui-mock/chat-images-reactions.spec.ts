@@ -159,7 +159,7 @@ for (const width of [1440, 390])
     await composer.fill('分析这张图片')
     await page.getByRole('button', { name: '添加内容', exact: true }).click()
     const picker = page.waitForEvent('filechooser')
-    await page.getByRole('button', { name: '添加图片', exact: true }).click()
+    await page.getByRole('menuitem', { name: '上传图片', exact: true }).click()
     await (
       await picker
     ).setFiles({

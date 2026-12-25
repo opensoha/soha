@@ -112,6 +112,7 @@ SOURCE_PACKAGES = {
     "connectors": "@opensoha/connectors",
     "cli/npm/cli": "@opensoha/cli",
     "plugin-sdk/ui": "@opensoha/plugin-ui-sdk",
+    "packages/chat-ui": "@opensoha/chat-ui",
 }
 
 
@@ -141,7 +142,7 @@ def check_workspace():
     rows = json.loads(run(["pnpm", "--reporter=default", "list", "--recursive", "--lockfile-only",
                            "--depth", "0", "--json", sdk_name]))
     if len(rows) != len(members) or {Path(row["path"]): row.get("name") for row in rows} != members:
-        raise ValueError("the pnpm workspace must contain exactly the five declared source packages")
+        raise ValueError("the pnpm workspace must contain exactly the six declared source packages")
     web = ROOT / "web"
     web_package = json.loads((web / "package.json").read_text())
     if web_package.get("dependencies", {}).get(sdk_name) != "workspace:*":

@@ -9,7 +9,7 @@
 </p>
 
 <p align="center">
-  <a href="https://go.dev/"><img alt="Go" src="https://img.shields.io/badge/Go-1.27.4-00ADD8?logo=go&logoColor=white"></a>
+  <a href="https://go.dev/"><img alt="Go" src="https://img.shields.io/badge/Go-1.27.5-00ADD8?logo=go&logoColor=white"></a>
   <a href="https://react.dev/"><img alt="React" src="https://img.shields.io/badge/React-18-61DAFB?logo=react&logoColor=111111"></a>
   <a href="https://ant.design/"><img alt="Ant Design" src="https://img.shields.io/badge/Ant%20Design-6-1677FF?logo=antdesign&logoColor=white"></a>
   <a href="https://kubernetes.io/"><img alt="Kubernetes" src="https://img.shields.io/badge/Kubernetes-client--go-326CE5?logo=kubernetes&logoColor=white"></a>
@@ -90,7 +90,7 @@ Gin API Server (cmd/server)
 
 | 层级 | 技术 |
 | --- | --- |
-| 后端 | Go 1.27.4、Gin、PostgreSQL 18.4（`pgvector` 0.8.5）、Kubernetes `client-go` |
+| 后端 | Go 1.27.5、Gin、PostgreSQL 18.4（`pgvector` 0.8.5）、Kubernetes `client-go` |
 | 前端 | React 18、TypeScript 5、Vite 6、React Router 6、TanStack Query 5、Zustand 5、Ant Design 6、Tailwind CSS 4 |
 | 文档 | Next.js 16 与 Nextra 4（`opensoha/soha-docs`） |
 | 打包部署 | Docker、Docker Compose、原生 Kubernetes / Kustomize、原生 Linux 安装包；Helm Chart 在 `opensoha/soha-helm` 维护 |
@@ -133,7 +133,7 @@ SOHA_IMAGE=ghcr.io/opensoha/soha:v0.1.16 \
 
 ### 2. 本地源码开发
 
-环境要求：**Go 1.27.4+**、**Node.js 22.23.4**（Agent DSH 使用 `agent/runtimes/dsh/` 下独立的 Node.js 24 运行时），以及带 `pgvector` 0.8.5 的 **PostgreSQL 18.4**（或使用 Docker 启动本机 PostgreSQL）。
+环境要求：**Go 1.27.5+**、**Node.js 22.23.4**（Agent DSH 使用 `agent/runtimes/dsh/` 下独立的 Node.js 24 运行时），以及带 `pgvector` 0.8.5 的 **PostgreSQL 18.4**（或使用 Docker 启动本机 PostgreSQL）。
 
 ```bash
 cp configs/config.example.yaml configs/config.yaml

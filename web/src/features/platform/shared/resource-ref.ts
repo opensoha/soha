@@ -24,13 +24,7 @@ export function buildKubernetesResourcePath(ref: KubernetesResourceRef) {
   }
   const workloadRoute = workloadRoutes[kind]
   if (workloadRoute) {
-    return buildWorkloadDetailPath(
-      workloadRoute,
-      ref.name,
-      null,
-      ref.namespace ?? '',
-      ref.clusterId,
-    )
+    return buildWorkloadDetailPath(workloadRoute, ref.name, ref.namespace ?? null, ref.clusterId)
   }
 
   switch (kind) {

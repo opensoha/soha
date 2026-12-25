@@ -25,6 +25,7 @@ const vmPackageExecutor = "vm_package"
 
 type vmDeploymentIntent struct {
 	Action, Reason, ExpectedArtifactDigest string
+	RequestedID                            string
 	Source                                 *dd.VMDeployment
 }
 
@@ -464,7 +465,7 @@ func buildVMDeployment(principal di.Principal, binding domaincatalog.Application
 		sourceID = intent.Source.ID
 	}
 	return dd.VMDeployment{
-		ID: uuid.NewString(), ApplicationID: binding.ApplicationID, ApplicationEnvironmentID: binding.ID, ServiceID: target.ResolvedServiceID(), TargetID: target.ID,
+		ID: firstNonEmpty(strings.TrimSpace(intent.RequestedID), uuid.NewString()), ApplicationID: binding.ApplicationID, ApplicationEnvironmentID: binding.ID, ServiceID: target.ResolvedServiceID(), TargetID: target.ID,
 		ReleaseBundleID: bundle.ID, Action: intent.Action, SourceDeploymentID: sourceID, ManifestDigest: manifestDigest,
 		ArtifactPath: file.Path, ArtifactSHA256: file.SHA256, DeployDir: cfg.DeployDir, CommandRevision: effectiveCommandRevision(cfg),
 		CommandRevisionDigest: dd.VMCommandRevisionDigest(cfg), SanitizedCommandDiff: dd.BuildVMCommandDiff(nil, cfg),

@@ -8,11 +8,6 @@ import { useI18n } from '@/i18n'
 import { usePlatformScopeStore } from '@/stores/platform-scope-store'
 import { readableQueryData } from '@/utils/query-feedback'
 import { TableCellText } from '@/components/table-cell-content'
-import {
-  QuestionCircleOutlined,
-  ReloadOutlined,
-  SafetyCertificateOutlined,
-} from '@ant-design/icons'
 import { useQuery } from '@tanstack/react-query'
 import type { TableColumnsType } from 'antd'
 import { Button, Card, Tag, Tooltip } from 'antd'
@@ -21,6 +16,7 @@ import {
   serviceAccountAccessReviewOptions,
   type EffectiveAccessRow,
 } from './access-review'
+import { AnimatedIcon } from '@/components/animated-icon'
 
 export function ServiceAccountEffectiveAccessPanel({
   name,
@@ -148,7 +144,7 @@ export function ServiceAccountEffectiveAccessPanel({
               <Button
                 type="text"
                 size="small"
-                icon={<QuestionCircleOutlined />}
+                icon={<AnimatedIcon name="circle-help" />}
                 aria-label={localeCode === 'zh_CN' ? '权限检查说明' : 'Access check information'}
               />
             </Tooltip>
@@ -157,7 +153,7 @@ export function ServiceAccountEffectiveAccessPanel({
         extra={
           <Button
             size="small"
-            icon={<ReloadOutlined />}
+            icon={<AnimatedIcon name="refresh-cw" />}
             onClick={() => void query.refetch()}
             loading={query.isFetching}
             disabled={!query.isEnabled}
@@ -169,7 +165,7 @@ export function ServiceAccountEffectiveAccessPanel({
         <ContextFeedback
           showIcon
           style={{ marginBottom: 16 }}
-          icon={<SafetyCertificateOutlined />}
+          icon={<AnimatedIcon name="shield-check" />}
           type={highRiskAllowed > 0 ? 'warning' : 'info'}
           title={
             highRiskAllowed > 0

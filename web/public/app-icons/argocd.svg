@@ -1,0 +1,18 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" role="img" aria-label="ArgoCD">
+  <rect width="64" height="64" fill="#fff5f0"/>
+  <g transform="translate(32 32)">
+    <circle r="15.5" fill="none" stroke="#ef7b4d" stroke-width="4.2"/>
+    <circle r="6" fill="#e05a2b"/>
+    <g stroke="#ef7b4d" stroke-width="3.6" stroke-linecap="round">
+      <line x1="0" y1="-21" x2="0" y2="-13"/>
+      <line x1="0" y1="13" x2="0" y2="21"/>
+      <line x1="-21" y1="0" x2="-13" y2="0"/>
+      <line x1="13" y1="0" x2="21" y2="0"/>
+      <line x1="-14.8" y1="-14.8" x2="-9.2" y2="-9.2"/>
+      <line x1="9.2" y1="9.2" x2="14.8" y2="14.8"/>
+      <line x1="14.8" y1="-14.8" x2="9.2" y2="-9.2"/>
+      <line x1="-9.2" y1="9.2" x2="-14.8" y2="14.8"/>
+    </g>
+    <circle r="2.2" fill="#fff5f0"/>
+  </g>
+</svg>

@@ -1,5 +1,5 @@
 import { ContextFeedback } from '@/components/context-feedback'
-import { operationModalStyles } from '@/components/modal-styles'
+import { operationModalStyles, viewportModalStyle } from '@/components/modal-styles'
 import { useOperationMutation } from '@/components/use-operation-mutation'
 import { useQueryClient } from '@tanstack/react-query'
 import { Card, Descriptions, Modal, Space, Tag, Typography } from 'antd'
@@ -110,8 +110,9 @@ export function useInstallPluginAction() {
         open={Boolean(review)}
         title={review ? `安装 ${review.plugin.name}` : '安装插件'}
         width={720}
+        destroyOnHidden
         styles={operationModalStyles}
-        style={{ top: 32 }}
+        style={viewportModalStyle}
         confirmLoading={mutation.isPending}
         closable={!mutation.blocked}
         keyboard={!mutation.blocked}

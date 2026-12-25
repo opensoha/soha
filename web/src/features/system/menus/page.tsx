@@ -9,7 +9,7 @@ import {
   ManagementRefreshButton,
   ManagementTableToolbar,
 } from '@/components/management-list'
-import { operationModalStyles } from '@/components/modal-styles'
+import { operationModalStyles, viewportModalStyle } from '@/components/modal-styles'
 import { ReadFeedback } from '@/components/request-feedback'
 import { BooleanTag } from '@/components/status-tag'
 import { TableRowActionMenu } from '@/components/table-row-action-menu'
@@ -17,7 +17,7 @@ import { useOperationMutation } from '@/components/use-operation-mutation'
 import { hasPermission, usePermissionSnapshot } from '@/features/auth'
 import { queryAccessDenied, readableQueryData } from '@/utils/query-feedback'
 import { tableColumnPresets } from '@/utils/table-columns'
-import { DeleteOutlined, EditOutlined, PlusOutlined } from '@ant-design/icons'
+import { AnimatedIcon } from '@/components/animated-icon'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import type { TableColumnsType } from 'antd'
 import {
@@ -405,7 +405,7 @@ export function MenusPage() {
                         {
                           key: 'edit',
                           label: '编辑',
-                          icon: <EditOutlined />,
+                          icon: <AnimatedIcon name="pencil" />,
                           disabled: blocked,
                           onClick: () => {
                             setEditing(findMenuItemByID(menuTree, record.id) ?? record)
@@ -420,7 +420,7 @@ export function MenusPage() {
                         {
                           key: 'delete',
                           label: '删除',
-                          icon: <DeleteOutlined />,
+                          icon: <AnimatedIcon name="trash-2" />,
                           danger: true,
                           disabled: blocked,
                           onClick: () => {
@@ -555,7 +555,7 @@ export function MenusPage() {
             <ManagementTableToolbar>
               {canCreateMenu ? (
                 <Button
-                  icon={<PlusOutlined />}
+                  icon={<AnimatedIcon name="plus" />}
                   disabled={blocked}
                   type="primary"
                   onClick={() => {
@@ -594,7 +594,7 @@ export function MenusPage() {
         <Modal
           title={editing ? '编辑菜单' : '新建菜单'}
           open={modalVisible && !denied}
-          style={{ top: 32 }}
+          style={viewportModalStyle}
           styles={operationModalStyles}
           closable={!blocked}
           keyboard={!blocked}

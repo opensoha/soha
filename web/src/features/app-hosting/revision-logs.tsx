@@ -1,3 +1,4 @@
+import { operationModalStyles, viewportModalStyle } from '@/components/modal-styles'
 import { ReadFeedback } from '@/components/request-feedback'
 import { readableQueryData } from '@/utils/query-feedback'
 import { formatDateTime } from '@/utils/time'
@@ -20,6 +21,10 @@ export function HostedAppRevisionLogs({
     <Modal
       title={revision ? `版本 v${revision.revisionNumber} · 脱敏日志` : '脱敏日志'}
       open={Boolean(revision)}
+      destroyOnHidden
+      width={640}
+      style={viewportModalStyle}
+      styles={operationModalStyles}
       footer={null}
       onCancel={onClose}
     >

@@ -6,6 +6,7 @@ import type {
   AssistantMeshInquiryAuditInput,
 } from '@opensoha/contracts/gen/ts/sohaapi'
 import { ContextFeedback } from '@/components/context-feedback'
+import { operationModalStyles, viewportModalStyle } from '@/components/modal-styles'
 import { api } from '@/services/api-client'
 import { ApiError } from '@/services/api-error'
 import { formatDateTime } from '@/utils/time'
@@ -58,6 +59,9 @@ export function AssistantInquiryAudit({
     <Modal
       open
       title="查看问询正文"
+      destroyOnHidden
+      style={viewportModalStyle}
+      styles={operationModalStyles}
       onCancel={onClose}
       onOk={() => (body ? onClose() : form.submit())}
       okText={body ? '关闭' : '读取正文'}

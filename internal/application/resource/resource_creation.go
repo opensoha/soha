@@ -8,6 +8,7 @@ import (
 	"errors"
 	"fmt"
 	"strings"
+	"time"
 
 	"github.com/google/uuid"
 	appaccess "github.com/opensoha/soha/internal/application/access"
@@ -124,8 +125,8 @@ func (s *ResourceCreation) preflightDocument(ctx context.Context, principal doma
 			document.Authorization.ResourceKinds = append([]string(nil), decision.ResourceScope.ResourceKinds...)
 		}
 	}
-	if manifest.Ref.Namespace != "" && len(document.Authorization.Namespaces) == 0 {
-		document.Authorization.Namespaces = []string{manifest.Ref.Namespace}
+	if namespace := createAuthorizationNamespace(manifest); namespace != "" && len(document.Authorization.Namespaces) == 0 {
+		document.Authorization.Namespaces = []string{namespace}
 	}
 	if s.risk != nil {
 		err = s.risk.Check(ctx, principal, HighRiskResourceRequest{
@@ -217,6 +218,9 @@ func (s *ResourceCreation) ExecuteCreate(ctx context.Context, principal domainid
 			result.Documents[index].Error = publicCreateResourceError(manifest.Ref.Kind, createErr)
 			_ = s.recordAudit(ctx, principal, clusterID, manifest.Ref.Namespace, manifest.Ref.Kind, manifest.Ref.Name, string(domainaccess.ActionCreate), "failure", publicCreateResourceError(manifest.Ref.Kind, createErr))
 			if persistErr := s.updateCreateBatchDocument(ctx, result.OperationID, result.Documents[index]); persistErr != nil {
+				closeCtx, cancel := context.WithTimeout(context.WithoutCancel(ctx), 5*time.Second)
+				_ = s.completeCreateBatch(closeCtx, result.OperationID, result.Status)
+				cancel()
 				return result, fmt.Errorf("persist failed resource creation result: %w", persistErr)
 			}
 			break
@@ -228,6 +232,9 @@ func (s *ResourceCreation) ExecuteCreate(ctx context.Context, principal domainid
 		_ = s.recordAudit(ctx, principal, clusterID, created.Namespace, created.Kind, created.Name, string(domainaccess.ActionCreate), "success", "created resource from manifest")
 		s.recordCreateChild(ctx, principal, clusterID, request.RequestID, operationID, result.Documents[index])
 		if persistErr := s.updateCreateBatchDocument(ctx, result.OperationID, result.Documents[index]); persistErr != nil {
+			closeCtx, cancel := context.WithTimeout(context.WithoutCancel(ctx), 5*time.Second)
+			_ = s.completeCreateBatch(closeCtx, result.OperationID, "partial")
+			cancel()
 			return result, fmt.Errorf("persist resource creation result: %w", persistErr)
 		}
 	}
@@ -314,7 +321,7 @@ const customResourceCreatePermission = "platform.extensions.custom-resources.cre
 
 func (s *ResourceCreation) authorizeResolvedResourceCreate(ctx context.Context, principal domainidentity.Principal, clusterID, resourceGroup string, manifest domainresource.ResolvedCreateManifest) (domaincluster.Connection, domainaccess.Decision, error) {
 	if resourceGroup != "extensions" || (manifest.Group == "apiextensions.k8s.io" && manifest.Resource == "customresourcedefinitions") {
-		return s.authorizeResourceGroup(ctx, principal, clusterID, manifest.Ref.Namespace, resourceGroup, manifest.Ref.Kind, domainaccess.ActionCreate)
+		return s.authorizeResourceGroup(ctx, principal, clusterID, createAuthorizationNamespace(manifest), resourceGroup, manifest.Ref.Kind, domainaccess.ActionCreate)
 	}
 	connection, decision, err := s.decideWithPermission(ctx, principal, clusterID, manifest.Ref.Namespace, resourceGroup, manifest.Ref.Kind, domainaccess.ActionCreate, customResourceCreatePermission)
 	if err == nil && (!decision.Allowed || (!manifest.Ref.Namespaced && !clusterWideResourceScope(decision))) {
@@ -322,6 +329,13 @@ func (s *ResourceCreation) authorizeResolvedResourceCreate(ctx context.Context, 
 		err = apperrors.ErrAccessDenied
 	}
 	return connection, decision, err
+}
+
+func createAuthorizationNamespace(manifest domainresource.ResolvedCreateManifest) string {
+	if manifest.Group == "" && manifest.Resource == "namespaces" {
+		return manifest.Ref.Name
+	}
+	return manifest.Ref.Namespace
 }
 
 // The Agent's discovery list is privileged. Check the concrete manifest kind
@@ -468,6 +482,12 @@ func validateCreateTarget(ref domainresource.ResourceCreateRef, request domainre
 func resolveManifestTarget(manifest *domainresource.ResolvedCreateManifest, request domainresource.ResourceCreateRequest) ([]domainresource.ResourceCreateWarning, error) {
 	if err := validateCreateTarget(manifest.Ref, request, resourceGroupForResolvedResource(manifest.Group, manifest.Resource, manifest.Ref.Kind)); err != nil {
 		return nil, err
+	}
+	if manifest.Group == "" && manifest.Resource == "namespaces" {
+		metadata, _ := manifest.Object["metadata"].(map[string]any)
+		if generated, _ := metadata["generateName"].(string); generated != "" {
+			return nil, fmt.Errorf("%w: Namespace creation requires metadata.name", apperrors.ErrInvalidArgument)
+		}
 	}
 	return resolveCreateTargetNamespace(&manifest.Ref, request)
 }

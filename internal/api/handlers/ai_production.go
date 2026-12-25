@@ -23,6 +23,7 @@ type AIProductionHandler struct {
 	auth           EvaluationAuthorizer
 	features       map[string]bool
 	strictFeatures bool
+	featureCheck   func(string) bool
 }
 
 func NewAIProductionHandler(service *appaiproduction.Service, auth EvaluationAuthorizer, featureSets ...map[string]bool) *AIProductionHandler {
@@ -34,33 +35,67 @@ func NewAIProductionHandler(service *appaiproduction.Service, auth EvaluationAut
 	return h
 }
 
+func (h *AIProductionHandler) WithFeatureChecker(checker func(string) bool) *AIProductionHandler {
+	h.featureCheck = checker
+	return h
+}
+
 func (h *AIProductionHandler) featureEnabled(key string) bool {
-	return h != nil && (!h.strictFeatures || h.features[key])
+	if h == nil {
+		return false
+	}
+	if h.featureCheck != nil {
+		return h.featureCheck(key)
+	}
+	return !h.strictFeatures || h.features[key]
+}
+
+func (h *AIProductionHandler) requireFeature(key string) gin.HandlerFunc {
+	return func(c *gin.Context) {
+		if !h.featureEnabled(key) {
+			apiresponse.Error(c, http.StatusNotFound, "not_found", "feature is disabled")
+			c.Abort()
+			return
+		}
+		c.Next()
+	}
+}
+
+func registerProductionFeatureRoutes(group gin.IRoutes, h *AIProductionHandler, feature string, register func(gin.IRoutes)) {
+	if h != nil && h.featureCheck != nil {
+		if router, ok := group.(gin.IRouter); ok {
+			register(router.Group("", h.requireFeature(feature)))
+			return
+		}
+	}
+	if h.featureEnabled(feature) {
+		register(group)
+	}
 }
 
 func RegisterAIProductionRoutes(group gin.IRoutes, h *AIProductionHandler) {
-	if h.featureEnabled("agent.fleet_rollout") {
-		group.GET("/ai/agent-providers/rollouts", h.listRollouts)
-		group.POST("/ai/agent-providers/rollouts", h.createRollout)
-		group.POST("/ai/agent-providers/rollouts/:rolloutID/:action", h.transitionRollout)
-	}
-	if h.featureEnabled("agent.conformance_suite") {
-		group.GET("/ai/agent-providers/conformance-runs", h.listConformance)
-		group.POST("/ai/agent-providers/conformance-runs", h.createConformance)
-	}
-	if h.featureEnabled("agent.environment_management") {
-		group.GET("/ai/environments/templates", h.listEnvironmentTemplates)
-		group.POST("/ai/environments/templates", h.putEnvironmentTemplate)
-		group.GET("/ai/environments/leases", h.listEnvironmentLeases)
-		group.POST("/ai/environments/leases/:leaseID/release", h.releaseEnvironmentLease)
-		group.POST("/ai/environments/gc", h.gcEnvironments)
-	}
-	if h.featureEnabled("ai.production_operations") {
-		group.GET("/ai/operations", h.listOperations)
-		group.POST("/ai/operations", h.startOperation)
-		group.GET("/ai/operations/runbook-evidence", h.listRunbookEvidence)
-		group.POST("/ai/knowledge-bases/:baseID/rebuild", h.rebuildKnowledgeBase)
-	}
+	registerProductionFeatureRoutes(group, h, "agent.fleet_rollout", func(r gin.IRoutes) {
+		r.GET("/ai/agent-providers/rollouts", h.listRollouts)
+		r.POST("/ai/agent-providers/rollouts", h.createRollout)
+		r.POST("/ai/agent-providers/rollouts/:rolloutID/:action", h.transitionRollout)
+	})
+	registerProductionFeatureRoutes(group, h, "agent.conformance_suite", func(r gin.IRoutes) {
+		r.GET("/ai/agent-providers/conformance-runs", h.listConformance)
+		r.POST("/ai/agent-providers/conformance-runs", h.createConformance)
+	})
+	registerProductionFeatureRoutes(group, h, "agent.environment_management", func(r gin.IRoutes) {
+		r.GET("/ai/environments/templates", h.listEnvironmentTemplates)
+		r.POST("/ai/environments/templates", h.putEnvironmentTemplate)
+		r.GET("/ai/environments/leases", h.listEnvironmentLeases)
+		r.POST("/ai/environments/leases/:leaseID/release", h.releaseEnvironmentLease)
+		r.POST("/ai/environments/gc", h.gcEnvironments)
+	})
+	registerProductionFeatureRoutes(group, h, "ai.production_operations", func(r gin.IRoutes) {
+		r.GET("/ai/operations", h.listOperations)
+		r.POST("/ai/operations", h.startOperation)
+		r.GET("/ai/operations/runbook-evidence", h.listRunbookEvidence)
+		r.POST("/ai/knowledge-bases/:baseID/rebuild", h.rebuildKnowledgeBase)
+	})
 }
 func (h *AIProductionHandler) allowed(c *gin.Context, permissions ...string) bool {
 	if h == nil || h.service == nil || h.auth == nil {

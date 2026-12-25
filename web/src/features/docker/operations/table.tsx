@@ -1,14 +1,9 @@
+import { antdSortOrder, ComputeListToolbar, extractTableSort } from '@/features/compute'
+import { SplitInspector } from '@/components/split-card-drawer'
 import { useMemo, useState } from 'react'
-import { App, Descriptions, Drawer, Form, Segmented, Typography } from 'antd'
+import { App, Descriptions, Typography } from 'antd'
 import type { ColumnsType } from 'antd/es/table'
-import { FileTextOutlined, PoweroffOutlined, ReloadOutlined } from '@ant-design/icons'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import {
-  ManagementKeywordField,
-  ManagementQueryActions,
-  ManagementQueryField,
-  ManagementQueryPanel,
-} from '@/components/management-list'
 import { TableRowActionMenu } from '@/components/table-row-action-menu'
 import { tableColumnPresets } from '@/utils/table-columns'
 import { formatDateTime } from '@/utils/time'
@@ -29,6 +24,7 @@ import {
   type DockerFilterState,
   useDockerPermissions,
 } from '../shared/ui'
+import { AnimatedIcon } from '@/components/animated-icon'
 
 const { Text } = Typography
 type OperationPreset = 'all' | 'pending' | 'abnormal' | 'host' | 'project' | 'service'
@@ -66,9 +62,12 @@ function OperationLogDrawer({
         .join('\n')
     : JSON.stringify(operation?.payload ?? {}, null, 2)
   return (
-    <Drawer
+    <SplitInspector
       title={localeText(localeCode, '操作日志', 'Operation logs')}
-      size="large"
+      width={400}
+      defaultWide
+      destroyOnHidden
+      dataTestId="docker-operation-logs-inspector"
       open={open}
       onClose={onClose}
     >
@@ -93,7 +92,7 @@ function OperationLogDrawer({
           ? localeText(localeCode, '日志加载中', 'Loading logs')
           : text || localeText(localeCode, '暂无日志', 'No logs')}
       </pre>
-    </Drawer>
+    </SplitInspector>
   )
 }
 
@@ -104,25 +103,23 @@ export function OperationsTable({
   embedded?: boolean
   initialPreset?: OperationPreset
 }) {
-  const [preset, setPreset] = useState<OperationPreset>(initialPreset)
   const [filters, setFilters] = useState<DockerFilterState>({
     page: 1,
     pageSize: embedded ? 6 : 15,
   })
-  const [filterForm] = Form.useForm<DockerFilterState>()
   const [selectedOperation, setSelectedOperation] = useState<DockerOperation | null>(null)
   const { dockerModuleEnabled, canCancelOperations, canRetryOperations } = useDockerPermissions()
   const { localeCode } = useI18n()
   const queryClient = useQueryClient()
   const { message, modal } = App.useApp()
   const presetFilter = useMemo<DockerFilterState>(() => {
-    if (preset === 'pending') return { pending: true }
-    if (preset === 'abnormal') return { abnormal: true }
-    if (preset === 'host') return { operationKind: 'host_provision' }
-    if (preset === 'project') return { operationKind: 'project_deploy' }
-    if (preset === 'service') return { operationKind: 'service_action' }
+    if (initialPreset === 'pending') return { pending: true }
+    if (initialPreset === 'abnormal') return { abnormal: true }
+    if (initialPreset === 'host') return { operationKind: 'host_provision' }
+    if (initialPreset === 'project') return { operationKind: 'project_deploy' }
+    if (initialPreset === 'service') return { operationKind: 'service_action' }
     return {}
-  }, [preset])
+  }, [initialPreset])
   const queryFilters = { ...filters, ...presetFilter }
   const operationsQuery = useQuery(dockerQueries.operations(queryFilters, dockerModuleEnabled))
   const logsQuery = useQuery(
@@ -150,8 +147,11 @@ export function OperationsTable({
   const logs = queryData(logsQuery.data, [])
   const columns: ColumnsType<DockerOperation> = [
     {
+      key: 'operationKind',
       title: localeText(localeCode, '任务', 'Task'),
       dataIndex: 'operationKind',
+      sorter: true,
+      sortOrder: antdSortOrder(filters.sortBy, filters.sortOrder, 'operationKind'),
       fixed: 'left',
       width: 190,
       render: (value, record) => (
@@ -166,43 +166,64 @@ export function OperationsTable({
       ),
     },
     {
+      key: 'status',
       title: localeText(localeCode, '状态', 'Status'),
       dataIndex: 'status',
+      sorter: true,
+      sortOrder: antdSortOrder(filters.sortBy, filters.sortOrder, 'status'),
       width: 115,
       render: (value) => statusTag(value, localeCode),
     },
     {
+      key: 'relatedResource',
       title: localeText(localeCode, '关联对象', 'Related resources'),
+      sorter: true,
+      sortOrder: antdSortOrder(filters.sortBy, filters.sortOrder, 'relatedResource'),
       width: 240,
       render: (_value, record) =>
         [record.hostId, record.projectId, record.serviceId].filter(Boolean).join(' / ') || '-',
     },
     {
+      key: 'requestedBy',
       title: localeText(localeCode, '发起人', 'Requested by'),
       dataIndex: 'requestedBy',
+      sorter: true,
+      sortOrder: antdSortOrder(filters.sortBy, filters.sortOrder, 'requestedBy'),
       width: 130,
       render: (value) => value || '-',
     },
     {
+      key: 'attemptCount',
       title: localeText(localeCode, '尝试', 'Attempts'),
+      sorter: true,
+      sortOrder: antdSortOrder(filters.sortBy, filters.sortOrder, 'attemptCount'),
       width: 90,
       render: (_value, record) => `${record.attemptCount ?? 0}/${record.maxRetries ?? 0}`,
     },
     {
+      key: 'claimedByWorkerId',
       title: 'Worker',
       dataIndex: 'claimedByWorkerId',
+      sorter: true,
+      sortOrder: antdSortOrder(filters.sortBy, filters.sortOrder, 'claimedByWorkerId'),
       width: 150,
       render: (value) => value || '-',
     },
     {
+      key: 'startedAt',
       title: localeText(localeCode, '开始', 'Started at'),
       dataIndex: 'startedAt',
+      sorter: true,
+      sortOrder: antdSortOrder(filters.sortBy, filters.sortOrder, 'startedAt'),
       width: 155,
       render: formatDateTime,
     },
     {
+      key: 'finishedAt',
       title: localeText(localeCode, '结束', 'Finished at'),
       dataIndex: 'finishedAt',
+      sorter: true,
+      sortOrder: antdSortOrder(filters.sortBy, filters.sortOrder, 'finishedAt'),
       width: 155,
       render: formatDateTime,
     },
@@ -223,7 +244,7 @@ export function OperationsTable({
             items={[
               {
                 key: 'logs',
-                icon: <FileTextOutlined aria-hidden="true" />,
+                icon: <AnimatedIcon name="results" />,
                 label: localeText(localeCode, '查看日志', 'View logs'),
                 onClick: () => setSelectedOperation(record),
               },
@@ -231,7 +252,7 @@ export function OperationsTable({
                 ? [
                     {
                       key: 'retry',
-                      icon: <ReloadOutlined aria-hidden="true" />,
+                      icon: <AnimatedIcon name="refresh-cw" />,
                       label: localeText(localeCode, '重试任务', 'Retry task'),
                       disabled: retryMutation.isPending,
                       onClick: () => retryMutation.mutate(record.id),
@@ -243,7 +264,7 @@ export function OperationsTable({
                 ? [
                     {
                       key: 'cancel',
-                      icon: <PoweroffOutlined aria-hidden="true" />,
+                      icon: <AnimatedIcon name="power" />,
                       label: localeText(localeCode, '取消任务', 'Cancel task'),
                       danger: true,
                       disabled: cancelMutation.isPending,
@@ -265,59 +286,37 @@ export function OperationsTable({
   ]
   return (
     <>
-      {!embedded ? (
-        <div className="soha-vrt-query">
-          <ManagementQueryPanel
-            form={filterForm}
-            actions={
-              <ManagementQueryActions
-                loading={operationsQuery.isFetching}
-                onReset={() => {
-                  filterForm.resetFields()
-                  setPreset(initialPreset)
-                  setFilters({ page: 1, pageSize: filters.pageSize ?? (embedded ? 6 : 15) })
-                }}
-              />
-            }
-            onFinish={(values) => setFilters((current) => ({ ...current, ...values, page: 1 }))}
-          >
-            <ManagementQueryField
-              minWidth={360}
-              width={460}
-              label={localeText(localeCode, '任务视图', 'Task view')}
-            >
-              <Segmented<OperationPreset>
-                value={preset}
-                onChange={(value) => {
-                  setPreset(value)
-                  setFilters((current) => ({ ...current, page: 1 }))
-                }}
-                options={[
-                  { value: 'all', label: localeText(localeCode, '全部', 'All') },
-                  { value: 'pending', label: localeText(localeCode, '待处理', 'Pending') },
-                  { value: 'abnormal', label: localeText(localeCode, '异常', 'Failed') },
-                  { value: 'host', label: localeText(localeCode, '主机构建', 'Host provisioning') },
-                  { value: 'project', label: 'Compose' },
-                  { value: 'service', label: localeText(localeCode, '服务', 'Service') },
-                ]}
-              />
-            </ManagementQueryField>
-            <ManagementKeywordField
-              placeholder={localeText(
-                localeCode,
-                '任务 ID、类型或发起人',
-                'Task ID, type, or requester',
-              )}
-            />
-          </ManagementQueryPanel>
-        </div>
-      ) : null}
       <DockerAdminTable
         rowKey="id"
+        toolbar={
+          !embedded ? (
+            <ComputeListToolbar
+              inline
+              search={{
+                value: filters.search ?? '',
+                onChange: (value) =>
+                  setFilters((current) => ({ ...current, search: value || undefined, page: 1 })),
+                placeholder: localeText(
+                  localeCode,
+                  '搜索任务、类型、状态或发起人',
+                  'Search task, type, or status',
+                ),
+              }}
+            />
+          ) : undefined
+        }
         enableColumnSelection={!embedded}
         loading={operationsQuery.isLoading}
         dataSource={page.items}
         columns={columns}
+        onChange={(_pagination, _filters, sorter) => {
+          const next = extractTableSort(sorter)
+          setFilters((current) =>
+            current.sortBy === next.sortBy && current.sortOrder === next.sortOrder
+              ? current
+              : { ...current, sortBy: next.sortBy, sortOrder: next.sortOrder, page: 1 },
+          )
+        }}
         rowClassName={(record: DockerOperation) => `soha-vrt-row-tone-${operationTone(record)}`}
         scroll={{ x: 1280 }}
         pagination={pageTablePagination(page, embedded, setFilters)}

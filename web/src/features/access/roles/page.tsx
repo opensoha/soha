@@ -1,9 +1,11 @@
+import { viewportModalStyle } from '@/components/modal-styles'
 import { MutationFeedback, ReadFeedback } from '@/components/request-feedback'
+import { SplitInspector } from '@/components/split-card-drawer'
 import { readableQueryData, writeOutcomeUnknown } from '@/utils/query-feedback'
 import { useMemo, useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
-import { App, Button, Form, Input, Modal, Select, Typography } from 'antd'
-import { DeleteOutlined, EditOutlined, PlusOutlined } from '@ant-design/icons'
+import { App, Button, Descriptions, Form, Input, Modal, Select, Typography } from 'antd'
+import { AnimatedIcon } from '@/components/animated-icon'
 import type { TableColumnsType } from 'antd'
 import { ManagementState, useManagementTextFilter } from '@/components/management-list'
 import { TableRowActionMenu } from '@/components/table-row-action-menu'
@@ -59,24 +61,21 @@ export function AccessRolesPage() {
     invalidate: invalidateAccessRoles,
   })
   const [searchKeyword, setSearchKeyword] = useState('')
+  const [inspectedRole, setInspectedRole] = useState<AccessRole | null>(null)
   const columns: ColumnProps<AccessRole>[] = [
     {
       title: t('access.roles.column.name', '角色名称'),
       dataIndex: 'name',
       width: 128,
-      render: (value: string, record: AccessRole) =>
-        canUpdateRoles ? (
-          <Button
-            type="link"
-            disabled={crud.saveBlocked && crud.editing?.id !== record.id}
-            style={{ padding: 0, height: 'auto', fontWeight: 600 }}
-            onClick={() => crud.openEdit(record)}
-          >
-            {value}
-          </Button>
-        ) : (
-          <Text strong>{value}</Text>
-        ),
+      render: (value: string, record: AccessRole) => (
+        <Button
+          type="link"
+          style={{ padding: 0, height: 'auto', fontWeight: 600 }}
+          onClick={() => setInspectedRole(record)}
+        >
+          {value}
+        </Button>
+      ),
     },
     {
       title: t('access.roles.column.scope', '范围'),
@@ -111,7 +110,7 @@ export function AccessRolesPage() {
                   {
                     key: 'edit',
                     label: t('common.edit', '编辑'),
-                    icon: <EditOutlined />,
+                    icon: <AnimatedIcon name="pencil" />,
                     disabled: crud.saveBlocked && crud.editing?.id !== record.id,
                     onClick: () => crud.openEdit(record),
                   },
@@ -123,7 +122,7 @@ export function AccessRolesPage() {
                   {
                     key: 'delete',
                     label: t('common.delete', '删除'),
-                    icon: <DeleteOutlined />,
+                    icon: <AnimatedIcon name="trash-2" />,
                     danger: true,
                     disabled: crud.deleteBlocked,
                     onClick: () => {
@@ -172,7 +171,7 @@ export function AccessRolesPage() {
             aria-label={crud.saveBlocked ? '查看待核对草稿' : '添加角色'}
             disabled={readableQueryData(crud.query) === undefined}
             size="small"
-            icon={<PlusOutlined />}
+            icon={<AnimatedIcon name="plus" />}
             type="primary"
             onClick={crud.openCreate}
           >
@@ -269,7 +268,7 @@ export function AccessRolesPage() {
             {buttons}
           </AccessMutationFooter>
         )}
-        style={{ top: 32, marginTop: 0 }}
+        style={viewportModalStyle}
         width={1000}
         destroyOnHidden={!crud.saveBlocked}
         mask={{ closable: false }}
@@ -333,6 +332,71 @@ export function AccessRolesPage() {
           </Form.Item>
         </Form>
       </Modal>
+      <SplitInspector
+        open={Boolean(inspectedRole)}
+        width={400}
+        destroyOnHidden
+        dataTestId="access-role-inspector"
+        ariaLabel={inspectedRole ? `角色详情 · ${inspectedRole.name}` : '角色详情'}
+        title={inspectedRole ? `角色详情 · ${inspectedRole.name}` : '角色详情'}
+        onClose={() => setInspectedRole(null)}
+        extra={
+          inspectedRole && canUpdateRoles ? (
+            <Button
+              size="small"
+              disabled={crud.saveBlocked && crud.editing?.id !== inspectedRole.id}
+              onClick={() => {
+                setInspectedRole(null)
+                crud.openEdit(inspectedRole)
+              }}
+            >
+              {t('common.edit', '编辑')}
+            </Button>
+          ) : undefined
+        }
+      >
+        {inspectedRole ? (
+          <Descriptions
+            bordered
+            size="small"
+            column={1}
+            items={[
+              {
+                key: 'id',
+                label: '角色 ID',
+                children: <Text copyable>{inspectedRole.id}</Text>,
+              },
+              {
+                key: 'name',
+                label: t('access.roles.column.name', '角色名称'),
+                children: inspectedRole.name || '-',
+              },
+              {
+                key: 'scope',
+                label: t('access.roles.column.scope', '范围'),
+                children: inspectedRole.scope || 'custom',
+              },
+              {
+                key: 'userCount',
+                label: t('access.roles.column.users', '绑定用户'),
+                children: String(inspectedRole.userCount ?? 0),
+              },
+              {
+                key: 'permissionKeys',
+                label: t('access.roles.column.permissions', '精确权限'),
+                children: renderCompactMappedTags(
+                  normalizePermissionKeys(inspectedRole.permissionKeys),
+                  permissionLabelMap,
+                  t('access.roles.unconfigured', '未配置'),
+                  6,
+                  t('access.roles.column.permissions', '精确权限'),
+                  'blue',
+                ),
+              },
+            ]}
+          />
+        ) : null}
+      </SplitInspector>
     </AccessManagementTablePage>
   )
 }

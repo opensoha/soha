@@ -766,7 +766,38 @@ func endpointDeviceReportedFacts(input *sohaapi.EndpointDeviceReportedFacts) *do
 		OSName: input.OsName, OSVersion: input.OsVersion, OSBuild: input.OsBuild, Architecture: input.Architecture,
 		Manufacturer: input.Manufacturer, Model: input.Model, SerialNumber: input.SerialNumber,
 		AgentVersion: input.AgentVersion, CollectedAt: input.CollectedAt, NetworkInterfaces: interfaces,
+		HardwareProfile:  endpointHardwareProfile(input.HardwareProfile),
+		FactsFingerprint: input.FactsFingerprint,
 	}
+}
+
+func endpointHardwareProfile(input *sohaapi.EndpointHardwareProfile) *domainnetworkaccess.DeviceHardwareProfile {
+	if input == nil {
+		return nil
+	}
+	profile := &domainnetworkaccess.DeviceHardwareProfile{
+		HardwareUUID: input.HardwareUUID,
+		CPUModel:     input.CPUModel,
+		CPUCores:     input.CPUCores,
+		MemoryBytes:  int64(input.MemoryBytes),
+	}
+	for _, m := range input.MemoryModules {
+		profile.MemoryModules = append(profile.MemoryModules, domainnetworkaccess.DeviceMemoryModule{
+			Slot: m.Slot, SizeBytes: int64(m.SizeBytes), Manufacturer: m.Manufacturer, SerialNumber: m.SerialNumber,
+		})
+	}
+	for _, d := range input.Disks {
+		profile.Disks = append(profile.Disks, domainnetworkaccess.DeviceDiskInfo{
+			Model: d.Model, SizeBytes: int64(d.SizeBytes), SerialNumber: d.SerialNumber, BusType: d.BusType,
+		})
+	}
+	for _, disp := range input.Displays {
+		profile.Displays = append(profile.Displays, domainnetworkaccess.DeviceDisplayInfo{
+			Manufacturer: disp.Manufacturer, Model: disp.Model, SerialNumber: disp.SerialNumber,
+			IsInternal: disp.IsInternal, YearOfMfg: disp.YearOfMfg,
+		})
+	}
+	return profile
 }
 
 func gatewayInput(input sohaapi.NetworkGatewayInput) domainnetworkaccess.GatewayInput {

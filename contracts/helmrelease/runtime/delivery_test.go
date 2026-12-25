@@ -73,7 +73,7 @@ func TestHelmObservationUsesLiveResourceHealth(t *testing.T) {
 	client := &observedHelmKubeClient{}
 	cfg := &action.Configuration{KubeClient: client}
 	snapshot := sohaapi.HelmDeliverySnapshot{ApplicationID: "app", ServiceID: "svc", ApplicationEnvironmentID: "dev", TargetID: "target", DeliveryPlanID: "plan", ReleaseName: "app", Namespace: "dev"}
-	_, digest, err := helmDeliveryResources(cfg, "dev", "manifest", nil)
+	_, digest, err := helmDeliveryResources(cfg, "dev", "manifest", nil, false)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -124,7 +124,7 @@ func TestHelmDeliveryFrozenRenderAndNativeRollbackRecovery(t *testing.T) {
 		t.Fatal("ownership guard replaced normal missing-release handling", err)
 	}
 	snapshot.Operation = sohaapi.HelmDeliverySnapshotOperationRollback
-	_, snapshot.RenderedDigest, err = helmDeliveryResources(cfg, "dev", manifest, nil)
+	_, snapshot.RenderedDigest, err = helmDeliveryResources(cfg, "dev", manifest, nil, false)
 	if err != nil {
 		t.Fatal(err)
 	}

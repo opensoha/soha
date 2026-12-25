@@ -10,7 +10,7 @@ import { useOperationMutation } from '@/components/use-operation-mutation'
 import { ApiError } from '@/services/api-error'
 import { queryAccessDenied, readableQueryData } from '@/utils/query-feedback'
 import { tableColumnPresets } from '@/utils/table-columns'
-import { CheckCircleOutlined, PoweroffOutlined, RadarChartOutlined } from '@ant-design/icons'
+import { AnimatedIcon } from '@/components/animated-icon'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { App, Space, Typography } from 'antd'
 import { useState } from 'react'
@@ -159,7 +159,7 @@ export function RuntimeAssetsSettings({ owner, canManage }: { owner: string; can
                           ...probeScopes.map((scope) => ({
                             key: `probe:${scope}`,
                             label: `探测 ${scopeLabels[scope]}`,
-                            icon: <RadarChartOutlined />,
+                            icon: <AnimatedIcon name="radar" />,
                             disabled: probeBlocked,
                             onClick: () => probe.mutate({ id, version, scope }),
                           })),
@@ -169,7 +169,7 @@ export function RuntimeAssetsSettings({ owner, canManage }: { owner: string; can
                                 {
                                   key: 'disable',
                                   label: '停用',
-                                  icon: <PoweroffOutlined />,
+                                  icon: <AnimatedIcon name="power" />,
                                   danger: true,
                                   disabled: enableBlocked,
                                   onClick: () =>
@@ -193,7 +193,7 @@ export function RuntimeAssetsSettings({ owner, canManage }: { owner: string; can
                                 {
                                   key: 'enable',
                                   label: '启用',
-                                  icon: <CheckCircleOutlined />,
+                                  icon: <AnimatedIcon name="check-circle" />,
                                   disabled: enableBlocked,
                                   onClick: () =>
                                     setEnabled.mutate({ kind, id, version, enabled: true }),

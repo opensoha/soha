@@ -1,7 +1,6 @@
 import { MetadataTag, StatusTag } from '@/components/status-tag'
 import { useI18n } from '@/i18n'
 import { usePlatformScopeStore } from '@/stores/platform-scope-store'
-import { ArrowLeftOutlined, ReloadOutlined } from '@ant-design/icons'
 import { useIsFetching, useQueryClient, type QueryKey } from '@tanstack/react-query'
 import { Button, Tabs, Typography, type TabsProps } from 'antd'
 import type { ReactNode } from 'react'
@@ -9,6 +8,7 @@ import { Link, useLocation, useSearchParams } from 'react-router-dom'
 import { formatAgeSeconds, formatRelativeTime } from '@/utils/time'
 import { resourceCollectionPath } from './resource-collection-path'
 import './resource-detail.css'
+import { AnimatedIcon } from '@/components/animated-icon'
 
 /** Resource identity and navigation only; owners supply facts, query keys and permitted actions. */
 export function ResourceDetailHeader({
@@ -67,7 +67,7 @@ export function ResourceDetailHeader({
                 to={href}
                 aria-label={zh ? `返回${kind}列表` : `Back to ${kind} list`}
               >
-                <ArrowLeftOutlined />
+                <AnimatedIcon name="arrow-left" />
               </Link>
             )}
             <span className="soha-k8s-detail-kind-pill">{kind}</span>
@@ -78,7 +78,7 @@ export function ResourceDetailHeader({
             {actions}
             {(queryKey || onRefresh) && (
               <Button
-                icon={<ReloadOutlined />}
+                icon={<AnimatedIcon name="refresh-cw" />}
                 aria-label={zh ? `刷新 ${kind}` : `Refresh ${kind}`}
                 loading={refreshing ?? Boolean(queryKey && fetching)}
                 onClick={() => {

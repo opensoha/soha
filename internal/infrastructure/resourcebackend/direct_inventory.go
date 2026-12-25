@@ -60,30 +60,6 @@ func (d *Direct) ListNamespaces(ctx context.Context, clusterID string) ([]domain
 	return views, source, nil
 }
 
-func (d *Direct) CreateNamespace(ctx context.Context, clusterID string, input domainresource.NamespaceUpsertInput) (domainresource.NamespaceView, error) {
-	name := strings.TrimSpace(input.Name)
-	if name == "" {
-		return domainresource.NamespaceView{}, fmt.Errorf("namespace name is required")
-	}
-	bundle, err := d.directClients(ctx, clusterID)
-	if err != nil {
-		return domainresource.NamespaceView{}, err
-	}
-	queryCtx, cancel := context.WithTimeout(ctx, 4*time.Second)
-	defer cancel()
-	item := &corev1.Namespace{ObjectMeta: metav1.ObjectMeta{
-		Name: name, Labels: sanitizeStringMap(input.Labels), Annotations: sanitizeStringMap(input.Annotations),
-	}}
-	if err := contractruntime.ValidateDirectManifestOwner(item); err != nil {
-		return domainresource.NamespaceView{}, resourceMutationError(err)
-	}
-	created, err := bundle.Typed.CoreV1().Namespaces().Create(queryCtx, item, metav1.CreateOptions{})
-	if err != nil {
-		return domainresource.NamespaceView{}, err
-	}
-	return mapNamespace(*created), nil
-}
-
 func (d *Direct) UpdateNamespace(ctx context.Context, clusterID, namespace string, input domainresource.NamespaceUpsertInput) (domainresource.NamespaceView, error) {
 	if input.Name != "" && input.Name != namespace {
 		return domainresource.NamespaceView{}, apierrors.NewBadRequest("namespace name cannot be changed")
@@ -421,6 +397,7 @@ func buildNodeDetail(node corev1.Node, pods []corev1.Pod) domainresource.NodeDet
 	aggregate := buildNodeAggregates(nodePods, true)[node.Name]
 	view := buildNodeView(node, aggregate)
 	return domainresource.NodeDetailView{
+		UID:  string(node.UID),
 		Name: view.Name, Status: view.Status, Unschedulable: view.Unschedulable, Roles: view.Roles, Version: view.Version, InternalIP: view.InternalIP,
 		PodCount: view.PodCount, AgeSeconds: view.AgeSeconds, Labels: cloneMap(node.Labels), Annotations: cloneMap(node.Annotations),
 		Taints: mapNodeTaints(node.Spec.Taints), Conditions: mapNodeConditions(node), Resources: view.Resources, Pods: aggregate.pods,
@@ -430,6 +407,7 @@ func buildNodeDetail(node corev1.Node, pods []corev1.Pod) domainresource.NodeDet
 func buildNodeView(node corev1.Node, aggregate nodeAggregate) domainresource.NodeView {
 	capacity, allocatable := informerinfra.ResourceTotalsFromList(node.Status.Capacity), informerinfra.ResourceTotalsFromList(node.Status.Allocatable)
 	return domainresource.NodeView{
+		UID:    string(node.UID),
 		Labels: cloneMap(node.Labels),
 		Name:   node.Name, Status: nodeStatus(node), Unschedulable: node.Spec.Unschedulable, Roles: nodeRoles(node), Version: node.Status.NodeInfo.KubeletVersion,
 		InternalIP: nodeInternalIP(node), PodCount: aggregate.PodCount, AgeSeconds: secondsSince(node.CreationTimestamp.Time),

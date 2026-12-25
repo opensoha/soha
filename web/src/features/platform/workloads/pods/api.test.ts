@@ -34,7 +34,7 @@ describe('pod api', () => {
     await expect(getPodMetrics(target, 15)).resolves.toMatchObject({ rangeMinutes: 15 })
 
     expect(apiMocks.get.mock.calls[0][0]).toBe(
-      '/clusters/cluster-a/workloads/pods?namespace=team%2Fa',
+      '/clusters/cluster-a/workloads/pods?namespaces=team%2Fa',
     )
     expect(apiMocks.get.mock.calls[1][0]).toContain('/pods/api%2Fpod-1/detail?namespace=team%2Fa')
     expect(apiMocks.get.mock.calls[2][0]).toContain(
@@ -55,7 +55,7 @@ describe('pod api', () => {
       { involvedKind: 'Pod', involvedName: 'api/pod-1' },
     ])
     expect(apiMocks.get).toHaveBeenCalledWith(
-      '/clusters/cluster-a/events?namespace=team%2Fa&limit=100',
+      '/clusters/cluster-a/events?namespaces=team%2Fa&limit=100',
     )
   })
 

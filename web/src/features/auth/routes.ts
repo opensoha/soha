@@ -22,6 +22,25 @@ export const authRoutes = defineRoutes([
   },
   {
     meta: {
+      id: 'oidc-consent',
+      path: '/oauth2/consent',
+      title: '应用授权确认',
+      description: '确认允许第三方应用访问你的 Soha 账号信息',
+      icon: 'IconLock',
+      group: 'auth',
+      requiresAuth: false,
+      tabbar: false,
+      navVisible: false,
+      scopeMode: 'hidden',
+    },
+    shell: 'public',
+    load: async () => {
+      const module = await import('./oidc-consent-page')
+      return { default: module.OIDCConsentPage }
+    },
+  },
+  {
+    meta: {
       id: 'login',
       path: '/login',
       title: '登录',
@@ -85,17 +104,13 @@ export const authUtilityRoutes = defineRoutes([
       id: 'provider-portal-profile',
       path: '/portal/profile',
       title: '个人设置',
-      description: '当前账号资料、登录安全与 AI Gateway key',
+      description: '当前账号资料、登录安全、MFA、个人密钥与我的设备',
       icon: 'IconUser',
-      group: 'identity',
-      workbenchId: 'home',
+      group: 'account',
       requiresAuth: true,
       tabbar: false,
       navVisible: false,
-      parentId: 'provider-portal',
-      menuId: 'home-workbench',
       scopeMode: 'passive',
-      workspace: 'system',
     },
     shell: 'app',
     permissionExemptReason: 'Every authenticated user can manage their own account profile.',

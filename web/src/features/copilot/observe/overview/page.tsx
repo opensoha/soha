@@ -8,14 +8,7 @@ import { ReadFeedback } from '@/components/request-feedback'
 import { StatusTag } from '@/components/status-tag'
 import { hasPermission, usePermissionSnapshot } from '@/features/auth'
 import { readableQueryData } from '@/utils/query-feedback'
-import {
-  ApiOutlined,
-  AuditOutlined,
-  BookOutlined,
-  ExperimentOutlined,
-  PlayCircleOutlined,
-  RobotOutlined,
-} from '@ant-design/icons'
+import { AnimatedIcon } from '@/components/animated-icon'
 import { useQuery } from '@tanstack/react-query'
 import { Button, Card } from 'antd'
 import { Link } from 'react-router-dom'
@@ -124,7 +117,7 @@ export function AIObserveOverviewPage() {
           ? `运行中 ${runs.filter((run) => ['queued', 'running', 'claimed'].includes(run.status)).length}`
           : `当前会话 ${sessions.length}`,
       ),
-      icon: <RobotOutlined />,
+      icon: <AnimatedIcon name="bot" />,
       tone: interactionError ? 'danger' : 'default',
       path: canChat ? getAIWorkbenchPathForMode('general') : '/ai-workbench/agent-runs',
       allowed: interactionAllowed,
@@ -142,7 +135,7 @@ export function AIObserveOverviewPage() {
         basesQuery.isError,
         `可用 ${bases.filter((base) => ['active', 'ready'].includes(base.status || '')).length} · 异常 ${bases.filter((base) => base.status && !['active', 'ready'].includes(base.status)).length}`,
       ),
-      icon: <BookOutlined />,
+      icon: <AnimatedIcon name="book" />,
       tone: basesQuery.isError ? 'danger' : 'default',
       path: '/ai-workbench/knowledge',
       allowed: canKnowledge,
@@ -157,7 +150,7 @@ export function AIObserveOverviewPage() {
         catalogQuery.isError,
         `Skills ${catalog?.skillsRegistry?.length ?? 0} · Capabilities ${catalog?.capabilities?.length ?? 0}`,
       ),
-      icon: <PlayCircleOutlined />,
+      icon: <AnimatedIcon name="play-circle" />,
       tone: catalogQuery.isError ? 'danger' : 'default',
       path: '/ai-workbench/agent-providers',
       allowed: canObserve,
@@ -174,7 +167,7 @@ export function AIObserveOverviewPage() {
         gatewayError,
         `Skills ${manifest?.summary.skillCount ?? '-'}${manifest?.version ? ` · Manifest ${manifest.version}` : ''}${typeof relay?.successRate === 'number' ? ` · 成功率 ${(relay.successRate * 100).toFixed(1)}%` : ''}`,
       ),
-      icon: <ApiOutlined />,
+      icon: <AnimatedIcon name="plug" />,
       tone: gatewayError ? 'danger' : 'default',
       path: canRelay ? '/ai-gateway/relay' : '/ai-gateway/manifest',
       allowed: gatewayAllowed,
@@ -196,7 +189,7 @@ export function AIObserveOverviewPage() {
         failedEvaluations,
         '失败评测',
       ),
-      icon: <ExperimentOutlined />,
+      icon: <AnimatedIcon name="flask-conical" />,
       path: '/ai-workbench/evaluations',
       allowed: canEvaluate,
     },
@@ -210,7 +203,7 @@ export function AIObserveOverviewPage() {
         approvals.length,
         '待审批',
       ),
-      icon: <AuditOutlined />,
+      icon: <AnimatedIcon name="file-check" />,
       path: '/ai-gateway/governance?tab=approvals',
       allowed: canApprovals,
     },
@@ -224,7 +217,7 @@ export function AIObserveOverviewPage() {
         activeOperations,
         '进行中或待执行',
       ),
-      icon: <PlayCircleOutlined />,
+      icon: <AnimatedIcon name="play-circle" />,
       path: '/ai-workbench/production-operations',
       allowed: canOperations,
     },
@@ -288,7 +281,7 @@ export function AIObserveOverviewPage() {
       <div className="soha-overview-bento-top">
         <OverviewHeroCard
           variant="ai"
-          eyebrowIcon={<RobotOutlined />}
+          eyebrowIcon={<AnimatedIcon name="bot" />}
           eyebrowLabel="AI 智能体与网关编排中枢"
           value={overviewStats[0]?.value ?? '-'}
           valueSuffix="活跃会话 / Agent Runs"

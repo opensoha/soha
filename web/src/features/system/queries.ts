@@ -15,6 +15,7 @@ export const systemQueries = {
       queryFn: systemApi.sessions.list,
       enabled,
       refetchInterval: (query) => (query.state.status === 'error' ? false : 10_000),
+      refetchIntervalInBackground: false,
     }),
   announcements: () =>
     queryOptions({

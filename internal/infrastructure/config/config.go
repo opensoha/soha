@@ -161,6 +161,7 @@ type DatabaseConfig struct {
 type AuthConfig = appconfig.Auth
 
 type LoginVerificationConfig = appconfig.LoginVerification
+type LoginOptionsConfig = appconfig.LoginOptions
 
 type DevPrincipalConfig = appconfig.DevPrincipal
 
@@ -939,6 +940,7 @@ var configDefaults = []struct {
 	{"database.migration_file", "migrations/postgres/0001_init.sql"},
 	{"auth.enable_dev_auth", true},
 	{"auth.login_verification.slider_enabled", false},
+	{"auth.login.auto_redirect_single_provider", false},
 	{"auth.dev_principal.user_id", defaultDevPrincipalUserID},
 	{"auth.dev_principal.name", "OpenSoha"},
 	{"auth.dev_principal.email", "opensoha@soha.local"},
@@ -947,7 +949,6 @@ var configDefaults = []struct {
 	{"auth.jwt.issuer", "soha"},
 	{"auth.cli.enabled", false},
 	{"auth.cli.public_url", ""},
-	{"auth.cli.allow_password", true},
 	{"auth.cli.device_ttl", "5m"},
 	{"auth.cli.poll_interval", "5s"},
 	{"auth.cli.access_ttl", "15m"},
@@ -1027,6 +1028,7 @@ var configDefaults = []struct {
 	{"modules.virtualization.enabled", true},
 	{"modules.docker.enabled", true},
 	{"modules.security.enabled", true},
+	{"modules.asset.enabled", true},
 	{"modules.cmdb.enabled", false},
 	{"assets.web.mode", "embed"},
 	{"assets.web.dir", "internal/staticassets/web/dist"},

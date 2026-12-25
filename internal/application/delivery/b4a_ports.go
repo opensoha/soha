@@ -39,8 +39,16 @@ type ChannelSoftwarePublisher interface {
 	PublishFile(ctx context.Context, principal domainidentity.Principal, req ChannelSoftwareUploadRequest, content io.Reader) (ChannelSoftwareUploadReceipt, error)
 }
 
+type ChannelSoftwareRemover interface {
+	DeletePackage(ctx context.Context, principal domainidentity.Principal, packageID string) error
+}
+
 type ChannelObjectWriter interface {
 	Put(ctx context.Context, integrationID, key string, content io.Reader) (int64, string, error)
+}
+
+type ChannelObjectDeleter interface {
+	Delete(ctx context.Context, integrationID, key string) error
 }
 
 type ChannelAppHostingPublishReceipt struct {
@@ -50,6 +58,10 @@ type ChannelAppHostingPublishReceipt struct {
 
 type ChannelAppHostingPublisher interface {
 	PublishStaticBundle(ctx context.Context, principal domainidentity.Principal, appID, fileName, version, releaseNotes string, content io.Reader) (ChannelAppHostingPublishReceipt, error)
+}
+
+type ChannelAppHostingReverter interface {
+	RevertStaticRevision(ctx context.Context, principal domainidentity.Principal, appID, withdrawnRevisionID, reason string) (string, error)
 }
 
 type ChannelSecretResolver interface {

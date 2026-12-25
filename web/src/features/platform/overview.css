@@ -50,7 +50,7 @@
   flex-wrap: wrap;
   justify-content: space-between;
   gap: 8px;
-  color: var(--soha-text-tertiary);
+  color: var(--soha-muted);
   font-size: 12px;
 }
 
@@ -200,7 +200,7 @@
 .soha-platform-resource-result {
   width: 100%;
   border: 0;
-  border-top: 1px solid var(--soha-border-color);
+  border-top: 1px solid var(--soha-border);
   background: transparent;
   color: inherit;
   cursor: pointer;
@@ -221,7 +221,7 @@
 .soha-platform-activity-row:hover,
 .soha-platform-resource-result:hover,
 .soha-platform-governance-item:hover {
-  background: var(--soha-fill-weak);
+  background: var(--soha-slot);
 }
 
 .soha-platform-active-alert-row:focus-visible,
@@ -245,7 +245,7 @@
 .soha-platform-resource-result-copy > span,
 .soha-platform-activity-copy > span {
   overflow: hidden;
-  color: var(--soha-text-secondary);
+  color: var(--soha-muted);
   font-size: 12px;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -260,7 +260,7 @@
   align-items: center;
   gap: 8px;
   flex: 0 0 auto;
-  color: var(--soha-text-secondary);
+  color: var(--soha-muted);
   font-size: 12px;
 }
 
@@ -270,9 +270,9 @@
   gap: 1px;
   margin: -2px 0 10px;
   overflow: hidden;
-  border: 1px solid var(--soha-border-color);
+  border: 1px solid var(--soha-border);
   border-radius: var(--soha-radius-control);
-  background: var(--soha-border-color);
+  background: var(--soha-border);
 }
 
 .soha-platform-fleet-summary > span {
@@ -281,14 +281,14 @@
   justify-content: space-between;
   gap: 6px;
   padding: 7px 9px;
-  background: var(--soha-fill-weak);
-  color: var(--soha-text-secondary);
+  background: var(--soha-slot);
+  color: var(--soha-muted);
   font-size: 12px;
   white-space: nowrap;
 }
 
 .soha-platform-fleet-summary strong {
-  color: var(--soha-text-primary);
+  color: var(--soha-text);
 }
 
 .soha-platform-ops-split {
@@ -303,7 +303,7 @@
 
 .soha-platform-ops-section + .soha-platform-ops-section {
   padding-left: 16px;
-  border-left: 1px solid var(--soha-border-color);
+  border-left: 1px solid var(--soha-border);
 }
 
 .soha-platform-ops-row-head {
@@ -357,7 +357,7 @@
   grid-template-columns: repeat(4, minmax(0, 1fr));
   margin-top: 14px;
   padding-top: 10px;
-  border-top: 1px solid var(--soha-border-color);
+  border-top: 1px solid var(--soha-border);
 }
 
 .soha-platform-governance-item {
@@ -368,9 +368,9 @@
   min-width: 0;
   padding: 7px 9px;
   border: 0;
-  border-left: 1px solid var(--soha-border-color);
+  border-left: 1px solid var(--soha-border);
   background: transparent;
-  color: var(--soha-text-secondary);
+  color: var(--soha-muted);
   cursor: pointer;
   font: inherit;
   font-size: 12px;
@@ -388,7 +388,7 @@
 }
 
 .soha-platform-governance-item strong {
-  color: var(--soha-text-primary);
+  color: var(--soha-text);
   font-size: 16px;
 }
 
@@ -419,9 +419,9 @@
   min-height: 22px;
   padding: 0 6px;
   border-radius: var(--soha-radius-control);
-  background: var(--soha-fill-weak);
-  color: var(--soha-text-secondary);
-  font-size: 11px;
+  background: var(--soha-slot);
+  color: var(--soha-muted);
+  font-size: 12px;
   font-weight: 600;
 }
 
@@ -430,11 +430,11 @@
 }
 
 .soha-platform-activity-source.is-audit {
-  color: var(--soha-warning);
+  color: var(--soha-amber);
 }
 
 .soha-platform-activity-source.is-operation {
-  color: var(--soha-success);
+  color: var(--soha-green);
 }
 
 .soha-platform-activity-meta {
@@ -457,7 +457,7 @@
 }
 
 .soha-platform-resource-result-meta > span:first-child {
-  color: var(--soha-text-tertiary);
+  color: var(--soha-muted);
 }
 
 @media (max-width: 768px) {
@@ -475,7 +475,7 @@
   .soha-platform-ops-section + .soha-platform-ops-section {
     padding-top: 12px;
     padding-left: 0;
-    border-top: 1px solid var(--soha-border-color);
+    border-top: 1px solid var(--soha-border);
     border-left: 0;
   }
 
@@ -529,7 +529,7 @@
   .soha-platform-ops-section + .soha-platform-ops-section {
     padding-top: 14px;
     padding-left: 0;
-    border-top: 1px solid var(--soha-border-color);
+    border-top: 1px solid var(--soha-border);
     border-left: 0;
   }
 
@@ -559,7 +559,7 @@
 }
 
 .soha-platform-overview-hint {
-  color: var(--soha-text-tertiary);
+  color: var(--soha-muted);
 }
 
 .soha-platform-operations-stack {
@@ -577,11 +577,11 @@
 }
 
 .soha-platform-capacity-resource + .soha-platform-capacity-resource {
-  border-top: 1px solid var(--soha-border-color);
+  border-top: 1px solid var(--soha-border);
 }
 
 .soha-platform-governance-collapse {
-  background: var(--soha-bg-surface);
+  background: var(--soha-paper);
   border-radius: var(--soha-radius-panel);
 }
 
@@ -600,12 +600,12 @@
   padding: 12px 14px;
   border: 0;
   border-radius: var(--soha-radius-control);
-  background: var(--soha-fill-weak);
+  background: var(--soha-slot);
   transition: background-color 0.16s ease;
 }
 
 .soha-platform-namespace-distribution .soha-overview-namespace-row:hover {
-  background: color-mix(in srgb, var(--soha-primary) 6%, var(--soha-fill-weak));
+  background: color-mix(in srgb, var(--soha-primary) 6%, var(--soha-slot));
 }
 
 .soha-platform-namespace-distribution .soha-overview-namespace-main {
@@ -643,4 +643,93 @@
 .soha-platform-namespace-distribution .soha-overview-namespace-meta {
   justify-content: flex-start;
   gap: 6px 12px;
+}
+
+@container soha-stage (max-width: 810px) {
+  .soha-platform-focus-grid,
+  .soha-platform-ops-split {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .soha-platform-ops-section + .soha-platform-ops-section {
+    padding-top: 14px;
+    padding-left: 0;
+    border-top: 1px solid var(--soha-border);
+    border-left: 0;
+  }
+
+  .soha-platform-namespace-distribution .soha-overview-namespace-list {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .soha-platform-capacity-resource {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  }
+
+  .soha-platform-capacity-resource > .ant-typography {
+    grid-column: 1 / -1;
+  }
+}
+
+@container soha-stage (max-width: 650px) {
+  .soha-platform-pod-phases {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+
+  .soha-platform-fleet-summary,
+  .soha-platform-governance-coverage {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .soha-platform-governance-item:nth-child(odd) {
+    border-left: 0;
+  }
+
+  .soha-platform-resource-searchbar {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .soha-platform-active-alert-row,
+  .soha-platform-resource-result {
+    align-items: flex-start;
+    flex-direction: column;
+  }
+
+  .soha-platform-active-alert-meta,
+  .soha-platform-resource-result-meta {
+    width: 100%;
+    justify-content: space-between;
+  }
+}
+
+@container soha-stage (max-width: 540px) {
+  .soha-platform-overview-page .soha-overview-cluster-row {
+    grid-template-columns: minmax(0, 1fr);
+    height: auto;
+    min-height: 100px;
+  }
+
+  .soha-platform-overview-page .soha-overview-cluster-meta {
+    align-self: auto;
+    justify-items: start;
+  }
+
+  .soha-platform-overview-page .soha-overview-cluster-meta > span:last-child {
+    justify-self: start;
+  }
+
+  .soha-platform-namespace-distribution .soha-overview-namespace-list {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .soha-platform-activity-row {
+    grid-template-columns: 52px minmax(0, 1fr);
+  }
+
+  .soha-platform-activity-meta {
+    grid-column: 2;
+    flex-direction: row;
+    align-items: center;
+    justify-content: space-between;
+  }
 }

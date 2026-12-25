@@ -7,6 +7,7 @@ import { WorkloadRefresh, useWorkloadRefresh } from '../../workloads/shared/work
 import { PolicyTypes } from './networkpolicy-panels'
 import { ReadFeedback } from '@/components/request-feedback'
 import { usePlatformScopeStore } from '@/stores/platform-scope-store'
+import { useResourceNamespaceParam } from '@/features/platform/shared/use-resource-namespaces'
 import { toScopeKey } from '@/types'
 import { formatAgeSeconds } from '@/utils/time'
 import { useQuery } from '@tanstack/react-query'
@@ -25,7 +26,8 @@ export function NetworkPoliciesPage() {
     hasPermission(permissions, `platform.network.network-policies.${action}`)
   const canRead = permitted('view'),
     refresh = useWorkloadRefresh()
-  const { clusterId, namespace } = usePlatformScopeStore()
+  const { clusterId } = usePlatformScopeStore()
+  const namespace = useResourceNamespaceParam('network:networkpolicies')
   const options = networkCoreQueries.list<NetworkPolicy>(
     'networkpolicies',
     toScopeKey(clusterId, namespace),

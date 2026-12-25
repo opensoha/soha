@@ -5,12 +5,14 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import { App, Button, Form, Input, Modal, Select, Switch } from 'antd'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useNavigate, useParams } from 'react-router-dom'
+import { operationModalStyles, viewportModalStyle } from '@/components/modal-styles'
 import { hasPermission, usePermissionSnapshot } from '@/features/auth'
 import { namespaceQueries } from '@/features/platform'
 import { isApiError } from '@/services/api-error'
 import { deliveryApi } from './api'
 import { deliveryMutations } from './mutations'
 import { deliveryQueries } from './queries'
+import { DeliveryFormInspector } from './shared/delivery-form-inspector'
 import {
   releaseTargetKey,
   releaseTargetsFromCandidates,
@@ -459,7 +461,13 @@ export function ApplicationForm({
   )
 }
 
-export function ApplicationCenterModals({ state }: { state: ApplicationCenterState }) {
+export function ApplicationCenterModals({
+  state,
+  useModal = false,
+}: {
+  state: ApplicationCenterState
+  useModal?: boolean
+}) {
   const editTargets = Form.useWatch('editTargets', state.bindingForm) ?? false
   const packagesQuery = useQuery(
     manifestQueries.applicationPackages(
@@ -504,41 +512,56 @@ export function ApplicationCenterModals({ state }: { state: ApplicationCenterSta
     ).values(),
   )
 
+  const closeAppModal = () => {
+    state.setAppModalVisible(false)
+    state.setEditingApp(null)
+  }
+  const closeBindingModal = () => {
+    state.setBindingModalVisible(false)
+    state.setEditingBinding(null)
+  }
+  const appFormNode = (
+    <ApplicationForm
+      key={state.editingApp?.id ?? 'new'}
+      application={state.editingApp}
+      state={state}
+      onCancel={closeAppModal}
+    />
+  )
+
+  const renderOverlay = (
+    title: string,
+    open: boolean,
+    onClose: () => void,
+    children: React.ReactNode,
+  ) =>
+    useModal ? (
+      <Modal
+        title={title}
+        open={open}
+        onCancel={onClose}
+        footer={null}
+        width={560}
+        destroyOnHidden
+        style={viewportModalStyle}
+        styles={operationModalStyles}
+      >
+        {children}
+      </Modal>
+    ) : (
+      <DeliveryFormInspector title={title} open={open} onClose={onClose} footer={null} width={560}>
+        {children}
+      </DeliveryFormInspector>
+    )
+
   return (
     <>
-      <Modal
-        title="编辑应用"
-        open={state.appModalVisible && Boolean(state.editingApp)}
-        onCancel={() => {
-          state.setAppModalVisible(false)
-          state.setEditingApp(null)
-        }}
-        footer={null}
-        destroyOnHidden
-        width={720}
-      >
-        <ApplicationForm
-          key={state.editingApp?.id ?? 'new'}
-          application={state.editingApp}
-          state={state}
-          onCancel={() => {
-            state.setAppModalVisible(false)
-            state.setEditingApp(null)
-          }}
-        />
-      </Modal>
+      {renderOverlay('编辑应用', state.appModalVisible && Boolean(state.editingApp), closeAppModal, appFormNode)}
 
-      <Modal
-        title={state.editingBinding ? '编辑环境' : '新增环境'}
-        open={state.bindingModalVisible}
-        onCancel={() => {
-          state.setBindingModalVisible(false)
-          state.setEditingBinding(null)
-        }}
-        footer={null}
-        destroyOnHidden
-        width={640}
-      >
+      {renderOverlay(
+        state.editingBinding ? '编辑环境' : '新增环境',
+        state.bindingModalVisible,
+        closeBindingModal,
         <Form
           form={state.bindingForm}
           key={state.editingBinding?.id ?? `binding-${state.selectedApplicationId || 'new'}`}
@@ -731,8 +754,8 @@ export function ApplicationCenterModals({ state }: { state: ApplicationCenterSta
               保存
             </Button>
           </div>
-        </Form>
-      </Modal>
+        </Form>,
+      )}
     </>
   )
 }

@@ -3,9 +3,8 @@ import type {
   ComputeDomain,
   ComputeProviderDomain,
   ComputeResourceKind,
-  ComputeTaskDomain,
 } from '@opensoha/contracts/gen/ts/sohaapi'
-import { computeApi, type ComputeProviderInstanceFilters, type ComputeTaskFilters } from './api'
+import { computeApi, type ComputeProviderInstanceFilters } from './api'
 import { computeKeys } from './keys'
 
 export const computeQueries = {
@@ -55,32 +54,5 @@ export const computeQueries = {
         nextCursor: pages[pages.length - 1].data.nextCursor,
       }),
       enabled: enabled && Boolean(id.trim()),
-    }),
-  tasks: (filters: ComputeTaskFilters = {}) =>
-    queryOptions({
-      queryKey: computeKeys.tasks(filters),
-      queryFn: () => computeApi.tasks(filters),
-      refetchInterval: (query) => (query.state.status === 'error' ? false : 10_000),
-    }),
-  task: (domain: ComputeTaskDomain, taskId: string) =>
-    queryOptions({
-      queryKey: computeKeys.task(domain, taskId),
-      queryFn: () => computeApi.task(domain, taskId),
-      select: (response) => response.data,
-      enabled: Boolean(taskId),
-      refetchInterval: (query) =>
-        query.state.status === 'error' ||
-        (query.state.data &&
-          !['queued', 'running'].includes(query.state.data.data.normalizedStatus))
-          ? false
-          : 15_000,
-    }),
-  taskLogs: (domain: ComputeTaskDomain, taskId: string) =>
-    queryOptions({
-      queryKey: computeKeys.taskLogs(domain, taskId),
-      queryFn: () => computeApi.taskLogs(domain, taskId),
-      select: (response) => response.items,
-      enabled: Boolean(taskId),
-      refetchInterval: (query) => (query.state.status === 'error' ? false : 15_000),
     }),
 }

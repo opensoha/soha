@@ -2,6 +2,9 @@ import { test, expect, type BrowserContext, type Page } from '@playwright/test'
 import { chooseRowAction } from '../fixtures/row-actions'
 import { installMocks, verifyBrowserEvidence } from '../fixtures/mock-app'
 import { verifyGeometry } from '../fixtures/geometry'
+import { activeInspector, switchThemeMode } from '../fixtures/shell'
+
+const uiPreferencesPath = '/auth/profile/ui-preferences'
 
 const plugin = {
   id: 'qa-plugin',
@@ -129,7 +132,7 @@ const cases = [
     path: '/portal/applications/qa-console',
     name: app.name,
   },
-  { route: '/portal/security', path: '/portal/security', name: security.principal.email },
+  { route: '/portal/profile?tab=security', path: '/auth/profile', name: security.principal.email },
   { route: '/settings/login', path: '/settings/identity', name: '研发统一登录' },
   { route: '/settings/source-control', path: '/system-integrations', name: source.name },
   {
@@ -180,8 +183,6 @@ async function mocks(context: BrowserContext, page: Page, detail = plugin) {
               'plugin.upgrade',
               'identity.portal.view',
               'identity.applications.view',
-              'settings.branding.view',
-              'settings.branding.update',
               'settings.identity.view',
               'settings.identity.update',
               'settings.system-integrations.view',
@@ -215,7 +216,6 @@ async function mocks(context: BrowserContext, page: Page, detail = plugin) {
               'menus',
               'settings-overview',
               'settings-login',
-              'settings-branding',
               'settings-source-control',
               'settings-runtime-configuration',
               'system-online-users',
@@ -245,7 +245,13 @@ async function mocks(context: BrowserContext, page: Page, detail = plugin) {
       }
     if (path === '/auth/refresh' || path === '/space-map/activity') return undefined
     if (method !== 'GET') {
-      state.writes.push({ method, path, body: request.postDataJSON() ?? {} })
+      state.writes.push({
+        method,
+        path: path === uiPreferencesPath ? path + url.search : path,
+        body: request.postDataJSON() ?? {},
+      })
+      if (method === 'PUT' && url.pathname === '/api/v1' + uiPreferencesPath && !url.search)
+        return undefined
       if (state.batch && path === '/auth/sessions/session-a/revoke') return { body: {} }
       if (state.batch && path === '/auth/sessions/session-b/revoke')
         return failure(state.writeStatus)
@@ -318,7 +324,27 @@ async function mocks(context: BrowserContext, page: Page, detail = plugin) {
     if (path === '/portal/bootstrap')
       return { body: { data: { applications: [app], favorites: [], recent: [], security } } }
     if (path === '/portal/applications/qa-console') return { body: { data: app } }
-    if (path === '/portal/security') return { body: { data: security } }
+    if (path === '/auth/profile')
+      return {
+        body: {
+          data: {
+            userId: security.principal.userId,
+            username: security.principal.userName,
+            displayName: security.principal.userName,
+            email: security.principal.email,
+            status: 'active',
+            roles: security.principal.roles,
+            teams: security.principal.teams,
+            projects: [],
+            tags: [],
+            identities: [],
+            sessions: [],
+          },
+        },
+      }
+    if (path === '/auth/providers') return { body: { data: [] } }
+    if (path === '/ai-gateway/personal-access-tokens') return { body: { data: [] } }
+    if (path === '/network-access/endpoint-onboarding/own') return { body: { data: [] } }
     if (path === '/identity/capabilities')
       return {
         body: {
@@ -358,6 +384,32 @@ async function mocks(context: BrowserContext, page: Page, detail = plugin) {
       return {
         body: { data: { version: state.version, items: [runtimeItem], pendingRestart: false } },
       }
+    if (path === '/settings/runtime-config/resources')
+      return {
+        body: {
+          data: {
+            generatedAt: '2026-10-16T02:00:00Z',
+            uptimeSeconds: 3600,
+            cpu: { logicalCores: 4, usagePercent: 12.5 },
+            memory: {
+              heapAllocBytes: 64 * 1024 * 1024,
+              heapSysBytes: 256 * 1024 * 1024,
+              heapUsagePercent: 25,
+              goReservedBytes: 128 * 1024 * 1024,
+            },
+            disk: { available: false, path: '/', usedBytes: 0, totalBytes: 0, usagePercent: 0 },
+            network: {
+              available: false,
+              rxBytes: 0,
+              txBytes: 0,
+              rxBytesPerSecond: 0,
+              txBytesPerSecond: 0,
+            },
+            goRuntime: { goroutines: 42, gcCycles: 10, gomaxprocs: 4 },
+            services: { started: 5, succeeded: 5, failed: 0, canceled: 0, queueDepth: 0 },
+          },
+        },
+      }
     if (path === '/settings/runtime-config/history')
       return {
         body: {
@@ -394,10 +446,6 @@ async function mocks(context: BrowserContext, page: Page, detail = plugin) {
       return { body: { data: { items: [], total: 0, readCount: 0, unreadCount: 0 } } }
     if (path === '/menus') return { body: { data: [menu] } }
     if (path === '/access/roles') return { body: { data: [] } }
-    if (path === '/settings/branding')
-      return {
-        body: { data: { appTitle: 'Soha QA', sidebarTitle: 'Soha QA', slogan: '研发资源控制台' } },
-      }
   })
   page.on('console', (message) => {
     if (message.type() === 'error' && /Maximum update depth exceeded/.test(message.text()))
@@ -471,6 +519,23 @@ for (const item of cases) {
   })
 }
 
+async function verifyThemeOnlyWrites(
+  writes: Awaited<ReturnType<typeof mocks>>['state']['writes'],
+  dark: boolean,
+) {
+  if (!dark) {
+    expect(writes).toEqual([])
+    return
+  }
+  const themeWrite = {
+    method: 'PUT',
+    path: uiPreferencesPath,
+    body: expect.objectContaining({ themeMode: 'dark' }),
+  }
+  await expect.poll(() => writes).toContainEqual(themeWrite)
+  for (const write of writes) expect(write).toEqual(themeWrite)
+}
+
 for (const view of [
   { width: 1440, dark: false },
   { width: 1166, dark: true },
@@ -497,7 +562,7 @@ for (const view of [
       { ...item, id: 'qa-mutating', name: '变更扩展', type: 'connector', riskLevel: 'mutate' },
     ]
     await page.goto('/plugins/marketplace')
-    if (view.dark) await page.getByRole('button', { name: '切换到深色模式' }).click()
+    if (view.dark) await switchThemeMode(page, 'dark')
     await expect(page.locator('h1')).toHaveText('插件市场')
     expect(
       await page.locator('h1').evaluate((element) => element.getBoundingClientRect().height),
@@ -523,7 +588,7 @@ for (const view of [
     await page.keyboard.press('Enter')
     await expect(page).toHaveURL(/\/plugins\/marketplace\/qa-plugin\?/)
     await expect(page.getByRole('heading', { name: item.name, level: 1 })).toBeVisible()
-    expect(state.writes).toEqual([])
+    await verifyThemeOnlyWrites(state.writes, view.dark)
     verifyBrowserEvidence(evidence)
   })
 
@@ -535,7 +600,7 @@ for (const view of [
     const detail = { ...plugin, name: `交付助手扩展${'长名称'.repeat(24)}` }
     const { state, evidence } = await mocks(context, page, detail)
     await page.goto('/plugins/marketplace/qa-plugin?sourceId=qa-local&version=1.0.0')
-    if (view.dark) await page.getByRole('button', { name: '切换到深色模式' }).click()
+    if (view.dark) await switchThemeMode(page, 'dark')
     await expect(page.getByRole('heading', { name: detail.name, level: 1 })).toBeVisible()
     await expect(page.getByRole('heading', { name: '扩展', exact: true })).toHaveCount(0)
     await verifyGeometry(page, page.getByRole('button', { name: /安\s*装$/ }))
@@ -571,7 +636,7 @@ for (const view of [
     await expect(page.getByRole('heading', { name: plugin.name, level: 1 })).toBeVisible()
     await verifyGeometry(page, page.getByRole('button', { name: /移\s*除$/ }))
     await expect(page.getByRole('button', { name: '原始 Manifest', exact: true })).toHaveCount(1)
-    expect(state.writes).toEqual([])
+    await verifyThemeOnlyWrites(state.writes, view.dark)
     verifyBrowserEvidence(evidence)
   })
 }
@@ -583,12 +648,12 @@ for (const dark of [false, true]) {
   }) => {
     const { state, evidence } = await mocks(context, page)
     await page.goto('/system/menus')
-    if (dark) await page.getByRole('button', { name: '切换到深色模式' }).click()
+    if (dark) await switchThemeMode(page, 'dark')
     await page.getByRole('button', { name: '展开行', exact: true }).click()
     await expect(page.getByText(menu.labelZh, { exact: true })).toBeVisible()
     await expect(page.locator('.soha-status-tag.ant-tag-success').first()).toBeVisible()
     await verifyTagContrast(page)
-    expect(state.writes).toEqual([])
+    await verifyThemeOnlyWrites(state.writes, dark)
     verifyBrowserEvidence(evidence)
   })
 }
@@ -767,13 +832,16 @@ test('runtime snapshot refresh preserves draft, original version and frozen appl
   await page.getByRole('button', { name: /刷\s*新$/ }).click()
   await expect(editor).toHaveValue('after')
   await expect(page.getByText(/服务端已更新为 v5/)).toBeVisible()
-  await page.getByRole('button', { name: /应用 1 项/ }).click()
+  await page
+    .getByRole('region', { name: '未保存变更操作栏' })
+    .getByRole('button', { name: '预览并应用变更' })
+    .click()
   const dialog = page.getByRole('dialog')
-  await dialog.getByRole('button', { name: '应用配置' }).click()
+  await dialog.getByRole('button', { name: '校验并应用', exact: true }).click()
   await expect(page.locator('.soha-operation-feedback').getByText(/操作请求失败/)).toBeVisible()
   expect(state.writes.map((w) => w.path)).toEqual(['/settings/runtime-config/validate'])
   expect(state.writes.every((w) => w.body.expectedVersion === 4)).toBe(true)
-  await expect(dialog.getByRole('button', { name: '应用配置' })).toBeEnabled()
+  await expect(dialog.getByRole('button').filter({ hasText: /^校验并应用$/ })).toBeEnabled()
   await page.screenshot({
     path: info.outputPath('runtime-version-feedback.png'),
     fullPage: true,
@@ -870,7 +938,10 @@ for (const status of [403, 503]) {
 test('plugin configuration keeps its draft after an unknown result', async ({ context, page }) => {
   const { state, evidence } = await mocks(context, page)
   await page.goto('/plugins/installed/qa-plugin')
-  await page.getByRole('main').getByRole('button', { name: /配\s*置$/ }).click()
+  await page
+    .getByRole('main')
+    .getByRole('button', { name: /配\s*置$/ })
+    .click()
   const dialog = page.getByRole('dialog')
   await dialog.getByLabel('服务地址', { exact: true }).fill('https://draft.example.test')
   await dialog.getByRole('button', { name: /保\s*存/ }).click()
@@ -890,13 +961,26 @@ test('runtime unknown apply retains a frozen confirmation and prevents duplicate
   const { state, evidence } = await mocks(context, page)
   await page.goto('/settings/runtime-configuration')
   await page.getByRole('textbox', { name: runtimeItem.label, exact: true }).fill('after')
-  await page.getByRole('button', { name: /应用 1 项/ }).click()
+  await page
+    .getByRole('region', { name: '未保存变更操作栏' })
+    .getByRole('button', { name: '预览并应用变更' })
+    .click()
   const dialog = page.getByRole('dialog')
-  await dialog.getByRole('button', { name: '应用配置' }).click()
+  await dialog.getByRole('button', { name: '校验并应用', exact: true }).click()
   await expect(page.locator('.soha-operation-feedback').getByText(/请求结果不明/)).toBeVisible()
-  await expect(dialog.getByRole('button', { name: '应用配置' })).toBeDisabled()
+  await expect(dialog.getByRole('button').filter({ hasText: /^校验并应用$/ })).toBeDisabled()
   await page.keyboard.press('Escape')
   await expect(dialog).toBeVisible()
+  const historyReads = () =>
+    evidence.requests.filter((path) => path === '/api/v1/settings/runtime-config/history').length
+  const before = historyReads()
+  await dialog.getByRole('button', { name: '查看变更历史', exact: true }).click()
+  await expect(dialog).toBeHidden()
+  await expect(page.getByText('请求结果待核对', { exact: true })).toBeVisible()
+  await expect.poll(historyReads).toBeGreaterThan(before)
+  await page.getByRole('button', { name: '返回原确认', exact: true }).click()
+  await expect(dialog).toContainText('after')
+  await expect(dialog.getByRole('button').filter({ hasText: /^校验并应用$/ })).toBeDisabled()
   expect(state.writes.map((w) => w.path)).toEqual([
     '/settings/runtime-config/validate',
     '/settings/runtime-config/apply',
@@ -915,16 +999,21 @@ for (const status of ['failed', 'partially_applied']) {
     await page.goto('/settings/runtime-configuration')
     const editor = page.getByRole('textbox', { name: runtimeItem.label, exact: true })
     await editor.fill('failed-runtime-draft')
-    await page.getByRole('button', { name: /应用 1 项/ }).click()
+    await page
+      .getByRole('region', { name: '未保存变更操作栏' })
+      .getByRole('button', { name: '预览并应用变更' })
+      .click()
     const dialog = page.getByRole('dialog')
-    await dialog.getByRole('button', { name: '应用配置' }).click()
+    await dialog.getByRole('button', { name: '校验并应用', exact: true }).click()
     await expect(
       page.locator('.soha-operation-feedback').filter({ hasText: '应用运行时配置' }),
     ).toContainText(`配置应用状态：${status}`)
-    await expect(dialog.getByRole('button', { name: '应用配置' })).toBeDisabled()
+    await expect(dialog.getByRole('button').filter({ hasText: /^校验并应用$/ })).toBeDisabled()
     await expect(editor).toHaveValue('failed-runtime-draft')
     await dialog.getByRole('button', { name: '查看返回版本' }).click()
-    await expect(page.locator('.ant-drawer-open')).toContainText('配置版本 v5')
+    await expect(activeInspector(page, 'settings-runtime-config-history-inspector')).toContainText(
+      '配置版本 v5',
+    )
     expect(state.writes.map((w) => w.path)).toEqual([
       '/settings/runtime-config/validate',
       '/settings/runtime-config/apply',
@@ -940,10 +1029,10 @@ test('rollback failure keeps its reviewed version and the returned application r
   const { state, evidence } = await mocks(context, page)
   state.applicationStatus = 'failed'
   await page.goto('/settings/runtime-configuration')
-  await page.getByRole('tab', { name: '变更历史', exact: true }).click()
-  await chooseRowAction(page, 'v3', '查看变更')
+  await page.getByText('变更历史 (1)', { exact: true }).click()
+  await chooseRowAction(page, '版本 v3', '详情')
   await page.getByRole('button', { name: /回滚到此版本/ }).click()
-  const dialog = page.getByRole('dialog', { name: '回滚到版本 v3？', exact: true })
+  const dialog = page.getByRole('dialog', { name: '确认回滚至版本 v3', exact: true })
   await dialog.getByRole('button', { name: '确认回滚', exact: true }).click()
   await expect(page.locator('.soha-operation-feedback')).toContainText('配置应用状态：failed')
   try {
@@ -986,9 +1075,11 @@ test('rollback failure keeps its reviewed version and the returned application r
   expect(state.writes).toHaveLength(1)
   expect(state.writes[0].body).toMatchObject({ expectedVersion: 4, targetVersion: 3 })
   await dialog.getByRole('button', { name: '查看返回版本' }).click()
-  await expect(page.locator('.ant-drawer-open .soha-runtime-config-application')).toContainText(
-    'application-5',
-  )
+  await expect(
+    activeInspector(page, 'settings-runtime-config-history-inspector').locator(
+      '.soha-runtime-config-application',
+    ),
+  ).toContainText('application-5')
   verifyBrowserEvidence(evidence)
 })
 
@@ -1001,9 +1092,14 @@ test('returned configuration application polls its actual ID and pauses failed r
   await page.clock.install()
   await page.goto('/settings/runtime-configuration')
   await page.getByRole('textbox', { name: runtimeItem.label, exact: true }).fill('after')
-  await page.getByRole('button', { name: /应用 1 项/ }).click()
-  await page.getByRole('dialog').getByRole('button', { name: '应用配置', exact: true }).click()
-  const record = page.locator('.ant-drawer-open .soha-runtime-config-application')
+  await page
+    .getByRole('region', { name: '未保存变更操作栏' })
+    .getByRole('button', { name: '预览并应用变更' })
+    .click()
+  await page.getByRole('dialog').getByRole('button', { name: '校验并应用', exact: true }).click()
+  const record = activeInspector(page, 'settings-runtime-config-history-inspector').locator(
+    '.soha-runtime-config-application',
+  )
   await expect(record).toContainText('pending')
   state.failedPath = '/settings/runtime-config/applications/application-5'
   state.status = 503
@@ -1020,26 +1116,6 @@ test('returned configuration application polls its actual ID and pauses failed r
   const completedReads = state.applicationReads
   await page.clock.fastForward(6000)
   expect(state.applicationReads).toBe(completedReads)
-  verifyBrowserEvidence(evidence)
-})
-
-test('branding preserves its changed form and shows unknown save feedback', async ({
-  context,
-  page,
-}, info) => {
-  const { state, evidence } = await mocks(context, page)
-  await page.goto('/settings/branding')
-  await page.getByLabel('网页标题', { exact: true }).fill('研发控制台')
-  await page.getByRole('button', { name: /保\s*存/ }).click()
-  await expect(page.locator('.soha-operation-feedback')).toContainText('请求结果不明')
-  await expect(page.getByLabel('网页标题', { exact: true })).toHaveValue('研发控制台')
-  await expect(page.getByRole('button', { name: /保\s*存/ })).toBeDisabled()
-  expect(state.writes).toHaveLength(1)
-  await page.screenshot({
-    path: info.outputPath('branding-feedback.png'),
-    fullPage: true,
-    animations: 'disabled',
-  })
   verifyBrowserEvidence(evidence)
 })
 
@@ -1072,15 +1148,14 @@ test('Portal dark and narrow security view supports keyboard and reduced motion'
 }, info) => {
   const { evidence } = await mocks(context, page)
   await page.goto('/settings/source-control')
-  await page.getByRole('button', { name: '切换到深色模式' }).click()
+  await switchThemeMode(page, 'dark')
   await page.setViewportSize({ width: 390, height: 844 })
   await page.emulateMedia({ reducedMotion: 'reduce' })
-  await page.goto('/portal/security')
-  await expect(page.getByText(security.principal.email).first()).toBeVisible()
-  await verifyGeometry(page, page.getByRole('button', { name: '刷新安全记录' }))
+  await page.goto('/portal/profile?tab=security')
+  await expect(page.getByText('多因素认证 (MFA)')).toBeVisible()
   await page.keyboard.press('Tab')
   await page.screenshot({
-    path: info.outputPath('portal-security-narrow.png'),
+    path: info.outputPath('portal-profile-security-narrow.png'),
     fullPage: true,
     animations: 'disabled',
   })

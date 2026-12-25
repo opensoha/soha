@@ -20,29 +20,7 @@ const DEFAULT_WORKSPACE_PATHS: Record<BusinessWorkspaceType, string> = {
 }
 
 const RESOURCE_DEFAULT_ROLES = new Set(['admin', 'ops', 'readonly', 'auditor'])
-const APPLICATION_PATH_PREFIXES = [
-  '/delivery/batches',
-  '/applications',
-  '/application-environments',
-  '/build-templates',
-  '/deployment-templates',
-  '/delivery/overview',
-  '/delivery/testing',
-  '/delivery/templates',
-  '/delivery/infrastructure',
-  '/delivery/environments',
-  '/delivery/analysis',
-  '/delivery/blueprints',
-  '/builds',
-  '/delivery/release-bundles',
-  '/delivery/execution-tasks',
-  '/workflow-templates',
-  '/release-board',
-  '/execution-history',
-  '/workflows',
-  '/releases',
-  '/registries',
-]
+const APPLICATION_PATH_PREFIXES = ['/applications', '/delivery']
 
 const WORKBENCH_DEFAULT_PATHS = {
   home: '/portal',
@@ -54,6 +32,7 @@ const WORKBENCH_DEFAULT_PATHS = {
   monitoring: '/monitoring-workbench',
   settings: '/settings/overview',
   security: '/internal-workbench/overview',
+  asset: '/assets/overview',
 } as const
 
 const WORKBENCH_FALLBACK_PATHS: Partial<
@@ -74,6 +53,7 @@ export const WORKBENCH_ENTRY_PERMISSION_KEYS: Record<WorkbenchId, string> = {
   monitoring: 'workbench.monitoring.view',
   settings: 'workbench.settings.view',
   security: 'workbench.security.view',
+  asset: 'workbench.asset.view',
 }
 
 function matchesRoutePrefix(pathname: string, prefixes: string[]) {
@@ -137,6 +117,7 @@ function deriveWorkspaceFromPath(pathname: string, requiresAuth: boolean): Works
   if (
     pathname === '/login' ||
     pathname === '/about' ||
+    pathname === '/portal/profile' ||
     pathname.startsWith('/auth/') ||
     pathname.startsWith('/login/') ||
     pathname.startsWith('/account/')
@@ -169,6 +150,9 @@ export function getRouteWorkspace(route: RouteMeta): WorkspaceType | null {
 }
 
 function deriveWorkbenchIdFromPath(pathname: string): WorkbenchId | null {
+  if (pathname === '/portal/profile' || pathname.startsWith('/portal/profile/')) {
+    return null
+  }
   if (pathname.startsWith('/portal')) {
     return 'home'
   }
@@ -220,6 +204,9 @@ function deriveWorkbenchIdFromPath(pathname: string): WorkbenchId | null {
     pathname.startsWith('/network-access')
   ) {
     return 'security'
+  }
+  if (pathname.startsWith('/assets')) {
+    return 'asset'
   }
   return null
 }
@@ -311,20 +298,7 @@ export function getRouteScopeMode(route: RouteMeta): NonNullable<RouteMeta['scop
     pathname.startsWith('/system') ||
     pathname.startsWith('/settings') ||
     pathname.startsWith('/applications') ||
-    pathname.startsWith('/application-environments') ||
-    pathname.startsWith('/build-templates') ||
-    pathname.startsWith('/deployment-templates') ||
-    pathname.startsWith('/delivery/blueprints') ||
-    pathname.startsWith('/delivery/templates') ||
-    pathname.startsWith('/delivery/infrastructure') ||
-    pathname.startsWith('/builds') ||
-    pathname.startsWith('/delivery/release-bundles') ||
-    pathname.startsWith('/delivery/execution-tasks') ||
-    pathname.startsWith('/workflow-templates') ||
-    pathname.startsWith('/release-board') ||
-    pathname.startsWith('/execution-history') ||
-    pathname.startsWith('/releases') ||
-    pathname.startsWith('/registries') ||
+    pathname.startsWith('/delivery') ||
     pathname.startsWith('/monitoring-workbench') ||
     pathname.startsWith('/compute') ||
     pathname.startsWith('/plugins') ||
@@ -510,42 +484,50 @@ function sortRuntimeMenuTree(items: RuntimeMenuNode[]): RuntimeMenuNode[] {
 
 const APPLICATION_SECTION_ORDER: Record<string, number> = {
   'delivery-overview': 0,
-  builds: 10,
+  'delivery-applications': 10,
   applications: 10,
-  'release-board': 20,
-  'delivery-testing': 30,
-  'execution-history': 10,
-  'release-bundles': 20,
-  'delivery-templates': 10,
-  'delivery-infrastructure': 20,
-  'delivery-analysis': 70,
-  releases: 40,
+  'delivery-workflows': 20,
+  'delivery-batches': 30,
+  'delivery-execution-tasks': 40,
+  'delivery-analysis': 50,
+  'delivery-test-plans': 10,
+  'delivery-test-runs': 20,
+  'delivery-quality-gates': 30,
+  'delivery-release-bundles': 40,
+  'delivery-artifacts': 50,
+  'delivery-channels': 60,
   'delivery-blueprints': 10,
-  'build-templates': 20,
-  'deployment-templates': 25,
-  'workflow-templates': 30,
-  'delivery-environment-directory': 35,
-  registries: 40,
+  'delivery-deployment-templates': 20,
+  'delivery-build-templates': 30,
+  'delivery-workflow-templates': 40,
+  'delivery-environments': 10,
+  'delivery-registries': 20,
+  'delivery-runners': 30,
+  'delivery-signing-keys': 40,
 }
 
 const APPLICATION_MENU_SECTION_OVERRIDES: Record<string, string> = {
   'delivery-overview': '',
-  builds: 'delivery',
+  'delivery-applications': 'delivery',
   applications: 'delivery',
-  'release-board': 'delivery',
-  'execution-history': 'delivery-records',
-  'delivery-testing': 'delivery',
+  'delivery-workflows': 'delivery',
+  'delivery-batches': 'delivery',
+  'delivery-execution-tasks': 'delivery',
   'delivery-analysis': 'delivery',
-  'release-bundles': 'delivery-records',
-  'delivery-templates': 'delivery-platform',
-  'delivery-infrastructure': 'delivery-platform',
-  releases: 'delivery-records',
-  'delivery-blueprints': 'delivery-platform',
-  'build-templates': 'delivery-platform',
-  'deployment-templates': 'delivery-platform',
-  'workflow-templates': 'delivery-platform',
-  'delivery-environment-directory': 'delivery-platform',
-  registries: 'delivery-platform',
+  'delivery-test-plans': 'delivery-quality-artifacts',
+  'delivery-test-runs': 'delivery-quality-artifacts',
+  'delivery-quality-gates': 'delivery-quality-artifacts',
+  'delivery-release-bundles': 'delivery-quality-artifacts',
+  'delivery-artifacts': 'delivery-quality-artifacts',
+  'delivery-channels': 'delivery-quality-artifacts',
+  'delivery-blueprints': 'delivery-templates',
+  'delivery-deployment-templates': 'delivery-templates',
+  'delivery-build-templates': 'delivery-templates',
+  'delivery-workflow-templates': 'delivery-templates',
+  'delivery-environments': 'delivery-platform',
+  'delivery-registries': 'delivery-platform',
+  'delivery-runners': 'delivery-platform',
+  'delivery-signing-keys': 'delivery-platform',
 }
 
 const AI_MENU_SECTION_OVERRIDES: Record<string, string> = {
@@ -766,6 +748,7 @@ export function filterSidebarNavByWorkbench(
     monitoring: 'monitoring-workbench',
     settings: 'settings',
     security: 'identity',
+    asset: 'asset-workbench',
   }
   const flattenedRootIds = [
     flattenedWorkbenchRootIds[workbenchId],

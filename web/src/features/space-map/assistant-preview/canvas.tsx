@@ -1,4 +1,4 @@
-import { MinusOutlined, PlusOutlined, ReloadOutlined } from '@ant-design/icons'
+import { AnimatedIcon } from '@/components/animated-icon'
 import { useCallback, useMemo, useRef, useState } from 'react'
 import type { PointerEvent as ReactPointerEvent, WheelEvent as ReactWheelEvent } from 'react'
 import type { Translate, VisitScene } from './model'
@@ -29,8 +29,8 @@ interface LayoutEdge {
 
 const VIEW_W = 860
 const VIEW_H = 520
-const NODE_W = 168
-const NODE_H = 54
+const NODE_W = 184
+const NODE_H = 58
 
 function buildCommunicationLayout(
   graph: VisitScene,
@@ -51,13 +51,17 @@ function buildCommunicationLayout(
 
   const senders = graph.nodes.filter((n) => (outMap.get(n.id) ?? 0) > 0)
   const isSingleSenderFlow =
-    (Boolean(selectedId) &&
-      graph.directions.every((d) => d.visitorUserId === selectedId)) ||
+    (Boolean(selectedId) && graph.directions.every((d) => d.visitorUserId === selectedId)) ||
     senders.length === 1
 
   const nodePos = new Map<string, LayoutNode>()
-  let exchangeBus: { x: number; y: number; h: number; channels: number; totalVisits: number } | null =
-    null
+  let exchangeBus: {
+    x: number
+    y: number
+    h: number
+    channels: number
+    totalVisits: number
+  } | null = null
 
   if (isSingleSenderFlow && graph.nodes.length > 0) {
     const primaryId =
@@ -69,7 +73,7 @@ function buildCommunicationLayout(
 
     nodePos.set(primaryId, {
       id: primaryId,
-      x: 112,
+      x: 118,
       y: centerY,
       w: NODE_W,
       h: NODE_H,
@@ -85,7 +89,7 @@ function buildCommunicationLayout(
       const y = count === 1 ? centerY : startY + (spanY * idx) / (count - 1)
       nodePos.set(node.id, {
         id: node.id,
-        x: 742,
+        x: 738,
         y,
         w: NODE_W,
         h: NODE_H,
@@ -145,9 +149,9 @@ function buildCommunicationLayout(
     }
 
     const hasMid = midIds.length > 0
-    placeCol(leftIds, hasMid ? 124 : 168, 'tx')
+    placeCol(leftIds, hasMid ? 120 : 168, 'tx')
     placeCol(midIds, VIEW_W / 2, 'hub')
-    placeCol(rightIds, hasMid ? VIEW_W - 124 : VIEW_W - 168, 'rx')
+    placeCol(rightIds, hasMid ? VIEW_W - 120 : VIEW_W - 168, 'rx')
   }
 
   const edges: LayoutEdge[] = []
@@ -173,8 +177,8 @@ function buildCommunicationLayout(
       const goingRight = dst.x > src.x
       const sx = goingRight ? src.x + src.w / 2 : src.x - src.w / 2
       const tx = goingRight ? dst.x - dst.w / 2 : dst.x + dst.w / 2
-      const bxIn = goingRight ? exchangeBus.x - 42 : exchangeBus.x + 42
-      const bxOut = goingRight ? exchangeBus.x + 42 : exchangeBus.x - 42
+      const bxIn = goingRight ? exchangeBus.x - 48 : exchangeBus.x + 48
+      const bxOut = goingRight ? exchangeBus.x + 48 : exchangeBus.x - 48
       const sy = src.y + offset * 0.4
       const ty = dst.y + offset * 0.4
       const busTapY = exchangeBus.y + (ty - exchangeBus.y) * 0.42
@@ -249,15 +253,9 @@ export function AssistantCanvas({
   const [pan, setPan] = useState({ x: 0, y: 0 })
   const dragRef = useRef<{ x: number; y: number; panX: number; panY: number } | null>(null)
 
-  const layout = useMemo(
-    () => buildCommunicationLayout(graph, selectedId),
-    [graph, selectedId],
-  )
+  const layout = useMemo(() => buildCommunicationLayout(graph, selectedId), [graph, selectedId])
 
-  const maxCount = useMemo(
-    () => Math.max(1, ...layout.edges.map((e) => e.count)),
-    [layout.edges],
-  )
+  const maxCount = useMemo(() => Math.max(1, ...layout.edges.map((e) => e.count)), [layout.edges])
 
   const focusNodeId = hoveredNodeId ?? selectedId ?? null
 
@@ -374,12 +372,7 @@ export function AssistantCanvas({
             aria-label={text('个人助手通信路由拓扑图', 'Personal assistant communication topology')}
           >
             <defs>
-              <pattern
-                id="soha-comm-grid"
-                width="24"
-                height="24"
-                patternUnits="userSpaceOnUse"
-              >
+              <pattern id="soha-comm-grid" width="24" height="24" patternUnits="userSpaceOnUse">
                 <path
                   d="M 24 0 L 0 0 0 24"
                   fill="none"
@@ -425,14 +418,14 @@ export function AssistantCanvas({
                   const isHighlighted = !activeEdgeKeys || activeEdgeKeys.has(edge.key)
                   const isFocused = Boolean(
                     hoveredEdgeKey === edge.key ||
-                      (hoveredNodeId &&
-                        (edge.fromId === hoveredNodeId || edge.toId === hoveredNodeId)) ||
-                      (selectedId && edge.fromId === selectedId),
+                    (hoveredNodeId &&
+                      (edge.fromId === hoveredNodeId || edge.toId === hoveredNodeId)) ||
+                    (selectedId && edge.fromId === selectedId),
                   )
                   const weight = 1.6 + (edge.count / maxCount) * 1.8
                   const duration = `${Math.max(1.8, 3.6 - (edge.count / maxCount) * 1.4).toFixed(2)}s`
                   const countText = text(`${edge.count} 次`, `${edge.count}×`)
-                  const pillW = Math.max(40, countText.length * 9 + 14)
+                  const pillW = Math.max(44, countText.length * 10 + 16)
 
                   return (
                     <g
@@ -445,12 +438,7 @@ export function AssistantCanvas({
                       onMouseLeave={() => setHoveredEdgeKey(null)}
                     >
                       {/* Invisible wider hit target for easy hover */}
-                      <path
-                        d={edge.path}
-                        fill="none"
-                        stroke="transparent"
-                        strokeWidth={14}
-                      />
+                      <path d={edge.path} fill="none" stroke="transparent" strokeWidth={14} />
                       <path
                         d={edge.path}
                         fill="none"
@@ -468,20 +456,16 @@ export function AssistantCanvas({
                       />
                       {isHighlighted && (
                         <circle r={isFocused ? 3.8 : 2.8} className="soha-comm-edge__packet">
-                          <animateMotion
-                            dur={duration}
-                            repeatCount="indefinite"
-                            path={edge.path}
-                          />
+                          <animateMotion dur={duration} repeatCount="indefinite" path={edge.path} />
                         </circle>
                       )}
                       <g transform={`translate(${edge.labelX}, ${edge.labelY})`}>
                         <rect
                           x={-pillW / 2}
-                          y={-11}
+                          y={-12}
                           width={pillW}
-                          height={22}
-                          rx={11}
+                          height={24}
+                          rx={12}
                           className="soha-comm-edge__pill"
                         />
                         <text
@@ -503,9 +487,9 @@ export function AssistantCanvas({
                   transform={`translate(${layout.exchangeBus.x}, ${layout.exchangeBus.y})`}
                 >
                   <rect
-                    x={-42}
+                    x={-48}
                     y={-layout.exchangeBus.h / 2}
-                    width={84}
+                    width={96}
                     height={layout.exchangeBus.h}
                     rx={12}
                     className="soha-comm-bus__body"
@@ -601,16 +585,16 @@ export function AssistantCanvas({
                           className="soha-comm-node__port is-tx"
                         />
                       )}
-                      <circle cx={15} cy={18} r={3.5} className="soha-comm-node__dot" />
-                      <text x={25} y={22} className="soha-comm-node__name">
+                      <circle cx={15} cy={19} r={3.5} className="soha-comm-node__dot" />
+                      <text x={25} y={23} className="soha-comm-node__name">
                         {shortLabel}
                       </text>
-                      <text x={14} y={41} className="soha-comm-node__role">
+                      <text x={14} y={43} className="soha-comm-node__role">
                         {roleTag}
                       </text>
                       <text
                         x={node.w - 12}
-                        y={41}
+                        y={43}
                         textAnchor="end"
                         className="soha-comm-node__stat"
                       >
@@ -625,14 +609,18 @@ export function AssistantCanvas({
           </svg>
         </div>
 
-        <div className="soha-assistant-hud" role="toolbar" aria-label={text('画布缩放控制', 'Canvas zoom controls')}>
+        <div
+          className="soha-assistant-hud"
+          role="toolbar"
+          aria-label={text('画布缩放控制', 'Canvas zoom controls')}
+        >
           <button
             type="button"
             className="soha-assistant-hud__btn"
             aria-label={text('放大', 'Zoom in')}
             onClick={() => stepZoom(1.18)}
           >
-            <PlusOutlined />
+            <AnimatedIcon name="plus" />
           </button>
           <button
             type="button"
@@ -640,14 +628,10 @@ export function AssistantCanvas({
             aria-label={text('缩小', 'Zoom out')}
             onClick={() => stepZoom(0.84)}
           >
-            <MinusOutlined />
+            <AnimatedIcon name="minus-circle" />
           </button>
-          <button
-            type="button"
-            className="soha-assistant-hud__btn"
-            onClick={resetView}
-          >
-            <ReloadOutlined />
+          <button type="button" className="soha-assistant-hud__btn" onClick={resetView}>
+            <AnimatedIcon name="rotate-ccw" />
             <span>{text('重置视角', 'Reset view')}</span>
           </button>
         </div>
@@ -658,9 +642,7 @@ export function AssistantCanvas({
           <span data-tone="active">
             {text('通信信道（信号流向）', 'Signal channel (flow direction)')}
           </span>
-          <span data-tone="rx">
-            {text('TX 发起 · RX 接收', 'TX Initiator · RX Recipient')}
-          </span>
+          <span data-tone="rx">{text('TX 发起 · RX 接收', 'TX Initiator · RX Recipient')}</span>
         </div>
         <span>
           {text(

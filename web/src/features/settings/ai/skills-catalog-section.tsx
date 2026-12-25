@@ -7,21 +7,16 @@ import {
   ManagementRefreshButton,
   ManagementState,
 } from '@/components/management-list'
+import { operationModalStyles, viewportModalStyle } from '@/components/modal-styles'
+import { SplitInspector } from '@/components/split-card-drawer'
 import { MetadataTag, StatusTag } from '@/components/status-tag'
-import {
-  AppstoreAddOutlined,
-  DeleteOutlined,
-  EditOutlined,
-  EyeOutlined,
-  PlusOutlined,
-} from '@ant-design/icons'
+import { AnimatedIcon } from '@/components/animated-icon'
 import {
   App,
   Button,
   Card,
   Collapse,
   Descriptions,
-  Drawer,
   Flex,
   Form,
   Input,
@@ -254,7 +249,7 @@ export function SkillsCatalogSection({
         <Space size={8} wrap>
           <Button
             type="primary"
-            icon={<AppstoreAddOutlined />}
+            icon={<AnimatedIcon name="grid-2x2-plus" />}
             size="small"
             onClick={() => navigate('/plugins/marketplace')}
           >
@@ -263,7 +258,7 @@ export function SkillsCatalogSection({
           {canManage ? (
             <Button
               disabled={blocked}
-              icon={<PlusOutlined />}
+              icon={<AnimatedIcon name="plus" />}
               size="small"
               onClick={() => {
                 setEditingSkill(null)
@@ -380,7 +375,7 @@ export function SkillsCatalogSection({
                     <ManagementIconButton
                       aria-label={`查看详情 ${record.name}`}
                       tooltip="查看详情"
-                      icon={<EyeOutlined />}
+                      icon={<AnimatedIcon name="eye" />}
                       size="small"
                       onClick={() => setDetailSkill(record)}
                     />
@@ -390,7 +385,7 @@ export function SkillsCatalogSection({
                           disabled={blocked}
                           aria-label={`编辑 Skill ${record.name}`}
                           tooltip="编辑"
-                          icon={<EditOutlined />}
+                          icon={<AnimatedIcon name="pencil" />}
                           size="small"
                           onClick={() => {
                             setEditingSkill(record)
@@ -409,7 +404,7 @@ export function SkillsCatalogSection({
                             aria-label={`删除 Skill ${record.name}`}
                             tooltip="删除"
                             danger
-                            icon={<DeleteOutlined />}
+                            icon={<AnimatedIcon name="trash-2" />}
                             size="small"
                           />
                         </Popconfirm>
@@ -423,10 +418,14 @@ export function SkillsCatalogSection({
         </div>
       )}
 
-      <Drawer
+      <SplitInspector
+        destroyOnHidden
+        width={400}
+        defaultWide
+        dataTestId="settings-ai-skill-inspector"
+        ariaLabel={detailSkill ? detailSkill.name : 'Skill 详情'}
         open={Boolean(detailSkill)}
         title={detailSkill ? detailSkill.name : 'Skill 详情'}
-        size={520}
         onClose={() => setDetailSkill(null)}
         extra={
           detailSkill ? (
@@ -499,7 +498,7 @@ export function SkillsCatalogSection({
             ) : null}
           </Space>
         ) : null}
-      </Drawer>
+      </SplitInspector>
 
       <Modal
         title={editingSkill ? '编辑自定义 Skill' : '新增自定义 Skill'}
@@ -508,6 +507,8 @@ export function SkillsCatalogSection({
         keyboard={!blocked}
         mask={{ closable: !blocked }}
         footer={null}
+        style={viewportModalStyle}
+        styles={operationModalStyles}
         onCancel={() => {
           if (blocked) return
           setModalOpen(false)

@@ -1,11 +1,19 @@
 import type { ReactNode } from 'react'
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react'
+import { UNSAFE_LocationContext } from 'react-router-dom'
 import { AdminTable, type AdminTableProps } from '@/components/admin-table'
+import { AnimatedIcon } from '@/components/animated-icon'
 import { useI18n } from '@/i18n'
 import { useAuthStore } from '@/stores/auth-store'
 import { usePlatformScopeStore } from '@/stores/platform-scope-store'
+import {
+  normalizeSplitPathname,
+  usePlatformSplitDetailStore,
+} from '@/stores/platform-split-detail-store'
 import { NamespaceScopeTag } from './namespace-scope-tag'
+import { useOptionalResourceNamespaceContext } from './use-resource-namespaces'
 import { useResourceListViewport } from './use-resource-list-viewport'
+import { kubernetesTableIcons } from '../resource-icons'
 import '../platform-shared.css'
 
 type Column = AdminTableProps['columns'][number]
@@ -55,6 +63,7 @@ export type KubernetesResourceTableProps = Omit<
 > & {
   resourceKey: string
   selectionToolbar?: ReactNode
+  toolbarLeading?: ReactNode
   resourceLabel: string
   /** Complete readable scope, before client filtering; never a server page. */
   allRows: Record<string, any>[]
@@ -67,6 +76,7 @@ export type KubernetesResourceTableProps = Omit<
 export function KubernetesResourceTable({
   resourceKey,
   selectionToolbar,
+  toolbarLeading,
   resourceLabel,
   allRows,
   filterKey = '',
@@ -81,18 +91,29 @@ export function KubernetesResourceTable({
   onFitColumns,
   onResetColumns,
   rowSelection,
+  rowClassName,
   className,
   scroll,
   ...props
 }: KubernetesResourceTableProps) {
   const { localeCode } = useI18n()
   const zh = localeCode === 'zh_CN'
+  const icon = kubernetesTableIcons.get(resourceKey)
   const userId = useAuthStore((state) => state.user?.userId)
   const { clusterId, namespace } = usePlatformScopeStore()
+  const routerPathname = useContext(UNSAFE_LocationContext)?.location?.pathname ?? null
+  const splitBackgroundPathname = usePlatformSplitDetailStore(
+    (state) => state.background?.pathname ?? null,
+  )
+  const splitDetailPathname = usePlatformSplitDetailStore((state) => state.detailPathname)
+  const splitDetailSearch = usePlatformSplitDetailStore((state) => state.detailSearch)
+  const resourceNamespaceContext = useOptionalResourceNamespaceContext()
+  const activeNamespaceKey =
+    resourceNamespaceContext !== null ? resourceNamespaceContext.selectedKey : namespace
   const scope = JSON.stringify([
     resourceKey,
     scopeMode === 'global' ? null : clusterId,
-    scopeMode === 'namespace' ? namespace : null,
+    scopeMode === 'namespace' ? activeNamespaceKey : null,
     localeCode,
   ])
   const rows = allRows ?? dataSource
@@ -140,7 +161,7 @@ export function KubernetesResourceTable({
         index === primary && !(fitted.scope === scope && fitted.contentFit)
           ? Math.max(260, Math.min(360, Math.round(available * 0.34)))
           : widths[columnId(column, index)],
-      minWidth: column.minWidth ?? (index === primary ? 240 : 64),
+      minWidth: column.minWidth ?? (index === primary ? 180 : 64),
       fixed:
         index === primary
           ? available >= 640
@@ -178,12 +199,15 @@ export function KubernetesResourceTable({
     : `Select all ${count} matching ${resourceLabel}`
   const defaultHiddenColumns = useMemo(
     () =>
-      hideNamespaceWhenScoped && scopeMode === 'namespace' && namespace
+      hideNamespaceWhenScoped &&
+      scopeMode === 'namespace' &&
+      Boolean(activeNamespaceKey) &&
+      !activeNamespaceKey?.includes(',')
         ? columns.flatMap((column, index) =>
             column.dataIndex === 'namespace' ? [columnId(column, index)] : [],
           )
         : [],
-    [hideNamespaceWhenScoped, scopeMode, namespace, columns],
+    [hideNamespaceWhenScoped, scopeMode, activeNamespaceKey, columns],
   )
   const tableSelection = useMemo(
     () =>
@@ -213,15 +237,54 @@ export function KubernetesResourceTable({
     },
     [viewport.resetPosition, onChange],
   )
+  const inspectedTarget = useMemo(() => {
+    if (
+      !routerPathname ||
+      !splitDetailPathname ||
+      splitBackgroundPathname !== routerPathname ||
+      !splitDetailPathname.startsWith(`${routerPathname}/`)
+    ) {
+      return null
+    }
+    const targetSegment = normalizeSplitPathname(
+      splitDetailPathname.slice(routerPathname.length + 1).split('/')[0],
+    )
+    if (!targetSegment) return null
+    const targetNamespace = new URLSearchParams(splitDetailSearch).get('namespace')?.trim() || null
+    return { targetSegment, targetNamespace }
+  }, [routerPathname, splitBackgroundPathname, splitDetailPathname, splitDetailSearch])
+
+  const mergedRowClassName = useMemo(() => {
+    if (!inspectedTarget) return rowClassName
+    return (record: Record<string, any>, index: number, indent: number) => {
+      const base =
+        typeof rowClassName === 'function'
+          ? rowClassName(record, index, indent)
+          : (rowClassName ?? '')
+      const matchesKey =
+        record?.name === inspectedTarget.targetSegment ||
+        record?.id === inspectedTarget.targetSegment
+      const matchesNamespace =
+        !inspectedTarget.targetNamespace ||
+        !record?.namespace ||
+        record.namespace === inspectedTarget.targetNamespace
+      if (!matchesKey || !matchesNamespace) return base
+      return [base, 'soha-table-row-inspected'].filter(Boolean).join(' ')
+    }
+  }, [inspectedTarget, rowClassName])
+
   return (
     <div ref={shellRef} className="soha-kubernetes-resource-list">
       <AdminTable
         {...props}
         className={['soha-kubernetes-resource-table', className].filter(Boolean).join(' ')}
+        rowClassName={mergedRowClassName}
         title={
           <>
+            {toolbarLeading}
             {title ?? (
               <span className="soha-kubernetes-resource-count" role="status" aria-live="polite">
+                {icon ? <AnimatedIcon name={icon} /> : null}
                 {countLabel}
               </span>
             )}
@@ -235,6 +298,7 @@ export function KubernetesResourceTable({
         virtual
         viewportScroll
         columnLayoutKey={`${resourceKey}:${userId || 'session'}:${localeCode}`}
+        autoFitColumns={!(fitted.scope === scope && fitted.contentFit)}
         defaultHiddenColumnKeys={defaultHiddenColumns}
         onFitColumns={() => {
           onFitColumns?.()

@@ -1,7 +1,6 @@
-import { useState, type ReactNode } from 'react'
+import { type ReactNode } from 'react'
 import { TableCellLink } from '@/components/table-cell-content'
 import {
-  ManagementDensityButton,
   ManagementKeywordField,
   ManagementQueryActions,
   ManagementQueryPanel,
@@ -196,19 +195,8 @@ export function WorkloadTableEmpty({
   )
 }
 
-export function useWorkloadTableDensity(localeCode: WorkloadLocaleCode) {
-  const [tableSize, setTableSize] = useState<'small' | 'middle'>('small')
-  const densityLabel = localeCode === 'zh_CN' ? '切换表格密度' : 'Toggle table density'
-  const densityButton = (
-    <ManagementDensityButton
-      aria-label={densityLabel}
-      title={densityLabel}
-      tooltip={densityLabel}
-      onClick={() => setTableSize((current) => (current === 'middle' ? 'small' : 'middle'))}
-    />
-  )
-
-  return { densityButton, tableSize }
+export function useWorkloadTableDensity(_localeCode?: WorkloadLocaleCode) {
+  return { densityButton: null, tableSize: 'small' as const }
 }
 
 export function renderWorkloadNameLink(name: string, onClick: () => void) {

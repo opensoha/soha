@@ -37,7 +37,7 @@ spec:
           type: RuntimeDefault
       containers:
         - name: source-sync
-          image: golang:1.27.4-bookworm
+          image: golang:1.27.5-bookworm
           imagePullPolicy: IfNotPresent
           command:
             - /bin/sh
@@ -71,7 +71,7 @@ spec:
               readOnly: true
 
         - name: backend
-          image: golang:1.27.4-bookworm
+          image: golang:1.27.5-bookworm
           imagePullPolicy: IfNotPresent
           command:
             - /bin/sh

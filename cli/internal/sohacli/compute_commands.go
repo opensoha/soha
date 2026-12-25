@@ -12,7 +12,7 @@ import (
 
 func runCompute(ctx context.Context, args []string, rt Runtime) error {
 	if len(args) == 0 {
-		return fmt.Errorf("compute requires capabilities, overview, access-sources, providers, provider-instances, resources, tasks, capacity, or vms")
+		return fmt.Errorf("compute requires capabilities, overview, access-sources, providers, provider-instances, resources, capacity, or vms")
 	}
 	switch args[0] {
 	case "capabilities", "overview":
@@ -25,8 +25,6 @@ func runCompute(ctx context.Context, args []string, rt Runtime) error {
 		return runComputeProviderInstances(ctx, args[1:], rt)
 	case "resources":
 		return runComputeResources(ctx, args[1:], rt)
-	case "tasks":
-		return runComputeTasks(ctx, args[1:], rt)
 	case "capacity", "vms":
 		return runVMCompute(ctx, args[0], args[1:], rt)
 	default:
@@ -264,99 +262,6 @@ func runComputeResources(ctx context.Context, args []string, rt Runtime) error {
 		key = computeIdempotencyKey(string(domain), id, requestedAction, input)
 	}
 	value, err := client.ExecuteComputeResourceAction(ctx, domain, kind, id, requestedAction, key, input)
-	return writeComputeResult(rt.Out, format, value, err)
-}
-
-func runComputeTasks(ctx context.Context, args []string, rt Runtime) error {
-	if len(args) == 0 {
-		return fmt.Errorf("compute tasks requires list, get, logs, cancel, retry, or wait")
-	}
-	if args[0] == "get" || args[0] == "cancel" || args[0] == "wait" {
-		return runOperationAction(ctx, args[0], args[1:], rt)
-	}
-	switch args[0] {
-	case "list":
-		return runComputeTaskList(ctx, args[1:], rt)
-	case "logs", "retry":
-		return runComputeTaskAction(ctx, args[0], args[1:], rt)
-	default:
-		return fmt.Errorf("unknown compute tasks command %q", args[0])
-	}
-}
-
-func runComputeTaskList(ctx context.Context, args []string, rt Runtime) error {
-	fs := newRuntimeFlagSet("compute tasks list", args, rt)
-	profileFlag := fs.String("profile", "", "profile name")
-	domain := fs.String("domain", "", "task domain")
-	providerKey := fs.String("provider-key", "", "provider key")
-	status := fs.String("status", "", "task status")
-	category := fs.String("category", "", "task category")
-	resourceKind := fs.String("resource-kind", "", "resource kind")
-	resourceID := fs.String("resource-id", "", "resource id")
-	sortBy := fs.String("sort-by", "", "sort field")
-	sortOrder := fs.String("sort-order", "", "sort order")
-	cursor := fs.String("cursor", "", "pagination cursor")
-	limit := fs.Int("limit", 50, "result limit")
-	output := fs.String("output", "json", "output format: json or yaml")
-	if err := fs.Parse(args); err != nil {
-		return err
-	}
-	format, client, err := computeOutputClient(ctx, rt, *profileFlag, *output)
-	if err != nil {
-		return err
-	}
-	value, err := client.ListComputeTasks(ctx, sohaapi.ListComputeTasksParams{
-		Domain: sohaapi.ComputeTaskDomain(strings.TrimSpace(*domain)), ProviderKey: strings.TrimSpace(*providerKey),
-		Status: sohaapi.ComputeTaskStatus(strings.TrimSpace(*status)), Category: sohaapi.ComputeTaskCategory(strings.TrimSpace(*category)),
-		ResourceKind: strings.TrimSpace(*resourceKind), ResourceID: strings.TrimSpace(*resourceID), SortBy: strings.TrimSpace(*sortBy),
-		SortOrder: sohaapi.ListComputeTasksParamsSortOrder(strings.TrimSpace(*sortOrder)), Cursor: sohaapi.ComputeCursor(strings.TrimSpace(*cursor)), Limit: sohaapi.ComputeLimit(*limit),
-	})
-	return writeComputeResult(rt.Out, format, value, err)
-}
-
-func runComputeTaskAction(ctx context.Context, action string, args []string, rt Runtime) error {
-	leading, args := extractLeadingPositionals(args, 2)
-	fs := newRuntimeFlagSet("compute tasks "+action, args, rt)
-	profileFlag := fs.String("profile", "", "profile name")
-	reason := fs.String("reason", "", "retry reason")
-	idempotencyKey := fs.String("idempotency-key", "", "stable idempotency key")
-	yes := fs.Bool("yes", false, "skip retry confirmation")
-	output := fs.String("output", "json", "output format: json or yaml")
-	if err := fs.Parse(args); err != nil {
-		return err
-	}
-	positionals := append(leading, fs.Args()...)
-	if len(positionals) != 2 {
-		return fmt.Errorf("compute tasks %s requires domain and task id", action)
-	}
-	domain := ComputeTaskDomain(strings.TrimSpace(positionals[0]))
-	if !domain.Valid() {
-		return fmt.Errorf("invalid task domain %q", positionals[0])
-	}
-	format, client, err := computeOutputClient(ctx, rt, *profileFlag, *output)
-	if err != nil {
-		return err
-	}
-	id := strings.TrimSpace(positionals[1])
-	if action == "logs" {
-		value, err := client.ListComputeTaskLogs(ctx, domain, id)
-		return writeComputeResult(rt.Out, format, value, err)
-	}
-	if !*yes {
-		confirmed, err := confirmAction(rt, fmt.Sprintf("Retry %s task %s?", domain, id))
-		if err != nil {
-			return err
-		}
-		if !confirmed {
-			return fmt.Errorf("compute task retry declined; pass --yes for non-interactive use")
-		}
-	}
-	input := ComputeTaskMutationRequest{Reason: strings.TrimSpace(*reason)}
-	key := strings.TrimSpace(*idempotencyKey)
-	if key == "" {
-		key = computeIdempotencyKey(string(domain), id, "retry", input)
-	}
-	value, err := client.RetryComputeTaskWithKey(ctx, domain, id, key, input)
 	return writeComputeResult(rt.Out, format, value, err)
 }
 

@@ -14,14 +14,6 @@ import { hasPermission, usePermissionSnapshot } from '@/features/auth'
 import { useAIPageContext } from '@/features/copilot'
 import { readableQueryData } from '@/utils/query-feedback'
 import { formatDateTime } from '@/utils/time'
-import {
-  AlertOutlined,
-  LeftOutlined,
-  PauseCircleOutlined,
-  PlayCircleOutlined,
-  ReloadOutlined,
-  RightOutlined,
-} from '@ant-design/icons'
 import type {
   ObservabilityDashboardPanel,
   ObservabilityDashboardPanelQueryInput,
@@ -30,7 +22,7 @@ import type {
 import { useQuery } from '@tanstack/react-query'
 import { LineChart } from '@visactor/react-vchart'
 import { Card, Flex, Select, Space, Typography } from 'antd'
-import { useCallback, useEffect, useMemo, useState } from 'react'
+import { memo, useCallback, useEffect, useMemo, useState } from 'react'
 import { useLocation, useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import {
   dashboardPanelAlertRulePath,
@@ -43,6 +35,7 @@ import {
 } from './model'
 import { observabilityDashboardQueries } from './queries'
 import './styles.css'
+import { AnimatedIcon } from '@/components/animated-icon'
 
 const { Paragraph, Text } = Typography
 const rangeOptions = [
@@ -194,7 +187,7 @@ export function ObservabilityDashboardDetailPage() {
             <ManagementIconButton
               aria-label="刷新仪表盘记录"
               tooltip="刷新仪表盘记录"
-              icon={<ReloadOutlined spin={dashboardQuery.isFetching} />}
+              icon={<AnimatedIcon name="refresh-cw" spin={dashboardQuery.isFetching} />}
               onClick={() => void dashboardQuery.refetch()}
             />
             {(dashboard.variables ?? []).map((variable) => (
@@ -224,7 +217,7 @@ export function ObservabilityDashboardDetailPage() {
             <Flex gap={2}>
               <ManagementIconButton
                 aria-label="上一时间窗"
-                icon={<LeftOutlined />}
+                icon={<AnimatedIcon name="chevron-left" />}
                 tooltip="上一时间窗"
                 onClick={() => updatePlayback(shiftDashboardPlayback(playback, -1))}
               />
@@ -232,13 +225,13 @@ export function ObservabilityDashboardDetailPage() {
                 disabled={dashboardQuery.isError}
                 aria-label={playing ? '暂停播放' : '播放时间窗'}
                 aria-pressed={playing}
-                icon={playing ? <PauseCircleOutlined /> : <PlayCircleOutlined />}
+                icon={playing ? <AnimatedIcon name="pause-circle" /> : <AnimatedIcon name="play-circle" />}
                 tooltip={playing ? '暂停' : '播放'}
                 onClick={() => setPlaying((value) => !value)}
               />
               <ManagementIconButton
                 aria-label="下一时间窗"
-                icon={<RightOutlined />}
+                icon={<AnimatedIcon name="chevron-right" />}
                 tooltip="下一时间窗"
                 onClick={() => updatePlayback(shiftDashboardPlayback(playback, 1))}
               />
@@ -326,7 +319,7 @@ function DashboardPanel({
         panel.queryable && canManageRules ? (
           <ManagementIconButton
             aria-label={`基于 ${panel.title} 创建告警`}
-            icon={<AlertOutlined />}
+            icon={<AnimatedIcon name="siren" />}
             size="small"
             tooltip="创建告警"
             onClick={() =>
@@ -383,7 +376,7 @@ function DashboardMetricPanel({
       <ManagementIconButton
         aria-label={`刷新 ${panel.title} 指标`}
         tooltip="刷新指标"
-        icon={<ReloadOutlined spin={panelQuery.isFetching} />}
+        icon={<AnimatedIcon name="refresh-cw" spin={panelQuery.isFetching} />}
         onClick={() => void panelQuery.refetch()}
       />
       {series ? (
@@ -396,6 +389,21 @@ function DashboardMetricPanel({
     </>
   )
 }
+
+const DashboardLineChart = memo(function DashboardLineChart({
+  series,
+}: {
+  series: ObservabilityMetricSeries[]
+}) {
+  const spec = useMemo(
+    () => ({
+      ...buildCompactChartSpec(metricLines(series), series[0]?.unit ?? '', 'zh_CN'),
+      background: 'transparent',
+    }),
+    [series],
+  )
+  return <LineChart spec={spec} />
+})
 
 export function DashboardMetricSeries({
   panelType,
@@ -439,16 +447,10 @@ export function DashboardMetricSeries({
       </Flex>
     )
   }
-  const lines = metricLines(series)
   return (
     <>
       <div aria-hidden="true" className="soha-dashboard-chart">
-        <LineChart
-          spec={{
-            ...buildCompactChartSpec(lines, series[0]?.unit ?? '', 'zh_CN'),
-            background: 'transparent',
-          }}
-        />
+        <DashboardLineChart series={series} />
       </div>
       <details
         className="soha-dashboard-data-details"

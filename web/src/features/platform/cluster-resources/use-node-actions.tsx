@@ -3,14 +3,6 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useNavigate, Link } from 'react-router-dom'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { Button, Checkbox, Form, Input, InputNumber, Modal, Space, Spin, Typography } from 'antd'
-import {
-  ClearOutlined,
-  DeleteOutlined,
-  EditOutlined,
-  EyeOutlined,
-  PlayCircleOutlined,
-  StopOutlined,
-} from '@ant-design/icons'
 import { hasAllowedAction } from '@/features/auth'
 import { useI18n } from '@/i18n'
 import { ReadFeedback } from '@/components/request-feedback'
@@ -28,6 +20,8 @@ import { nodeMutations } from './mutations'
 import { nodeQueries } from './queries'
 import { toClusterScope } from './scope'
 import type { ClusterNode, ClusterScope } from './types'
+import { AnimatedIcon } from '@/components/animated-icon'
+import { operationModalStyles, viewportModalStyle } from '@/components/modal-styles'
 
 export function useNodeActions({
   scope: inputScope,
@@ -170,7 +164,7 @@ export function useNodeActions({
         {
           key: 'details',
           label: t('common.details', '详情'),
-          icon: <EyeOutlined />,
+          icon: <AnimatedIcon name="eye" />,
           run: () => navigate(detailPath(name)),
         },
         ...(hasAllowedAction(record.allowedActions, 'update')
@@ -178,14 +172,14 @@ export function useNodeActions({
               {
                 key: 'edit',
                 label: copy.edit,
-                icon: <EditOutlined />,
+                icon: <AnimatedIcon name="pencil" />,
                 disabled: platformWriteBlocked,
                 run: () => setEditingNodeName(name),
               },
               {
                 key: record.unschedulable ? 'uncordon' : 'cordon',
                 label: schedulingLabel,
-                icon: record.unschedulable ? <PlayCircleOutlined /> : <StopOutlined />,
+                icon: record.unschedulable ? <AnimatedIcon name="play-circle" /> : <AnimatedIcon name="circle-stop" />,
                 disabled: platformWriteBlocked,
                 loading:
                   schedulabilityMutationIsPending &&
@@ -220,7 +214,7 @@ export function useNodeActions({
               {
                 key: 'drain',
                 label: copy.drain,
-                icon: <ClearOutlined />,
+                icon: <AnimatedIcon name="eraser" />,
                 danger: true,
                 disabled: platformWriteBlocked,
                 loading:
@@ -240,7 +234,7 @@ export function useNodeActions({
               {
                 key: 'delete',
                 label: t('common.delete', '删除'),
-                icon: <DeleteOutlined />,
+                icon: <AnimatedIcon name="trash-2" />,
                 danger: true,
                 disabled: platformWriteBlocked,
                 loading:
@@ -353,6 +347,8 @@ export function useNodeActions({
           onCancel={() => {
             if (!platformWriteBlocked) (() => setEditingNodeName(null))?.()
           }}
+          style={viewportModalStyle}
+          styles={operationModalStyles}
         >
           {updateNodeMutation.feedback}
           {deleteNodeMutation.feedback}
@@ -448,6 +444,8 @@ export function useNodeActions({
               (() => !drainNodeMutation.isPending && setDrainingNodeName(null))?.()
           }}
           onOk={() => drainForm.submit()}
+          style={viewportModalStyle}
+          styles={operationModalStyles}
         >
           {drainNodeMutation.feedback}
 

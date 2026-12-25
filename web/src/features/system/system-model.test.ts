@@ -37,17 +37,17 @@ describe('prettifyAction', () => {
 })
 
 describe('menu workbench presentation', () => {
-  it('includes all-of prerequisites with the monitoring view alternatives', () => {
+  it('includes all-of prerequisites with the assistant visits alternatives', () => {
     const keys = getMenuDerivedPermissionKeys({
-      id: 'resource-monitoring',
-      path: '/resource-monitoring',
+      id: 'space-assistants',
+      path: '/space/assistants',
     })
-    expect(keys).toContain('platform.nodes.view')
-    expect(keys).toContain('platform.resource-monitoring.cpu.view')
-    expect(keys).toContain('platform.resource-monitoring.memory.view')
+    expect(keys).toContain('identity.portal.view')
+    expect(keys).toContain('observe.ai.chat')
+    expect(keys).toContain('space_map.assistant_visits.view_all')
   })
   it('uses the product order and portal label', () => {
-    expect(MENU_WORKBENCH_ORDER.slice(0, 9)).toEqual([
+    expect(MENU_WORKBENCH_ORDER.slice(0, 10)).toEqual([
       'home',
       'space',
       'platform',
@@ -56,6 +56,7 @@ describe('menu workbench presentation', () => {
       'compute',
       'ai',
       'security',
+      'asset',
       'settings',
     ])
     expect(MENU_WORKBENCH_LABELS.home).toBe('门户')

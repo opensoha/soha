@@ -2,12 +2,6 @@ import { ManagementState } from '@/components/management-list'
 import { useI18n } from '@/i18n'
 import { formatDateTime } from '@/utils/time'
 import {
-  QuestionCircleOutlined,
-  ReloadOutlined,
-  SearchOutlined,
-  WarningOutlined,
-} from '@ant-design/icons'
-import {
   Button,
   Card,
   Input,
@@ -22,6 +16,7 @@ import {
 import { useMemo, useState } from 'react'
 import type { WorkloadEvent } from './types'
 import './detail-observability.css'
+import { AnimatedIcon } from '@/components/animated-icon'
 
 export function workloadEventTimestamp(
   event: WorkloadEvent,
@@ -94,7 +89,7 @@ export function WorkloadDetailEvents({
               <Button
                 type="text"
                 size="small"
-                icon={<QuestionCircleOutlined />}
+                icon={<AnimatedIcon name="circle-help" />}
                 aria-label={zh ? '事件范围说明' : 'Event scope information'}
               />
             </Tooltip>
@@ -112,7 +107,7 @@ export function WorkloadDetailEvents({
             {loading || error ? '—' : events.length} {zh ? '条返回记录' : 'returned records'}
           </Typography.Text>
           <Button
-            icon={<ReloadOutlined />}
+            icon={<AnimatedIcon name="refresh-cw" />}
             aria-label={zh ? `刷新 ${resourceLabel} 事件` : `Refresh ${resourceLabel} events`}
             loading={loading}
             onClick={onRefresh}
@@ -135,7 +130,7 @@ export function WorkloadDetailEvents({
         />
         <Input
           aria-label={zh ? '搜索事件' : 'Search events'}
-          prefix={<SearchOutlined />}
+          prefix={<AnimatedIcon name="search" />}
           value={search}
           onChange={(event) => setSearch(event.target.value)}
           allowClear
@@ -183,7 +178,7 @@ export function WorkloadDetailEvents({
                       event.type.toLowerCase() === 'warning'
                         ? 'var(--soha-warning)'
                         : 'var(--soha-primary)',
-                    icon: event.type.toLowerCase() === 'warning' ? <WarningOutlined /> : undefined,
+                    icon: event.type.toLowerCase() === 'warning' ? <AnimatedIcon name="alert-triangle" /> : undefined,
                     title: (
                       <time
                         dateTime={

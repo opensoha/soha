@@ -9,16 +9,18 @@ import {
   ManagementTableToolbar,
   useManagementTextFilter,
 } from '@/components/management-list'
+import { operationModalStyles, viewportModalStyle } from '@/components/modal-styles'
+import { SplitInspector } from '@/components/split-card-drawer'
 import { MetadataTag, StatusTag } from '@/components/status-tag'
 import { TableRowActionMenu } from '@/components/table-row-action-menu'
 import { useOperationMutation } from '@/components/use-operation-mutation'
 import { hasPermission, usePermissionSnapshot } from '@/features/auth'
 import { queryAccessDenied, readableQueryData } from '@/utils/query-feedback'
 import { tableColumnPresets } from '@/utils/table-columns'
-import { EyeOutlined, PlusOutlined, RocketOutlined } from '@ant-design/icons'
+import { AnimatedIcon } from '@/components/animated-icon'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import type { TableColumnsType } from 'antd'
-import { Button, Card, Descriptions, Drawer, Form, Input, Modal, Select, Space, Tabs } from 'antd'
+import { Button, Card, Descriptions, Form, Input, Modal, Select, Space, Tabs } from 'antd'
 import { useEffect, useState } from 'react'
 import '../copilot-pages.css'
 import { evaluationMutations } from './mutations'
@@ -196,7 +198,7 @@ export function EvaluationStudioPage({
             {
               key: 'view',
               label: '查看运行结果',
-              icon: <EyeOutlined />,
+              icon: <AnimatedIcon name="eye" />,
               onClick: () => setSelectedRun(run),
             },
           ]}
@@ -303,7 +305,7 @@ export function EvaluationStudioPage({
               {canExecute ? (
                 <Button
                   type="primary"
-                  icon={<RocketOutlined />}
+                  icon={<AnimatedIcon name="rocket" />}
                   disabled={blocked || !datasets.length}
                   onClick={openStartRun}
                 >
@@ -312,7 +314,7 @@ export function EvaluationStudioPage({
               ) : null}
               {canCreate && !view ? (
                 <Button
-                  icon={<PlusOutlined />}
+                  icon={<AnimatedIcon name="plus" />}
                   disabled={blocked}
                   onClick={openCreateDataset}
                 >
@@ -374,7 +376,7 @@ export function EvaluationStudioPage({
             <ManagementTableToolbar>
               <Button
                 type="primary"
-                icon={<PlusOutlined />}
+                icon={<AnimatedIcon name="plus" />}
                 disabled={blocked}
                 onClick={openCreateDataset}
               >
@@ -452,6 +454,8 @@ export function EvaluationStudioPage({
         cancelText="取消"
         confirmLoading={createDatasetMutation.isPending}
         destroyOnHidden
+        style={viewportModalStyle}
+        styles={operationModalStyles}
         onCancel={() => {
           if (!blocked) {
             setDatasetOpen(false)
@@ -534,6 +538,8 @@ export function EvaluationStudioPage({
         cancelText="取消"
         confirmLoading={startRunMutation.isPending}
         destroyOnHidden
+        style={viewportModalStyle}
+        styles={operationModalStyles}
         onCancel={() => {
           if (!blocked) {
             setRunOpen(false)
@@ -587,9 +593,13 @@ export function EvaluationStudioPage({
           </Space>
         </Form>
       </Modal>
-      <Drawer
+      <SplitInspector
         open={Boolean(selectedRun)}
-        size="large"
+        width={400}
+        defaultWide
+        destroyOnHidden
+        dataTestId="copilot-evaluation-run-inspector"
+        ariaLabel={selectedRun ? `Evaluation ${selectedRun.id}` : 'Evaluation'}
         title={selectedRun ? `Evaluation ${selectedRun.id}` : 'Evaluation'}
         onClose={() => setSelectedRun(undefined)}
       >
@@ -674,7 +684,7 @@ export function EvaluationStudioPage({
             />
           </Card>
         </Space>
-      </Drawer>
+      </SplitInspector>
     </>
   )
 

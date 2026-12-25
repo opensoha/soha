@@ -1,4 +1,5 @@
 import { ContextFeedback } from '@/components/context-feedback'
+import { operationModalStyles, viewportModalStyle } from '@/components/modal-styles'
 import { hasPermission, usePermissionSnapshot } from '@/features/auth'
 import { MihomoBundleFields, type ProfileBundle } from './mihomo-bundle-fields'
 import { StatusTag } from '@/components/status-tag'
@@ -7,7 +8,7 @@ import { useOperationMutation } from '@/components/use-operation-mutation'
 import { useI18n } from '@/i18n'
 import { queryAccessDenied, readableQueryData } from '@/utils/query-feedback'
 import { tableColumnPresets } from '@/utils/table-columns'
-import { DeleteOutlined, EditOutlined, PlusOutlined } from '@ant-design/icons'
+import { AnimatedIcon } from '@/components/animated-icon'
 import type {
   NetworkMihomoDNSMode,
   NetworkMihomoManualProtocol,
@@ -320,7 +321,7 @@ export function NetworkMihomoPane({ canCreate, canDelete, canUpdate }: NetworkMi
                     ? [
                         {
                           key: 'edit',
-                          icon: <EditOutlined />,
+                          icon: <AnimatedIcon name="pencil" />,
                           label: t('networkAccess.mihomo.edit', '编辑 mihomo 配置'),
                           disabled: operationBlocked,
                           onClick: () => openEdit(profile),
@@ -332,7 +333,7 @@ export function NetworkMihomoPane({ canCreate, canDelete, canUpdate }: NetworkMi
                     ? [
                         {
                           key: 'delete',
-                          icon: <DeleteOutlined />,
+                          icon: <AnimatedIcon name="trash-2" />,
                           label: t('networkAccess.mihomo.delete', '删除 mihomo 配置'),
                           danger: true,
                           disabled: operationBlocked,
@@ -394,7 +395,7 @@ export function NetworkMihomoPane({ canCreate, canDelete, canUpdate }: NetworkMi
             <Button
               size="small"
               type="primary"
-              icon={<PlusOutlined />}
+              icon={<AnimatedIcon name="plus" />}
               onClick={openCreate}
               disabled={operationBlocked}
             >
@@ -405,8 +406,8 @@ export function NetworkMihomoPane({ canCreate, canDelete, canUpdate }: NetworkMi
       />
       <Modal
         width={680}
-        style={{ top: 32 }}
-        styles={{ body: { maxHeight: 'calc(100vh - 190px)', overflowY: 'auto' } }}
+        style={viewportModalStyle}
+        styles={operationModalStyles}
         destroyOnHidden
         mask={{ closable: false }}
         open={editor !== null && !(profiles.isEnabled !== false && queryAccessDenied(profiles))}

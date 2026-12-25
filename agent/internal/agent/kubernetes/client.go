@@ -391,6 +391,7 @@ func (c *Client) GetDeploymentYAML(ctx context.Context, namespace, name string) 
 		return domainresource.ResourceYAMLView{}, err
 	}
 	copyItem := item.DeepCopy()
+	copyItem.TypeMeta = metav1.TypeMeta{APIVersion: appsv1.SchemeGroupVersion.String(), Kind: "Deployment"}
 	copyItem.ManagedFields = nil
 	content, err := yaml.Marshal(copyItem)
 	if err != nil {

@@ -5,125 +5,47 @@ description: Implement or review React and Ant Design UI, routing, data ownershi
 
 # Soha Frontend
 
-Read [Root rules](../../../AGENTS.md) and [Web rules](../../../web/AGENTS.md).
-Source paths and component commands below are relative to `web/`; install only
-from Root with its shared lockfile, or invoke scripts with `--workspace web`.
+Read [Root rules](../../../AGENTS.md) and [Web rules](../../../web/AGENTS.md). Source paths/commands below are relative to `web/`; install from Root with shared lockfile or run scripts with `--workspace web`.
 
 ## Workflow
 
-1. Read the user task and actual affected implementation, callers, tests, styles and worktree
-   state. Classify the work: maintenance (local fixes, copy or fields) stays scoped; explicitly
-   authorized product redesign may reorganize the shell, layout, hierarchy and composition.
-2. For UI organization and design review, load [soha-design](../soha-design/SKILL.md).
-   Read [theme-system.md](./references/theme-system.md) for styling/token ownership and
-   [architecture-development.md](./references/architecture-development.md) for route/data/state/CSS boundaries.
-3. Preserve the task's API, permissions, state and engine lifecycle when implementing the design.
-   For state changes, operation feedback or relationship exploration, apply
-   [interaction semantics](../soha-design/references/interaction-feedback.md) at the actual
-   API/Query owner and verify page integration, not only the shared control.
-4. Reuse or adjust mature controls for that composition. Maintenance must not grow into an
-   unsolicited redesign; authorized redesign must not shrink into color/radius/spacing changes
-   because an old management template exists. Follow the `antd` skill for APIs: check the installed
-   package version and query the CLI before writing component code. Do not pin a patch version here.
-5. Take the current scope and sample from the user and the selected plan, not a fixed business
-   domain. Foundation work can align rules, token ownership and conflicting CSS without starting
-   a demo or page redesign. For an authorized page sample, complete its real task/action/feedback
-   chain and review themes, long values, abnormal and interaction states. After user acceptance,
-   extract demonstrated reuse and roll out complete business chains, not controls in bulk.
-6. Verify behavior and visual outcome as well as applicable engineering gates. Keep actual
-   progress and evidence in the selected initiative's single plan; no new planning system.
-7. For cross-module questions, use the Root `graphify-out/graph.json` when helpful and verify
-   important findings against source. Ordinary lookup uses direct search; refresh only for
-   requested graph maintenance or relevant structural changes, not styling or documentation.
+1. Read the task and affected code, callers, styles, and tests. Classify scope: maintenance stays local; only explicitly authorized redesign may reorganize shell, layout, hierarchy, and composition.
+2. Load [soha-design](../soha-design/SKILL.md) and [web/DESIGN.md](../../../web/DESIGN.md) (authoritative visual, six-pane floating-card, and `src/theme/app-theme.ts` token specification), plus [theme-system.md](./references/theme-system.md) and [architecture-development.md](./references/architecture-development.md).
+3. Preserve API, permissions, state, and engine lifecycles; apply [interaction-feedback.md](../soha-design/references/interaction-feedback.md) at the true API/Query owner and verify page integration.
+4. Reuse or adapt mature controls (`antd` skill/CLI before writing component APIs; never pin patch versions here). Maintenance must not expand into an unsolicited redesign; authorized redesign must not shrink into token tweaks because a legacy management template exists.
+5. Take scope from the user and selected plan—never a fixed pilot domain. After acceptance, extract proven reuse and roll out complete business chains rather than bulk-replacing controls.
+6. Track verified progress and evidence in the initiative's single plan; no parallel planning system.
+7. Use Graphify CLI (`graphify importers|callers|explain <target> --graph graphify-out/graph.json`) for cross-module impact without reading the JSON directly; use direct search for ordinary lookups and skip graph refresh for styling/docs.
 
 ## Boundaries
 
-- Business code belongs in `src/features/<domain>/<capability>/`; promote shared code only for
-  actual reuse, not file hierarchy symmetry.
-- Feature manifests and the central registry own routes. Keep `src/routes/index.tsx` limited to
-  shells; load heavy editors, charts, graphs, and terminals from their visible leaf.
-- `src/services/api-client.ts` owns transport; feature API/query/mutation modules own wire calls,
-  keys, caching, and invalidation. Pages must not bypass them or deep-import another feature's
-  private implementation. TanStack Query owns server state; Zustand owns persistent UI context.
-- Keep one app-level `ConfigProvider` in `src/main.tsx`; `src/theme/app-theme.ts` owns tokens.
-  Shared components own reusable conventions. Explicitly scoped product pilots may compose their own layouts and select scene tokens from that same source.
-- Import generic reading/request feedback from `components/request-feedback` and cache/write
-  helpers from `utils/query-feedback`. Reuse `components/use-operation-mutation` for ordinary
-  request fences and receipts; domain adapters retain task receipts and evidence routes.
-  Reuse shared error presentation ownership instead of adding a second notification policy.
-- Separate page composition, query behavior and table behavior. Reuse `AdminTable` over Ant Design
-  `Table`; choose `ManagementDataPage` only when its management-list composition fits the task.
-  Use `StatusTag` for states, `MetadataTag` for categories and `BooleanTag` for boolean labels;
-  ordinary specifications, addresses and IDs use text. Do not build another universal table API.
-- Preserve authorization, mutation confirmations, loading/error/no-permission states, keyboard
-  access, and labels alongside color. Never put provider credentials in browser configuration.
-- Preserve API/DTO, Query/mutation ownership, business state, path/route ID/menuId/iconKey and
-  professional engine behavior. Hyphenated paths are not a visual defect. Keep React/Vite/TypeScript
-  and Antd; no dependency migration or engine replacement without separate authorization.
-- Navigation may already identify a collection: avoid repeating its large title/copy/icon in
-  content, while preserving a semantic accessible heading. A useful resource identity/action
-  region remains valid. Follow soha-design for the distinction and real branding.
-- Keep code comments to machine directives (`@vitest-environment`, `@ts-expect-error` in tests),
-  `shortcut:` debt markers, and single-line non-obvious `why` invariants (e.g. WebGL/R3F disposal
-  order or coordinate quirks); avoid decorative ASCII banners, restating JSX/component comments,
-  `eslint-disable`, or `@ts-ignore`.
+- Business modules live in `src/features/<domain>/<capability>/`; promote shared code only on concrete reuse.
+- Feature manifests + central registry own routes (`src/routes/index.tsx` shells only); lazy-load editors, charts, graphs, and terminals from their visible leaf.
+- `src/services/api-client.ts` owns HTTP transport; feature `api.ts`/Query/Mutation modules own endpoints, keys, caching, and invalidation—no page bypasses or cross-feature private deep imports. TanStack Query owns server state; Zustand owns persistent UI context.
+- Single app-level `ConfigProvider` in `src/main.tsx`; `src/theme/app-theme.ts` owns tokens.
+- Shell structure follows the full floating-card six-pane grid in `web/DESIGN.md` (`src/layouts/app-layout.tsx`, `src/layouts/dual-rail-sidebar.tsx`, declarative `<SplitInspector>` via `SplitCardDrawerHost`, `RealtimeSessionDockProvider`): uniform `100%` opaque `--soha-paper` surface with zero `backdrop-filter: blur` across all visible top-level panes, imperative `openSplitCard`/`closeSplitCard` removed, reserved Pane 6 far-right `54px` utility rail (`0px` / unmounted until enabled; deduct width + gap when budgeting Pane 5 auto-dock thresholds), and `.is-immersive-fullscreen` hiding Panes 1, 2, and future Pane 6 with `Esc` priority.
+- Import feedback from `components/request-feedback`, `utils/query-feedback`, `components/use-operation-mutation`, and `utils/notification-placement` (unified top-center `top` placement at `top: 12`, `maxCount: 2`, `stack: false`, `320px` compact width with `10px 12px` padding, collapsed diagnostics, route-change cleanup, and per-cluster coalescing); never invent a duplicate notification policy.
+- Separate page composition, query logic, and table behavior. Reuse `AdminTable` over Antd `Table` (`ManagementDataPage` only when fitting); use `StatusTag`, `MetadataTag`, and `BooleanTag` (ordinary specs/IDs stay text).
+- Preserve auth, confirmations, loading/error/permission states, keyboard access, and text labels alongside color; never expose provider credentials in browser config.
+- Keep DTO, Query/Mutation ownership, path/route ID/`menuId`/`iconKey`, professional engines, React/Vite/TypeScript, and `antd` 6 intact (no dependency swap without separate authorization; hyphenated paths are not defects).
+- Avoid repeating navigation collection names as large visible content headings while keeping accessible headings.
+- Comments: only machine directives (`@vitest-environment`, test-only `@ts-expect-error`), `shortcut:` debt markers, and single-line non-obvious `why` invariants; no ASCII banners, restating comments, `eslint-disable`, or `@ts-ignore`.
 
 ## Table task contract
 
-- Identify top-level versus embedded use, offset versus cursor navigation, server versus complete
-  local sorting/filtering, total-count source, stable row keys and selection scope before editing.
-  Reuse query, toolbar and column capabilities without changing those behaviors for visual reasons.
-  A current-page count is not a server total; a local sorter must not imply global sorting.
-- Select a real reference file and name the relevant behavior or visual region. Existing code is
-  not automatically compliant; a rejected composition or historical screenshot is not a baseline.
-- Check shared table and column APIs, then verify the actual page integration: permission gates,
-  query reset, pagination/sort requests, actions, loading, empty and persistent error feedback.
-  Shared theme tests do not establish that a new page is wired correctly.
-- Use the [table import guard](../../../web/scripts/check-table-boundaries.mjs) and its
-  [positive and negative examples](../../../web/scripts/check-table-boundaries.test.mjs).
-  Type-only imports remain valid; a necessary new exception needs a reviewed scope, reason and test.
-  Do not evade the guard with another wrapper or reset its baseline to make CI green.
-- This import guard does not prove CSS, accessibility, pagination or visual compliance. Keep
-  targeted component/page tests and actual visual review; preserve current accepted layouts.
+- Confirm top-level vs. embedded usage, offset vs. cursor semantics, server vs. full-local sort/filter, total-count owner, stable `rowKey`, selection scope, permission gates, query reset, and error/empty feedback before editing (`current-page count ≠ server total`, `local sorter ≠ global sort`).
+- Enforce [table import guard](../../../web/scripts/check-table-boundaries.mjs) and its [positive and negative examples](../../../web/scripts/check-table-boundaries.test.mjs) (`type`-only imports allowed; new exceptions need scoped reason + test; never evade the guard or reset baselines).
+- K8s full-array resource lists compose `features/platform/shared/kubernetes-resource-table` over `AdminTable` with stable resource key, label, unfiltered rows, and filter reset key; server-paginated catalogs, embedded tables, and other workbenches keep their existing `AdminTable` behavior.
 
-K8s full-array resource lists compose `features/platform/shared/kubernetes-resource-table` over
-AdminTable. Supply a stable resource key, display label, full unfiltered rows and a filter reset
-key; keep resource columns, queries and permission-aware actions in their owner. The composition
-owns continuous virtual browsing, truthful counts, layout preferences and refresh anchors.
-Server-paginated catalogs, embedded detail tables and other workbenches retain their existing
-AdminTable behavior. Do not copy the K8s control/viewport logic into each resource page.
+## AI Workbench And Chat UI
 
-## AI Workbench
-
-- Reuse Ant Design X primitives (`Conversations`, `Welcome`, `Prompts`, `Bubble.List`, `Sender`,
-  `ThoughtChain`); separate controller/data ownership from presentation.
-- XRequest is for AI streaming/provider requests, not CRUD. Browser provider requests go through
-  the same-origin backend proxy.
-- Chat, DAG, topology, terminal, noVNC, and graphs may use scene-specific layouts, but still use
-  shared tokens and feedback semantics. Layout follows the task rather than a fixed overview template.
+- `@ant-design/x`, `XRequest`, `@ant-design/x-markdown`, and `@ant-design/charts` have been removed from `soha/web`. Reuse headless primitives from `@opensoha/chat-ui` (`packages/chat-ui`, built on `@base-ui/react`, shared with the desktop app) such as `ChatHeader`, `ChatMessageStream`, `ChatMessageBubble`, `ChatComposer`, `ComposerPalette`, `ExecutionTimeline`, `ApprovalCard`, `ChatMarkdown`, `TopicDrawer`, and `WorkbenchInspector`, and use `@visactor/react-vchart` for charts. Keep controller, policy, and data ownership in `src/features/copilot/...` separate from presentation. Do not reintroduce `@ant-design/x`, `XRequest`, `@ant-design/x-markdown`, or `@ant-design/charts`.
+- AI streaming and provider requests use native `fetch`/SSE stream helpers (such as `src/features/copilot/workbench/stream.ts`), not `XRequest` or CRUD helpers; browser provider requests still go through the same-origin backend proxy.
+- Chat, DAG, topology, terminal, noVNC, and graphs may use scene-specific layouts, but still use shared tokens and feedback semantics. Layout follows the task rather than a fixed overview template.
 
 ## Verification
 
-- The implementer runs the smallest effective self-check: affected tests where behavior needs
-  proof, scoped lint/format checks and necessary page inspection. Copy or local styling does not
-  automatically require new tests, a full Vitest run, E2E, build or independent audit.
-  Use [testing entry points](../../../web/docs/testing.md) for scoped commands and resource constraints.
-  After antd changes, run
-  `antd lint <changed-path> --format json` (one path per invocation).
-- Verify actual visual changes against soha-design using the themes, viewports, long values,
-  zoom, keyboard/IME and error/permission states affected by the change; new or redesigned pages
-  cover their applicable state/interaction matrix. Preserve data/console truthfulness.
-  Test/build success does not establish visual acceptance; report unavailable checks explicitly.
-- Independent tests and review happen at an agreed batch boundary, formal commit/integration
-  preparation or explicit request, not after every development subtask or preview. Complex
-  behavior needs success/failure/boundary scenarios before or early in implementation; use a
-  suitable test-design role when helpful. Parallel developers need disjoint file ownership;
-  parallel tests also need isolated runtime resources and stable acceptance inputs.
-- `web/package.json` and [Root Web CI](../../../.github/workflows/web-ci.yml) remain the executable gate source. Select lint,
-  tests and build by impact and the required stage; a commit does not itself require full regression.
-  Route, shared-boundary, dependency, architecture and release changes retain their applicable full
-  gates, including coverage, route, boundary and bundle checks. Reuse unchanged evidence and rerun
-  only affected checks after fixes unless a specific risk or mandatory gate requires more.
-- Documentation-only changes require metadata, link, source-agreement, and diff checks, not
-  application builds. Report failing gates separately from completed work; do not suppress type
-  errors or change contracts/dependencies to finish an unrelated UI task.
+- Run the smallest effective self-check for the change ([testing entry points](../../../web/docs/testing.md)), plus `antd lint <changed-path> --format json` (one path per call) after Antd edits; Playwright E2E tests reuse shared shell locators from `e2e/fixtures/shell.ts` (`switchThemeMode`, `openScopePopover`, `switchLocale`, `activeInspector`, `activeInspectorByTitle`, `closeInspectorButton`).
+- Verify visual changes against `soha-design` and `web/DESIGN.md` across affected themes, viewports, long values, 200% zoom, keyboard/IME, and error/permission states; test/build success alone is not visual acceptance.
+- Independent tests/review run at batch boundaries, formal commit/integration prep, or explicit request. Parallel edits require disjoint file ownership and isolated test resources.
+- `web/package.json` and [Root Web CI](../../../.github/workflows/web-ci.yml) own executable gates (route/boundary/bundle/coverage checks apply to structural changes); documentation-only edits run link/metadata/diff checks without app builds, never suppressing type errors or mutating contracts/deps for UI tasks.

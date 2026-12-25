@@ -1,6 +1,6 @@
 import { ContextFeedback } from '@/components/context-feedback'
 import { Button, Space, Tag, Typography } from 'antd'
-import { LinkOutlined } from '@ant-design/icons'
+import { AnimatedIcon } from '@/components/animated-icon'
 import type {
   TemplateUsageApplication,
   TemplateUsageBinding,
@@ -193,7 +193,7 @@ function runtimeEvidence(
           {onNavigate && latestPath ? (
             <Button
               className="soha-template-usage-impact__inline-action"
-              icon={<LinkOutlined />}
+              icon={<AnimatedIcon name="link" />}
               size="small"
               type="link"
               onClick={() => onNavigate(latestPath)}
@@ -211,7 +211,7 @@ function runtimeEvidence(
               <Button
                 key={`${item.kind}:${item.id}`}
                 disabled={!onNavigate || !path}
-                icon={<LinkOutlined />}
+                icon={<AnimatedIcon name="link" />}
                 size="small"
                 onClick={() => path && onNavigate?.(path)}
               >
@@ -286,7 +286,7 @@ function staticJumpButtons(
       {buttons.slice(0, 6).map((item) => (
         <Button
           key={item.key}
-          icon={<LinkOutlined />}
+          icon={<AnimatedIcon name="link" />}
           size="small"
           onClick={() => onNavigate(item.path)}
         >

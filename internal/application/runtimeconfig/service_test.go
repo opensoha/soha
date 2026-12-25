@@ -251,7 +251,7 @@ func TestRegistryDoesNotExposeClusterPrometheusSettings(t *testing.T) {
 
 func TestAIRuntimeDefinitionsDescribeHierarchyAndGatewayIndependence(t *testing.T) {
 	registry := NewRegistry(RegistryOptions{})
-	for _, key := range []string{KeyModuleAI, KeyAssistantGlobal, KeyModuleAIGateway} {
+	for _, key := range []string{KeyModuleAI, KeyModuleAIGateway} {
 		definition, ok := registry.Definition(key)
 		if !ok {
 			t.Fatalf("definition %q missing", key)
@@ -259,6 +259,10 @@ func TestAIRuntimeDefinitionsDescribeHierarchyAndGatewayIndependence(t *testing.
 		if definition.Category != "模块" || definition.Description == "" {
 			t.Fatalf("definition %q = category %q, description %q", key, definition.Category, definition.Description)
 		}
+	}
+	assistantDef, ok := registry.Definition(KeyAssistantGlobal)
+	if !ok || assistantDef.Category != "AI 特性" || assistantDef.Description == "" {
+		t.Fatalf("assistant definition = %#v, ok=%t", assistantDef, ok)
 	}
 }
 
@@ -525,6 +529,78 @@ func TestHomeModuleUsesHotRuntimeGate(t *testing.T) {
 	}
 	if !(Snapshot{registry: registry}).ModuleEnabled("home") {
 		t.Fatal("home module must use its enabled baseline")
+	}
+}
+
+func TestP0AndP1DefinitionsAndCrossFieldValidation(t *testing.T) {
+	registry := NewRegistry(RegistryOptions{
+		ModuleAI:                     true,
+		CompanionHasTrustedKeys:      false,
+		PluginRepositoryAllowedHosts: []string{"GIT.Internal:3000"},
+	})
+	service, err := New(context.Background(), &memoryStore{state: domainruntimeconfig.State{Overrides: map[string]any{}}}, registry, appaccess.NewPermissionResolver(runtimePermissions{}), nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	if def, ok := registry.Definition(KeyAIGatewayAllowPrivateUpstream); !ok || def.ApplyMode != sohaapi.RuntimeConfigApplyModeReconfigure {
+		t.Fatalf("allow_private_upstream_hosts = %#v, ok=%t", def, ok)
+	}
+	if def, ok := registry.Definition(KeyLoggerLevel); !ok || def.ApplyMode != sohaapi.RuntimeConfigApplyModeHot {
+		t.Fatalf("logger.level = %#v, ok=%t", def, ok)
+	}
+	if hosts := service.Current().StringSlice(KeyPluginRepositoryAllowedHosts, nil); len(hosts) != 1 || hosts[0] != "git.internal:3000" {
+		t.Fatalf("normalized hosts = %#v", hosts)
+	}
+
+	// Invalid logger enum rejected
+	if res := service.validate(sohaapi.RuntimeConfigChangeRequest{
+		ExpectedVersion: 0,
+		Changes:         []sohaapi.RuntimeConfigChange{{Key: KeyLoggerLevel, Value: "trace"}},
+	}); res.Valid || len(res.Issues) == 0 {
+		t.Fatalf("expected invalid logger level to fail, got %#v", res)
+	}
+	// Enabling CLI without public URL rejected
+	if res := service.validate(sohaapi.RuntimeConfigChangeRequest{
+		ExpectedVersion: 0,
+		Changes:         []sohaapi.RuntimeConfigChange{{Key: KeyAuthCLIEnabled, Value: true}},
+	}); res.Valid || res.Issues[0].Key != KeyAuthCLIEnabled {
+		t.Fatalf("expected CLI without URL to fail, got %#v", res)
+	}
+	// Deprecated CLI password login toggle must remain absent
+	if _, ok := registry.Definition("auth.cli.allow_password"); ok {
+		t.Fatal("auth.cli.allow_password must remain removed from runtime config registry")
+	}
+	// Valid CLI with HTTPS URL accepted
+	if res := service.validate(sohaapi.RuntimeConfigChangeRequest{
+		ExpectedVersion: 0,
+		Changes: []sohaapi.RuntimeConfigChange{
+			{Key: KeyAuthCLIEnabled, Value: true},
+			{Key: KeyAuthCLIPublicURL, Value: "https://soha.example.com"},
+		},
+	}); !res.Valid {
+		t.Fatalf("expected valid CLI change to succeed, got %#v", res)
+	}
+	// JWT refresh < access rejected
+	if res := service.validate(sohaapi.RuntimeConfigChangeRequest{
+		ExpectedVersion: 0,
+		Changes: []sohaapi.RuntimeConfigChange{
+			{Key: KeyAuthJWTAccessTTL, Value: "2h"},
+			{Key: KeyAuthJWTRefreshTTL, Value: "1h"},
+		},
+	}); res.Valid || res.Issues[0].Key != KeyAuthJWTRefreshTTL {
+		t.Fatalf("expected refresh < access to fail, got %#v", res)
+	}
+	// Companion signature without trusted keys rejected
+	if res := service.validate(sohaapi.RuntimeConfigChangeRequest{
+		ExpectedVersion: 0,
+		Changes:         []sohaapi.RuntimeConfigChange{{Key: KeyCompanionRequireSignature, Value: true}},
+	}); res.Valid {
+		t.Fatal("expected require_signature without keys to fail")
+	}
+	// AI feature defaults work cleanly
+	if !service.FeatureEnabled("ai", "knowledge.external_connectors") || service.FeatureEnabled("ai", "memory.long_term") {
+		t.Fatalf("unexpected default AI feature states: ext=%t mem=%t", service.FeatureEnabled("ai", "knowledge.external_connectors"), service.FeatureEnabled("ai", "memory.long_term"))
 	}
 }
 

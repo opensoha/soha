@@ -192,14 +192,6 @@ func validateDeliveryCatalogShape(action string, input any) error {
 		if !value.Action.Valid() || value.UID == "" || value.ResourceVersion == "" {
 			return usageError{message: "rollout control requires a supported action and reviewed uid/resourceVersion"}
 		}
-	case *sohaapi.WorkflowTriggerRequest:
-		if !kubernetesSegment(value.ApplicationID) {
-			return usageError{message: "workflow trigger requires applicationId"}
-		}
-	case *sohaapi.WorkflowRequestInput:
-		if !workflowRequestKeyPattern.MatchString(value.IdempotencyKey) || !kubernetesSegment(value.Workflow.ApplicationID) {
-			return usageError{message: "workflow request requires original idempotencyKey (8..128 ASCII letters/digits/._:-) and workflow.applicationId"}
-		}
 	case *sohaapi.OperationCommentInput:
 		if len([]rune(value.Comment)) > 2048 {
 			return usageError{message: "decision comment exceeds 2048 characters"}

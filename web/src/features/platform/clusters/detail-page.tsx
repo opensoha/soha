@@ -4,7 +4,6 @@ import { useNavigate, useParams } from 'react-router-dom'
 import { useQuery } from '@tanstack/react-query'
 import { Button, Card, Spin, Typography, Tooltip } from 'antd'
 import type { TableColumnsType } from 'antd'
-import { QuestionCircleOutlined } from '@ant-design/icons'
 import { TableCellLink, TableCellText } from '@/components/table-cell-content'
 import { ManagementToolbarSearch } from '@/components/management-list'
 import { ClusterConnectionPanel } from './connection-panel'
@@ -41,6 +40,7 @@ import {
 import { clusterQueries } from './queries'
 import type { Node } from './types'
 import './styles.css'
+import { AnimatedIcon } from '@/components/animated-icon'
 
 const { Text } = Typography
 const tabs = ['overview', 'nodes', 'monitoring', 'connection', 'logging']
@@ -492,7 +492,7 @@ function ClusterDetailContent({ clusterId }: { clusterId: string }) {
                       <Button
                         type="text"
                         size="small"
-                        icon={<QuestionCircleOutlined />}
+                        icon={<AnimatedIcon name="circle-help" />}
                         aria-label={zh ? '监控校验说明' : 'Monitoring check information'}
                       />
                     </Tooltip>

@@ -26,9 +26,6 @@ const BUILD_TEMPLATES = [...ROOT, 'templates', 'build'] as const
 const DEPLOYMENT_TEMPLATES = [...ROOT, 'templates', 'deployment'] as const
 const WORKFLOW_TEMPLATES = [...ROOT, 'templates', 'workflow'] as const
 const BLUEPRINTS = [...ROOT, 'blueprints'] as const
-const BUILDS = [...ROOT, 'builds'] as const
-const WORKFLOWS = [...ROOT, 'workflows'] as const
-const RELEASES = [...ROOT, 'releases'] as const
 const REGISTRIES = [...ROOT, 'registries'] as const
 const RELEASE_BOARD = [...ROOT, 'release-board'] as const
 const RELEASE_BUNDLES = [...ROOT, 'release-bundles'] as const
@@ -398,21 +395,6 @@ export const deliveryKeys = {
     detail: (id: string) => [...BLUEPRINTS, 'detail', normalizeDeliveryId(id)] as const,
     usage: (id: string) => [...BLUEPRINTS, 'detail', normalizeDeliveryId(id), 'usage'] as const,
   },
-  builds: {
-    all: BUILDS,
-    list: (params: DeliveryListParams = {}) =>
-      [...BUILDS, 'list', normalizeDeliveryListParams(params)] as const,
-  },
-  workflows: {
-    all: WORKFLOWS,
-    list: (params: DeliveryListParams = {}) =>
-      [...WORKFLOWS, 'list', normalizeDeliveryListParams(params)] as const,
-  },
-  releases: {
-    all: RELEASES,
-    list: (params: DeliveryListParams = {}) =>
-      [...RELEASES, 'list', normalizeDeliveryListParams(params)] as const,
-  },
   registries: {
     all: REGISTRIES,
     list: () => [...REGISTRIES, 'list'] as const,
@@ -472,6 +454,14 @@ export const deliveryKeys = {
       [
         ...WORKLOADS,
         'compose-runtime',
+        normalizeDeliveryId(applicationId),
+        normalizeDeliveryId(bindingId),
+        normalizeDeliveryId(serviceId),
+      ] as const,
+    composeRevisions: (applicationId: string, bindingId: string, serviceId: string) =>
+      [
+        ...WORKLOADS,
+        'compose-revisions',
         normalizeDeliveryId(applicationId),
         normalizeDeliveryId(bindingId),
         normalizeDeliveryId(serviceId),
@@ -541,8 +531,6 @@ export const deliveryMutationKeys = {
   workflowTemplates: (action: string) =>
     [...deliveryMutationKeys.all, 'workflow-templates', action] as const,
   blueprints: (action: string) => [...deliveryMutationKeys.all, 'blueprints', action] as const,
-  workflows: (action: string) => [...deliveryMutationKeys.all, 'workflows', action] as const,
-  releases: (action: string) => [...deliveryMutationKeys.all, 'releases', action] as const,
   registries: (action: string) => [...deliveryMutationKeys.all, 'registries', action] as const,
   executionTasks: (action: string) =>
     [...deliveryMutationKeys.all, 'execution-tasks', action] as const,

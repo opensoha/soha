@@ -3,7 +3,6 @@ import type {
   ObservabilityMetricKey,
   ObservabilityTraceQueryInput,
 } from '@opensoha/contracts/gen/ts/sohaapi'
-import { SearchOutlined } from '@ant-design/icons'
 import type { FormInstance } from 'antd'
 import { Button, Form, Input, Select } from 'antd'
 import {
@@ -14,6 +13,7 @@ import {
 import { PlatformScopeToolbar } from '@/components/platform-scope-toolbar'
 import { observabilityScope } from './model'
 import './styles.css'
+import { AnimatedIcon } from '@/components/animated-icon'
 
 export interface SignalFilters {
   dataSourceId?: string
@@ -71,7 +71,7 @@ export function SignalQueryForm({
       initialValues={{ limit: 100, minDurationMs: 0, rangeMinutes: 15, ...initialValues }}
       onFinish={onFinish}
       actions={
-        <Button htmlType="submit" icon={<SearchOutlined />} loading={loading} type="primary">
+        <Button htmlType="submit" icon={<AnimatedIcon name="search" />} loading={loading} type="primary">
           {submitLabel}
         </Button>
       }

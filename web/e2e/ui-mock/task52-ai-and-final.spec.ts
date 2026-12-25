@@ -1,6 +1,7 @@
 import { test, expect, type BrowserContext, type Page } from '@playwright/test'
 import { installMocks, verifyBrowserEvidence } from '../fixtures/mock-app'
 import { verifyGeometry } from '../fixtures/geometry'
+import { activeInspectorByTitle } from '../fixtures/shell'
 import type { NetworkTopologyView } from '../../src/features/platform/network/topology/types'
 
 const cases = [
@@ -173,6 +174,16 @@ async function mocks(context: BrowserContext, page: Page) {
         },
       }
     if (path === '/copilot/workbench/catalog') return { body: { data: catalog } }
+    if (path === '/identity/capabilities')
+      return {
+        body: {
+          data: {
+            totp: { available: false },
+            webauthn: { available: false },
+            recoveryCodes: { available: false },
+          },
+        },
+      }
     if (path === '/clusters/cluster-a/network/topology')
       return {
         body: {
@@ -360,7 +371,7 @@ for (const theme of ['light', 'dark']) {
       await verifyGeometry(
         page,
         route === '/ai-workbench/production-operations'
-          ? page.getByRole('dialog', { name: '容量与运维' })
+          ? activeInspectorByTitle(page, '容量与运维')
           : page.locator('.soha-pro-content-host').first(),
       )
       verifyBrowserEvidence(evidence)
@@ -499,6 +510,7 @@ test('Task52 topology keyboard selection, relation highlight and viewport surviv
     }
   })
   try {
+    await expect(node).toBeVisible()
     await node.focus()
     await expect(node).toBeFocused()
     await page.keyboard.press('Escape')
@@ -578,9 +590,9 @@ test('Task52 handoff reads and retries without consuming the one-time login', as
   state.failedPath = '/auth/browser-handoffs/qa-handoff'
   state.status = 503
   await page.goto('/auth/browser-handoff/qa-handoff')
-  await expect(page.locator('.soha-read-feedback-notification')).toBeVisible()
+  await expect(page.getByRole('alert')).toContainText('本次验证请求失败')
   state.status = 200
-  await page.getByRole('button', { name: /重试读取登录交接/ }).click()
+  await page.getByRole('button', { name: /^重\s*试$/ }).click()
   await expect(page.getByText('交接样板', { exact: true })).toBeVisible()
   await expect(page.getByRole('button', { name: '继续登录', exact: true })).toBeEnabled()
   expect(state.writes).toEqual([])

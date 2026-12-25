@@ -9,15 +9,7 @@ import { accessQueries } from '@/features/access'
 import { hasPermission, usePermissionSnapshot } from '@/features/auth'
 import { systemQueries } from '@/features/system'
 import { readableQueryData } from '@/utils/query-feedback'
-import {
-  ArrowRightOutlined,
-  AuditOutlined,
-  FileProtectOutlined,
-  HistoryOutlined,
-  SafetyCertificateOutlined,
-  TeamOutlined,
-  UserOutlined,
-} from '@ant-design/icons'
+import { AnimatedIcon } from '@/components/animated-icon'
 import { useQuery } from '@tanstack/react-query'
 import { Card } from 'antd'
 import { Link } from 'react-router-dom'
@@ -68,7 +60,7 @@ export function SettingsOverviewPage() {
         : usersQuery.isError
           ? '加载失败'
           : `正常 ${activeUsers} · 停用 ${disabledUsers}`,
-      icon: <UserOutlined />,
+      icon: <AnimatedIcon name="user" />,
       tone: usersQuery.isError ? 'danger' : 'default',
     },
     {
@@ -80,7 +72,7 @@ export function SettingsOverviewPage() {
         : rolesQuery.isError
           ? '加载失败'
           : `${roles.filter((item) => item.userCount > 0).length} 个角色已分配用户`,
-      icon: <SafetyCertificateOutlined />,
+      icon: <AnimatedIcon name="shield-check" />,
       tone: rolesQuery.isError ? 'danger' : 'default',
     },
     {
@@ -92,7 +84,7 @@ export function SettingsOverviewPage() {
         : teamsQuery.isError
           ? '加载失败'
           : `${teams.filter((item) => item.userCount > 0).length} 个组织已有成员`,
-      icon: <TeamOutlined />,
+      icon: <AnimatedIcon name="users" />,
       tone: teamsQuery.isError ? 'danger' : 'default',
     },
     {
@@ -104,7 +96,7 @@ export function SettingsOverviewPage() {
         : policiesQuery.isError
           ? '加载失败'
           : `允许 ${policies.filter((item) => item.effect === 'allow').length} · 拒绝 ${policies.filter((item) => item.effect === 'deny').length}`,
-      icon: <FileProtectOutlined />,
+      icon: <AnimatedIcon name="file-check" />,
       tone: policiesQuery.isError ? 'danger' : 'default',
     },
   ] satisfies OverviewMetricItem[]
@@ -149,7 +141,7 @@ export function SettingsOverviewPage() {
             value: sessionsData !== undefined ? onlineUsers : '-',
             helper: sessionsData !== undefined ? `${sessions.length} 个活跃会话` : '尚无可用记录',
             tone: 'success' as const,
-            icon: <TeamOutlined />,
+            icon: <AnimatedIcon name="users" />,
             path: '/system/online-users',
             action: '查看会话',
           },
@@ -163,7 +155,7 @@ export function SettingsOverviewPage() {
             value: operationSummary?.total ?? '-',
             helper: operationSummary ? `失败 ${operationSummary.failureCount}` : '尚无可用记录',
             tone: (operationSummary?.failureCount ?? 0) > 0 ? 'warning' : 'default',
-            icon: <HistoryOutlined />,
+            icon: <AnimatedIcon name="history" />,
             path: '/system/operations',
             action: '查看操作',
           } as const,
@@ -177,7 +169,7 @@ export function SettingsOverviewPage() {
             value: auditSummary?.total ?? '-',
             helper: `保留 ${auditSummary?.retentionDays ?? '-'} 天`,
             tone: 'default' as const,
-            icon: <AuditOutlined />,
+            icon: <AnimatedIcon name="file-check" />,
             path: '/system/audit',
             action: '查看审计',
           },
@@ -195,7 +187,7 @@ export function SettingsOverviewPage() {
       <div className="soha-overview-bento-top">
         <OverviewHeroCard
           variant="governance"
-          eyebrowIcon={<UserOutlined />}
+          eyebrowIcon={<AnimatedIcon name="user" />}
           eyebrowLabel="平台身份、RBAC 与系统治理"
           value={overviewStats[0].value}
           valueSuffix="名平台账户"
@@ -409,7 +401,7 @@ export function SettingsOverviewPage() {
           extra={
             canViewUsers ? (
               <Link to="/access/users">
-                查看用户 <ArrowRightOutlined />
+                查看用户 <AnimatedIcon name="arrow-right" />
               </Link>
             ) : null
           }
@@ -481,7 +473,7 @@ export function SettingsOverviewPage() {
                     <small>{item.helper}</small>
                   </div>
                   <Link to={item.path}>
-                    {item.action} <ArrowRightOutlined />
+                    {item.action} <AnimatedIcon name="arrow-right" />
                   </Link>
                 </div>
               ))}
@@ -496,7 +488,7 @@ export function SettingsOverviewPage() {
             title="数据备份"
             extra={
               <Link to="/settings/backup">
-                查看备份 <ArrowRightOutlined />
+                查看备份 <AnimatedIcon name="arrow-right" />
               </Link>
             }
           >

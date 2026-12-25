@@ -47,6 +47,10 @@ func (s *Service) executeBatchPlan(ctx context.Context, principal domainidentity
 	node.DeliveryPlanID, node.ReleaseBundleID = plan.ID, plan.ReleaseBundleID
 	if snapshot.FrozenDocker != nil {
 		node, err = s.batchDockerPreflight(ctx, principal, snapshot, plan, node)
+	} else if isPackageBatchTarget(snapshot) {
+		var task domaindelivery.ExecutionTask
+		task, err = s.batchPackagePreflight(ctx, principal, snapshot, plan)
+		node = projectBatchTask(node, task)
 	} else {
 		var task domaindelivery.ExecutionTask
 		task, err = s.batchPlanPreflight(ctx, principal, snapshot, plan)
@@ -99,7 +103,7 @@ func (s *Service) resolveBatchPlanBundle(ctx context.Context, principal domainid
 	if bundleID == "" {
 		return "", nil
 	}
-	return s.batchTargetBundle(ctx, principal, snapshot.Target, bundleID)
+	return s.batchTargetBundleWithOptions(ctx, principal, snapshot.Target, bundleID, isPackageBatchTarget(snapshot))
 }
 
 func (s *Service) batchPlanPreflight(ctx context.Context, principal domainidentity.Principal, frozen domainworkflow.DeliveryTargetSnapshot, plan domaindelivery.DeliveryPlan) (domaindelivery.ExecutionTask, error) {
@@ -136,6 +140,13 @@ func (s *Service) validateBatchPlanPreflight(ctx context.Context, principal doma
 	if len(plan.HelmSnapshots) == 1 {
 		return s.validateHelmSnapshot(ctx, principal, plan.HelmSnapshots[0], true)
 	}
+	if snapshots, err := frozenPackagePreflights(plan); err == nil && len(snapshots) > 0 {
+		if len(snapshots) != 1 {
+			return apperrors.ErrConflict
+		}
+		_, err := s.packagePreflightEvidence(ctx, principal, plan)
+		return err
+	}
 	if len(plan.ManifestSnapshots) != 1 || s.manifestDelivery == nil {
 		return apperrors.ErrConflict
 	}
@@ -150,6 +161,12 @@ func (s *Service) executeBatchDeploy(ctx context.Context, principal domainidenti
 	node.DeliveryPlanID, node.ReleaseBundleID = planNode.DeliveryPlanID, planNode.ReleaseBundleID
 	if snapshot.FrozenDocker != nil {
 		return s.executeBatchDockerDeploy(ctx, principal, snapshot, node)
+	}
+	if isPackageBatchTarget(snapshot) {
+		if snapshot.FrozenReleaseTarget.ExecutorKind == vmPackageExecutor {
+			return s.executeBatchVMDeploy(ctx, principal, snapshot, node)
+		}
+		return s.executeBatchChannelDeploy(ctx, principal, run, snapshot, node)
 	}
 	capability, _ := domainworkflow.NodeExecutionFrom(ctx)
 	task, err := s.repository.GetExecutionTask(ctx, capability.ResourceID("task"))
@@ -181,7 +198,7 @@ func requireBatchPlanWorker(ctx context.Context, plan domaindelivery.DeliveryPla
 		return nil
 	}
 	node, ok := domainworkflow.NodeExecutionFrom(ctx)
-	if !ok || node.Stage != "deploy" || plan.Impact["workflowRunId"] != node.RunID || plan.Impact["workflowTargetId"] != node.TargetID {
+	if !ok || (node.Stage != "deploy" && node.Stage != "publish") || plan.Impact["workflowRunId"] != node.RunID || plan.Impact["workflowTargetId"] != node.TargetID {
 		return fmt.Errorf("%w: delivery batch plans are executed by their active Run", apperrors.ErrConflict)
 	}
 	return nil
@@ -549,18 +566,15 @@ func (s *Service) freezePackagePreflights(ctx context.Context, plan *domaindeliv
 	if err != nil {
 		return err
 	}
-	if !plan.RequiresApproval && !floor.RequirePreflight {
+	isBatch := plan.Source == domainworkflow.ScopeDeliveryBatch
+	if !isBatch && !plan.RequiresApproval && !floor.RequirePreflight {
 		return nil
 	}
 	var bundle domaindelivery.ReleaseBundle
-	if floor.RequirePreflight && plan.ReleaseBundleID != "" {
-		bundle, err = s.repository.GetReleaseBundle(ctx, plan.ReleaseBundleID)
+	if (floor.RequirePreflight || isBatch) && plan.ReleaseBundleID != "" {
+		bundle, err = s.loadPackagePreflightBundle(ctx, plan)
 		if err != nil {
 			return err
-		}
-		if bundle.ID != plan.ReleaseBundleID || bundle.ApplicationID != plan.ApplicationID ||
-			(bundle.ApplicationEnvironmentID != "" && bundle.ApplicationEnvironmentID != plan.ApplicationEnvironmentID) || bundle.Status != "ready" {
-			return fmt.Errorf("%w: package preflight requires a ready bundle in the delivery plan scope", apperrors.ErrInvalidArgument)
 		}
 	}
 	var snapshots []packagePreflightSnapshot
@@ -581,6 +595,18 @@ func (s *Service) freezePackagePreflights(ctx context.Context, plan *domaindeliv
 	}
 	plan.Impact["preflightSnapshots"] = snapshots
 	return nil
+}
+
+func (s *Service) loadPackagePreflightBundle(ctx context.Context, plan *domaindelivery.DeliveryPlanInput) (domaindelivery.ReleaseBundle, error) {
+	bundle, err := s.repository.GetReleaseBundle(ctx, plan.ReleaseBundleID)
+	if err != nil {
+		return domaindelivery.ReleaseBundle{}, err
+	}
+	if bundle.ID != plan.ReleaseBundleID || bundle.ApplicationID != plan.ApplicationID ||
+		(bundle.ApplicationEnvironmentID != "" && bundle.ApplicationEnvironmentID != plan.ApplicationEnvironmentID) || bundle.Status != "ready" {
+		return domaindelivery.ReleaseBundle{}, fmt.Errorf("%w: package preflight requires a ready bundle in the delivery plan scope", apperrors.ErrInvalidArgument)
+	}
+	return bundle, nil
 }
 
 func validatePackagePreflightBundle(bundle domaindelivery.ReleaseBundle, target domaincatalog.ReleaseTarget, snapshot *packagePreflightSnapshot) error {

@@ -142,10 +142,8 @@ export function CronJobDetailPage() {
         detailRefetchOnMount={false}
         hideMetadataOverview
         hideRelationshipsTab
-        yamlLast
         header={
           <WorkloadDetailHeader
-            clusterId={scope.clusterId}
             kind="CronJob"
             name={name}
             namespace={detail.namespace}

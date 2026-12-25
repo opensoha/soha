@@ -1,8 +1,8 @@
-import { useEffect, useMemo } from 'react'
-import { Select, Space, Tag, Typography } from 'antd'
-import { ApartmentOutlined, KubernetesOutlined } from '@ant-design/icons'
+import { useEffect, useMemo, useState } from 'react'
+import { Popover, Select, Space, Tag, Tooltip, Typography } from 'antd'
 import { useQuery } from '@tanstack/react-query'
 import { useSearchParams } from 'react-router-dom'
+import { AnimatedIcon } from '@/components/animated-icon'
 import { clusterQueries } from '@/features/platform/clusters/queries'
 import { namespaceQueries } from '@/features/platform/cluster-resources/queries'
 import { toClusterScope } from '@/features/platform/cluster-resources/scope'
@@ -29,6 +29,7 @@ interface GlobalScopeBarProps {
 
 interface PlatformScopeTriggerProps {
   className?: string
+  compact?: boolean
   scopeMode?: ScopeMode
   syncClusterSearch?: boolean
 }
@@ -44,17 +45,12 @@ interface ResourceWorkspaceScopeBarProps {
   sticky?: boolean
 }
 
-function usePlatformScopeData() {
-  const { t } = useI18n()
-  const { clusterId, namespace, setClusterId, setNamespace } = usePlatformScopeStore()
-
-  const clustersQuery = useQuery(clusterQueries.list())
-
-  const namespacesQuery = useQuery(namespaceQueries.list(toClusterScope(clusterId)))
+export function useAutoSelectPlatformCluster(clusters: Array<{ id: string }> | undefined) {
+  const clusterId = usePlatformScopeStore((state) => state.clusterId)
+  const setClusterId = usePlatformScopeStore((state) => state.setClusterId)
 
   useEffect(() => {
-    if (!clustersQuery.data) return
-    const clusters = clustersQuery.data
+    if (!clusters) return
     if (clusterId && clusters.some((cluster) => cluster.id === clusterId)) {
       return
     }
@@ -65,7 +61,18 @@ function usePlatformScopeData() {
     if (clusterId) {
       setClusterId(null)
     }
-  }, [clusterId, clustersQuery.data, setClusterId])
+  }, [clusterId, clusters, setClusterId])
+}
+
+function usePlatformScopeData() {
+  const { t } = useI18n()
+  const { clusterId, namespace, setClusterId, setNamespace } = usePlatformScopeStore()
+
+  const clustersQuery = useQuery(clusterQueries.list())
+
+  const namespacesQuery = useQuery(namespaceQueries.list(toClusterScope(clusterId)))
+
+  useAutoSelectPlatformCluster(clustersQuery.data)
 
   useEffect(() => {
     if (!namespacesQuery.data || !clusterId || namespace == null || namespace === '') return
@@ -112,6 +119,7 @@ function isEditableScopeMode(scopeMode: ScopeMode) {
 
 export function PlatformScopeTrigger({
   className,
+  compact = false,
   scopeMode = 'hidden',
   syncClusterSearch = true,
 }: PlatformScopeTriggerProps = {}) {
@@ -126,7 +134,11 @@ export function PlatformScopeTrigger({
     clustersLoading,
     namespaces,
     namespacesLoading,
+    scopeLabels,
   } = usePlatformScopeData()
+
+  const [scopePopoverOpen, setScopePopoverOpen] = useState(false)
+  const [scopeTooltipOpen, setScopeTooltipOpen] = useState(false)
 
   if (!isEditableScopeMode(scopeMode)) {
     return null
@@ -134,7 +146,7 @@ export function PlatformScopeTrigger({
 
   const showNamespaceSelector = scopeMode === 'namespace'
 
-  return (
+  const scopeInline = (
     <div
       className={[
         'soha-platform-scope-inline',
@@ -161,12 +173,15 @@ export function PlatformScopeTrigger({
           ]}
           placeholder={t('platformScope.namespacePlaceholder', 'Select namespace')}
           popupMatchSelectWidth={220}
-          prefix={<ApartmentOutlined />}
+          prefix={<AnimatedIcon name="layers" />}
           showSearch={{ optionFilterProp: 'label' }}
           size="small"
           value={namespace ?? ''}
           variant="filled"
-          onChange={(value) => setNamespace(typeof value === 'string' ? value : null)}
+          onChange={(value) => {
+            setNamespace(typeof value === 'string' ? value : null)
+            if (compact) setScopePopoverOpen(false)
+          }}
         />
       ) : null}
 
@@ -180,7 +195,7 @@ export function PlatformScopeTrigger({
         }))}
         placeholder={t('platformScope.clusterPlaceholder', 'Select cluster')}
         popupMatchSelectWidth={200}
-        prefix={<KubernetesOutlined />}
+        prefix={<AnimatedIcon name="cluster" />}
         showSearch={{ optionFilterProp: 'label' }}
         size="small"
         value={clusterId ?? undefined}
@@ -188,16 +203,56 @@ export function PlatformScopeTrigger({
         onChange={(value) => {
           if (value === clusterId) return
           setClusterId(value)
-          if (syncClusterSearch && (searchParams.has('clusterId') || searchParams.has('namespace'))) {
+          if (
+            syncClusterSearch &&
+            (searchParams.has('clusterId') || searchParams.has('namespace'))
+          ) {
             const next = new URLSearchParams(searchParams)
             next.set('clusterId', value)
             next.delete('namespace')
             setSearchParams(next, { replace: true })
           }
+          if (compact && !showNamespaceSelector) setScopePopoverOpen(false)
         }}
       />
     </div>
   )
+
+  if (compact) {
+    const scopeSummary = showNamespaceSelector
+      ? `${scopeLabels.cluster} · ${scopeLabels.namespace}`
+      : scopeLabels.cluster
+    return (
+      <Popover
+        open={scopePopoverOpen}
+        onOpenChange={(nextOpen) => {
+          setScopePopoverOpen(nextOpen)
+          if (nextOpen) setScopeTooltipOpen(false)
+        }}
+        placement="rightTop"
+        trigger="click"
+        content={<div className="soha-platform-scope-popover">{scopeInline}</div>}
+      >
+        <Tooltip
+          open={scopeTooltipOpen && !scopePopoverOpen}
+          onOpenChange={(nextOpen) => setScopeTooltipOpen(scopePopoverOpen ? false : nextOpen)}
+          mouseLeaveDelay={0}
+          placement="right"
+          title={scopeSummary}
+        >
+          <button
+            type="button"
+            aria-label={t('platformScope.scope', 'Resource Scope')}
+            className="soha-rail-narrow-btn soha-icon-trigger soha-platform-scope-compact-btn"
+          >
+            <AnimatedIcon name="cluster" />
+          </button>
+        </Tooltip>
+      </Popover>
+    )
+  }
+
+  return scopeInline
 }
 
 export function PlatformScopeToolbar({

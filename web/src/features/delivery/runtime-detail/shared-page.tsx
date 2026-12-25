@@ -2,26 +2,19 @@ import { ContextFeedback } from '@/components/context-feedback'
 import {
   Button,
   Card,
-  Collapse,
   Descriptions,
-  Drawer,
   Space,
   Tag,
   Timeline,
   Typography,
   theme,
 } from 'antd'
-import {
-  LinkOutlined,
-  ReloadOutlined,
-  CheckOutlined,
-  ClockCircleOutlined,
-  CloseOutlined,
-} from '@ant-design/icons'
+import { AnimatedIcon } from '@/components/animated-icon'
 import { useQuery } from '@tanstack/react-query'
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import { ManagementDetailHeader, ManagementState } from '@/components/management-list'
 import { ReadFeedback, requestErrorMessage, useInlineApiError } from '@/components/request-feedback'
+import { SplitInspector } from '@/components/split-card-drawer'
 import { useDocumentHidden } from '@/utils/use-document-hidden'
 import { readableQueryData } from '@/utils/query-feedback'
 import { StatusTag } from '@/components/status-tag'
@@ -29,11 +22,9 @@ import { isApiError } from '@/services/api-error'
 import { formatDateTime } from '@/utils/time'
 import { runtimeDetailQueries } from '../queries'
 import { ExecutionRolloutPanel } from './rollout-panel'
-import { WorkflowExecutionDetail } from './workflow-execution-detail'
 import { workflowExecutionIsLive, workflowExecutionState } from './workflow-execution-model'
 import type {
   ApplicationEnvironment,
-  BuildRecord,
   DeliveryRuntimeKind,
   DeliveryRuntimeRecord,
   DeliveryEnvironment,
@@ -41,14 +32,12 @@ import type {
   ExecutionTask,
   ExecutionArtifact,
   ReleaseBundle,
-  ReleaseRecord,
   RuntimeObjectDetail,
   RuntimeObjectPermissions,
-  WorkflowRun,
   DeliveryApplicationDetail,
 } from '../types'
 
-const { Paragraph, Text } = Typography
+const { Text } = Typography
 
 type RuntimeKind = DeliveryRuntimeKind
 type RuntimeRecord = DeliveryRuntimeRecord
@@ -65,12 +54,6 @@ const DEFAULT_RUNTIME_PERMISSIONS: RuntimeObjectPermissions = {
 
 function runtimeKindLabel(kind: RuntimeKind) {
   switch (kind) {
-    case 'build':
-      return 'Build'
-    case 'workflow':
-      return 'Workflow Run'
-    case 'release':
-      return 'Release'
     case 'release_bundle':
       return 'Release Bundle'
     case 'execution_task':
@@ -80,12 +63,6 @@ function runtimeKindLabel(kind: RuntimeKind) {
 
 function runtimeKindTitle(kind: RuntimeKind) {
   switch (kind) {
-    case 'build':
-      return '构建详情'
-    case 'workflow':
-      return '工作流详情'
-    case 'release':
-      return '发布详情'
     case 'release_bundle':
       return '版本包详情'
     case 'execution_task':
@@ -96,20 +73,6 @@ function runtimeKindTitle(kind: RuntimeKind) {
 function runtimeStatus(record: RuntimeRecord | undefined) {
   if (!record) return 'unknown'
   return record.status || 'unknown'
-}
-
-function renderMetadata(value?: Record<string, unknown>) {
-  const text = value && Object.keys(value).length > 0 ? JSON.stringify(value, null, 2) : ''
-  return text ? (
-    <pre className="soha-system-json-block">{text}</pre>
-  ) : (
-    <ManagementState
-      bordered={false}
-      compact
-      title="暂无元数据"
-      description="当前对象没有附加元数据。"
-    />
-  )
 }
 
 function renderExternalPipeline(value?: Record<string, unknown>) {
@@ -156,12 +119,6 @@ function renderExternalPipeline(value?: Record<string, unknown>) {
 
 function runtimeListPath(kind: RuntimeKind) {
   switch (kind) {
-    case 'build':
-      return '/execution-history'
-    case 'workflow':
-      return '/execution-history'
-    case 'release':
-      return '/releases'
     case 'release_bundle':
       return '/delivery/release-bundles'
     case 'execution_task':
@@ -207,9 +164,6 @@ function buildRuntimeBindingSummary(
     buildSource: runtimeDetail?.buildSource,
     buildPolicy: binding.buildPolicy,
   }
-  if (kind === 'build') summary.latestBuild = record as BuildRecord
-  if (kind === 'workflow') summary.latestWorkflow = record as WorkflowRun
-  if (kind === 'release') summary.latestRelease = record as ReleaseRecord
   if (kind === 'release_bundle') summary.latestBundle = record as ReleaseBundle
   if (kind === 'execution_task') summary.latestExecutionTask = record as ExecutionTask
   return summary
@@ -233,9 +187,6 @@ function buildApplicationDetailFromRuntime(
     application,
     bindings: binding ? [binding] : [],
   }
-  if (kind === 'build') detail.latestBuild = record as BuildRecord
-  if (kind === 'workflow') detail.latestWorkflow = record as WorkflowRun
-  if (kind === 'release') detail.latestRelease = record as ReleaseRecord
   if (kind === 'release_bundle') detail.latestBundle = record as ReleaseBundle
   if (kind === 'execution_task') detail.latestExecutionTask = record as ExecutionTask
   return detail
@@ -244,14 +195,12 @@ function buildApplicationDetailFromRuntime(
 function findMatchedBinding(
   detail?: DeliveryApplicationDetail,
   record?: RuntimeRecord,
-  runtimeKind?: RuntimeKind,
+  _runtimeKind?: RuntimeKind,
 ) {
   const bindings = detail?.bindings ?? []
   if (!bindings.length) return undefined
   const directEnvironmentId =
-    (record as ReleaseBundle | ExecutionTask | undefined)?.applicationEnvironmentId ||
-    (record as ReleaseRecord | undefined)?.metadata?.applicationEnvironmentId ||
-    ''
+    (record as ReleaseBundle | ExecutionTask | undefined)?.applicationEnvironmentId || ''
   if (directEnvironmentId) {
     const directMatch = bindings.find(
       (binding) => binding.applicationEnvironmentId === directEnvironmentId,
@@ -260,20 +209,10 @@ function findMatchedBinding(
   }
   const recordId = record?.id
   if (!recordId) return undefined
-  return bindings.find((binding) => {
-    if (binding.latestBuild?.id === recordId) return true
-    if (binding.latestWorkflow?.id === recordId) return true
-    if (binding.latestRelease?.id === recordId) return true
-    if (binding.latestBundle?.id === recordId) return true
-    if (binding.latestExecutionTask?.id === recordId) return true
-    if (
-      runtimeKind === 'workflow' &&
-      binding.workflowTemplate?.name &&
-      binding.latestWorkflow?.workflowName === (record as WorkflowRun)?.workflowName
-    )
-      return true
-    return false
-  })
+  return bindings.find(
+    (binding) =>
+      binding.latestBundle?.id === recordId || binding.latestExecutionTask?.id === recordId,
+  )
 }
 
 function runtimeTemplateLabel(
@@ -448,11 +387,6 @@ function renderArtifactTimeline(
               </Text>
             ) : null}
             <Space wrap>
-              {artifact.workflowRunId ? (
-                <Link to={`/workflows/${encodeURIComponent(artifact.workflowRunId)}`}>
-                  来源工作流
-                </Link>
-              ) : null}
               {artifact.executionTaskId ? (
                 <Link
                   to={`/delivery/execution-tasks/${encodeURIComponent(artifact.executionTaskId)}`}
@@ -489,7 +423,7 @@ function RuntimeEvidenceCard({
   bundleArtifacts,
   executionArtifacts,
   executionLogs,
-  onEvidence,
+  onEvidence: _onEvidence,
   navigate,
 }: {
   kind: RuntimeKind
@@ -501,72 +435,6 @@ function RuntimeEvidenceCard({
   navigate?: (path: string) => void
 }) {
   if (!record) return null
-  if (kind === 'workflow') {
-    const workflow = record as WorkflowRun
-    const timelineItems = buildTimelineItems(
-      (workflow.nodeRuns?.length ? workflow.nodeRuns : workflow.steps).map((item, index) => ({
-        id: ('nodeId' in item ? item.nodeId : '') || `${item.name || 'step'}:${index}`,
-        title: item.name || ('nodeId' in item ? item.nodeId : `step-${index + 1}`),
-        status: item.status,
-        summary: item.summary,
-      })),
-    )
-    return (
-      <Card title="关键证据" className="soha-detail-card" size="small">
-        <Timeline
-          items={timelineItems.map((item, index) => {
-            const node = workflow.nodeRuns?.[index]
-            return {
-              ...item,
-              content: (
-                <>
-                  {item.content}
-                  {node ? (
-                    <Space wrap>
-                      {node.executionTaskId ? (
-                        <Button
-                          size="small"
-                          type="link"
-                          onClick={() => onEvidence?.('execution_task', node.executionTaskId!)}
-                        >
-                          任务日志与结果
-                        </Button>
-                      ) : null}
-                      {node.buildRecordId ? (
-                        <Button
-                          size="small"
-                          type="link"
-                          onClick={() => onEvidence?.('build', node.buildRecordId!)}
-                        >
-                          构建明细
-                        </Button>
-                      ) : null}
-                      {node.releaseBundleId ? (
-                        <Button
-                          size="small"
-                          type="link"
-                          onClick={() => onEvidence?.('release_bundle', node.releaseBundleId!)}
-                        >
-                          产物
-                        </Button>
-                      ) : null}
-                    </Space>
-                  ) : null}
-                </>
-              ),
-            }
-          })}
-        />
-        <Paragraph className="soha-detail-card__paragraph" type="secondary">
-          {workflow.clusterId || workflow.namespace || workflow.deploymentName
-            ? `${workflow.clusterId || '-'} / ${workflow.namespace || '-'} / ${workflow.deploymentName || '-'}`
-            : '没有额外运行证据。'}
-        </Paragraph>
-        <Text strong>制品</Text>
-        {renderArtifactTimeline(executionArtifacts, '该工作流没有返回 artifact store 明细。')}
-      </Card>
-    )
-  }
   if (kind === 'release_bundle') {
     const bundle = record as ReleaseBundle
     return (
@@ -580,93 +448,66 @@ function RuntimeEvidenceCard({
       </Card>
     )
   }
-  if (kind === 'execution_task') {
-    const task = record as ExecutionTask
-    return (
-      <Card title="关键证据" className="soha-detail-card" size="small">
-        <Space orientation="vertical" size={8}>
-          {renderExternalPipeline(task.result)}
-          <Text strong>日志</Text>
-          {executionLogs?.length ? (
-            <Timeline
-              items={buildTimelineItems(
-                executionLogs.map((item) => ({
-                  id: item.id,
-                  title: item.logLevel,
-                  status: item.logLevel,
-                  summary: item.message,
-                  createdAt: item.createdAt,
-                })),
-              )}
-            />
-          ) : (
-            <ManagementState
-              bordered={false}
-              compact
-              title="暂无日志"
-              description="该执行任务没有返回可展示的日志。"
-            />
-          )}
-          <Text strong>制品</Text>
-          {renderArtifactTimeline(executionArtifacts, '该执行任务没有返回可展示的制品。')}
-          {task.releaseBundleId ? (
-            <Button
-              type="link"
-              size="small"
-              onClick={() => navigate?.(`/delivery/release-bundles/${task.releaseBundleId}`)}
-            >
-              {`版本包 ${task.releaseBundleId}`}
-            </Button>
-          ) : (
-            <Text type="secondary">没有关联版本包</Text>
-          )}
-        </Space>
-      </Card>
-    )
-  }
+  const task = record as ExecutionTask
   return (
     <Card title="关键证据" className="soha-detail-card" size="small">
-      {executionArtifacts ? (
-        <>
-          <Text strong>制品与来源</Text>
-          {renderArtifactTimeline(executionArtifacts)}
-        </>
-      ) : null}
-      {renderExternalPipeline((record as BuildRecord | ReleaseRecord).metadata)}
-      {(record as BuildRecord | ReleaseRecord).metadata?.externalPipeline ? (
-        <Collapse
-          items={[
-            {
-              key: 'metadata',
-              label: '完整构建证据',
-              children: renderMetadata((record as BuildRecord | ReleaseRecord).metadata),
-            },
-          ]}
-        />
-      ) : (
-        renderMetadata((record as BuildRecord | ReleaseRecord).metadata)
-      )}
+      <Space orientation="vertical" size={8}>
+        {renderExternalPipeline(task.result)}
+        <Text strong>日志</Text>
+        {executionLogs?.length ? (
+          <Timeline
+            items={buildTimelineItems(
+              executionLogs.map((item) => ({
+                id: item.id,
+                title: item.logLevel,
+                status: item.logLevel,
+                summary: item.message,
+                createdAt: item.createdAt,
+              })),
+            )}
+          />
+        ) : (
+          <ManagementState
+            bordered={false}
+            compact
+            title="暂无日志"
+            description="该执行任务没有返回可展示的日志。"
+          />
+        )}
+        <Text strong>制品</Text>
+        {renderArtifactTimeline(executionArtifacts, '该执行任务没有返回可展示的制品。')}
+        {task.releaseBundleId ? (
+          <Button
+            type="link"
+            size="small"
+            onClick={() => navigate?.(`/delivery/release-bundles/${task.releaseBundleId}`)}
+          >
+            {`版本包 ${task.releaseBundleId}`}
+          </Button>
+        ) : (
+          <Text type="secondary">没有关联版本包</Text>
+        )}
+      </Space>
     </Card>
   )
 }
 
 export function RuntimeDetailPage({ kind }: { kind: RuntimeKind }) {
+  const navigate = useNavigate()
   const params = useParams()
   const [search, setSearch] = useSearchParams()
   const evidenceKind = search.get('evidenceKind')
   const evidenceId = search.get('evidenceId') || ''
   const selectedKind =
-    evidenceKind === 'build' ||
-    evidenceKind === 'execution_task' ||
-    evidenceKind === 'release_bundle'
+    evidenceKind === 'execution_task' || evidenceKind === 'release_bundle'
       ? evidenceKind
       : undefined
-  const openEvidence = (kind?: RuntimeKind, id?: string) =>
+  const openEvidence = (nextKind?: RuntimeKind, id?: string) =>
     setSearch(
       (current) => {
         const next = new URLSearchParams(current)
-        if (kind && id) {
-          next.set('evidenceKind', kind)
+        if (nextKind && id) {
+          next.set('evidenceKind', nextKind)
           next.set('evidenceId', id)
         } else {
           next.delete('evidenceKind')
@@ -677,38 +518,35 @@ export function RuntimeDetailPage({ kind }: { kind: RuntimeKind }) {
       { replace: true },
     )
   const recordId = String(
-    params[
-      kind === 'build'
-        ? 'buildId'
-        : kind === 'workflow'
-          ? 'workflowId'
-          : kind === 'release'
-            ? 'releaseId'
-            : kind === 'release_bundle'
-              ? 'releaseBundleId'
-              : 'executionTaskId'
-    ] || '',
+    params[kind === 'release_bundle' ? 'releaseBundleId' : 'executionTaskId'] || '',
   ).trim()
 
   return (
     <>
-      <RuntimeDetailContent
-        kind={kind}
-        recordId={recordId}
-        onEvidence={openEvidence}
-        initialWorkflowStageKey={search.get('stage') || undefined}
-      />
-      <Drawer
-        title="执行证据"
-        open={kind === 'workflow' && !!selectedKind && !!evidenceId}
-        size={880}
-        onClose={() => openEvidence()}
+      <RuntimeDetailContent kind={kind} recordId={recordId} onEvidence={openEvidence} />
+      <SplitInspector
+        width={440}
+        defaultWide
         destroyOnHidden
+        title="执行证据"
+        open={!!selectedKind && !!evidenceId}
+        onOpenFull={
+          selectedKind && evidenceId
+            ? () =>
+                navigate(
+                  selectedKind === 'release_bundle'
+                    ? `/delivery/release-bundles/${encodeURIComponent(evidenceId)}`
+                    : `/delivery/execution-tasks/${encodeURIComponent(evidenceId)}`,
+                )
+            : undefined
+        }
+        onClose={() => openEvidence()}
+        dataTestId="delivery-runtime-evidence-inspector"
       >
         {selectedKind && evidenceId ? (
           <RuntimeDetailContent kind={selectedKind} recordId={evidenceId} embedded />
         ) : null}
-      </Drawer>
+      </SplitInspector>
     </>
   )
 }
@@ -718,13 +556,11 @@ export function RuntimeDetailContent({
   recordId,
   embedded = false,
   onEvidence,
-  initialWorkflowStageKey,
 }: {
   kind: RuntimeKind
   recordId: string
   embedded?: boolean
   onEvidence?: (kind: RuntimeKind, id: string) => void
-  initialWorkflowStageKey?: string
 }) {
   const navigate = useNavigate()
   const { token } = theme.useToken()
@@ -820,21 +656,15 @@ export function RuntimeDetailContent({
       />
       <Space wrap size={[8, 8]} style={{ marginTop: 16 }}>
         <Button
-          icon={<LinkOutlined />}
+          icon={<AnimatedIcon name="link" />}
           onClick={() =>
             navigate(
               links?.application ||
                 runtimeApplicationPath(
                   record.applicationId,
-                  kind === 'build'
-                    ? { buildId: record.id }
-                    : kind === 'workflow'
-                      ? { workflowRunId: record.id }
-                      : kind === 'release'
-                        ? { releaseId: record.id }
-                        : kind === 'release_bundle'
-                          ? { releaseBundleId: record.id }
-                          : { executionTaskId: record.id },
+                  kind === 'release_bundle'
+                    ? { releaseBundleId: record.id }
+                    : { executionTaskId: record.id },
                 ),
             )
           }
@@ -843,21 +673,21 @@ export function RuntimeDetailContent({
         </Button>
         <Button
           disabled={!permissions.canViewAudit}
-          icon={<LinkOutlined />}
+          icon={<AnimatedIcon name="link" />}
           onClick={() => navigate(links?.audit || runtimeAuditPath(kind, record.id))}
         >
           审计日志
         </Button>
         <Button
           disabled={!permissions.canViewOperations}
-          icon={<LinkOutlined />}
+          icon={<AnimatedIcon name="link" />}
           onClick={() => navigate(links?.operations || runtimeOperationPath(kind, record.id))}
         >
           操作日志
         </Button>
         <Button
           disabled={!permissions.canViewArtifacts || !links?.artifacts}
-          icon={<LinkOutlined />}
+          icon={<AnimatedIcon name="link" />}
           onClick={() => links?.artifacts && navigate(links.artifacts)}
         >
           Artifacts
@@ -865,31 +695,6 @@ export function RuntimeDetailContent({
       </Space>
     </>
   )
-
-  if (kind === 'workflow' && !embedded) {
-    return (
-      <WorkflowExecutionDetail
-        key={record.id}
-        record={record as WorkflowRun}
-        applicationName={compactApplicationName(applicationDetail)}
-        environmentName={runtimeEnvironmentLabel(applicationDetail, record, kind)}
-        sourceName={runtimeTemplateLabel(applicationDetail, record, kind)}
-        refreshing={runtimeDetailQuery.isFetching}
-        refreshError={runtimeDetailQuery.isError ? runtimeDetailQuery.error : undefined}
-        onRefresh={async () => {
-          const result = await runtimeDetailQuery.refetch()
-          if (result.error) throw result.error
-          return result.data?.object as WorkflowRun | undefined
-        }}
-        onBack={() => navigate(runtimeListPath(kind))}
-        onEvidence={onEvidence}
-        initialStageKey={initialWorkflowStageKey}
-        relatedInfo={relatedInfo}
-        artifacts={renderArtifactTimeline(runtimeArtifacts, '该工作流没有返回制品明细。')}
-        artifactCount={runtimeDetail?.artifacts?.length}
-      />
-    )
-  }
 
   return (
     <div
@@ -913,11 +718,11 @@ export function RuntimeDetailContent({
         <div className="soha-execution-feedback-main" role="status" aria-live="polite">
           <span className="soha-execution-state-mark" aria-hidden>
             {workflowExecutionState(record.status).tone === 'success' ? (
-              <CheckOutlined />
+              <AnimatedIcon name="check" />
             ) : workflowExecutionState(record.status).tone === 'error' ? (
-              <CloseOutlined />
+              <AnimatedIcon name="x" />
             ) : (
-              <ClockCircleOutlined />
+              <AnimatedIcon name="clock" />
             )}
           </span>
           <div>
@@ -953,7 +758,7 @@ export function RuntimeDetailContent({
         extra={
           <Button
             size="small"
-            icon={<ReloadOutlined />}
+            icon={<AnimatedIcon name="refresh-cw" />}
             loading={runtimeDetailQuery.isFetching}
             onClick={() => void runtimeDetailQuery.refetch()}
           >
@@ -985,26 +790,14 @@ export function RuntimeDetailContent({
             {
               key: 'createdAt',
               label: '创建时间',
-              children: formatDateTime(
-                (
-                  record as
-                    | BuildRecord
-                    | ReleaseRecord
-                    | ReleaseBundle
-                    | ExecutionTask
-                    | WorkflowRun
-                ).createdAt,
-              ),
+              children: formatDateTime((record as ReleaseBundle | ExecutionTask).createdAt),
             },
             {
               key: 'updatedAt',
               label: '更新时间',
               children: formatDateTime(
-                (record as WorkflowRun | ReleaseBundle | ExecutionTask).updatedAt ||
-                  (record as ReleaseRecord).deployedAt ||
-                  (record as BuildRecord).finishedAt ||
-                  (record as BuildRecord).startedAt ||
-                  (record as ReleaseRecord).createdAt,
+                (record as ReleaseBundle | ExecutionTask).updatedAt ||
+                  (record as ReleaseBundle | ExecutionTask).createdAt,
               ),
             },
           ]}

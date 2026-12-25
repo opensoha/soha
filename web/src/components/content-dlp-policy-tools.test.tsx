@@ -26,7 +26,7 @@ describe('DLP release MFA evidence', () => {
     )
     const link = container.querySelector('a')
     expect(link?.textContent).toBe('打开安全页')
-    expect(link?.getAttribute('href')).toBe('/portal/security')
+    expect(link?.getAttribute('href')).toBe('/portal/profile?tab=security')
     expect(link?.getAttribute('target')).toBe('_blank')
     expect(link?.getAttribute('rel')).toContain('noopener')
   })

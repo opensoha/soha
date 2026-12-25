@@ -1,10 +1,5 @@
 import { Button, Divider } from 'antd'
-import {
-  ExpandAltOutlined,
-  FileSearchOutlined,
-  HighlightOutlined,
-  SearchOutlined,
-} from '@ant-design/icons'
+import { AnimatedIcon } from '@/components/animated-icon'
 import type { AIGlobalAssistantAction, AIPageContext } from './ai-context'
 
 export interface AIContextMenuState {
@@ -42,7 +37,7 @@ export function AIContextMenu({
       <Button
         block
         disabled={disabled}
-        icon={<SearchOutlined />}
+        icon={<AnimatedIcon name="search" />}
         role="menuitem"
         size="small"
         type="text"
@@ -56,7 +51,7 @@ export function AIContextMenu({
       <Button
         block
         disabled={disabled}
-        icon={<FileSearchOutlined />}
+        icon={<AnimatedIcon name="file-search" />}
         role="menuitem"
         size="small"
         type="text"
@@ -70,7 +65,7 @@ export function AIContextMenu({
       <Button
         block
         disabled={disabled || !state.hasSelection}
-        icon={<HighlightOutlined />}
+        icon={<AnimatedIcon name="highlighter" />}
         role="menuitem"
         size="small"
         type="text"
@@ -84,7 +79,7 @@ export function AIContextMenu({
       <Divider className="soha-ai-context-menu__divider" />
       <Button
         block
-        icon={<ExpandAltOutlined />}
+        icon={<AnimatedIcon name="maximize-2" />}
         role="menuitem"
         size="small"
         type="text"

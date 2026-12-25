@@ -65,6 +65,11 @@ it('owns continuous browsing, full-result count, visible namespace and per-resou
   expect(container.querySelector('.soha-kubernetes-resource-count')?.getAttribute('role')).toBe(
     'status',
   )
+  expect(
+    container
+      .querySelector('.soha-kubernetes-resource-count [data-icon="layers"]')
+      ?.getAttribute('aria-hidden'),
+  ).toBe('true')
   expect(table.pagination).toBe(false)
   expect(table.virtual).toBe(true)
   expect(table.viewportScroll).toBe(true)
@@ -77,6 +82,9 @@ it('owns continuous browsing, full-result count, visible namespace and per-resou
   state.user.userId = 'user-b'
   await render({ resourceKey: 'jobs' })
   expect(table.columnLayoutKey).toBe('jobs:user-b:zh_CN')
+  expect(
+    container.querySelector('.soha-kubernetes-resource-count [data-icon="clipboard-list"]'),
+  ).not.toBeNull()
   state.namespace = null
   await render()
   expect(table.defaultHiddenColumnKeys).toEqual([])

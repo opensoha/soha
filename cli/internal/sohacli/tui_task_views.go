@@ -44,7 +44,11 @@ func (a tuiAPI) logs(ctx context.Context, scope tuiScope, row tuiRow) (any, erro
 		return a.read(ctx, req.path, req.out)
 	}
 	if scope.tab == 4 && (scope.section == "" || scope.section == "compute") {
-		return a.client.ListComputeTaskLogs(ctx, ComputeTaskDomain(tuiString(row.value, "domain")), row.id)
+		domain := OperationDomain(tuiString(row.value, "domain"))
+		if !domain.Valid() {
+			domain = OperationDomainContainerRuntime
+		}
+		return a.client.ListDomainOperationLogs(ctx, domain, row.id)
 	}
 	return nil, fmt.Errorf("this object has no log reader; run events use f to follow the original cursor")
 }

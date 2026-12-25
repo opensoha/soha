@@ -3,13 +3,13 @@ import { readableQueryData } from '@/utils/query-feedback'
 import { useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { Button, Collapse, Space, Typography } from 'antd'
-import { CheckOutlined, ClockCircleOutlined, CloseOutlined } from '@ant-design/icons'
 import { localeText, useI18n } from '@/i18n'
 import { formatDateTime } from '@/utils/time'
 import { virtualizationQueries } from '../queries'
 import { operationKindLabel, virtualMachineDisplayStatus } from '../virtualization-model'
 import type { VirtualMachine, VirtualizationOperation } from '../virtualization-types'
 import { vmOperationState, vmRecordMatchesOperation } from './operation-feedback-model'
+import { AnimatedIcon } from '@/components/animated-icon'
 
 export function VMOperationFeedback({
   operation,
@@ -79,11 +79,11 @@ export function VMOperationFeedback({
         <div className="soha-vm-operation-main">
           <span className="soha-vm-operation-icon" aria-hidden="true">
             {state === 'success' ? (
-              <CheckOutlined />
+              <AnimatedIcon name="check" />
             ) : state === 'error' ? (
-              <CloseOutlined />
+              <AnimatedIcon name="x" />
             ) : (
-              <ClockCircleOutlined />
+              <AnimatedIcon name="clock" />
             )}
           </span>
           <div>

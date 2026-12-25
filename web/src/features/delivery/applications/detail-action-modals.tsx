@@ -13,6 +13,7 @@ import { deliveryQueries } from '../queries'
 import type { DeliveryPlan, DeliveryPlanConfirmResult } from '../types'
 import { EnvironmentNotice } from './environment-notice'
 import { DELIVERY_ACTION_LABELS } from './detail-workflow-presentation'
+import { operationModalStyles, viewportModalStyle } from '@/components/modal-styles'
 
 const { Text } = Typography
 
@@ -170,6 +171,8 @@ export function DeliveryPlanDialog({
           {planProduction ? '确认执行生产交付' : '确认执行'}
         </Button>,
       ]}
+      style={viewportModalStyle}
+      styles={operationModalStyles}
     >
       <ReadFeedback query={planRead} label="交付计划" />
       <MutationFeedback

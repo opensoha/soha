@@ -1,7 +1,8 @@
 import { useMemo, useState } from 'react'
-import { Card, Descriptions, Drawer, Input, Select, Space, Tabs, Typography } from 'antd'
+import { Card, Descriptions, Input, Select, Space, Tabs, Typography } from 'antd'
 import type { TableColumnsType } from 'antd'
-import { EyeOutlined } from '@ant-design/icons'
+import { AnimatedIcon } from '@/components/animated-icon'
+import { SplitInspector } from '@/components/split-card-drawer'
 import { useQuery } from '@tanstack/react-query'
 import { useSearchParams } from 'react-router-dom'
 import { ManagementDataPage } from '@/components/management-data-page'
@@ -47,11 +48,14 @@ function OperationLogDrawer({
   onClose: () => void
 }) {
   return (
-    <Drawer
+    <SplitInspector
       open={open}
       onClose={onClose}
       title={record ? prettifyOperationType(record.operationType).primary : '操作详情'}
-      size={640}
+      ariaLabel={record ? prettifyOperationType(record.operationType).primary : '操作详情'}
+      dataTestId="system-operation-log-inspector"
+      width={400}
+      defaultWide
       destroyOnHidden
     >
       {record ? (
@@ -170,7 +174,7 @@ function OperationLogDrawer({
           ]}
         />
       ) : null}
-    </Drawer>
+    </SplitInspector>
   )
 }
 
@@ -320,7 +324,7 @@ function OperationLogsPageContent({
             {
               key: 'detail',
               label: '查看详情',
-              icon: <EyeOutlined />,
+              icon: <AnimatedIcon name="eye" />,
               onClick: () => setActiveRecord(record),
             },
           ]}

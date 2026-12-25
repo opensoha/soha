@@ -108,7 +108,7 @@ jobs:
           cache-dependency-path: source/pnpm-lock.yaml
       - uses: actions/setup-go@v6
         with:
-          go-version: "1.27.4"
+          go-version: "1.27.5"
           cache: true
           cache-dependency-path: source/contracts/go.sum
       - name: Consumer dependency mode tests
@@ -161,7 +161,7 @@ jobs:
       fail-fast: false
       matrix:
         consumer:
-          - soha-app
+          - soha-connect
     steps:
       - name: Validate Contracts candidate SHA
         working-directory: .
@@ -225,7 +225,7 @@ jobs:
         run: |
           [[ "$CONSUMER_SHA" =~ ^[a-f0-9]{40}$ ]] || exit 1
           case "$CONSUMER" in
-            soha-app) test "$CONSUMER_REPOSITORY" = opensoha/soha-app ;;
+            soha-connect) test "$CONSUMER_REPOSITORY" = opensoha/soha-connect ;;
             *) exit 1 ;;
           esac
       - uses: actions/checkout@v7
@@ -360,7 +360,7 @@ jobs:
           cache-dependency-path: source/pnpm-lock.yaml
       - uses: actions/setup-go@v6
         with:
-          go-version: '1.27.4'
+          go-version: '1.27.5'
           cache-dependency-path: |
             source/go.sum
             source/contracts/go.sum

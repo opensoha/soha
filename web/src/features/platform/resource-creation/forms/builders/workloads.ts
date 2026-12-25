@@ -2,6 +2,7 @@ import {
   DEFAULT_WORKLOAD_SNAPSHOT_INHERITANCE,
   type JobFormValues,
   type KubernetesManifest,
+  type PodFormValues,
   type WorkloadFormValues,
 } from '../types'
 import type { WorkloadSnapshotRequest } from '../../types'
@@ -15,6 +16,10 @@ function lines(value?: string) {
     .map((item) => item.trim())
     .filter(Boolean)
   return items?.length ? items : undefined
+}
+
+export function buildPodManifest(values: PodFormValues): KubernetesManifest {
+  return manifest('v1', 'Pod', buildMetadata(values), { spec: buildPodSpec(values) })
 }
 
 export function buildControllerManifest(

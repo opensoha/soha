@@ -50,26 +50,31 @@
 
 .soha-application-card-grid {
   display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 16px;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 248px), 1fr));
+  gap: 12px;
 }
 
 .soha-application-card-list {
   display: grid;
-  border: 1px solid var(--soha-border-color);
+  border: 1px solid var(--soha-border);
   border-radius: var(--soha-radius-panel);
 }
 
 .soha-application-card.ant-card {
+  position: relative;
   min-width: 0;
-  border-color: var(--soha-border-color);
+  border-color: var(--soha-border);
   border-radius: var(--soha-radius-panel);
   box-shadow: none;
+  cursor: pointer;
+  transition:
+    border-color 160ms ease,
+    background-color 160ms ease;
 }
 
 .soha-application-card.ant-card:hover,
 .soha-application-card.ant-card:focus-within {
-  border-color: var(--soha-border-color-strong);
+  border-color: var(--soha-primary);
 }
 
 .soha-application-card.ant-card .ant-card-body {
@@ -77,15 +82,15 @@
   height: 100%;
   min-width: 0;
   flex-direction: column;
-  gap: 12px;
-  padding: 16px;
+  gap: 8px;
+  padding: 12px 14px;
 }
 
 .soha-application-card__header,
 .soha-application-card__link,
-.soha-application-card__status,
-.soha-application-card__metadata,
-.soha-application-card__footer {
+.soha-application-card__actions,
+.soha-application-card__title-row,
+.soha-application-card__meta {
   display: flex;
   min-width: 0;
   align-items: center;
@@ -94,30 +99,43 @@
 
 .soha-application-card__header {
   gap: 4px;
+  align-items: flex-start;
 }
 
 .soha-application-card__link {
   flex: 1;
   gap: 10px;
   color: inherit;
+  text-decoration: none;
 }
 
-.soha-application-card__link:focus-visible,
-.soha-application-card__footer a:focus-visible {
+.soha-application-card__link::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+}
+
+.soha-application-card__link:focus-visible {
+  outline: none;
+}
+
+.soha-application-card__link:focus-visible::after {
   outline: 2px solid var(--soha-primary);
-  outline-offset: 3px;
+  outline-offset: -2px;
+  border-radius: var(--soha-radius-panel);
 }
 
 .soha-application-card__icon {
   display: grid;
-  width: 40px;
-  height: 40px;
-  flex: 0 0 40px;
+  width: 32px;
+  height: 32px;
+  flex: 0 0 32px;
   place-items: center;
   border-radius: var(--soha-radius-control);
   color: var(--soha-primary);
-  background: var(--soha-primary-light-default);
-  font-size: 18px;
+  background: var(--soha-nav-active-bg);
+  font-size: 15px;
 }
 
 .soha-application-card__identity {
@@ -127,43 +145,42 @@
   gap: 2px;
 }
 
+.soha-application-card__title-row {
+  gap: 6px;
+}
+
+.soha-application-card__title-row > .ant-typography {
+  min-width: 0;
+}
+
+.soha-application-card__title-row > .soha-metadata-tag {
+  flex: none;
+  margin-inline-end: 0;
+}
+
 .soha-application-card__identity > .ant-typography-secondary {
   font-size: 12px;
+}
+
+.soha-application-card__actions {
+  position: relative;
+  z-index: 2;
+  flex: none;
+  gap: 0;
 }
 
 .soha-application-card__favorite.ant-btn[aria-pressed='true'] {
   color: var(--soha-primary);
 }
 
-.soha-application-card__status,
-.soha-application-card__metadata {
-  flex-wrap: wrap;
-}
-
-.soha-application-card__status {
+.soha-application-card__meta {
   justify-content: space-between;
-  font-size: 13px;
-}
-
-.soha-application-card__metadata {
-  gap: 4px 8px;
   font-size: 12px;
-}
-
-.soha-application-card__metadata .soha-metadata-tag {
-  margin-inline-end: 0;
-}
-
-.soha-application-card__metadata .ant-typography {
-  max-width: 100%;
-}
-
-.soha-application-card__footer {
-  justify-content: flex-end;
   margin-top: auto;
-  padding-top: 10px;
-  border-top: 1px solid var(--soha-border-color);
-  white-space: nowrap;
+}
+
+.soha-application-card__meta .ant-typography {
+  min-width: 0;
 }
 
 .soha-application-card-list .soha-application-card.ant-card {
@@ -172,7 +189,7 @@
 }
 
 .soha-application-card-list .soha-application-card + .soha-application-card {
-  border-top: 1px solid var(--soha-border-color);
+  border-top: 1px solid var(--soha-border);
 }
 
 .soha-application-card-list .soha-application-card:first-child {
@@ -187,31 +204,26 @@
 
 .soha-application-card-list .soha-application-card.ant-card .ant-card-body {
   display: grid;
-  grid-template-columns: minmax(0, 2fr) minmax(104px, 1fr) minmax(0, 1.25fr) auto;
+  grid-template-columns: minmax(0, 1fr) auto;
   align-items: center;
-  gap: 16px;
+  gap: 12px;
+  padding: 10px 14px;
 }
 
-.soha-application-card-list .soha-application-card__status {
-  justify-content: flex-start;
-}
-
-.soha-application-card-list .soha-application-card__footer {
-  margin: 0;
-  padding: 0;
-  border: 0;
-}
-
-@container (max-width: 850px) {
-  .soha-application-card-grid {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
+.soha-application-card-list .soha-application-card__meta {
+  margin-top: 0;
+  justify-content: flex-end;
+  gap: 12px;
 }
 
 @container (max-width: 620px) {
   .soha-application-card-list .soha-application-card.ant-card .ant-card-body {
-    grid-template-columns: minmax(0, 1fr) auto;
-    gap: 8px;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 6px;
+  }
+
+  .soha-application-card-list .soha-application-card__meta {
+    justify-content: space-between;
   }
 }
 
@@ -221,13 +233,7 @@
   }
 
   .soha-application-card__link,
-  .soha-application-card__header > .ant-btn {
+  .soha-application-card__actions > .ant-btn {
     min-height: 44px;
-  }
-}
-
-@container (max-width: 390px) {
-  .soha-application-card-list .soha-application-card.ant-card .ant-card-body {
-    grid-template-columns: minmax(0, 1fr);
   }
 }

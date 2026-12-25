@@ -22,8 +22,30 @@ const testState = vi.hoisted(() => ({
   },
 }))
 
+let cachedScopeKey = ''
+let cachedResourceNamespaces: Record<string, string[] | 'all'> = {}
+function getTestScope() {
+  const { clusterId, namespace } = testState.scope
+  const key = `${clusterId ?? ''}::${namespace ?? ''}`
+  if (key !== cachedScopeKey) {
+    cachedScopeKey = key
+    const val: string[] | 'all' = namespace ? [namespace] : 'all'
+    cachedResourceNamespaces = clusterId
+      ? {
+          [`${clusterId}::network:services`]: val,
+          [`${clusterId}::storage:PersistentVolumeClaim`]: val,
+        }
+      : {}
+  }
+  return {
+    ...testState.scope,
+    resourceNamespaces: cachedResourceNamespaces,
+    setResourceNamespaces: vi.fn(),
+  }
+}
+
 vi.mock('@/stores/platform-scope-store', () => ({
-  usePlatformScopeStore: () => testState.scope,
+  usePlatformScopeStore: () => getTestScope(),
 }))
 
 vi.mock('@/services/api-client', () => ({
@@ -214,7 +236,7 @@ describe('network resource list pages', () => {
 
   it('keeps service search controls in a separate card and uses shared continuous browsing', async () => {
     setResponses({
-      '/clusters/cluster-a/network/services?namespace=team-a': [
+      '/clusters/cluster-a/network/services?namespaces=team-a': [
         {
           name: 'core-dns',
           namespace: 'kube-system',
@@ -253,13 +275,7 @@ describe('network resource list pages', () => {
     const headerButtons = Array.from(
       container.querySelectorAll('[data-testid="header-extra"] button'),
     ).map((button) => button.textContent?.trim() || button.getAttribute('aria-label'))
-    expect(headerButtons).toEqual([
-      '新增',
-      '选择创建方式',
-      '切换表格密度',
-      '自动刷新：自动刷新正常，每 15 秒 · 关闭自动刷新',
-      '刷新 Services',
-    ])
+    expect(headerButtons).toEqual(['自动刷新设置：每 15 秒自动刷新', '刷新 Services'])
 
     const input = container.querySelector(
       'input[placeholder="搜索 Service / namespace / type / port / selector"]',
@@ -309,17 +325,12 @@ describe('network resource list pages', () => {
     ).not.toBeNull()
     expect(container.querySelector('[data-testid="pagination-summary"]')).toBeNull()
     expect(container.textContent).not.toContain('集群级资源')
-    expect(api.post).toHaveBeenCalledWith('/clusters/cluster-a/resource-creation/scope-decision', {
-      apiVersion: 'gateway.networking.k8s.io/v1',
-      action: 'create',
-      kind: 'GatewayClass',
-      resourceGroup: 'network',
-    })
+    expect(api.post).not.toHaveBeenCalled()
   })
 
-  it('keeps storage PVC filters in a separate query card with create before table utilities', async () => {
+  it('keeps storage PVC filters in a separate query card with table utilities', async () => {
     setResponses({
-      '/clusters/cluster-a/storage/persistentvolumeclaims?namespace=team-a': [
+      '/clusters/cluster-a/storage/persistentvolumeclaims?namespaces=team-a': [
         {
           name: 'data-core',
           namespace: 'team-a',
@@ -362,13 +373,7 @@ describe('network resource list pages', () => {
     const headerButtons = Array.from(
       container.querySelectorAll('[data-testid="header-extra"] button'),
     ).map((button) => button.textContent?.trim() || button.getAttribute('aria-label'))
-    expect(headerButtons).toEqual([
-      '新增',
-      '选择创建方式',
-      '切换表格密度',
-      '自动刷新：自动刷新正常，每 15 秒 · 关闭自动刷新',
-      '刷新 PVC',
-    ])
+    expect(headerButtons).toEqual(['自动刷新设置：每 15 秒自动刷新', '刷新 PVC'])
 
     const input = container.querySelector(
       'input[placeholder="搜索 PVC / namespace / storageClass"]',

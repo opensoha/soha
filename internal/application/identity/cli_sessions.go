@@ -2,7 +2,6 @@ package identity
 
 import (
 	"context"
-	"errors"
 	"fmt"
 	"slices"
 	"strings"
@@ -14,20 +13,13 @@ import (
 	"github.com/opensoha/soha/internal/platform/apperrors"
 )
 
-func (s *Service) CLIAuthOptions(ctx context.Context) domainidentity.CLIAuthOptions {
+func (s *Service) CLIAuthOptions(_ context.Context) domainidentity.CLIAuthOptions {
+	cfg := s.authConfig()
 	methods := []string{"key"}
-	if s.cfg.CLI.Enabled {
-		methods = append(methods, "device_code")
-		if s.cfg.CLI.AllowPassword && !s.cfg.LoginVerification.SliderEnabled {
-			for _, p := range s.ListProviders(ctx) {
-				if p.Type == "password" && p.Enabled {
-					methods = append(methods, "password")
-					break
-				}
-			}
-		}
+	if cfg.CLI.Enabled {
+		methods = append(methods, "browser_pkce", "device_code")
 	}
-	return domainidentity.CLIAuthOptions{Enabled: s.cfg.CLI.Enabled, SupportsGovernedAI: true, ProtocolVersion: 2, SupportedMethods: methods, VerificationOrigin: s.cfg.CLI.PublicURL, DeviceCodeExpiresIn: int(s.cfg.CLI.DeviceTTL / time.Second), Interval: int(s.cfg.CLI.PollInterval / time.Second), SessionIdleExpiresIn: int(s.cfg.CLI.IdleTTL / time.Second), SessionAbsoluteExpiresIn: int(s.cfg.CLI.AbsoluteTTL / time.Second)}
+	return domainidentity.CLIAuthOptions{Enabled: cfg.CLI.Enabled, SupportsGovernedAI: true, ProtocolVersion: 2, SupportedMethods: methods, VerificationOrigin: cfg.CLI.PublicURL, DeviceCodeExpiresIn: int(cfg.CLI.DeviceTTL / time.Second), Interval: int(cfg.CLI.PollInterval / time.Second), SessionIdleExpiresIn: int(cfg.CLI.IdleTTL / time.Second), SessionAbsoluteExpiresIn: int(cfg.CLI.AbsoluteTTL / time.Second)}
 }
 
 func (s *Service) issueCLISession(ctx context.Context, userID string, ceiling []string, deviceName, clientVersion, accessMode string, governedAI *domainidentity.GovernedAIBinding) (domainidentity.AuthResult, error) {
@@ -56,9 +48,10 @@ func (s *Service) issueCLISession(ctx context.Context, userID string, ceiling []
 	if err != nil {
 		return domainidentity.AuthResult{}, err
 	}
+	cfg := s.authConfig().CLI
 	now := s.cliNow().UTC()
-	absolute := now.Add(s.cfg.CLI.AbsoluteTTL)
-	idle := minCLITime(now.Add(s.cfg.CLI.IdleTTL), absolute)
+	absolute := now.Add(cfg.AbsoluteTTL)
+	idle := minCLITime(now.Add(cfg.IdleTTL), absolute)
 	id := uuid.NewString()
 	secret, err := cliRandomSecret()
 	if err != nil {
@@ -76,7 +69,7 @@ func (s *Service) issueCLISession(ctx context.Context, userID string, ceiling []
 }
 
 func (s *Service) cliAuthResult(principal domainidentity.Principal, session domainidentity.Session, version int64, refresh string, absolute time.Time) (domainidentity.AuthResult, error) {
-	ttl := min(s.cfg.CLI.AccessTTL, time.Until(session.ExpiresAt))
+	ttl := min(s.authConfig().CLI.AccessTTL, time.Until(session.ExpiresAt))
 	if ttl <= 0 {
 		return domainidentity.AuthResult{}, apperrors.ErrUnauthorized
 	}
@@ -86,76 +79,6 @@ func (s *Service) cliAuthResult(principal domainidentity.Principal, session doma
 	}
 	principal.AccessTokenID = cliSessionTokenPrefix + session.ID
 	return domainidentity.AuthResult{User: principal, Tokens: domainidentity.TokenSet{AccessToken: access, RefreshToken: refresh, TokenType: "Bearer", ExpiresAt: claims.ExpiresAt.Time, ExpiresIn: int64(time.Until(claims.ExpiresAt.Time) / time.Second), CredentialKind: "session", ProtocolVersion: 2, SessionID: session.ID, RefreshExpiresAt: &session.ExpiresAt, SessionAbsoluteExpiresAt: &absolute}}, nil
-}
-
-func (s *Service) LoginCLIWithPassword(ctx context.Context, login, password, source string) (domainidentity.AuthResult, error) {
-	if err := s.cliAvailable(true); err != nil {
-		return domainidentity.AuthResult{}, err
-	}
-	if !s.cfg.CLI.AllowPassword || s.cfg.LoginVerification.SliderEnabled {
-		return domainidentity.AuthResult{}, cliError(apperrors.ErrMFARequired, "interactive_auth_required", "Use browser device login to complete the configured authentication checks")
-	}
-	if err := s.cliPasswordBudget(ctx, login, source); err != nil {
-		return domainidentity.AuthResult{}, err
-	}
-	principal, err := s.authenticatePassword(ctx, login, password)
-	if err != nil {
-		return domainidentity.AuthResult{}, err
-	}
-	if err := s.requireCLIMFA(ctx, principal.UserID, ""); err != nil {
-		return domainidentity.AuthResult{}, err
-	}
-	permissions, err := s.cliPermissions(ctx, principal, nil)
-	if err != nil {
-		return domainidentity.AuthResult{}, err
-	}
-	var result domainidentity.AuthResult
-	err = s.cliState.WithinCLITransaction(ctx, func(ctx context.Context) error {
-		var e error
-		result, e = s.issueCLISession(ctx, principal.UserID, permissions, "Password login", "unknown", domainidentity.CredentialAccessModeStandard, nil)
-		return e
-	})
-	if err == nil {
-		_ = s.recordAudit(ctx, principal, "cli.login", "success", "CLI password session issued", map[string]any{"sessionId": result.Tokens.SessionID})
-	}
-	return result, err
-}
-
-func (s *Service) cliPasswordBudget(ctx context.Context, login, source string) error {
-	sourceHash, err := s.cliSourceHash(source)
-	if err != nil {
-		return err
-	}
-	// Bind known aliases to the same account without storing login names.
-	account := strings.ToLower(strings.TrimSpace(login))
-	user, err := s.passwords.FindByLogin(ctx, strings.TrimSpace(login))
-	if err == nil {
-		account = user.ID
-	} else if !errors.Is(err, apperrors.ErrNotFound) {
-		return err
-	}
-	accountHash, err := s.cliSourceHash("password-account:" + account)
-	if err != nil {
-		return err
-	}
-	var policyErr error
-	err = s.cliState.WithinCLITransaction(ctx, func(ctx context.Context) error {
-		if e := s.cliBudget(ctx, "password:source:"+sourceHash, 10); e != nil {
-			return e
-		}
-		// Roll back new source rows if global admission is saturated.
-		if e := s.cliBudget(ctx, "password:global", 1000); e != nil {
-			return e
-		}
-		// An account rejection still consumes source/global admission. All
-		// admitted attempts count, including failed authentication and unknown users.
-		policyErr = s.cliBudget(ctx, "password:account:"+accountHash, 10)
-		return nil
-	})
-	if err != nil {
-		return err
-	}
-	return policyErr
 }
 
 func (s *Service) RefreshCLISession(ctx context.Context, req domainidentity.CLIRefreshRequest) (domainidentity.AuthResult, error) {
@@ -240,7 +163,7 @@ func (s *Service) rotateCLIRefresh(ctx context.Context, principal domainidentity
 		return domainidentity.AuthResult{}, err
 	}
 	now := s.cliNow().UTC()
-	session.ExpiresAt = minCLITime(now.Add(s.cfg.CLI.IdleTTL), absolute)
+	session.ExpiresAt = minCLITime(now.Add(s.authConfig().CLI.IdleTTL), absolute)
 	if err := s.cliSessions.UpdateCLISession(ctx, session.ID, session.ExpiresAt, now, state.AuthzVersion); err != nil {
 		return domainidentity.AuthResult{}, err
 	}

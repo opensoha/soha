@@ -1,13 +1,4 @@
-import {
-  ApiOutlined,
-  BranchesOutlined,
-  EyeOutlined,
-  PlayCircleOutlined,
-  RadarChartOutlined,
-  RobotOutlined,
-  ThunderboltOutlined,
-  ToolOutlined,
-} from '@ant-design/icons'
+import { AnimatedIcon } from '@/components/animated-icon'
 import type { WorkbenchMode } from './types'
 
 export const WORKBENCH_MODE_OPTIONS = [
@@ -74,50 +65,50 @@ export function defaultAnalysisQuestion(mode: WorkbenchMode) {
 export function modeIcon(mode?: string) {
   switch (mode) {
     case 'root_cause':
-      return <ThunderboltOutlined />
+      return <AnimatedIcon name="zap" />
     case 'performance':
-      return <RadarChartOutlined />
+      return <AnimatedIcon name="radar" />
     case 'trace':
-      return <BranchesOutlined />
+      return <AnimatedIcon name="git-branch" />
     case 'inspection_review':
-      return <PlayCircleOutlined />
+      return <AnimatedIcon name="play-circle" />
     default:
-      return <RobotOutlined />
+      return <AnimatedIcon name="bot" />
   }
 }
 
 export function buildPromptItems(mode: WorkbenchMode) {
   if (mode === 'root_cause') {
     return [
-      { key: 'alert', icon: <ThunderboltOutlined />, label: '分析当前告警根因' },
-      { key: 'blast-radius', icon: <RobotOutlined />, label: '给出影响面和最可能触发链路' },
-      { key: 'evidence', icon: <EyeOutlined />, label: '整理异常证据并输出结论' },
+      { key: 'alert', icon: <AnimatedIcon name="zap" />, label: '分析当前告警根因' },
+      { key: 'blast-radius', icon: <AnimatedIcon name="bot" />, label: '给出影响面和最可能触发链路' },
+      { key: 'evidence', icon: <AnimatedIcon name="eye" />, label: '整理异常证据并输出结论' },
     ]
   }
   if (mode === 'performance') {
     return [
-      { key: 'latency', icon: <ApiOutlined />, label: '分析服务延迟热点' },
-      { key: 'capacity', icon: <RadarChartOutlined />, label: '判断容量瓶颈与资源抖动' },
-      { key: 'compare', icon: <EyeOutlined />, label: '对比近期波动与基线差异' },
+      { key: 'latency', icon: <AnimatedIcon name="plug" />, label: '分析服务延迟热点' },
+      { key: 'capacity', icon: <AnimatedIcon name="radar" />, label: '判断容量瓶颈与资源抖动' },
+      { key: 'compare', icon: <AnimatedIcon name="eye" />, label: '对比近期波动与基线差异' },
     ]
   }
   if (mode === 'trace') {
     return [
-      { key: 'trace-hotspot', icon: <BranchesOutlined />, label: '定位最慢调用链与热点 span' },
-      { key: 'upstream', icon: <RobotOutlined />, label: '总结跨服务链路中的关键阻塞点' },
-      { key: 'entry', icon: <EyeOutlined />, label: '从入口请求开始追踪异常路径' },
+      { key: 'trace-hotspot', icon: <AnimatedIcon name="git-branch" />, label: '定位最慢调用链与热点 span' },
+      { key: 'upstream', icon: <AnimatedIcon name="bot" />, label: '总结跨服务链路中的关键阻塞点' },
+      { key: 'entry', icon: <AnimatedIcon name="eye" />, label: '从入口请求开始追踪异常路径' },
     ]
   }
   if (mode === 'inspection_review') {
     return [
-      { key: 'review', icon: <PlayCircleOutlined />, label: '复盘最近一次巡检异常' },
-      { key: 'policy', icon: <ToolOutlined />, label: '根据巡检结果生成自动化建议' },
-      { key: 'handoff', icon: <RobotOutlined />, label: '把巡检发现转成后续分析' },
+      { key: 'review', icon: <AnimatedIcon name="play-circle" />, label: '复盘最近一次巡检异常' },
+      { key: 'policy', icon: <AnimatedIcon name="wrench" />, label: '根据巡检结果生成自动化建议' },
+      { key: 'handoff', icon: <AnimatedIcon name="bot" />, label: '把巡检发现转成后续分析' },
     ]
   }
   return [
-    { key: 'summary', icon: <ThunderboltOutlined />, label: '帮我解释一个问题' },
-    { key: 'context', icon: <ToolOutlined />, label: '帮我整理一份资料' },
-    { key: 'next', icon: <RobotOutlined />, label: '一起讨论实现方案' },
+    { key: 'summary', icon: <AnimatedIcon name="zap" />, label: '帮我解释一个问题' },
+    { key: 'context', icon: <AnimatedIcon name="wrench" />, label: '帮我整理一份资料' },
+    { key: 'next', icon: <AnimatedIcon name="bot" />, label: '一起讨论实现方案' },
   ]
 }

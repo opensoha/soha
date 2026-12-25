@@ -1,3 +1,4 @@
+import { ReadFeedback } from '@/components/request-feedback'
 import { ResourceNameLink } from '@/features/platform/shared/resource-table-cells'
 import { hasAllowedAction, hasPermission, usePermissionSnapshot } from '@/features/auth'
 import { readableQueryData } from '@/utils/query-feedback'
@@ -5,16 +6,15 @@ import { WorkloadRefresh, useWorkloadRefresh } from '../../workloads/shared/work
 import { networkResourcePath } from '../shared/resource-links'
 import { IngressEditModal } from './edit-modal'
 import { useCallback, useState, useEffect, useMemo } from 'react'
-import { Link } from 'react-router-dom'
+import { Link, useNavigate } from 'react-router-dom'
 import './styles.css'
-import { ReadFeedback } from '@/components/request-feedback'
 import { useI18n } from '@/i18n'
 import { usePlatformScopeStore } from '@/stores/platform-scope-store'
+import { useResourceNamespaceParam } from '@/features/platform/shared/use-resource-namespaces'
 import { toScopeKey } from '@/types'
 import { formatAgeSeconds } from '@/utils/time'
 import { useQuery } from '@tanstack/react-query'
 import type { TableColumnsType } from 'antd'
-import { useNavigate } from 'react-router-dom'
 import { NetworkResourceListPage } from '../shared/list-page'
 import { buildNetworkRoutePath } from '../shared/paths'
 import { renderNetworkTextList } from '../shared/renderers'
@@ -24,7 +24,8 @@ import type { Ingress } from './types'
 export function NetworkIngressesPage() {
   const { localeCode } = useI18n()
   const navigate = useNavigate()
-  const { clusterId, namespace } = usePlatformScopeStore()
+  const { clusterId } = usePlatformScopeStore()
+  const namespace = useResourceNamespaceParam('network:ingresses')
   const scope = toScopeKey(clusterId, namespace)
   const permissions = readableQueryData(usePermissionSnapshot())?.data
   const canRead = hasPermission(permissions, 'platform.network.ingresses.view')

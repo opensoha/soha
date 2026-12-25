@@ -1,6 +1,7 @@
+import { operationModalStyles, viewportModalStyle } from '@/components/modal-styles'
 import { useOperationMutation } from '@/components/use-operation-mutation'
 import { queryAccessDenied, readableQueryData } from '@/utils/query-feedback'
-import { DeleteOutlined, PlusOutlined } from '@ant-design/icons'
+import { AnimatedIcon } from '@/components/animated-icon'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { App, Button, Form, Input, Modal, Popconfirm, Select } from 'antd'
 import { useEffect, useState } from 'react'
@@ -86,7 +87,7 @@ function EnvironmentsPageContent({
             disabled={blocked}
             size="small"
             type="primary"
-            icon={<PlusOutlined />}
+            icon={<AnimatedIcon name="plus" />}
             onClick={() => {
               if (!blocked) {
                 form.resetFields()
@@ -98,7 +99,7 @@ function EnvironmentsPageContent({
             新建模板
           </Button>
           <Popconfirm disabled={blocked} title="确认运行环境 GC？" onConfirm={() => gc.mutate()}>
-            <Button disabled={blocked} size="small" icon={<DeleteOutlined />}>
+            <Button disabled={blocked} size="small" icon={<AnimatedIcon name="trash-2" />}>
               运行 GC
             </Button>
           </Popconfirm>
@@ -126,7 +127,7 @@ function EnvironmentsPageContent({
             {
               key: 'release',
               label: '释放',
-              icon: <DeleteOutlined />,
+              icon: <AnimatedIcon name="trash-2" />,
               danger: true,
               disabled: blocked,
               onClick: () =>
@@ -159,6 +160,8 @@ function EnvironmentsPageContent({
         onOk={() => void submit().catch(() => undefined)}
         confirmLoading={create.isPending}
         destroyOnHidden
+        style={viewportModalStyle}
+        styles={operationModalStyles}
       >
         <> {create.feedback} </>
         <Form

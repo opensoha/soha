@@ -1,6 +1,7 @@
 import { test, expect } from '@playwright/test'
 import { verifyBrowserEvidence } from '../fixtures/mock-app'
 import { verifyGeometry } from '../fixtures/geometry'
+import { activeInspectorByTitle } from '../fixtures/shell'
 import { adoptionMocks, openAdoption } from '../fixtures/template-adoption'
 
 test('manual adoption preserves exclusions after recompare, adjacent diffs and waves', async ({
@@ -123,7 +124,7 @@ test('read failures retry without writes and readonly users cannot submit', asyn
     .last()
     .getByRole('menuitem', { name: '检查模板更新', exact: true })
     .click()
-  const drawer = page.getByRole('dialog', { name: '模板采用 · http' })
+  const drawer = activeInspectorByTitle(page, /^模板采用 · http$/)
   const notice = page.locator('.soha-read-feedback-notification')
   await notice.locator('summary').click()
   await expect(notice.getByText(/暂时无法读取应用绑定/)).toBeVisible()

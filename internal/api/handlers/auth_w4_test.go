@@ -51,7 +51,7 @@ func TestW4ProviderLoginAndCallbackBindBrowserTxCookieAndAcceptDingTalkAuthCode(
 			{ID: "saml-1", Type: "saml", Enabled: true},
 		},
 	}
-	handler := NewAuthHandler(svc, nil, nil, cfgpkg.AuthConfig{})
+	handler := NewAuthHandler(svc, nil, cfgpkg.AuthConfig{})
 	router := gin.New()
 	router.Use(apiMiddleware.TrustedRequestTLS([]string{"127.0.0.1/32"}))
 	router.GET("/api/v1/auth/login/:providerID/start", handler.ProviderLogin)

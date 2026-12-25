@@ -2,6 +2,7 @@ import { test, expect, type BrowserContext, type Page } from '@playwright/test'
 import type { KubernetesResourceGraph } from '@opensoha/contracts/gen/ts/sohaapi'
 import { baselineResponse } from '../fixtures/baseline-data'
 import { installMocks, verifyBrowserEvidence } from '../fixtures/mock-app'
+import { switchThemeMode } from '../fixtures/shell'
 
 const apiRoot = '/api/v1/clusters/cluster-a'
 const name = 'relationship-sample'
@@ -526,7 +527,7 @@ for (const dark of [false, true]) {
       'example.test/' + 'long-api-version-'.repeat(10)
     await page.setViewportSize({ width: 900, height: 850 })
     await open(page, fixture.route)
-    if (dark) await page.getByLabel('切换到深色模式').click()
+    if (dark) await switchThemeMode(page, 'dark')
     await list(page)
     await panel(page).getByRole('button', { name: longName, exact: true }).click()
     await expect(inspector(page)).toContainText(longName)
@@ -545,7 +546,10 @@ for (const dark of [false, true]) {
     }
     await inspector(page).getByRole('button', { name: '关闭资源信息', exact: true }).click()
     await expect(inspector(page)).toHaveCount(0)
-    expect(fixture.writes).toEqual([])
+    const unexpectedWrites = fixture.writes.filter(
+      (write) => !dark || write !== 'PUT /api/v1/auth/profile/ui-preferences',
+    )
+    expect(unexpectedWrites).toEqual([])
     verifyBrowserEvidence(fixture.evidence)
   })
 }

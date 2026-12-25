@@ -5,13 +5,13 @@ import { ReadFeedback, useReadRefreshFeedback } from '@/components/request-feedb
 import { formatBytes } from '@/components/resource-metrics-format'
 import { buildCompactChartSpec, compactMetricColors } from '@/components/resource-metrics-panel'
 import { useI18n } from '@/i18n'
-import { resolveThemeColorReference } from '@/theme/app-theme'
 import { readableQueryData } from '@/utils/query-feedback'
 import { formatDateTime } from '@/utils/time'
-import { ReloadOutlined } from '@ant-design/icons'
+import { AnimatedIcon } from '@/components/animated-icon'
 import { useQuery } from '@tanstack/react-query'
 import { LineChart } from '@visactor/react-vchart'
 import { Button, Card, Typography } from 'antd'
+import { useMemo } from 'react'
 import { ProxyInstanceHeader, useProxyContext } from './context'
 import { proxyQueries } from './queries'
 import './styles.css'
@@ -25,32 +25,36 @@ export default function ProxyOverviewPage() {
   const samples = visibleTrafficData?.samples ?? []
   const latest = samples[samples.length - 1]
   const segments = trafficSegments(samples)
-  const rates = segments.flatMap((segment, index) => [
-    {
-      key: `upload-${index}`,
-      label: `上传 · ${index + 1}`,
-      color: compactMetricColors.default,
-      points: segment.map((sample) => ({
-        timestamp: sample.observedAt,
-        value: sample.uploadBytesPerSecond!,
-      })),
-      unit: 'B/s',
-    },
-    {
-      key: `download-${index}`,
-      label: `下载 · ${index + 1}`,
-      color: compactMetricColors.networkRx,
-      points: segment.map((sample) => ({
-        timestamp: sample.observedAt,
-        value: sample.downloadBytesPerSecond!,
-      })),
-      unit: 'B/s',
-    },
-  ])
-  const chartSpec = buildCompactChartSpec(rates, 'B/s', localeCode)
-  chartSpec.background = resolveThemeColorReference('var(--soha-bg-surface, #fff)', '#fff')
-  chartSpec.legends = { visible: false }
-  chartSpec.axes[0].label.formatMethod = (value: unknown) => String(value).slice(-5)
+  const chartSpec = useMemo(() => {
+    const currentSegments = trafficSegments(visibleTrafficData?.samples ?? [])
+    const rates = currentSegments.flatMap((segment, index) => [
+      {
+        key: `upload-${index}`,
+        label: `上传 · ${index + 1}`,
+        color: compactMetricColors.default,
+        points: segment.map((sample) => ({
+          timestamp: sample.observedAt,
+          value: sample.uploadBytesPerSecond!,
+        })),
+        unit: 'B/s',
+      },
+      {
+        key: `download-${index}`,
+        label: `下载 · ${index + 1}`,
+        color: compactMetricColors.networkRx,
+        points: segment.map((sample) => ({
+          timestamp: sample.observedAt,
+          value: sample.downloadBytesPerSecond!,
+        })),
+        unit: 'B/s',
+      },
+    ])
+    const chartSpec = buildCompactChartSpec(rates, 'B/s', localeCode)
+    chartSpec.background = 'transparent'
+    chartSpec.legends = { visible: false }
+    chartSpec.axes[0].label.formatMethod = (value: unknown) => String(value).slice(-5)
+    return chartSpec
+  }, [visibleTrafficData?.samples, localeCode])
   if (!context.allowed) {
     return <ManagementState kind={context.permissions.isLoading ? 'loading' : 'no-permission'} />
   }
@@ -94,7 +98,7 @@ export default function ProxyOverviewPage() {
           {latest ? formatDateTime(latest.observedAt) : '—'}
         </Typography.Text>
         <Button
-          icon={<ReloadOutlined />}
+          icon={<AnimatedIcon name="refresh-cw" />}
           loading={traffic.isFetching}
           onClick={() =>
             void (traffic.isEnabled === false

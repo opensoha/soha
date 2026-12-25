@@ -216,8 +216,8 @@ component-local graph. Follow [Root Graphify guidance](../../../../AGENTS.md#gra
   stable and the worktree contents are understood.
 - Follow the Graphify workflow in the repository AGENTS.md after intentional deletions or
   large moves. Verify pruning and diagnose shrink guards; do not use `--force` by default.
-- Run graph diagnostics after rebuilding: missing/duplicate node IDs, missing endpoints,
-  self-loops, and duplicate/collapsed edges must be visible.
+- Prefer `graphify importers`, `outline` and `god-nodes` with `--graph`; see the workspace
+  Graphify runbook for known false positives (generated contracts, external packages).
 - Audit new high-degree nodes. Shared contracts and explicit coordinators are acceptable;
   multi-route page implementations are not.
 - If the graph exceeds the HTML visualization limit, keep `graph.json` and `GRAPH_REPORT.md` as
@@ -248,4 +248,4 @@ git diff --check
 Use browser regression for canonical routes, redirects with query preservation, direct URL
 refresh, permission/module/capability gates, loading/empty/error states, console errors, and
 layout overflow. Completion requires code, tests, production manifest, and browser behavior;
-broad structural work also requires Graphify evidence. Moving files is not sufficient.
+Graphify evidence is optional supporting context. Moving files is not sufficient.

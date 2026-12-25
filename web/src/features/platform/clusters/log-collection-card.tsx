@@ -8,12 +8,6 @@ import {
 import type { ScopeKey } from '@/types'
 import { readableQueryData } from '@/utils/query-feedback'
 import { formatDateTime } from '@/utils/time'
-import {
-  CheckCircleOutlined,
-  DeleteOutlined,
-  PauseOutlined,
-  PlayCircleOutlined,
-} from '@ant-design/icons'
 import type {
   LogCollectionPlan,
   LogCollectionPreflightInput,
@@ -37,6 +31,8 @@ import {
 import { useState } from 'react'
 import { clusterMutations } from './mutations'
 import { clusterQueries } from './queries'
+import { AnimatedIcon } from '@/components/animated-icon'
+import { operationModalStyles, viewportModalStyle } from '@/components/modal-styles'
 
 const statusColors: Record<string, string> = {
   healthy: 'success',
@@ -210,7 +206,7 @@ export function LogCollectionCard({ scope, localeCode }: { scope: ScopeKey; loca
             <Space wrap className="soha-log-collection-actions">
               {canEnable ? (
                 <Button
-                  icon={<PlayCircleOutlined />}
+                  icon={<AnimatedIcon name="play-circle" />}
                   type="primary"
                   onClick={showPreflight}
                   disabled={busy}
@@ -230,7 +226,7 @@ export function LogCollectionCard({ scope, localeCode }: { scope: ScopeKey; loca
                   title={zh ? '停止采集并保留历史日志？' : 'Stop collection and retain history?'}
                   onConfirm={() => disable.mutateAsync({ scope, input: { action: 'stop' } })}
                 >
-                  <Button icon={<PauseOutlined />} disabled={busy}>
+                  <Button icon={<AnimatedIcon name="pause" />} disabled={busy}>
                     {zh ? '停止采集' : 'Stop'}
                   </Button>
                 </Popconfirm>
@@ -245,7 +241,7 @@ export function LogCollectionCard({ scope, localeCode }: { scope: ScopeKey; loca
                   }
                   onConfirm={() => disable.mutateAsync({ scope, input: { action: 'uninstall' } })}
                 >
-                  <Button danger icon={<DeleteOutlined />} disabled={busy}>
+                  <Button danger icon={<AnimatedIcon name="trash-2" />} disabled={busy}>
                     {zh ? '卸载' : 'Uninstall'}
                   </Button>
                 </Popconfirm>
@@ -271,7 +267,7 @@ export function LogCollectionCard({ scope, localeCode }: { scope: ScopeKey; loca
               </Button>
               <Button
                 type="primary"
-                icon={<CheckCircleOutlined />}
+                icon={<AnimatedIcon name="check-circle" />}
                 disabled={
                   platformWriteBlocked || stateQuery.isError || !plan.canEnable || !plan.planToken
                 }
@@ -290,6 +286,8 @@ export function LogCollectionCard({ scope, localeCode }: { scope: ScopeKey; loca
             </Space>
           )
         }
+        style={viewportModalStyle}
+        styles={operationModalStyles}
       >
         <ReadFeedback canRead={stateQuery.isEnabled} query={stateQuery} label="日志采集状态" />
         <ReadFeedback

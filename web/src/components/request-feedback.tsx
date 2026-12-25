@@ -5,6 +5,7 @@ import {
   readableQueryData,
   writeOutcomeUnknown,
 } from '@/utils/query-feedback'
+import { getDefaultNotificationPlacement } from '@/utils/notification-placement'
 import { useDocumentHidden } from '@/utils/use-document-hidden'
 import { App, Button, Space, Typography, theme } from 'antd'
 import { useCallback, useContext, useEffect, useId, useRef, useState, type ReactNode } from 'react'
@@ -15,6 +16,7 @@ import './request-feedback.css'
 interface ReadState<T> {
   data?: T
   error: Error | null
+  failureReason?: Error | null
   isError: boolean
   isFetching: boolean
   isEnabled?: boolean
@@ -241,15 +243,18 @@ function ReadFailureNotice({ entries, owner }: { entries: ReadFailure[]; owner: 
     ? Math.max(0, Math.ceil((Math.min(...deadlines) - now) / 1_000))
     : undefined
   return (
-    <Space orientation="vertical" size={8} className="soha-read-notice-content">
-      {entries.length > 1
-        ? entries.map((entry) => (
-            <Typography.Text key={entry.key}>
+    <Space orientation="vertical" size={4} className="soha-read-notice-content">
+      {entries.length > 1 ? (
+        <div className="soha-read-notice-items">
+          {entries.map((entry, index) => (
+            <span key={entry.key}>
+              {index > 0 ? localeText(localeCode, '、', ', ') : null}
               {readOwner(entry)?.label}
               {localeText(localeCode, '读取失败', ': read failed')}
-            </Typography.Text>
-          ))
-        : null}
+            </span>
+          ))}
+        </div>
+      ) : null}
       {entries.some((entry) => {
         const query = readOwner(entry)?.query
         return query && readableQueryData(query) !== undefined
@@ -285,7 +290,7 @@ function ReadFailureNotice({ entries, owner }: { entries: ReadFailure[]; owner: 
                   )
                 : localeText(localeCode, '请稍后重新打开此页面。', 'Reopen this page later.')}
       </Typography.Text>
-      <Space wrap>
+      <Space wrap size={[8, 4]}>
         {entries.some((entry) => readOwner(entry)?.query.refetch) ? (
           <Button
             size="small"
@@ -347,8 +352,7 @@ function publishReadNotice() {
     description: <ReadFailureNotice entries={entries} owner={owner} />,
     type: 'warning',
     role: 'status',
-    placement: 'topRight',
-    style: { width: 'min(384px, calc(100vw - 48px))', background: 'var(--soha-bg-surface)' },
+    placement: getDefaultNotificationPlacement(),
     duration: 0,
     onClose: () => {
       entries.forEach((entry) => {
@@ -502,7 +506,7 @@ export function ReadFeedback<T>({
   const ownedKey = useRef<string>()
   const allowed = canRead && query.isEnabled !== false
   const denied = deniedRead(query.error)
-  useInlineApiError(allowed && query.isError ? query.error : null)
+  useInlineApiError(allowed ? (query.isError ? query.error : (query.failureReason ?? null)) : null)
   useEffect(() => {
     if (allowed && !denied && (query.isError || (query.isFetching && ownedKey.current))) {
       const key = readKey(query.error, ownedKey.current ?? id)
@@ -640,8 +644,7 @@ export function OperationFeedback({
       notification.open?.({
         key: owner.activeKey,
         className: 'soha-operation-feedback',
-        style: { width: 'min(384px, calc(100vw - 48px))', background: 'var(--soha-bg-surface)' },
-        placement: 'topRight',
+        placement: getDefaultNotificationPlacement(),
         role: error ? 'alert' : 'status',
         type: error
           ? uncertain || refreshUnavailable

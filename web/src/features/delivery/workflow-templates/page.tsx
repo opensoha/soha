@@ -1,13 +1,7 @@
 import { ContextFeedback } from '@/components/context-feedback'
 import { lazy, Suspense, useRef, useState } from 'react'
 import { App, Button, Card, Descriptions, Popconfirm, Space, Steps, Tabs, Typography } from 'antd'
-import {
-  CopyOutlined,
-  EditOutlined,
-  LockOutlined,
-  PlusOutlined,
-  UploadOutlined,
-} from '@ant-design/icons'
+import { AnimatedIcon } from '@/components/animated-icon'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useNavigate, useSearchParams } from 'react-router-dom'
 import {
@@ -213,7 +207,7 @@ export function WorkflowTemplatesPage() {
               onClick={() => {
                 if (recipe && shown)
                   navigate(
-                    `/release-board?${new URLSearchParams({ create: 'workflow', templateId: shown.id, templateVersion: String(selectedVersion) })}`,
+                    `/delivery/workflows?${new URLSearchParams({ create: 'workflow', templateId: shown.id, templateVersion: String(selectedVersion) })}`,
                   )
                 else if (shown) setUsingVersion(shown)
               }}
@@ -248,7 +242,7 @@ export function WorkflowTemplatesPage() {
                     <ContextFeedback
                       type="warning"
                       showIcon
-                      icon={<LockOutlined />}
+                      icon={<AnimatedIcon name="lock" />}
                       title="环境安全下限不可跳过"
                       description="高风险环境已启用的最低安全下限不可由模板跳过；执行时会追加或提升必需阶段。"
                     />
@@ -438,14 +432,14 @@ export function WorkflowTemplatesPage() {
                   tooltip="新建模板"
                   color="primary"
                   variant="solid"
-                  icon={<PlusOutlined />}
+                  icon={<AnimatedIcon name="plus" />}
                   disabled={!canCreate}
                   onClick={() => setDraft({})}
                 />
                 <ManagementIconButton
                   aria-label="导入文件"
                   tooltip="导入文件"
-                  icon={<UploadOutlined />}
+                  icon={<AnimatedIcon name="upload" />}
                   disabled={!canCreate && !canUpdate}
                   onClick={() => setImporting(true)}
                 />
@@ -486,7 +480,7 @@ export function WorkflowTemplatesPage() {
             <header className="soha-workflow-template-toolbar" aria-label="当前流程模板操作">
               <Space wrap>
                 <Button
-                  icon={<EditOutlined />}
+                  icon={<AnimatedIcon name="pencil" />}
                   type="primary"
                   disabled={!selected || !canEdit || selected.publicationState === 'deprecated'}
                   onClick={() => setDraft({ template: selected })}
@@ -494,7 +488,7 @@ export function WorkflowTemplatesPage() {
                   编辑草稿
                 </Button>
                 <Button
-                  icon={<CopyOutlined />}
+                  icon={<AnimatedIcon name="copy" />}
                   disabled={!shown || !canCreate}
                   onClick={() => {
                     if (shown)

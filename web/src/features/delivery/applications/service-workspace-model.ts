@@ -263,6 +263,13 @@ export function useApplicationServiceWorkspace(applicationId: string) {
     activeEnvironment?.targets?.[0]?.clusterId ||
     ''
   const serviceOverview = !focusedServiceId && !requestedWorkload
+  const isMatrixView = searchParams.get('view') === 'matrix'
+  const setMatrixView = (active: boolean) => {
+    const next = new URLSearchParams(searchParams)
+    if (active) next.set('view', 'matrix')
+    else next.delete('view')
+    setSearchParams(next, { replace: true })
+  }
   const orphanWorkloads = !servicesDenied
     ? runtimeWorkloads.filter(
         (workload) =>
@@ -390,13 +397,15 @@ export function useApplicationServiceWorkspace(applicationId: string) {
     serviceCards,
     activeRuntimeBinding?.targets ?? activeEnvironment?.targets ?? [],
   )
-  const filteredServiceCards = visibleServiceCards.filter(
-    (service) =>
-      (serviceKindFilter === 'all' || service.kind === serviceKindFilter) &&
-      [service.name, service.id, service.service?.key ?? ''].some((value) =>
-        value.toLowerCase().includes(serviceSearch.trim().toLowerCase()),
-      ),
-  )
+  const filteredServiceCards = visibleServiceCards.filter((service) => {
+    const keyword = serviceSearch.trim().toLowerCase()
+    const matchesKind = serviceKindFilter === 'all' || service.kind === serviceKindFilter
+    if (!matchesKind) return false
+    if (!keyword) return true
+    return [service.name, service.id, service.service?.key ?? '', service.kind].some((value) =>
+      value.toLowerCase().includes(keyword),
+    )
+  })
   return {
     ...reads,
     activeBindingQuery,
@@ -412,6 +421,8 @@ export function useApplicationServiceWorkspace(applicationId: string) {
     setServiceKindFilter,
     selectionValue,
     serviceOverview,
+    isMatrixView,
+    setMatrixView,
     serviceStatus,
     selectService,
     setFocusedService,

@@ -6,7 +6,7 @@ import { useOperationMutation } from '@/components/use-operation-mutation'
 import { localeText, useI18n } from '@/i18n'
 import { queryAccessDenied, readableQueryData } from '@/utils/query-feedback'
 import { tableColumnPresets } from '@/utils/table-columns'
-import { DeleteOutlined, EditOutlined, PlusOutlined, ThunderboltOutlined } from '@ant-design/icons'
+import { AnimatedIcon } from '@/components/animated-icon'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { App, Button, Flex, Typography, type TableColumnsType } from 'antd'
 import { useState } from 'react'
@@ -190,7 +190,7 @@ export function PluginStorageConnections({
               canTest
                 ? {
                     key: 'test',
-                    icon: <ThunderboltOutlined />,
+                    icon: <AnimatedIcon name="zap" />,
                     label: label('测试连接', 'Test connection'),
                     disabled: blocked || !row.enabled || !driverAvailable,
                     onClick: () => testMutation.mutate(row.id),
@@ -199,7 +199,7 @@ export function PluginStorageConnections({
               canUpdate
                 ? {
                     key: 'edit',
-                    icon: <EditOutlined />,
+                    icon: <AnimatedIcon name="pencil" />,
                     label: label('编辑', 'Edit'),
                     disabled: blocked || !driverAvailable,
                     onClick: () => setEditor(row),
@@ -209,7 +209,7 @@ export function PluginStorageConnections({
               canDelete
                 ? {
                     key: 'delete',
-                    icon: <DeleteOutlined />,
+                    icon: <AnimatedIcon name="trash-2" />,
                     label: label('删除', 'Delete'),
                     danger: true,
                     disabled: blocked,
@@ -252,7 +252,7 @@ export function PluginStorageConnections({
             <Button
               size="small"
               disabled={blocked || !connections || drivers.length === 0}
-              icon={<PlusOutlined />}
+              icon={<AnimatedIcon name="plus" />}
               onClick={() => setEditor('create')}
             >
               {label('创建连接', 'Create connection')}

@@ -1,6 +1,7 @@
 import { test, expect, type BrowserContext, type Page } from '@playwright/test'
 import { installMocks, verifyBrowserEvidence } from '../fixtures/mock-app'
 import { verifyGeometry } from '../fixtures/geometry'
+import { selectK8sCluster, selectK8sNamespaces } from '../fixtures/shell'
 import type {
   NetworkTopologyView,
   TopologyNode,
@@ -141,103 +142,15 @@ const topology = {
   ],
 } satisfies NetworkTopologyView
 
-function monitoring(clusterId: string, view: string, missing: boolean) {
-  const nodeRef = {
-    clusterId,
-    apiVersion: 'v1',
-    kind: 'Node',
-    name: `${clusterId}-worker`,
-    uid: `${clusterId}-uid`,
-    scopeMode: 'cluster',
-  }
-  const node = {
-    nodeRef,
-    os: 'linux',
-    ready: 'True',
-    cordoned: false,
-    capacity: { cpuCores: 4, memoryBytes: 8589934592, podSlots: 110 },
-    allocatable: { cpuCores: 3.5, memoryBytes: 7516192768, podSlots: 110 },
-    requests: { cpuCores: 5, memoryBytes: 1073741824 },
-    limits: { cpuCores: null, memoryBytes: null },
-    cpuLimitsComplete: false,
-    memoryLimitsComplete: false,
-    boundPods: 112,
-    pendingPods: 3,
-    remainingPodSlots: 0,
-    overflowPodSlots: 2,
-    memoryPressure: 'False',
-    diskPressure: 'False',
-    pidPressure: 'False',
-    quality: 'valid',
-    observedAt: now,
-  }
-  const keys = [
-    'host.cpu.used',
-    'pod.cpu.used',
-    'host.memory.used',
-    'host.memory.total',
-    'pod.memory.used',
-    'conntrack.entries',
-    'conntrack.limit',
-    'conntrack.drop.rate',
-    'pods.bound',
-  ]
-  return {
-    clusterId,
-    view,
-    from: '2026-10-19T07:00:00Z',
-    to: now,
-    stepSeconds: 60,
-    generatedAt: now,
-    snapshotQuality: 'valid',
-    snapshotObservedAt: now,
-    unscheduledPendingPods: 2,
-    nodeOptions: [nodeRef],
-    nodes: [node],
-    panels: keys.map((key) => ({
-      key,
-      label: key,
-      unit: key.includes('memory') ? 'bytes' : key.includes('cpu') ? 'cores' : 'count',
-      quality: missing ? 'not_configured' : 'valid',
-      reasonCode: missing ? 'prometheus_not_configured' : undefined,
-      series: missing
-        ? []
-        : [
-            {
-              nodeRef,
-              metricKey: key,
-              unit: 'cores',
-              quality: 'partial',
-              source: 'prometheus',
-              latest: 0,
-              sampledAt: now,
-              points: [
-                { timestamp: '2026-10-19T07:58:00Z', value: 1 },
-                { timestamp: '2026-10-19T07:59:00Z', value: null },
-                { timestamp: now, value: 0 },
-              ],
-            },
-          ],
-    })),
-  }
-}
-
 async function setup(
   context: BrowserContext,
   page: Page,
   options: {
     dark?: boolean
     english?: boolean
-    missing?: boolean
-    denied?: boolean
-    views?: string[]
-    updates?: boolean
     nodeStates?: boolean
     resourceEdit?: boolean
     flatNetwork?: boolean
-    nodeCount?: number
-    continuous?: boolean
-    shifted?: boolean
     topology?: NetworkTopologyView | ((url: URL) => NetworkTopologyView)
     drainFailure?: 'pdb' | 'unavailable' | 'state-denied'
   } = {},
@@ -245,7 +158,17 @@ async function setup(
   await context.addInitScript(({ dark, english }) => {
     localStorage.setItem(
       'soha-scope',
-      JSON.stringify({ state: { clusterId: 'cluster-a', namespace: 'monitoring' }, version: 0 }),
+      JSON.stringify({
+        state: {
+          clusterId: 'cluster-a',
+          namespace: null,
+          resourceNamespaces: {
+            'cluster-a::network:topology': ['monitoring'],
+            'cluster-a::workloads:deployments': ['monitoring'],
+          },
+        },
+        version: 2,
+      }),
     )
     localStorage.setItem(
       'soha-prefs',
@@ -260,7 +183,6 @@ async function setup(
         version: 0,
       }),
     )
-    localStorage.setItem('soha-resource-monitoring-auto', '0')
   }, options)
   const permissions = [
     'workbench.platform.view',
@@ -274,11 +196,7 @@ async function setup(
     ...(options.resourceEdit ? ['platform.network.services.update'] : []),
     'platform.pods.view',
     'platform.extensions.view',
-    ...(options.views ?? ['overview', 'cpu', 'memory', 'conntrack', 'pods']).map(
-      (view) => `platform.resource-monitoring.${view}.view`,
-    ),
   ]
-  const monitoringReads = new Map<string, number>()
   const evidence = await installMocks(context, page, (url, method) => {
     if (url.pathname === '/api/v1/access/permission-snapshot')
       return {
@@ -291,10 +209,6 @@ async function setup(
               'network-topology',
               'network-backends',
               'network-services',
-              'resource-monitoring',
-              ...['overview', 'cpu', 'memory', 'conntrack', 'pods'].map(
-                (view) => `resource-monitoring-${view}`,
-              ),
             ],
             visibleMenus: options.flatNetwork
               ? [
@@ -460,84 +374,6 @@ async function setup(
         },
       }
     }
-    if (url.pathname.endsWith('/resource-monitoring')) {
-      expect(url.searchParams.has('namespace')).toBe(false)
-      if (options.denied)
-        return {
-          status: 403,
-          body: { error: { code: 'access_denied', message: 'Monitoring access denied' } },
-        }
-      const view = url.searchParams.get('view') || 'overview'
-      const count = (monitoringReads.get(view) || 0) + 1
-      monitoringReads.set(view, count)
-      const data = monitoring(url.pathname.split('/')[4], view, Boolean(options.missing))
-      if (options.nodeCount) {
-        const original = data.nodes[0]
-        data.nodes = Array.from({ length: options.nodeCount }, (_, index) => ({
-          ...original,
-          nodeRef: { ...original.nodeRef, name: `worker-${index + 1}`, uid: `uid-${index + 1}` },
-        }))
-        data.nodeOptions = data.nodes.map((node) => node.nodeRef)
-        data.panels = data.panels.map((panel) => ({
-          ...panel,
-          series: data.nodes.map((node, index) => {
-            const values: Record<string, number> = {
-              'host.cpu.used': index + 1,
-              'pod.cpu.used': (index + 1) / 10,
-              'host.memory.used': (index + 1) * 100 * 1024 ** 2,
-              'host.memory.total': node.capacity.memoryBytes,
-              'pod.memory.used': (index + 1) * 64 * 1024 ** 2,
-              'conntrack.entries': (index + 1) * 100,
-              'conntrack.limit': 262144,
-              'conntrack.drop.rate': 0,
-              'pods.bound': node.boundPods,
-            }
-            const value = values[panel.key]!
-            return {
-              ...panel.series[0],
-              nodeRef: node.nodeRef,
-              latest: value,
-              points: [0.6, 0.8, null, 0.9, 0.75, 1].map((scale, sample) => ({
-                timestamp: new Date(Date.parse(now) - (5 - sample) * 60000).toISOString(),
-                value:
-                  scale == null
-                    ? null
-                    : panel.key === 'host.memory.total' || panel.key === 'conntrack.limit'
-                      ? value
-                      : value * scale,
-              })),
-            }
-          }),
-        }))
-      }
-      if (url.searchParams.get('node')) {
-        data.nodes = data.nodes.filter((node) => node.nodeRef.name === url.searchParams.get('node'))
-        data.panels = data.panels.map((panel) => ({
-          ...panel,
-          series: panel.series.filter((series) =>
-            data.nodes.some((node) => node.nodeRef.uid === series.nodeRef.uid),
-          ),
-        }))
-      }
-      if (options.continuous && view === 'cpu') {
-        data.panels.find((panel) => panel.key === 'host.cpu.used')!.series[0].points[1].value = 1
-      }
-      if (options.updates && view === 'cpu' && count > 1) {
-        const sampledAt = options.shifted ? '2026-10-19T08:00:30Z' : '2026-10-19T08:01:00Z'
-        const series = data.panels.find((panel) => panel.key === 'host.cpu.used')!.series[0]
-        series.latest = 2
-        series.sampledAt = sampledAt
-        if (options.shifted) {
-          series.points = series.points.map((point, index) => ({
-            timestamp: new Date(Date.parse(point.timestamp) + 30_000).toISOString(),
-            value: index === series.points.length - 1 ? 2 : point.value,
-          }))
-        } else {
-          series.points.push({ timestamp: sampledAt, value: 2 })
-        }
-      }
-      return { body: { data } }
-    }
   })
   return evidence
 }
@@ -611,7 +447,7 @@ for (const scope of ['cluster', 'namespace'] as const) {
       english: true,
       topology: (url) => {
         const clusterId = url.pathname.split('/')[4]
-        const namespace = url.searchParams.get('namespace') || ''
+        const namespace = url.searchParams.get('namespaces') || ''
         const prefix = `${clusterId}|${namespace}|`
         return {
           ...topology,
@@ -637,21 +473,17 @@ for (const scope of ['cluster', 'namespace'] as const) {
     await expect(content).toContainText('Weight 0/10')
     await expect(page).toHaveURL(/focus=/)
     await expect(content).toContainText('Focused path')
-    const selector = page.getByRole('combobox', {
-      name: scope === 'cluster' ? 'Select cluster' : 'Select namespace',
-      exact: true,
-    })
-    await selector.click()
-    await page
-      .locator('.ant-select-item-option-content')
-      .filter({ hasText: scope === 'cluster' ? /^cluster-b$/ : /^apps$/ })
-      .click()
+    if (scope === 'cluster') {
+      await selectK8sCluster(page, 'cluster-b')
+    } else {
+      await selectK8sNamespaces(page, ['apps'])
+    }
     await expect
       .poll(() =>
         evidence.requests.some((request) =>
           scope === 'cluster'
             ? request.includes('/clusters/cluster-b/network/topology')
-            : request.includes('/network/topology?namespace=apps'),
+            : request.includes('/network/topology?namespaces=apps'),
         ),
       )
       .toBe(true)
@@ -924,103 +756,6 @@ for (const mode of ['pdb', 'unavailable', 'state-denied'] as const) {
   })
 }
 
-test('monitoring keeps gaps and zero samples, overcommit and unlimited values distinct', async ({
-  context,
-  page,
-}) => {
-  const evidence = await setup(context, page, { english: true })
-  await page.goto('/resource-monitoring/cpu?clusterId=cluster-a')
-  const details = page.getByRole('tabpanel')
-  await expect(page.getByRole('tab', { name: 'CPU', exact: true })).toHaveAttribute(
-    'aria-selected',
-    'true',
-  )
-  await expect(details).toContainText('cluster-a-worker')
-  await expect(details).toContainText('142.9%')
-  await expect(details).toContainText('Unlimited resources / incomplete coverage')
-  await expect(
-    details.getByRole('img', { name: /^host\.cpu\.used: cluster-a-worker\. Exact values/ }),
-  ).toBeVisible()
-  await details.getByRole('button', { name: 'Samples', exact: true }).first().click()
-  const samples = page.getByRole('dialog', { name: 'host.cpu.used · Samples', exact: true })
-  await expect(samples).toContainText('no zero fill')
-  await expect(samples.getByText('0 mCPU', { exact: true })).toBeVisible()
-  await expect(samples.getByText('—', { exact: true })).toBeVisible()
-  await page.keyboard.press('Escape')
-  await expect(samples).toBeHidden()
-  await expect(page).toHaveURL(/resource-monitoring\/cpu\?clusterId=cluster-a$/)
-  await page.getByRole('tab', { name: 'Pod capacity', exact: true }).click()
-  await expect(page).toHaveURL(/clusterId=cluster-a#monitoring-pods$/)
-  const podRow = details.locator('.ant-table-row').filter({ hasText: 'cluster-a-worker' })
-  await expect(podRow).toBeVisible()
-  await expect(podRow).toContainText('112 / 110')
-  await expect(podRow).toContainText('101.8% · Overcommitted')
-  await expect(podRow.getByText('0 / 2', { exact: true })).toBeVisible()
-  verifyBrowserEvidence(evidence)
-})
-
-test('monitoring combines compact scope trends and a node comparison table', async ({
-  context,
-  page,
-}) => {
-  const evidence = await setup(context, page)
-  await page.goto('/resource-monitoring?clusterId=cluster-a&rangeMinutes=15')
-  const active = page.getByRole('tabpanel')
-  const overview = active.getByRole('region', { name: '当前范围资源汇总' })
-  const row = active.locator('.ant-table-row').filter({ hasText: 'cluster-a-worker' })
-  await expect(row).toBeVisible()
-  await expect(row.locator('.soha-monitoring-usage')).toHaveCount(4)
-  const charts = overview.getByRole('img', { name: /范围合计趋势/ })
-  await expect(charts).toHaveCount(4)
-  for (const chart of await charts.all()) expect((await chart.boundingBox())!.height).toBe(40)
-  expect((await row.boundingBox())!.height).toBeLessThan(210)
-  expect((await row.boundingBox())!.width).toBeGreaterThan(800)
-  await expect(page.getByRole('dialog')).toHaveCount(0)
-  const actions = row.getByRole('button', { name: '更多操作：cluster-a-worker', exact: true })
-  await actions.press('Enter')
-  await page.getByRole('menuitem', { name: '聚焦 连接跟踪趋势', exact: true }).press('Enter')
-  await expect(page).toHaveURL(/rangeMinutes=15#monitoring-conntrack$/)
-  await expect(
-    page.getByRole('menu', { name: 'Node 操作：cluster-a-worker', exact: true }),
-  ).toHaveCount(0)
-  await expect(page.getByRole('tab', { name: /连接跟踪$/ })).toBeFocused()
-  await page.getByRole('tab', { name: /总览$/ }).click()
-  await expect(page.getByRole('tabpanel', { name: /总览$/ })).toBeVisible()
-  await actions.press('Enter')
-  await expect(page.getByRole('menuitem', { name: '聚焦 CPU趋势', exact: true })).toBeFocused()
-  await page.keyboard.press('Escape')
-  await expect(
-    page.getByRole('menu', { name: 'Node 操作：cluster-a-worker', exact: true }),
-  ).toHaveCount(0)
-  await expect(actions).toBeFocused()
-  await actions.press('ArrowDown')
-  await expect(page.getByRole('menuitem', { name: '聚焦 CPU趋势', exact: true })).toBeFocused()
-  await page.keyboard.press('Tab')
-  await expect(
-    page.getByRole('menu', { name: 'Node 操作：cluster-a-worker', exact: true }),
-  ).toHaveCount(0)
-  await expect(actions).not.toBeFocused()
-  await actions.press('Enter')
-  await expect(page.getByRole('menuitem', { name: '聚焦 CPU趋势', exact: true })).toBeFocused()
-  await page.keyboard.press('ArrowDown')
-  await page.keyboard.press('ArrowDown')
-  await expect(page.getByRole('menuitem', { name: '聚焦 连接跟踪趋势', exact: true })).toBeFocused()
-  await page.keyboard.press('Enter')
-  await expect(
-    page.getByRole('menu', { name: 'Node 操作：cluster-a-worker', exact: true }),
-  ).toHaveCount(0)
-  await expect(page.getByRole('tab', { name: /连接跟踪$/ })).toBeFocused()
-  await expect(page).toHaveURL(/rangeMinutes=15#monitoring-conntrack$/)
-  await expect(
-    active.getByRole('img', { name: /^conntrack\.entries: cluster-a-worker\./ }),
-  ).toBeVisible()
-  await expect(active.getByRole('columnheader', { name: 'drop /s', exact: true })).toBeVisible()
-  await expect(page.getByRole('dialog')).toHaveCount(0)
-  await page.getByRole('tab', { name: /总览$/ }).click()
-  await expect(page).toHaveURL(/rangeMinutes=15#monitoring-overview$/)
-  verifyBrowserEvidence(evidence)
-})
-
 test('node list distinguishes Ready, cordon, pressure, taints and unavailable fields', async ({
   context,
   page,
@@ -1055,264 +790,6 @@ test('node list distinguishes Ready, cordon, pressure, taints and unavailable fi
   verifyBrowserEvidence(evidence)
 })
 
-test('single monitoring page only requests and renders permitted detail sections', async ({
-  context,
-  page,
-}) => {
-  const evidence = await setup(context, page, { english: true, views: ['cpu'] })
-  await page.goto('/resource-monitoring?clusterId=cluster-a&rangeMinutes=15#monitoring-memory')
-  const tab = page.getByRole('tab', { name: 'CPU', exact: true })
-  await expect(tab).toHaveAttribute('aria-selected', 'true')
-  await expect(
-    page.getByRole('tab', { name: /^(Overview|Memory|Conntrack|Pod capacity)$/ }),
-  ).toHaveCount(0)
-  const content = page.getByRole('tabpanel')
-  await expect(content.getByRole('region', { name: 'CPU', exact: true })).toContainText(
-    'cluster-a-worker',
-  )
-  await content.getByRole('button', { name: 'More actions: cluster-a-worker', exact: true }).click()
-  await expect(page.getByRole('menuitem', { name: 'Focus CPU trend', exact: true })).toBeVisible()
-  await expect(page.getByRole('menuitem')).toHaveCount(1)
-  const requests = evidence.requests.filter((request) => request.includes('/resource-monitoring?'))
-  expect(requests.length).toBeGreaterThan(0)
-  expect(
-    requests.every(
-      (request) => new URL(request, 'http://localhost').searchParams.get('view') === 'cpu',
-    ),
-  ).toBe(true)
-  await expect(page).toHaveURL(/rangeMinutes=15/)
-  verifyBrowserEvidence(evidence)
-})
-
-test('historical CPU keeps observed usage separate from current capacity', async ({
-  context,
-  page,
-}) => {
-  const evidence = await setup(context, page, { english: true })
-  await page.goto(
-    '/resource-monitoring/cpu?clusterId=cluster-a&from=2026-10-19T07%3A00%3A00Z&to=2026-10-19T08%3A00%3A00Z',
-  )
-  const content = page.locator('.soha-monitoring-page')
-  const active = page.getByRole('tabpanel')
-  await expect(active).toContainText('0 mCPU')
-  await expect(active).toContainText(
-    'Historical percentage unavailable · Current capacity: 4.00 cores',
-  )
-  await expect(active).toContainText('Current allocatable: 3.50 cores')
-  await expect(
-    content.getByRole('switch', { name: /Historical window; auto-refresh paused/ }),
-  ).toBeDisabled()
-  await page.getByRole('tab', { name: 'Overview', exact: true }).click()
-  await expect(active.getByText('Historical capacity unavailable', { exact: true })).toBeVisible()
-  await expect(
-    active.locator('.ant-table-row .soha-monitoring-usage').first().getByRole('progressbar'),
-  ).toHaveCount(0)
-  await page.getByRole('tab', { name: 'Pod capacity', exact: true }).click()
-  await expect(active).toContainText('Requests, limits and Pod slots below are current snapshots')
-  await expect(
-    active.getByRole('columnheader', { name: 'Bound Pending Pods', exact: true }),
-  ).toBeVisible()
-  await expect(
-    active.getByRole('columnheader', { name: 'Remaining / overflow slots', exact: true }),
-  ).toBeVisible()
-  await expect(active).toContainText('Unbound Pending Pods in this cluster: 2')
-  verifyBrowserEvidence(evidence)
-})
-
-test('monitoring updates observed charts in place and stops polling when paused', async ({
-  context,
-  page,
-}) => {
-  await page.clock.install()
-  await page.emulateMedia({ reducedMotion: 'reduce' })
-  const evidence = await setup(context, page, { english: true, views: ['cpu'], updates: true })
-  await page.goto('/resource-monitoring/cpu?clusterId=cluster-a')
-  const active = page.getByRole('tabpanel')
-  const host = active.locator('.ant-table-row').getByText('0 mCPU / 4.00 cores', { exact: false })
-  await expect(host).toBeVisible()
-  const chart = active.getByRole('img', { name: /^host\.cpu\.used: cluster-a-worker\./ })
-  const canvas = await chart.locator('canvas').first().elementHandle()
-  expect(canvas).not.toBeNull()
-  const refresh = page.getByRole('switch', { name: /^Auto-refresh/ })
-  await expect(refresh).toHaveAttribute('aria-checked', 'false')
-  await refresh.click()
-  await page.clock.fastForward(30_000)
-  const row = active.locator('.ant-table-row')
-  await expect(row).toContainText('2.00 cores / 4.00 cores')
-  expect(await canvas!.evaluate((element) => element.isConnected)).toBe(true)
-  await expect(row).toContainText('50.0%')
-  await refresh.click()
-  await expect(refresh).toHaveAttribute('aria-checked', 'false')
-  const reads = evidence.requests.filter((request) =>
-    request.includes('/resource-monitoring?'),
-  ).length
-  await page.clock.fastForward(60_000)
-  expect(
-    evidence.requests.filter((request) => request.includes('/resource-monitoring?')),
-  ).toHaveLength(reads)
-  verifyBrowserEvidence(evidence)
-})
-
-test('live sampling keeps the plot visible throughout its update transition', async ({
-  context,
-  page,
-}) => {
-  await page.emulateMedia({ reducedMotion: 'no-preference' })
-  const evidence = await setup(context, page, {
-    english: true,
-    views: ['overview', 'cpu'],
-    updates: true,
-    continuous: true,
-    shifted: true,
-  })
-  await page.goto('/resource-monitoring?clusterId=cluster-a')
-  const card = page
-    .getByRole('region', { name: 'Resource totals in this scope' })
-    .locator('.soha-monitoring-summary-card')
-    .filter({ has: page.getByRole('link', { name: 'CPU', exact: true }) })
-  await expect(card).toContainText('0 mCPU')
-  const canvas = await card.locator('canvas').first().elementHandle()
-  expect(canvas).not.toBeNull()
-  const coloredPixels = () =>
-    canvas!.evaluate((element) => {
-      if (!(element instanceof HTMLCanvasElement)) throw new Error('Expected canvas')
-      const data = element.getContext('2d')!.getImageData(0, 0, element.width, element.height).data
-      let colored = 0
-      for (let i = 0; i < data.length; i += 16)
-        if (
-          data[i + 3] &&
-          Math.max(data[i], data[i + 1], data[i + 2]) -
-            Math.min(data[i], data[i + 1], data[i + 2]) >
-            10
-        )
-          colored++
-      return colored
-    })
-  await expect.poll(coloredPixels).toBeGreaterThan(0)
-  const frames = canvas!.evaluate((element) => {
-    if (!(element instanceof HTMLCanvasElement)) throw new Error('Expected canvas')
-    return new Promise<number[]>((resolve) => {
-      const samples: number[] = []
-      const capture = () => {
-        const data = element
-          .getContext('2d')!
-          .getImageData(0, 0, element.width, element.height).data
-        let colored = 0
-        for (let i = 0; i < data.length; i += 16)
-          if (
-            data[i + 3] &&
-            Math.max(data[i], data[i + 1], data[i + 2]) -
-              Math.min(data[i], data[i + 1], data[i + 2]) >
-              10
-          )
-            colored++
-        samples.push(colored)
-        if (samples.length === 40) resolve(samples)
-        else requestAnimationFrame(capture)
-      }
-      requestAnimationFrame(capture)
-    })
-  })
-  await page.getByRole('button', { name: 'Refresh resource monitoring', exact: true }).click()
-  await expect(card).toContainText('2.00 cores')
-  const frameCounts = await frames
-  expect(frameCounts.every((count) => count > 0)).toBe(true)
-  expect(new Set(frameCounts).size).toBeGreaterThan(2)
-  expect(await canvas!.evaluate((element) => element.isConnected)).toBe(true)
-  verifyBrowserEvidence(evidence)
-})
-
-for (const dark of [false, true]) {
-  test(`monitoring keeps the full compact node table and limits chart comparison in ${dark ? 'dark' : 'light'} mode`, async ({
-    context,
-    page,
-  }, info) => {
-    const evidence = await setup(context, page, { english: true, nodeCount: 12, dark })
-    await page.goto('/resource-monitoring?clusterId=cluster-a')
-    await expect(page.locator('html')).toHaveAttribute('data-theme-mode', dark ? 'dark' : 'light')
-    const content = page.getByRole('tabpanel')
-    const rows = content.locator('.ant-table-row')
-    const summary = content.getByRole('region', { name: 'Resource totals in this scope' })
-    await expect(summary).toContainText('78.00 cores')
-    await expect(content.getByRole('status').filter({ hasText: '12 Nodes' })).toBeVisible()
-    await expect(rows.first().locator('.soha-monitoring-usage')).toHaveCount(4)
-    for (const metric of ['CPU', 'Memory']) {
-      const canvas = summary
-        .getByRole('img', { name: new RegExp(`^${metric} scope total trend`) })
-        .locator('canvas')
-        .first()
-      await expect
-        .poll(() =>
-          canvas.evaluate((element) => {
-            if (!(element instanceof HTMLCanvasElement)) throw new Error('Expected canvas')
-            const pixels = element
-              .getContext('2d')!
-              .getImageData(0, 0, element.width, element.height).data
-            let colored = 0
-            for (let offset = 0; offset < pixels.length; offset += 16)
-              if (
-                pixels[offset + 3] &&
-                Math.max(pixels[offset], pixels[offset + 1], pixels[offset + 2]) -
-                  Math.min(pixels[offset], pixels[offset + 1], pixels[offset + 2]) >
-                  10
-              )
-                colored++
-            return colored
-          }),
-        )
-        .toBeGreaterThan(0)
-    }
-    await page.setViewportSize({ width: 1440, height: 1000 })
-    const boxes = await rows.evaluateAll((elements) =>
-      elements.map((element) => {
-        const rect = element.getBoundingClientRect()
-        return { x: rect.x, width: rect.width, height: rect.height }
-      }),
-    )
-    expect(
-      boxes.every(
-        (box) => box.x === boxes[0].x && box.width === boxes[0].width && box.height < 210,
-      ),
-    ).toBe(true)
-    await page.screenshot({
-      path: info.outputPath(`monitoring-node-table-${dark ? 'dark' : 'light'}.png`),
-      fullPage: true,
-    })
-    await page.setViewportSize({ width: 320, height: 1000 })
-    expect(
-      await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth),
-    ).toBe(true)
-    await page.setViewportSize({ width: 1440, height: 1000 })
-    await page.getByRole('tab', { name: 'CPU', exact: true }).click()
-    await expect(content.getByRole('combobox', { name: 'Chart nodes', exact: true })).toBeVisible()
-    await expect(content).toContainText(
-      'Compare up to 10 chart nodes; the table shows the full loaded scope',
-    )
-    await expect(
-      content.getByRole('img', { name: /^host\.cpu\.used: worker-1, .*worker-10\. Exact values/ }),
-    ).toBeVisible()
-    await expect(content.getByRole('status').filter({ hasText: '12 Nodes' })).toBeVisible()
-    await content.getByRole('searchbox', { name: 'Search monitored nodes' }).fill('worker-12')
-    await expect(rows).toHaveCount(1)
-    await expect(rows.first()).toContainText('12.00 cores / 4.00 cores')
-    await rows.first().getByRole('button', { name: 'More actions: worker-12', exact: true }).click()
-    await page.getByRole('menuitem', { name: 'Focus CPU trend', exact: true }).click()
-    await expect(page).toHaveURL(/clusterId=cluster-a#monitoring-cpu$/)
-    const chart = content.getByRole('img', { name: /^host\.cpu\.used: worker-12\./ })
-    await expect(chart).toBeVisible()
-    await content
-      .locator('.soha-monitoring-trends > .ant-card')
-      .filter({ has: page.getByRole('img', { name: /^host\.cpu\.used: worker-12\./ }) })
-      .getByRole('button', { name: 'Samples', exact: true })
-      .click()
-    const samples = page.getByRole('dialog', { name: 'host.cpu.used · Samples', exact: true })
-    await expect(samples).toContainText('worker-12')
-    await expect(samples).not.toContainText('worker-10')
-    await expect(samples.getByText('12.00 cores', { exact: true }).first()).toBeVisible()
-    verifyBrowserEvidence(evidence)
-  })
-}
-
 test('topology graph preserves user zoom across an API refresh', async ({
   context,
   page,
@@ -1332,96 +809,20 @@ test('topology graph preserves user zoom across an API refresh', async ({
   verifyBrowserEvidence(evidence)
 })
 
-test('monitoring cluster changes clear node selection and previous cluster data', async ({
-  context,
-  page,
-}) => {
-  const evidence = await setup(context, page, { english: true })
-  await page.goto('/resource-monitoring/cpu?clusterId=cluster-a&node=cluster-a-worker')
-  const active = page.getByRole('tabpanel')
-  await expect(
-    active.getByRole('img', { name: /^host\.cpu\.used: cluster-a-worker\./ }),
-  ).toBeVisible()
-  const cluster = page.getByRole('combobox', { name: 'Select cluster', exact: true })
-  await cluster.click()
-  await cluster.press('ArrowDown')
-  await cluster.press('Enter')
-  await expect(page).toHaveURL(/clusterId=cluster-b/)
-  await expect(page).not.toHaveURL(/node=/)
-  await expect(
-    active.getByRole('img', { name: /^host\.cpu\.used: cluster-b-worker\./ }),
-  ).toBeVisible()
-  await expect(page.locator('.soha-monitoring-page')).not.toContainText('cluster-a-worker')
-  expect(
-    evidence.requests.some((request) => {
-      const url = new URL(request, 'http://localhost')
-      return (
-        url.pathname === '/api/v1/clusters/cluster-b/resource-monitoring' &&
-        !url.searchParams.has('node')
-      )
-    }),
-  ).toBe(true)
-  verifyBrowserEvidence(evidence)
-})
-
-test('monitoring and topology reflow at an effective 200 percent desktop zoom', async ({
+test('topology reflows at an effective 200 percent desktop zoom', async ({
   context,
   page,
 }) => {
   await page.setViewportSize({ width: 720, height: 500 })
   const evidence = await setup(context, page)
-  await page.goto('/resource-monitoring')
-  await expect(page.locator('.soha-monitoring-page')).toContainText('cluster-a-worker')
-  await verifyGeometry(page, page.getByRole('button', { name: '来源与覆盖', exact: true }))
   await page.goto('/network/topology')
   await expect(page.locator('.soha-topology-page')).toContainText('权重 0/10')
   await verifyGeometry(page, page.getByRole('textbox', { name: '搜索已加载节点' }))
   verifyBrowserEvidence(evidence)
 })
 
-test('missing metrics retain current capacity without empty chart grids', async ({
-  context,
-  page,
-}) => {
-  const evidence = await setup(context, page, { missing: true })
-  await page.goto('/resource-monitoring/memory')
-  const content = page.locator('.soha-monitoring-page')
-  const active = page.getByRole('tabpanel')
-  await expect(active.getByRole('alert')).toContainText('当前没有可展示的历史样本')
-  await expect(active.getByRole('link', { name: 'cluster-a-worker', exact: true })).toBeVisible()
-  await expect(active.locator('.ant-table-row')).toContainText('1.0 GB')
-  await expect(active.locator('.soha-monitoring-chart')).toHaveCount(0)
-  await content.getByRole('button', { name: '来源与覆盖', exact: true }).click()
-  await expect(page.getByRole('dialog')).toContainText('未配置数据源')
-  verifyBrowserEvidence(evidence)
-})
-
-test('monitoring denial does not reveal cached capacity', async ({ context, page }) => {
-  const options = { english: true, denied: false }
-  const evidence = await setup(context, page, options)
-  await page.goto('/resource-monitoring/cpu')
-  const active = page.getByRole('tabpanel')
-  await expect(active.getByRole('link', { name: 'cluster-a-worker', exact: true })).toBeVisible()
-  options.denied = true
-  await page.getByRole('button', { name: 'Refresh resource monitoring', exact: true }).click()
-  for (const label of ['CPU', 'Overview', 'Memory', 'Conntrack', 'Pod capacity']) {
-    await page.getByRole('tab', { name: label, exact: true }).click()
-    const denial = active.locator('.soha-read-feedback[role="alert"]')
-    await expect(denial.getByText(/: access denied$/)).toBeVisible()
-    await expect(denial).toContainText('Monitoring access denied')
-    await expect(active.getByRole('link', { name: 'cluster-a-worker', exact: true })).toHaveCount(0)
-    await expect(
-      active.locator('.soha-monitoring-chart, .soha-monitoring-summary-card'),
-    ).toHaveCount(0)
-  }
-  await expect(
-    page.getByRole('button', { name: 'Sources and coverage', exact: true }),
-  ).toBeDisabled()
-  verifyBrowserEvidence(evidence)
-})
-
 for (const width of [320, 768, 1024, 1440]) {
-  test(`topology and monitoring remain usable at ${width}px`, async ({ context, page }, info) => {
+  test(`topology remains usable at ${width}px`, async ({ context, page }, info) => {
     await page.setViewportSize({ width, height: 1000 })
     await page.emulateMedia({ reducedMotion: 'reduce' })
     const evidence = await setup(context, page, { dark: width === 768 || width === 1440 })
@@ -1429,10 +830,6 @@ for (const width of [320, 768, 1024, 1440]) {
     await expect(page.locator('.soha-topology-page')).toContainText('权重 0/10')
     await verifyGeometry(page, page.getByRole('textbox', { name: '搜索已加载节点' }))
     await page.screenshot({ path: info.outputPath(`topology-${width}.png`), fullPage: true })
-    await page.goto('/resource-monitoring')
-    await expect(page.locator('.soha-monitoring-page')).toContainText('cluster-a-worker')
-    await verifyGeometry(page, page.getByRole('button', { name: '来源与覆盖', exact: true }))
-    await page.screenshot({ path: info.outputPath(`monitoring-${width}.png`), fullPage: true })
     verifyBrowserEvidence(evidence)
   })
 }
@@ -1497,8 +894,9 @@ for (const width of [320, 1238, 1275]) {
       await expect(tooltip).toBeHidden()
       await longNameText.hover()
       await expect(tooltip).toBeVisible()
-      await content.getByRole('button', { name: '切换表格密度', exact: true }).click()
-      await content.getByRole('button', { name: '切换表格密度', exact: true }).click()
+      await expect(content.getByRole('button', { name: '切换表格密度', exact: true })).toHaveCount(
+        0,
+      )
       await expect(
         content.getByRole('button', { name: '更多操作：cordoned-worker', exact: true }),
       ).toBeInViewport()
@@ -1538,19 +936,16 @@ test('flat network menus and topology editing keep resource scope', async ({
 }, info) => {
   const evidence = await setup(context, page, { resourceEdit: true, flatNetwork: true })
   await page.goto('/network/topology?view=table')
-  const networkGroup = page
-    .getByRole('complementary')
-    .locator('.soha-rail-group')
+  const sidebar = page.locator('.soha-sider')
+  const networkGroup = sidebar
+    .locator('.soha-dual-rail__k8s-nav .soha-rail-group')
     .filter({ has: page.locator('.soha-rail-group__title', { hasText: /^网络$/ }) })
-  await expect(networkGroup.locator('.soha-rail-group__header')).toHaveAttribute(
-    'aria-expanded',
-    'true',
-  )
-  const leaves = networkGroup.locator('.soha-rail-group__list > .soha-rail-nav-item')
+  await expect(networkGroup).toBeVisible()
+  const leaves = networkGroup.locator('.soha-rail-nav-item')
   await expect(leaves).toHaveCount(2)
-  await expect(leaves.filter({ hasText: 'Services' })).toBeVisible()
-  await expect(page.getByRole('complementary')).not.toContainText('服务与后端')
-  await expect(page.getByRole('complementary')).not.toContainText('入口与路由')
+  await expect(networkGroup.getByRole('button', { name: 'Services' })).toBeVisible()
+  await expect(sidebar).not.toContainText('服务与后端')
+  await expect(sidebar).not.toContainText('入口与路由')
   await page.getByRole('button', { name: 'shop-service', exact: true }).first().click()
   const inspector = page.locator('.soha-topology-evidence')
   await expect(inspector.getByRole('button', { name: '编辑 YAML', exact: true })).toBeVisible()

@@ -64,7 +64,7 @@ SDK 身份及清理结果。`source` 使用根 `go.work` 的同源 SDK；`declar
 验证无 replace 的声明版本及 checksum。release 分别验证两种身份，不相互替代。
 固定外部 Core 输入没有这两个测试文件时，consumer 报告明确记录不适用；仅缺一个文件则失败。
 
-helper 在 Linux amd64 Docker 中准备 Go 1.27.4 和固定三内核，下载、编译结束后才执行
+helper 在 Linux amd64 Docker 中准备 Go 1.27.5 和固定三内核，下载、编译结束后才执行
 `-race -count=1 -json`：TCP/UDP 使用本轮独占 internal `172.16/12` bridge，parser 使用
 `network=none`。不发布端口、不使用 host network、不挂载宿主目录或 Docker socket。
 测试仍保护 `10.0.0.0/8`，不依赖或改变宿主网络；23 个数据面和3个 parser 终端子测试及其

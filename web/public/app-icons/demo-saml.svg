@@ -1,0 +1,14 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" role="img" aria-label="Pi SAML Demo">
+  <defs>
+    <linearGradient id="saml-bg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#059669"/>
+      <stop offset="100%" stop-color="#0d9488"/>
+    </linearGradient>
+  </defs>
+  <rect width="64" height="64" fill="url(#saml-bg)"/>
+  <g fill="none" stroke="#ffffff" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M32 12l12 4.6v9.2c0 7.2-4.9 12.1-12 14.4-7.1-2.3-12-7.2-12-14.4v-9.2L32 12Z"/>
+    <path d="m27.2 25.8 3.2 3.2 6.4-6.4"/>
+  </g>
+  <text x="32" y="52" text-anchor="middle" fill="#ffffff" font-family="-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif" font-size="11.5" font-weight="800" letter-spacing="0.8">SAML</text>
+</svg>

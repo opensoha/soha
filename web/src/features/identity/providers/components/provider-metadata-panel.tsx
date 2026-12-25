@@ -5,12 +5,12 @@ import { accessQueries } from '@/features/access'
 import { hasPermission, usePermissionSnapshot } from '@/features/auth'
 import { useI18n } from '@/i18n'
 import { queryAccessDenied, readableQueryData } from '@/utils/query-feedback'
-import { QuestionCircleOutlined } from '@ant-design/icons'
 import { useQuery } from '@tanstack/react-query'
 import { Button, Form, Select, Space, Tooltip, Typography } from 'antd'
 import { useState } from 'react'
 import { identityProviderQueries } from '../queries'
 import type { IdentityProvider } from '../types'
+import { AnimatedIcon } from '@/components/animated-icon'
 export function ProviderProtocolMetadataPanel({ provider }: { provider: IdentityProvider }) {
   const { t } = useI18n()
   const query = useQuery(identityProviderQueries.protocolMetadata(provider))
@@ -143,7 +143,7 @@ export function ProviderUserMetadataPanel({ provider }: { provider: IdentityProv
             <Tooltip title={t('identity.providers.metadata.hint')} trigger={['hover', 'focus']}>
               <Button
                 type="text"
-                icon={<QuestionCircleOutlined />}
+                icon={<AnimatedIcon name="circle-help" />}
                 aria-label={t('identity.providers.metadata.help')}
               />
             </Tooltip>

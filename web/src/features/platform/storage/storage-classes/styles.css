@@ -9,10 +9,10 @@
   min-width: 0;
 }
 .soha-sc-detail .soha-sc-muted {
-  color: var(--soha-text-secondary);
+  color: var(--soha-muted);
 }
 .soha-sc-detail .soha-sc-warning {
-  color: var(--soha-warning);
+  color: var(--soha-amber);
 }
 .soha-sc-detail .soha-sc-relations-summary {
   display: grid;
@@ -27,13 +27,13 @@
   min-width: 0;
   padding: 12px 14px;
   border-radius: var(--soha-radius-control);
-  background: var(--soha-fill-weak);
+  background: var(--soha-slot);
 }
 .soha-sc-detail .soha-sc-relations-summary dl {
   margin: 0;
 }
 .soha-sc-detail .soha-sc-relations-summary dt {
-  color: var(--soha-text-secondary);
+  color: var(--soha-muted);
 }
 .soha-sc-detail .soha-sc-relations-summary dd {
   margin: 4px 0 0;
@@ -63,6 +63,12 @@
   margin-bottom: 16px;
 }
 @media (max-width: 640px) {
+  .soha-sc-detail .soha-sc-relations-summary {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 16px;
+  }
+}
+@container soha-stage (max-width: 540px) {
   .soha-sc-detail .soha-sc-relations-summary {
     grid-template-columns: minmax(0, 1fr);
     gap: 16px;

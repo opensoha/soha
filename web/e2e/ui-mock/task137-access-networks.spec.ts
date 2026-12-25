@@ -1,5 +1,6 @@
 import { expect, test } from '@playwright/test'
 import { installMocks, verifyBrowserEvidence } from '../fixtures/mock-app'
+import { activeInspector } from '../fixtures/shell'
 
 test('authorizes an unsaved access network through the site preview', async ({ context, page }) => {
   const siteId = 'site-hq'
@@ -97,23 +98,15 @@ test('authorizes an unsaved access network through the site preview', async ({ c
   await expect(page).toHaveURL(/siteId=site-hq/)
   await expect(page.getByText('此站点暂无接入网络。')).toBeVisible()
   await page.getByRole('button', { name: '新增接入网络' }).click()
-  await page
-    .getByRole('dialog')
-    .getByLabel(/^名称[ ：:]*$/)
-    .fill('办公 Wi-Fi')
-  await page
-    .getByRole('dialog')
-    .getByLabel(/^SSID[ ：:]*$/)
-    .fill('Office')
+  const editor = activeInspector(page, 'network-access-network-editor-inspector')
+  await editor.getByLabel(/^名称[ ：:]*$/).fill('办公 Wi-Fi')
+  await editor.getByLabel(/^SSID[ ：:]*$/).fill('Office')
   const nasPicker = page.getByRole('combobox', { name: /^(?:\*\s*)?站点 NAS[ ：:]*$/ })
   await nasPicker.press('Enter')
   await expect(nasPicker).toHaveAttribute('aria-expanded', 'true')
   await expect(page.getByText('总部无线控制器', { exact: true })).toBeVisible()
   await nasPicker.press('Enter')
-  await page
-    .getByRole('dialog')
-    .getByLabel(/^名称[ ：:]*$/)
-    .click()
+  await editor.getByLabel(/^名称[ ：:]*$/).click()
   await page.getByRole('button', { name: '添加规则' }).click()
   await page.getByRole('button', { name: '预览草稿' }).click()
 

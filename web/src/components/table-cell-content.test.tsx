@@ -168,4 +168,14 @@ describe('table cell content', () => {
     await act(async () => container.querySelector('button')?.click())
     expect(onClick).toHaveBeenCalledOnce()
   })
+
+  it('mounts overflowing tooltips inside .soha-shell when present', async () => {
+    const container = await renderCell(
+      <div className="soha-shell">
+        <TableCellText value="long-value" />
+      </div>,
+      true,
+    )
+    expect(container.querySelector('.soha-shell [role="tooltip"]')?.textContent).toBe('long-value')
+  })
 })

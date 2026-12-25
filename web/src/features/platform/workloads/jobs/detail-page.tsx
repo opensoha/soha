@@ -15,6 +15,7 @@ import { WorkloadDetailHeader } from '../shared/workload-detail-header'
 import { WorkloadRefresh, useWorkloadRefresh } from '../shared/workload-refresh'
 import { WorkloadDetailEvents } from '../shared/detail-events'
 import { WorkloadPodsTable } from '../shared/workload-pods-table'
+import { useWorkloadPodSessions, WorkloadPodSessionButtons } from '../shared/pod-session-actions'
 import { usePodObservations } from '../shared/use-pod-observations'
 import { useWorkloadDetailActions } from '../shared/use-workload-detail-actions'
 import { workloadKeys } from '../shared/keys'
@@ -39,17 +40,7 @@ const Resources = lazy(async () => ({
 const Delivery = lazy(async () => ({
   default: (await import('../shared/workload-detail-delivery')).WorkloadDetailDelivery,
 }))
-const Logs = lazy(async () => ({ default: (await import('./job-detail-logs')).JobDetailLogs }))
-const tabs = [
-  'overview',
-  'pods',
-  'logs',
-  'events',
-  'metrics',
-  'related-resources',
-  'delivery',
-  'yaml',
-]
+const tabs = ['overview', 'pods', 'events', 'metrics', 'related-resources', 'delivery', 'yaml']
 
 export function JobDetailPage() {
   const { localeCode } = useI18n(),
@@ -108,10 +99,11 @@ export function JobDetailPage() {
     refetchInterval: refresh.interval,
     refetchIntervalInBackground: false,
   })
+  const sessions = useWorkloadPodSessions(scope.clusterId)
   const observed = usePodObservations(
     scope,
     detail?.pods || [],
-    Boolean(detail?.pods?.length && active === 'pods'),
+    Boolean(detail?.pods?.length && (active === 'pods' || sessions.canLogs || sessions.canExec)),
   )
   const actions = useWorkloadDetailActions({
     detail,
@@ -173,10 +165,8 @@ export function JobDetailPage() {
         detailRefetchOnMount={false}
         hideMetadataOverview
         hideRelationshipsTab
-        yamlLast
         header={
           <WorkloadDetailHeader
-            clusterId={scope.clusterId}
             kind="Job"
             name={name}
             namespace={detail.namespace}
@@ -225,6 +215,7 @@ export function JobDetailPage() {
             }
             actions={
               <>
+                <WorkloadPodSessionButtons actions={sessions} pods={observed.sessionPods} />
                 <WorkloadRefresh
                   resourceLabel="Job"
                   settings={refresh}
@@ -273,16 +264,6 @@ export function JobDetailPage() {
                   />
                   <WorkloadPodsTable key={identity} pods={observed.pods} scope={scope} />
                 </>
-              ) : null,
-          },
-          {
-            key: 'logs',
-            label: zh ? '日志' : 'Logs',
-            children:
-              active === 'logs' ? (
-                <Suspense fallback={<Spin />}>
-                  <Logs key={identity} pods={detail.pods || []} scope={scope} />
-                </Suspense>
               ) : null,
           },
           {

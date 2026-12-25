@@ -76,15 +76,15 @@
 
 .soha-config-data-table .ant-table-expanded-row > td {
   padding: 10px 12px 12px !important;
-  background: var(--soha-bg-surface) !important;
+  background: var(--soha-paper) !important;
 }
 
 .soha-config-data-value {
   min-width: 0;
   overflow: hidden;
-  border: 1px solid var(--soha-border-color);
+  border: 1px solid var(--soha-border);
   border-radius: var(--soha-radius-control);
-  background: var(--soha-bg-surface-muted);
+  background: var(--soha-slot);
 }
 
 .soha-config-data-value-label {
@@ -92,9 +92,9 @@
   min-height: 32px;
   align-items: center;
   padding: 0 12px;
-  border-bottom: 1px solid var(--soha-border-color);
-  background: var(--soha-bg-surface);
-  color: var(--soha-text-secondary);
+  border-bottom: 1px solid var(--soha-border);
+  background: var(--soha-paper);
+  color: var(--soha-muted);
   font-size: 12px;
   font-weight: 600;
   letter-spacing: 0;
@@ -108,8 +108,8 @@
   padding: 14px 16px;
   border: 0;
   border-radius: 0;
-  background: var(--soha-bg-surface-muted);
-  color: var(--soha-text-primary);
+  background: var(--soha-slot);
+  color: var(--soha-text);
   font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, 'Liberation Mono', monospace;
   font-size: 12px;
   line-height: 1.7;
@@ -161,4 +161,15 @@
 
 .soha-config-reference-path {
   font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, 'Liberation Mono', monospace;
+}
+@container soha-stage (max-width: 650px) {
+  .soha-config-data-editor-row {
+    grid-template-columns: minmax(0, 1fr) 32px;
+  }
+  .soha-config-data-editor-row .ant-input {
+    grid-column: 1 / -1;
+  }
+  .soha-config-webhook-selector {
+    grid-template-columns: minmax(0, 1fr);
+  }
 }

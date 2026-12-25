@@ -147,6 +147,8 @@ func moduleForMenu(id, menuPath string) string {
 		return "security"
 	case isDeliveryMenuPath(menuPath):
 		return "delivery"
+	case id == "asset-workbench" || strings.HasPrefix(menuPath, "/assets"):
+		return "asset"
 	default:
 		return ""
 	}
@@ -173,8 +175,8 @@ func isSecurityMenu(id, menuPath string) bool {
 }
 
 func isDeliveryMenuPath(menuPath string) bool {
-	for _, prefix := range []string{"/applications", "/application-environments", "/build-templates", "/deployment-templates", "/delivery", "/workflow-templates", "/release-board", "/execution-history", "/workflows", "/releases", "/registries"} {
-		if strings.HasPrefix(menuPath, prefix) {
+	for _, prefix := range []string{"/applications", "/delivery"} {
+		if menuPath == prefix || strings.HasPrefix(menuPath, prefix+"/") {
 			return true
 		}
 	}

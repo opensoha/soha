@@ -1,11 +1,12 @@
 import { ContextFeedback } from '@/components/context-feedback'
 import { ManagementState } from '@/components/management-list'
 import { ReadFeedback } from '@/components/request-feedback'
+import { SplitInspector } from '@/components/split-card-drawer'
 import { MetadataTag } from '@/components/status-tag'
 import { useOperationMutation } from '@/components/use-operation-mutation'
 import { queryAccessDenied, readableQueryData } from '@/utils/query-feedback'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
-import { Button, Card, Drawer, Flex, Input, InputNumber, Select, Space, Typography } from 'antd'
+import { Button, Card, Flex, Input, InputNumber, Select, Space, Spin, Typography } from 'antd'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { useSearchParams } from 'react-router-dom'
 import '../../copilot-pages.css'
@@ -323,15 +324,15 @@ export function AIToolsPage({ embedded = false }: { embedded?: boolean } = {}) {
         </Flex>
       </Card>
 
-      <Drawer
+      <SplitInspector
         destroyOnHidden
         open={sessionDrawerOpen}
-        closable={!blocked}
-        keyboard={!blocked}
-        mask={{ closable: !blocked }}
+        width={400}
+        defaultWide
+        canClose={() => !blocked}
+        dataTestId="copilot-tools-debug-override-inspector"
+        ariaLabel="高级调试覆盖"
         title="高级调试覆盖"
-        size={720}
-        loading={sessionDetailQuery.isLoading}
         onClose={() => {
           if (!blocked) {
             setSessionDrawerOpen(false)
@@ -361,207 +362,209 @@ export function AIToolsPage({ embedded = false }: { embedded?: boolean } = {}) {
           ) : null
         }
       >
-        <ReadFeedback query={sessionDetailQuery} label="会话工具装配" />
-        {patchSessionMutation.feedback}
-        <div
-          onChange={() => {
-            draftDirty.current = true
-          }}
-        >
-          {!requestedSessionId || !currentSession ? (
-            <ManagementState
-              bordered={false}
-              compact
-              kind={sessionDetailQuery.isError ? 'error' : 'select-scope'}
-              title={sessionDetailQuery.isError ? '会话加载失败' : '未选择会话'}
-              description={
-                sessionDetailQuery.isError
-                  ? '无法读取当前会话，请稍后重试。'
-                  : '先选择一个会话，再配置高级调试覆盖。'
-              }
-            />
-          ) : (
-            <Space orientation="vertical" size={16} style={{ width: '100%' }}>
-              <ContextFeedback
-                type="info"
-                showIcon
-                title="此抽屉仅用于单会话排障覆盖"
-                description="日常对话默认依据提问意图和用户权限自动匹配技能与工具；如需调整全局可用技能，请前往「能力中心 → Skills」。"
+        <Spin spinning={sessionDetailQuery.isLoading}>
+          <ReadFeedback query={sessionDetailQuery} label="会话工具装配" />
+          {patchSessionMutation.feedback}
+          <div
+            onChange={() => {
+              draftDirty.current = true
+            }}
+          >
+            {!requestedSessionId || !currentSession ? (
+              <ManagementState
+                bordered={false}
+                compact
+                kind={sessionDetailQuery.isError ? 'error' : 'select-scope'}
+                title={sessionDetailQuery.isError ? '会话加载失败' : '未选择会话'}
+                description={
+                  sessionDetailQuery.isError
+                    ? '无法读取当前会话，请稍后重试。'
+                    : '先选择一个会话，再配置高级调试覆盖。'
+                }
               />
-              <Space size={[8, 8]} wrap>
-                <MetadataTag
-                  tone="blue"
-                  label={displayWorkbenchSessionTitle(currentSession.title)}
-                />
-                <MetadataTag label={formatSessionModeLabel(currentSession.metadata?.mode)} />
-                <MetadataTag label={buildScopeSummary(currentSession.metadata?.scope)} />
-                <MetadataTag
-                  label={
-                    selectedAdapterIds.length > 0
-                      ? `${selectedAdapterIds.length} adapters`
-                      : 'auto adapters'
-                  }
-                />
-                <MetadataTag label={`${disabledToolNames.length} disabled tools`} />
-                <MetadataTag label={`${budgetOverrideCount} budgets`} />
-              </Space>
-
-              {unavailableSelectedAdapterIds.length > 0 ? (
+            ) : (
+              <Space orientation="vertical" size={16} style={{ width: '100%' }}>
                 <ContextFeedback
-                  type="warning"
+                  type="info"
                   showIcon
-                  title="部分已选 adapter 当前没有启用数据源"
-                  description={`${unavailableSelectedAdapterIds.join(', ')} 会保留在会话策略中，但运行时相关工具可能被跳过。`}
+                  title="此抽屉仅用于单会话排障覆盖"
+                  description="日常对话默认依据提问意图和用户权限自动匹配技能与工具；如需调整全局可用技能，请前往「能力中心 → Skills」。"
                 />
-              ) : null}
+                <Space size={[8, 8]} wrap>
+                  <MetadataTag
+                    tone="blue"
+                    label={displayWorkbenchSessionTitle(currentSession.title)}
+                  />
+                  <MetadataTag label={formatSessionModeLabel(currentSession.metadata?.mode)} />
+                  <MetadataTag label={buildScopeSummary(currentSession.metadata?.scope)} />
+                  <MetadataTag
+                    label={
+                      selectedAdapterIds.length > 0
+                        ? `${selectedAdapterIds.length} adapters`
+                        : 'auto adapters'
+                    }
+                  />
+                  <MetadataTag label={`${disabledToolNames.length} disabled tools`} />
+                  <MetadataTag label={`${budgetOverrideCount} budgets`} />
+                </Space>
 
-              <section>
-                <Title level={5}>Adapters 与工具</Title>
-                <Space orientation="vertical" size={12} style={{ width: '100%' }}>
+                {unavailableSelectedAdapterIds.length > 0 ? (
+                  <ContextFeedback
+                    type="warning"
+                    showIcon
+                    title="部分已选 adapter 当前没有启用数据源"
+                    description={`${unavailableSelectedAdapterIds.join(', ')} 会保留在会话策略中，但运行时相关工具可能被跳过。`}
+                  />
+                ) : null}
+
+                <section>
+                  <Title level={5}>Adapters 与工具</Title>
+                  <Space orientation="vertical" size={12} style={{ width: '100%' }}>
+                    <Select
+                      disabled={blocked}
+                      mode="multiple"
+                      allowClear
+                      maxTagCount="responsive"
+                      showSearch={{ optionFilterProp: 'label' }}
+                      placeholder="留空表示自动允许所有已注册 adapter"
+                      style={{ width: '100%' }}
+                      value={selectedAdapterIds}
+                      onChange={(value: string[]) => {
+                        draftDirty.current = true
+                        setSelectedAdapterIds(value)
+                      }}
+                      options={adapters.map((item) => ({
+                        value: item.id,
+                        label: `${item.name} (${item.sourceKind})`,
+                      }))}
+                    />
+                    <Select
+                      disabled={blocked}
+                      mode="multiple"
+                      allowClear
+                      maxTagCount="responsive"
+                      showSearch={{ optionFilterProp: 'label' }}
+                      placeholder="选择要屏蔽的工具，保存为 adapter.tool"
+                      style={{ width: '100%' }}
+                      value={disabledToolNames}
+                      onChange={(value: string[]) => (
+                        (draftDirty.current = true),
+                        setDisabledToolNames(canonicalDisabledToolNames(value, adapters))
+                      )}
+                      options={disabledToolOptions}
+                    />
+                    <Paragraph type="secondary" style={{ marginBottom: 0 }}>
+                      禁用工具会以 `adapter.tool` 形式保存，避免同名工具跨 adapter 被误屏蔽。
+                    </Paragraph>
+                  </Space>
+                </section>
+
+                <section>
+                  <Title level={5}>Skills</Title>
                   <Select
                     disabled={blocked}
                     mode="multiple"
                     allowClear
                     maxTagCount="responsive"
                     showSearch={{ optionFilterProp: 'label' }}
-                    placeholder="留空表示自动允许所有已注册 adapter"
+                    placeholder="选择会话级技能；留空表示沿用全局启用项"
                     style={{ width: '100%' }}
-                    value={selectedAdapterIds}
+                    value={selectedSkillIds}
                     onChange={(value: string[]) => {
                       draftDirty.current = true
-                      setSelectedAdapterIds(value)
+                      setSelectedSkillIds(value)
                     }}
-                    options={adapters.map((item) => ({
-                      value: item.id,
-                      label: `${item.name} (${item.sourceKind})`,
-                    }))}
+                    options={skills
+                      .filter((item) => item.enabled)
+                      .map((item) => ({ value: item.id, label: item.name }))}
                   />
-                  <Select
-                    disabled={blocked}
-                    mode="multiple"
-                    allowClear
-                    maxTagCount="responsive"
-                    showSearch={{ optionFilterProp: 'label' }}
-                    placeholder="选择要屏蔽的工具，保存为 adapter.tool"
-                    style={{ width: '100%' }}
-                    value={disabledToolNames}
-                    onChange={(value: string[]) => (
-                      (draftDirty.current = true),
-                      setDisabledToolNames(canonicalDisabledToolNames(value, adapters))
-                    )}
-                    options={disabledToolOptions}
-                  />
-                  <Paragraph type="secondary" style={{ marginBottom: 0 }}>
-                    禁用工具会以 `adapter.tool` 形式保存，避免同名工具跨 adapter 被误屏蔽。
-                  </Paragraph>
-                </Space>
-              </section>
+                </section>
 
-              <section>
-                <Title level={5}>Skills</Title>
-                <Select
-                  disabled={blocked}
-                  mode="multiple"
-                  allowClear
-                  maxTagCount="responsive"
-                  showSearch={{ optionFilterProp: 'label' }}
-                  placeholder="选择会话级技能；留空表示沿用全局启用项"
-                  style={{ width: '100%' }}
-                  value={selectedSkillIds}
-                  onChange={(value: string[]) => {
-                    draftDirty.current = true
-                    setSelectedSkillIds(value)
-                  }}
-                  options={skills
-                    .filter((item) => item.enabled)
-                    .map((item) => ({ value: item.id, label: item.name }))}
-                />
-              </section>
+                <section>
+                  <Title level={5}>Budget Overrides</Title>
+                  <Space orientation="vertical" size={8} style={{ width: '100%' }}>
+                    {TOOLSET_BUDGET_FIELDS.map((field) => (
+                      <Flex
+                        key={field.key}
+                        justify="space-between"
+                        align="center"
+                        gap={12}
+                        wrap="wrap"
+                      >
+                        <span style={{ flex: '1 1 220px' }}>
+                          <Text strong>{field.label}</Text>
+                          <Text type="secondary" style={{ display: 'block' }}>
+                            {field.description}
+                          </Text>
+                        </span>
+                        <InputNumber
+                          disabled={blocked}
+                          min={0}
+                          suffix={field.suffix}
+                          style={{ width: 180, maxWidth: '100%' }}
+                          value={budgetOverrides[field.key]}
+                          onChange={(value) => setBudgetOverrideValue(field.key, value)}
+                        />
+                      </Flex>
+                    ))}
+                  </Space>
+                </section>
 
-              <section>
-                <Title level={5}>Budget Overrides</Title>
-                <Space orientation="vertical" size={8} style={{ width: '100%' }}>
-                  {TOOLSET_BUDGET_FIELDS.map((field) => (
-                    <Flex
-                      key={field.key}
-                      justify="space-between"
-                      align="center"
-                      gap={12}
-                      wrap="wrap"
-                    >
-                      <span style={{ flex: '1 1 220px' }}>
-                        <Text strong>{field.label}</Text>
-                        <Text type="secondary" style={{ display: 'block' }}>
-                          {field.description}
-                        </Text>
-                      </span>
-                      <InputNumber
-                        disabled={blocked}
-                        min={0}
-                        suffix={field.suffix}
-                        style={{ width: 180, maxWidth: '100%' }}
-                        value={budgetOverrides[field.key]}
-                        onChange={(value) => setBudgetOverrideValue(field.key, value)}
-                      />
-                    </Flex>
-                  ))}
-                </Space>
-              </section>
-
-              <section>
-                <Title level={5}>Scope Overrides</Title>
-                <Space orientation="vertical" size={8} style={{ width: '100%' }}>
-                  <ContextFeedback
-                    type="info"
-                    showIcon
-                    title="Scope override 会叠加到当前会话范围"
-                    description={`当前会话范围：${buildScopeSummary(currentSession.metadata?.scope)}`}
-                  />
-                  <Input
-                    disabled={blocked}
-                    placeholder="Override cluster"
-                    value={scopeOverrides.clusterId || ''}
-                    onChange={(event) => setScopeOverrideValue('clusterId', event.target.value)}
-                  />
-                  <Input
-                    disabled={blocked}
-                    placeholder="Override namespace"
-                    value={scopeOverrides.namespace || ''}
-                    onChange={(event) => setScopeOverrideValue('namespace', event.target.value)}
-                  />
-                  <Input
-                    disabled={blocked}
-                    placeholder="Override workload"
-                    value={scopeOverrides.workload || ''}
-                    onChange={(event) => setScopeOverrideValue('workload', event.target.value)}
-                  />
-                  <Input
-                    disabled={blocked}
-                    placeholder="Override service"
-                    value={scopeOverrides.service || ''}
-                    onChange={(event) => setScopeOverrideValue('service', event.target.value)}
-                  />
-                  <Input
-                    disabled={blocked}
-                    placeholder="Override alert ID"
-                    value={scopeOverrides.alertId || ''}
-                    onChange={(event) => setScopeOverrideValue('alertId', event.target.value)}
-                  />
-                  <InputNumber
-                    disabled={blocked}
-                    min={0}
-                    suffix="minutes"
-                    placeholder="Override time range"
-                    style={{ width: '100%' }}
-                    value={scopeOverrides.timeRangeMinutes}
-                    onChange={(value) => setScopeOverrideNumberValue('timeRangeMinutes', value)}
-                  />
-                </Space>
-              </section>
-            </Space>
-          )}
-        </div>
-      </Drawer>
+                <section>
+                  <Title level={5}>Scope Overrides</Title>
+                  <Space orientation="vertical" size={8} style={{ width: '100%' }}>
+                    <ContextFeedback
+                      type="info"
+                      showIcon
+                      title="Scope override 会叠加到当前会话范围"
+                      description={`当前会话范围：${buildScopeSummary(currentSession.metadata?.scope)}`}
+                    />
+                    <Input
+                      disabled={blocked}
+                      placeholder="Override cluster"
+                      value={scopeOverrides.clusterId || ''}
+                      onChange={(event) => setScopeOverrideValue('clusterId', event.target.value)}
+                    />
+                    <Input
+                      disabled={blocked}
+                      placeholder="Override namespace"
+                      value={scopeOverrides.namespace || ''}
+                      onChange={(event) => setScopeOverrideValue('namespace', event.target.value)}
+                    />
+                    <Input
+                      disabled={blocked}
+                      placeholder="Override workload"
+                      value={scopeOverrides.workload || ''}
+                      onChange={(event) => setScopeOverrideValue('workload', event.target.value)}
+                    />
+                    <Input
+                      disabled={blocked}
+                      placeholder="Override service"
+                      value={scopeOverrides.service || ''}
+                      onChange={(event) => setScopeOverrideValue('service', event.target.value)}
+                    />
+                    <Input
+                      disabled={blocked}
+                      placeholder="Override alert ID"
+                      value={scopeOverrides.alertId || ''}
+                      onChange={(event) => setScopeOverrideValue('alertId', event.target.value)}
+                    />
+                    <InputNumber
+                      disabled={blocked}
+                      min={0}
+                      suffix="minutes"
+                      placeholder="Override time range"
+                      style={{ width: '100%' }}
+                      value={scopeOverrides.timeRangeMinutes}
+                      onChange={(value) => setScopeOverrideNumberValue('timeRangeMinutes', value)}
+                    />
+                  </Space>
+                </section>
+              </Space>
+            )}
+          </div>
+        </Spin>
+      </SplitInspector>
     </>
   )
 

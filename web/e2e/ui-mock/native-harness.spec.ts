@@ -200,7 +200,7 @@ for (const width of [1440, 390]) {
     await expect(page).toHaveURL(/session=mixed-session/)
     const composer = page.getByPlaceholder('消息', { exact: true })
     await composer.fill('/analysis')
-    await page.getByRole('menuitemcheckbox', { name: /专业分析任务 \/analysis/ }).click()
+    await page.getByRole('option', { name: /专业分析任务.*\/analysis/ }).click()
     const dialog = page.getByRole('dialog', { name: '专业分析任务', exact: true })
     const choose = async (label: string, option: string | RegExp) => {
       await dialog.getByRole('combobox', { name: label, exact: true }).click()

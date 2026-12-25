@@ -39,7 +39,7 @@ describe('storage api', () => {
     })
     expect(apiMocks.get).toHaveBeenNthCalledWith(
       1,
-      '/clusters/cluster/a/storage/persistentvolumeclaims?namespace=team%2Fa',
+      '/clusters/cluster/a/storage/persistentvolumeclaims?namespaces=team%2Fa',
     )
     expect(apiMocks.get).toHaveBeenNthCalledWith(
       2,

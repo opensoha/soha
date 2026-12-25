@@ -8,7 +8,7 @@
 .soha-companion-settings-grid > label {
   display: grid;
   gap: 7px;
-  color: var(--soha-text-secondary);
+  color: var(--soha-muted);
 }
 
 .soha-companion-settings-grid > label > span:first-child {
@@ -18,7 +18,7 @@
 .soha-companion-local-import {
   display: grid;
   gap: 7px;
-  color: var(--soha-text-secondary);
+  color: var(--soha-muted);
 }
 
 .soha-companion-local-import > span:first-child {
@@ -58,14 +58,14 @@
 }
 
 .soha-skill-card.ant-card {
-  border-color: var(--soha-border-color);
+  border-color: var(--soha-line);
   border-radius: var(--soha-radius-panel);
   box-shadow: none;
   transition: border-color 140ms ease, opacity 140ms ease;
 }
 
 .soha-skill-card.ant-card:hover {
-  border-color: var(--soha-border-color-strong);
+  border-color: var(--soha-border);
 }
 
 .soha-skill-card.ant-card.is-disabled {
@@ -95,7 +95,7 @@
 
 .soha-skill-card__id {
   font-size: 12px;
-  font-family: var(--soha-font-mono, ui-monospace, SFMono-Regular, Menlo, monospace);
+  font-family: var(--soha-font-mono);
 }
 
 .soha-skill-card__desc.ant-typography {
@@ -107,7 +107,7 @@
 
 .soha-skill-card__footer {
   padding-top: 8px;
-  border-top: 1px solid var(--soha-border-color);
+  border-top: 1px solid var(--soha-line);
 }
 
 .soha-skill-card__actions {
@@ -120,9 +120,9 @@
   gap: 12px;
   padding: 12px 14px;
   margin-bottom: 18px;
-  border: 1px solid var(--soha-border-color);
+  border: 1px solid var(--soha-line);
   border-radius: var(--soha-radius-control, 8px);
-  background: color-mix(in srgb, var(--soha-bg-layout) 42%, var(--soha-bg-surface));
+  background: color-mix(in srgb, var(--soha-bg-wash) 42%, var(--soha-paper));
 }
 
 .soha-gateway-default-summary__item {
@@ -135,7 +135,7 @@
 
 .soha-gateway-default-summary__label {
   font-size: 12px;
-  color: var(--soha-text-secondary);
+  color: var(--soha-muted);
 }
 
 @media (max-width: 960px) {
@@ -153,6 +153,34 @@
     grid-template-columns: 1fr;
   }
 
+  .soha-skill-card-list {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+@container soha-stage (max-width: 960px) {
+  .soha-gateway-default-summary {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@container soha-stage (max-width: 760px) {
+  .soha-gateway-default-summary {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .soha-companion-settings-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .soha-skill-card-list {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+@container soha-inspector (max-width: 480px) {
+  .soha-gateway-default-summary,
+  .soha-companion-settings-grid,
   .soha-skill-card-list {
     grid-template-columns: minmax(0, 1fr);
   }

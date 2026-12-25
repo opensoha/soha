@@ -12,5 +12,6 @@ export const knowledgeProductionQueries = {
       queryKey: knowledgeProductionKeys.jobs(),
       queryFn: knowledgeProductionApi.jobs.list,
       refetchInterval: 10_000,
+      refetchIntervalInBackground: false,
     }),
 }

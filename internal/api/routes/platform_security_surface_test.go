@@ -140,6 +140,7 @@ var nonPlatformMutationSecurityClassifiers = []func(string, string) (nonPlatform
 	appHostingMutationSecuritySurface,
 	networkAccessMutationSecuritySurface,
 	spaceMapMutationSecuritySurface,
+	assetMutationSecuritySurface,
 }
 
 func networkAccessMutationSecuritySurface(method, path string) (nonPlatformMutationSecuritySurfaceEntry, bool) {
@@ -465,7 +466,7 @@ func deliveryMutationSecuritySurface(method, path string) (nonPlatformMutationSe
 		}
 		return nonPlatformMutationSecuritySurfaceEntry{ResourceKind: "TemplateAdoption", Action: action, PermissionKey: permission, DynamicPermission: true, ScopeRequired: true}, true
 	}
-	if strings.HasPrefix(path, "/api/v1/delivery/triggers") && !strings.HasSuffix(path, "/webhook") {
+	if strings.HasPrefix(path, "/api/v1/delivery/triggers") && !strings.HasSuffix(path, "/webhook") && !strings.Contains(path, "/webhooks/") {
 		permission := appaccess.PermDeliveryTriggersCreate
 		if method == "PUT" {
 			permission = appaccess.PermDeliveryTriggersUpdate
@@ -567,15 +568,10 @@ var deliveryMutationRules = []deliveryMutationRule{
 	{prefix: "/api/v1/build-templates", resourceKind: "BuildTemplate", permission: appaccess.PermDeliveryBuildTemplatesManage, scopeRequired: true},
 	{method: "POST", prefix: "/api/v1/workflow-templates/", suffix: "/publish", resourceKind: "WorkflowTemplate", action: "publish", permission: appaccess.ManagedActionPermission(appaccess.PermDeliveryWorkflowTemplatesManage, "update"), scopeRequired: true},
 	{prefix: "/api/v1/workflow-templates", resourceKind: "WorkflowTemplate", permission: appaccess.PermDeliveryWorkflowTemplatesManage, scopeRequired: true},
-	{prefix: "/api/v1/builds/trigger", resourceKind: "Build", action: "trigger", permission: appaccess.PermDeliveryBuildsTrigger, scopeRequired: true},
 	{method: "POST", prefix: "/api/v1/delivery-batches/", suffix: "/cancel", resourceKind: "DeliveryBatch", action: "cancel", permission: appaccess.PermDeliveryWorkflowsTrigger, scopeRequired: true},
 	{method: "POST", prefix: "/api/v1/delivery-batches", resourceKind: "DeliveryBatch", action: "trigger", permission: appaccess.PermDeliveryWorkflowsTrigger, scopeRequired: true},
 	{prefix: "/api/v1/delivery-workflows", resourceKind: "DeliveryWorkflow", permission: appaccess.PermDeliveryWorkflowsTrigger, scopeRequired: true},
-	{method: "POST", prefix: "/api/v1/workflow-requests", resourceKind: "WorkflowRequest", action: "trigger", permission: appaccess.PermDeliveryWorkflowsTrigger, scopeRequired: true},
-	{prefix: "/api/v1/workflows/", suffix: "/approve", resourceKind: "WorkflowApproval", action: "approve", permission: appaccess.PermDeliveryWorkflowsTrigger, scopeRequired: true},
-	{prefix: "/api/v1/workflows/", suffix: "/reject", resourceKind: "WorkflowApproval", action: "reject", permission: appaccess.PermDeliveryWorkflowsTrigger, scopeRequired: true},
 	{prefix: "/api/v1/registries", resourceKind: "RegistryConnection", permission: appaccess.PermDeliveryRegistriesManage},
-	{prefix: "/api/v1/releases/trigger", resourceKind: "Release", action: "trigger", permission: appaccess.PermDeliveryReleasesTrigger, scopeRequired: true},
 	{method: "POST", prefix: "/api/v1/delivery/execution-tasks/", suffix: "/rollout", resourceKind: "ManifestDeployment", action: "trigger", permission: appaccess.PermDeliveryManifestDeploymentsManage, scopeRequired: true},
 	{prefix: "/api/v1/delivery/blueprints", contains: "/render-spec", resourceKind: "DeliveryBlueprint", action: "render", permission: appaccess.PermDeliveryApplicationsCreate, scopeRequired: true},
 	{prefix: "/api/v1/delivery/blueprints", contains: "/bootstrap-application", resourceKind: "DeliveryBlueprint", action: "bootstrap", permission: appaccess.PermDeliveryApplicationsCreate, scopeRequired: true},
@@ -640,10 +636,6 @@ func runtimeMutationSecuritySurface(method, path string) (nonPlatformMutationSec
 		entry := nonPlatformMutationEntry("ComputeResource", nonPlatformMutationAction(method, path), appaccess.PermWorkspaceResourceView, false)
 		entry.DynamicPermission = true
 		return entry, true
-	case strings.HasPrefix(path, "/api/v1/compute/tasks/"):
-		// The facade delegates the domain-specific manage permission, audit, and
-		// operation record to the virtualization or Docker application service.
-		return nonPlatformMutationEntry("ComputeTask", nonPlatformMutationAction(method, path), appaccess.PermWorkspaceResourceView, false), true
 	case strings.HasPrefix(path, "/api/v1/virtualization/clusters"):
 		action := nonPlatformMutationAction(method, path)
 		permissionKey := appaccess.ManagedActionPermission(appaccess.PermVirtualizationClustersManage, action)
@@ -706,8 +698,6 @@ func dockerRuntimeMutationSecuritySurface(method, path string) (nonPlatformMutat
 		return entry, true
 	case strings.HasPrefix(path, "/api/v1/docker/ports"):
 		return nonPlatformMutationEntry("DockerPortMapping", nonPlatformMutationAction(method, path), appaccess.PermDockerPortsManage, false), true
-	case strings.HasPrefix(path, "/api/v1/docker/templates"):
-		return nonPlatformMutationEntry("DockerTemplate", nonPlatformMutationAction(method, path), appaccess.PermDockerTemplatesManage, false), true
 	case strings.HasPrefix(path, "/api/v1/docker/operations/"):
 		return nonPlatformMutationEntry("DockerOperation", nonPlatformMutationAction(method, path), appaccess.PermDockerOperationsManage, false), true
 	}
@@ -972,8 +962,6 @@ func settingsMutationSecuritySurface(method, path string) (nonPlatformMutationSe
 		return nonPlatformMutationEntry("WorkbenchRuntimeAsset", "probe", appaccess.ManagedActionPermission(appaccess.PermSettingsAIManage, "update"), false), true
 	case strings.HasPrefix(path, "/api/v1/settings/ai"):
 		return nonPlatformMutationEntry("AISettings", nonPlatformMutationAction(method, path), appaccess.PermSettingsAIManage, false), true
-	case strings.HasPrefix(path, "/api/v1/settings/branding"):
-		return nonPlatformMutationEntry("BrandingSettings", nonPlatformMutationAction(method, path), appaccess.PermSettingsBrandingManage, false), true
 	}
 	return nonPlatformMutationSecuritySurfaceEntry{}, false
 }
@@ -1496,4 +1484,41 @@ func TestPluginSandboxViewerReceivesForbiddenForActiveActions(t *testing.T) {
 			}
 		})
 	}
+}
+
+func assetMutationSecuritySurface(method, path string) (nonPlatformMutationSecuritySurfaceEntry, bool) {
+	action := nonPlatformMutationAction(method, path)
+	switch {
+	case strings.HasPrefix(path, "/api/v1/assets/") && strings.HasSuffix(path, "/isolate"):
+		return nonPlatformMutationEntry("AssetEndpoint", "isolate", appaccess.PermAssetEndpointIsolate, false), true
+	case isAssetLedgerMutationPath(path):
+		return nonPlatformMutationEntry("Asset", action, appaccess.PermAssetAssetsManage, false), true
+	case path == "/api/v1/asset-requests" || strings.HasPrefix(path, "/api/v1/asset-requests/"):
+		switch {
+		case strings.HasSuffix(path, "/approve"):
+			return nonPlatformMutationEntry("AssetRequest", "approve", appaccess.PermAssetRequestsApprove, false), true
+		case strings.HasSuffix(path, "/fulfill"), strings.HasSuffix(path, "/sync-approval"), strings.HasSuffix(path, "/resend-signoff"):
+			return nonPlatformMutationEntry("AssetRequest", action, appaccess.PermAssetRequestsFulfill, false), true
+		default:
+			return nonPlatformMutationEntry("AssetRequest", action, appaccess.PermIdentityPortalView, false), true
+		}
+	case path == "/api/v1/asset-audits" || strings.HasPrefix(path, "/api/v1/asset-audits/"):
+		return nonPlatformMutationEntry("AssetAudit", action, appaccess.PermAssetAuditsManage, false), true
+	case path == "/api/v1/asset-contracts" || strings.HasPrefix(path, "/api/v1/asset-contracts/"):
+		return nonPlatformMutationEntry("AssetContract", action, appaccess.PermAssetContractsManage, false), true
+	case strings.HasPrefix(path, "/api/v1/collaboration/"):
+		return nonPlatformMutationEntry("CollaborationBinding", action, appaccess.PermAssetCollaborationManage, false), true
+	case strings.HasPrefix(path, "/api/v1/portal/my-assets/"):
+		return nonPlatformMutationEntry("PortalAsset", action, appaccess.PermIdentityPortalView, false), true
+	default:
+		return nonPlatformMutationSecuritySurfaceEntry{}, false
+	}
+}
+
+func isAssetLedgerMutationPath(path string) bool {
+	return path == "/api/v1/assets" || strings.HasPrefix(path, "/api/v1/assets/") ||
+		path == "/api/v1/asset-categories" || strings.HasPrefix(path, "/api/v1/asset-categories/") ||
+		path == "/api/v1/asset-locations" || strings.HasPrefix(path, "/api/v1/asset-locations/") ||
+		strings.HasPrefix(path, "/api/v1/asset-identifiers/") ||
+		path == "/api/v1/asset-consumables/stocks" || strings.HasPrefix(path, "/api/v1/asset-consumables/stocks/")
 }

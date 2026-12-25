@@ -1,4 +1,4 @@
-import { buildClusterScopedPath } from '@/features/platform/platform-scope-query'
+import { buildClusterListPath, buildClusterScopedPath } from '@/features/platform/platform-scope-query'
 import type { ScopeKey } from '@/types'
 import { normalizeNetworkScope, requireNetworkClusterId } from './scope'
 import type { NetworkKind } from './types'
@@ -25,7 +25,12 @@ function networkPath(
 }
 
 export function buildNetworkListPath(kind: NetworkKind, scope: ScopeKey) {
-  return networkPath(kind, scope)
+  const normalizedScope = normalizeNetworkScope(scope)
+  return buildClusterListPath(
+    requireNetworkClusterId(normalizedScope),
+    `network/${kind}`,
+    normalizedScope.namespace,
+  )
 }
 
 export function buildNetworkItemPath(kind: NetworkKind, scope: ScopeKey, name: string) {
@@ -70,8 +75,8 @@ export function buildServiceMetricsPath(scope: ScopeKey, name: string) {
 
 export function buildNetworkEventsPath(scope: ScopeKey, limit = 100) {
   const normalizedScope = normalizeNetworkScope(scope)
-  return buildClusterScopedPath(
-    requireNetworkClusterId(normalizedScope),
+  return buildClusterListPath(
+    encodeURIComponent(requireNetworkClusterId(normalizedScope)),
     'events',
     normalizedScope.namespace,
     { limit },

@@ -4,20 +4,17 @@ import {
   useKubernetesResourceActions,
 } from '@/features/platform/shared/use-kubernetes-resource-actions'
 import { KubernetesResourceTable } from '@/features/platform/shared/kubernetes-resource-table'
+import { ManagementState, ManagementTableToolbar } from '@/components/management-list'
+import { ResourceSearchInput } from '@/features/platform/shared/resource-search-input'
 import {
-  ManagementQueryField,
-  ManagementState,
-  ManagementTableToolbar,
-} from '@/components/management-list'
+  matchesCompiledSearch,
+  useResourceSearch,
+} from '@/features/platform/shared/resource-search'
 import { ResourceStatusCell } from '../shared/resource-table-cells'
 import { ReadFeedback } from '@/components/request-feedback'
 import { TableCellLink } from '@/components/table-cell-content'
 import { podQueries } from '../workloads/pods/queries'
-import {
-  WorkloadQueryPanel,
-  WorkloadSearchInput,
-  useWorkloadTableDensity,
-} from '../workloads/shared/list-controls'
+import { useWorkloadTableDensity } from '../workloads/shared/list-controls'
 import { WorkloadRefresh, useWorkloadRefresh } from '../workloads/shared/workload-refresh'
 import { hasAllowedAction, hasPermission, usePermissionSnapshot } from '@/features/auth'
 import { useAIPageContext } from '@/features/copilot'
@@ -32,25 +29,20 @@ import { usePlatformScopeStore } from '@/stores/platform-scope-store'
 import { readableQueryData } from '@/utils/query-feedback'
 import { tableColumnPresets } from '@/utils/table-columns'
 import { formatAgeSeconds } from '@/utils/time'
-import {
-  ApartmentOutlined,
-  DeleteOutlined,
-  EditOutlined,
-  PlusOutlined,
-  SendOutlined,
-} from '@ant-design/icons'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import type { TableColumnsType } from 'antd'
-import { Button, Form, Input, Modal, Select, Tooltip, Typography } from 'antd'
+import { Button, Form, Input, Modal, Tooltip, Typography } from 'antd'
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { namespaceMutations } from './mutations'
 import { namespaceQueries } from './queries'
 import { toClusterScope } from './scope'
 import type { ClusterNamespace } from './types'
-import { filterNamespaces, namespaceRows, type NamespaceListRow } from './namespace-list-model'
+import { namespaceRows, type NamespaceListRow } from './namespace-list-model'
 import { NamespaceLabelsCell } from './namespace-labels-cell'
 import './namespaces-list.css'
+import { AnimatedIcon } from '@/components/animated-icon'
+import { operationModalStyles, viewportModalStyle } from '@/components/modal-styles'
 
 export function ClusterNamespacesPage() {
   const { t, localeCode } = useI18n()
@@ -64,9 +56,7 @@ export function ClusterNamespacesPage() {
   const { clusterId, setNamespace } = usePlatformScopeStore()
   const scope = toClusterScope(clusterId)
   const [editingNamespace, setEditingNamespace] = useState<ClusterNamespace | null>(null)
-  const [namespaceModalVisible, setNamespaceModalVisible] = useState(false)
-  const [keyword, setKeyword] = useState('')
-  const [status, setStatus] = useState('')
+  const search = useResourceSearch()
   const { tableSize, densityButton } = useWorkloadTableDensity(localeCode)
   const refresh = useWorkloadRefresh()
   const namespacesQuery = useQuery({
@@ -75,7 +65,6 @@ export function ClusterNamespacesPage() {
   })
   const visibleNamespacesQueryData = readableQueryData(namespacesQuery)
   const permissionSnapshot = usePermissionSnapshot().data?.data
-  const canCreate = hasPermission(permissionSnapshot, 'platform.namespaces.create')
   const canReadPods =
     Boolean(clusterId) &&
     hasPermission(permissionSnapshot, 'platform.namespaces.view') &&
@@ -91,8 +80,18 @@ export function ClusterNamespacesPage() {
     [visibleNamespacesQueryData, visiblePods],
   )
   const filteredRows = useMemo(
-    () => filterNamespaces(rows, keyword, status),
-    [rows, keyword, status],
+    () =>
+      rows.filter((row) =>
+        matchesCompiledSearch(
+          [
+            row.name,
+            row.status,
+            ...Object.entries(row.labels ?? {}).map(([key, value]) => `${key}=${value}`),
+          ],
+          search.compiled,
+        ),
+      ),
+    [rows, search.compiled],
   )
   const openNamespace = useCallback(
     (name: string, path = '/workloads/overview') => {
@@ -116,10 +115,6 @@ export function ClusterNamespacesPage() {
       : zh
         ? '当前权限可见的 Pods，包含已完成的 Pods'
         : 'Pods visible to your permissions, including completed Pods'
-  const createNamespaceMutation = usePlatformMutation(namespaceMutations.create(queryClient), {
-    label: ['创建命名空间', 'Create namespace'],
-    target: (v) => platformResourceTarget({ scope: v.scope, name: v.input.name }),
-  })
   const updateNamespaceMutation = usePlatformMutation(namespaceMutations.update(queryClient), {
     label: ['更新命名空间', 'Update namespace'],
     target: platformResourceTarget,
@@ -128,10 +123,7 @@ export function ClusterNamespacesPage() {
     label: ['删除命名空间', 'Delete namespace'],
     target: platformResourceTarget,
   })
-  const platformWriteBlocked =
-    createNamespaceMutation.blocked ||
-    updateNamespaceMutation.blocked ||
-    deleteNamespaceMutation.blocked
+  const platformWriteBlocked = updateNamespaceMutation.blocked || deleteNamespaceMutation.blocked
 
   useAIPageContext({
     sourceWorkbench: 'platform',
@@ -144,31 +136,26 @@ export function ClusterNamespacesPage() {
       namespaceCount: visibleNamespacesQueryData?.length ?? 0,
       editingNamespace: editingNamespace?.name,
     },
-    visibleFilters: { keyword: keyword || undefined, status: status || undefined },
+    visibleFilters: { keyword: search.keyword || undefined },
   })
 
   const closeModal = () => {
-    setNamespaceModalVisible(false)
     setEditingNamespace(null)
   }
 
   const namespaceModalInitValues = useMemo(() => {
-    if (!editingNamespace) return { labels: '{}', annotations: '{}' }
     return {
-      name: editingNamespace.name,
-      labels: stringifyMap(editingNamespace.labels),
-      annotations: stringifyMap(editingNamespace.annotations),
+      labels: stringifyMap(editingNamespace?.labels),
+      annotations: stringifyMap(editingNamespace?.annotations),
     }
   }, [editingNamespace])
 
   useEffect(() => {
-    setNamespaceModalVisible(false)
     setEditingNamespace(null)
   }, [clusterId])
   useEffect(() => {
-    setKeyword('')
-    setStatus('')
-  }, [clusterId])
+    search.setKeyword('')
+  }, [clusterId, search.setKeyword])
   const {
     feedback: deleteNamespaceMutationFeedback,
     isPending: deleteNamespaceMutationIsPending,
@@ -181,7 +168,7 @@ export function ClusterNamespacesPage() {
       {
         key: 'resources',
         label: localeCode === 'zh_CN' ? '查看资源' : 'View resources',
-        icon: <SendOutlined />,
+        icon: <AnimatedIcon name="send" />,
         run: () => {
           openNamespace(record.name)
         },
@@ -189,7 +176,7 @@ export function ClusterNamespacesPage() {
       {
         key: 'helm',
         label: 'Helm',
-        icon: <ApartmentOutlined />,
+        icon: <AnimatedIcon name="layers" />,
         run: () => {
           openNamespace(record.name, '/helm/releases')
         },
@@ -199,11 +186,10 @@ export function ClusterNamespacesPage() {
             {
               key: 'edit',
               label: localeCode === 'zh_CN' ? '编辑' : 'Edit',
-              icon: <EditOutlined />,
+              icon: <AnimatedIcon name="pencil" />,
               disabled: platformWriteBlocked,
               run: () => {
                 setEditingNamespace(record)
-                setNamespaceModalVisible(true)
               },
             },
           ]
@@ -213,7 +199,7 @@ export function ClusterNamespacesPage() {
             {
               key: 'delete',
               label: localeCode === 'zh_CN' ? '删除' : 'Delete',
-              icon: <DeleteOutlined />,
+              icon: <AnimatedIcon name="trash-2" />,
               danger: true,
               disabled: platformWriteBlocked,
               loading:
@@ -351,7 +337,6 @@ export function ClusterNamespacesPage() {
 
   return (
     <div className="soha-page soha-namespaces-list">
-      {createNamespaceMutation.feedback}
       {updateNamespaceMutation.feedback}
       {resourceActions.confirmation}
       {!resourceActions.isConfirming && deleteNamespaceMutation.feedback}
@@ -368,154 +353,99 @@ export function ClusterNamespacesPage() {
           title={t('common.pleaseSelectClusterShort', 'Select a cluster')}
         />
       ) : (
-        <>
-          <WorkloadQueryPanel
-            localeCode={localeCode}
-            hasActiveFilters={Boolean(keyword || status)}
-            onReset={() => {
-              setKeyword('')
-              setStatus('')
-            }}
-          >
-            <WorkloadSearchInput
-              label={zh ? '关键词' : 'Keyword'}
+        <KubernetesResourceTable
+          resourceKey={'namespaces'}
+          resourceLabel={'Namespaces'}
+          allRows={rows}
+          filterKey={search.filterKey}
+          scopeMode={'cluster'}
+          toolbarLeading={
+            <ResourceSearchInput
+              value={search.keyword}
+              onChange={search.setKeyword}
+              regexMode={search.regexMode}
+              onRegexModeChange={search.setRegexMode}
+              invalid={search.compiled.invalid}
+              invalidMessage={search.compiled.error}
               placeholder={zh ? '搜索命名空间 / 标签' : 'Search namespace / label'}
-              value={keyword}
-              onChange={setKeyword}
-              width={280}
             />
-            <ManagementQueryField label={zh ? '状态' : 'Status'} width={200}>
-              <Select
-                aria-label={zh ? '命名空间状态' : 'Namespace status'}
-                size="small"
-                value={status}
-                onChange={setStatus}
-                options={[
-                  { value: '', label: zh ? '全部状态' : 'All statuses' },
-                  { value: 'Active', label: 'Active' },
-                  { value: 'Terminating', label: 'Terminating' },
-                ]}
+          }
+          error={namespacesQuery.isEnabled === false ? null : namespacesQuery.error}
+          hasReadData={namespacesQuery.data !== undefined}
+          onRetry={
+            namespacesQuery.isEnabled === false ? undefined : () => namespacesQuery.refetch()
+          }
+          columnSettingIconOnly
+          columnSettingPlacement="header"
+          shellClassName="soha-management-table-shell"
+          columns={visibleColumns}
+          dataSource={filteredRows}
+          rowKey="name"
+          loading={namespacesQuery.isLoading}
+          localSorting
+          tableSize={tableSize}
+          scroll={{ x: 'max-content' }}
+          headerExtra={
+            <ManagementTableToolbar>
+              {densityButton}
+              <WorkloadRefresh
+                settings={refresh}
+                queries={[namespacesQuery, podsQuery]}
+                resourceLabel={zh ? '命名空间' : 'Namespaces'}
+                label={t('common.refresh', '刷新')}
+                compact
+                onRefresh={() =>
+                  Promise.all([
+                    namespacesQuery.refetch(),
+                    ...(canReadPods ? [podsQuery.refetch()] : []),
+                  ])
+                }
               />
-            </ManagementQueryField>
-          </WorkloadQueryPanel>
-          <KubernetesResourceTable
-            resourceKey={'namespaces'}
-            resourceLabel={'Namespaces'}
-            allRows={rows}
-            filterKey={`${keyword}\u0000${status}`}
-            scopeMode={'cluster'}
-            error={namespacesQuery.isEnabled === false ? null : namespacesQuery.error}
-            hasReadData={namespacesQuery.data !== undefined}
-            onRetry={
-              namespacesQuery.isEnabled === false ? undefined : () => namespacesQuery.refetch()
-            }
-            columnSettingIconOnly
-            columnSettingPlacement="header"
-            shellClassName="soha-management-table-shell"
-            columns={visibleColumns}
-            dataSource={filteredRows}
-            rowKey="name"
-            loading={namespacesQuery.isLoading}
-            localSorting
-            tableSize={tableSize}
-            scroll={{ x: 'max-content' }}
-            headerExtra={
-              <ManagementTableToolbar>
-                {canCreate ? (
-                  <Button
-                    autoInsertSpace={false}
-                    disabled={platformWriteBlocked}
-                    icon={<PlusOutlined />}
-                    type="primary"
-                    onClick={() => {
-                      setEditingNamespace(null)
-                      setNamespaceModalVisible(true)
-                    }}
-                  >
-                    {t('common.create', 'Create')}
-                  </Button>
-                ) : null}
-                {densityButton}
-                <WorkloadRefresh
-                  settings={refresh}
-                  queries={[namespacesQuery, podsQuery]}
-                  resourceLabel={zh ? '命名空间' : 'Namespaces'}
-                  label={t('common.refresh', '刷新')}
-                  compact
-                  onRefresh={() =>
-                    Promise.all([
-                      namespacesQuery.refetch(),
-                      ...(canReadPods ? [podsQuery.refetch()] : []),
-                    ])
-                  }
-                />
-              </ManagementTableToolbar>
-            }
-          />
-        </>
+            </ManagementTableToolbar>
+          }
+        />
       )}
 
       <Modal
         okButtonProps={{ disabled: platformWriteBlocked }}
         destroyOnHidden
-        title={editingNamespace ? `编辑命名空间 ${editingNamespace.name}` : '新建命名空间'}
-        open={namespaceModalVisible}
+        title={editingNamespace ? `编辑命名空间 ${editingNamespace.name}` : undefined}
+        open={Boolean(editingNamespace)}
         footer={null}
         width={720}
         onCancel={() => {
           if (!platformWriteBlocked) closeModal?.()
         }}
+        style={viewportModalStyle}
+        styles={operationModalStyles}
       >
-        {createNamespaceMutation.feedback}
         {updateNamespaceMutation.feedback}
         {deleteNamespaceMutation.feedback}
 
         <Form
-          key={editingNamespace?.name ?? 'namespace-new'}
+          key={editingNamespace?.name}
           layout="vertical"
           initialValues={namespaceModalInitValues}
           preserve={false}
           onFinish={(values) => {
-            if (platformWriteBlocked || !clusterId) return
-            if (
-              editingNamespace
-                ? !(visibleNamespacesQueryData ?? []).some(
-                    (item) =>
-                      item.name === editingNamespace.name &&
-                      hasAllowedAction(item.allowedActions, 'update'),
-                  )
-                : !canCreate
+            if (platformWriteBlocked || !clusterId || !editingNamespace) return
+            const canUpdate = (visibleNamespacesQueryData ?? []).some(
+              (item) =>
+                item.name === editingNamespace.name &&
+                hasAllowedAction(item.allowedActions, 'update'),
             )
-              return
+            if (!canUpdate) return
             const input = {
-              name: editingNamespace?.name ?? String(values.name ?? ''),
+              name: editingNamespace.name,
               labels: parseStringMap(values.labels, 'Labels'),
               annotations: parseStringMap(values.annotations, 'Annotations'),
             }
-            const callbacks = {
-              onSuccess: () => {
-                closeModal()
-              },
-            }
-            if (editingNamespace) {
-              updateNamespaceMutation.mutate(
-                { scope, name: editingNamespace.name, input },
-                callbacks,
-              )
-            } else {
-              createNamespaceMutation.mutate({ scope, input }, callbacks)
-            }
+            updateNamespaceMutation.mutate(
+              { scope, name: editingNamespace.name, input },
+              { onSuccess: closeModal },
+            )
           }}
         >
-          {!editingNamespace ? (
-            <Form.Item
-              name="name"
-              label="命名空间名称"
-              rules={[{ required: true, message: '请输入命名空间名称' }]}
-            >
-              <Input />
-            </Form.Item>
-          ) : null}
           <Form.Item name="labels" label="Labels(JSON)">
             <Input.TextArea rows={8} />
           </Form.Item>
@@ -527,9 +457,9 @@ export function ClusterNamespacesPage() {
             <Button
               htmlType="submit"
               type="primary"
-              loading={createNamespaceMutation.isPending || updateNamespaceMutation.isPending}
+              loading={updateNamespaceMutation.isPending}
             >
-              {editingNamespace ? '保存' : '创建'}
+              保存
             </Button>
           </div>
         </Form>

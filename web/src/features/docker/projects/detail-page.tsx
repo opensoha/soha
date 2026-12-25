@@ -1,6 +1,6 @@
 import { readableQueryData } from '@/utils/query-feedback'
 import { ReadFeedback } from '@/components/request-feedback'
-import { ComputeRelationsPanel } from '@/features/compute'
+import { ComputeInteractivePaneBar, ComputeRelationsPanel, ComputeSplitLink } from '@/features/compute'
 import { ManagementRefreshButton, ManagementState } from '@/components/management-list'
 import { lazy, Suspense, useEffect, useMemo, useState, type ReactNode } from 'react'
 import { Card, Descriptions, Input, Space, Tabs } from 'antd'
@@ -60,6 +60,9 @@ function ProjectDetailWorkspace() {
   const requestedService = searchParams.get('service')?.trim() ?? ''
   const requestedTab = searchParams.get('tab')?.trim() ?? ''
   const [runtimeServiceName, setRuntimeServiceName] = useState(requestedService)
+  const [activeInspector, setActiveInspector] = useState<
+    'service-logs' | 'dlp-policy' | 'dlp-activity' | null
+  >(null)
   const projectQuery = useQuery(dockerQueries.project(resolvedProjectId, dockerModuleEnabled))
   const detailServicesQuery = useQuery(
     dockerQueries.projectServices(resolvedProjectId, dockerModuleEnabled && canViewServices),
@@ -260,7 +263,14 @@ function ProjectDetailWorkspace() {
                   {
                     key: 'host',
                     label: localeText(localeCode, 'Docker 主机', 'Docker host'),
-                    children: project?.hostId || '-',
+                    children: project?.hostId ? (
+                      <ComputeSplitLink
+                        to={`/compute/runtimes/hosts/${encodeURIComponent(project.hostId)}`}
+                        label={project.hostId}
+                      />
+                    ) : (
+                      '-'
+                    ),
                   },
                   {
                     key: 'environment',
@@ -340,7 +350,16 @@ function ProjectDetailWorkspace() {
                 ) : undefined
               }
             >
-              <ServicesTable embedded fixedProjectId={resolvedProjectId} />
+              <ServicesTable
+                embedded
+                fixedProjectId={resolvedProjectId}
+                logInspectorActive={activeInspector === 'service-logs'}
+                onLogInspectorChange={(open) =>
+                  setActiveInspector((current) =>
+                    open ? 'service-logs' : current === 'service-logs' ? null : current,
+                  )
+                }
+              />
             </Card>
           ) : null}
         </div>
@@ -352,18 +371,27 @@ function ProjectDetailWorkspace() {
             key: 'logs',
             label: localeText(localeCode, '日志', 'Logs'),
             children: (
-              <RuntimeBoundary>
-                <DockerProjectLogsPanel
-                  enabled={canViewServiceLogs}
-                  projectId={resolvedProjectId}
-                  projectName={project?.name}
-                  serviceName={runtimeServiceName}
-                  serviceOptions={runtimeServiceOptions}
-                  servicesLoading={detailServicesQuery.isFetching}
-                  servicesError={detailServicesQuery.isError}
-                  onServiceChange={setRuntimeServiceName}
+              <div className="soha-detail-stack">
+                <ComputeInteractivePaneBar
+                  hint={localeText(
+                    localeCode,
+                    '日志流支持加宽视图或整页查看。',
+                    'Widen or open full page for a larger log viewport.',
+                  )}
                 />
-              </RuntimeBoundary>
+                <RuntimeBoundary>
+                  <DockerProjectLogsPanel
+                    enabled={canViewServiceLogs}
+                    projectId={resolvedProjectId}
+                    projectName={project?.name}
+                    serviceName={runtimeServiceName}
+                    serviceOptions={runtimeServiceOptions}
+                    servicesLoading={detailServicesQuery.isFetching}
+                    servicesError={detailServicesQuery.isError}
+                    onServiceChange={setRuntimeServiceName}
+                  />
+                </RuntimeBoundary>
+              </div>
             ),
           },
         ]
@@ -374,18 +402,27 @@ function ProjectDetailWorkspace() {
             key: 'terminal',
             label: 'Shell',
             children: (
-              <RuntimeBoundary>
-                <DockerProjectTerminalPanel
-                  enabled={canAccessServiceTerminal}
-                  projectId={resolvedProjectId}
-                  projectName={project?.name}
-                  serviceName={runtimeServiceName}
-                  serviceOptions={runtimeServiceOptions}
-                  servicesLoading={detailServicesQuery.isFetching}
-                  servicesError={detailServicesQuery.isError}
-                  onServiceChange={setRuntimeServiceName}
+              <div className="soha-detail-stack">
+                <ComputeInteractivePaneBar
+                  hint={localeText(
+                    localeCode,
+                    '交互终端支持加宽或整页打开以获得更大视口。',
+                    'Widen or open full page for a larger terminal viewport.',
+                  )}
                 />
-              </RuntimeBoundary>
+                <RuntimeBoundary>
+                  <DockerProjectTerminalPanel
+                    enabled={canAccessServiceTerminal}
+                    projectId={resolvedProjectId}
+                    projectName={project?.name}
+                    serviceName={runtimeServiceName}
+                    serviceOptions={runtimeServiceOptions}
+                    servicesLoading={detailServicesQuery.isFetching}
+                    servicesError={detailServicesQuery.isError}
+                    onServiceChange={setRuntimeServiceName}
+                  />
+                </RuntimeBoundary>
+              </div>
             ),
           },
         ]
@@ -406,6 +443,8 @@ function ProjectDetailWorkspace() {
                   servicesLoading={detailServicesQuery.isFetching}
                   servicesError={detailServicesQuery.isError}
                   onServiceChange={setRuntimeServiceName}
+                  activeDlpPanel={activeInspector === 'service-logs' ? null : activeInspector}
+                  onActiveDlpPanelChange={(next) => setActiveInspector(next)}
                 />
               </RuntimeBoundary>
             ),

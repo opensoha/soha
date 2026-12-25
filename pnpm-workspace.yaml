@@ -4,6 +4,7 @@ packages:
   - connectors
   - cli/npm/cli
   - plugin-sdk/ui
+  - packages/chat-ui
 
 overrides:
   geojson-flatten>minimist: 1.2.8
@@ -15,6 +16,7 @@ overrides:
   undici@>=6 <7: ^6.29.1
   undici@>=8 <8.12.2: ^8.12.2
   fast-uri: ^3.1.9
+  jsdom@26.1.0>parse5: 8.1.1
   playwright: 1.63.0
   playwright-core: 1.63.0
   fetch-socks>undici: ^7.30.2
@@ -29,3 +31,4 @@ patchedDependencies:
   '@midscene/core@1.17.8': web/scripts/patches/midscene-core-1.17.8.patch
   '@midscene/shared@1.17.8': web/scripts/patches/midscene-shared-1.17.8.patch
   nwsapi@2.2.28: web/scripts/patches/nwsapi-2.2.28.patch
+  antd@6.6.2: web/scripts/patches/antd-6.6.2.patch

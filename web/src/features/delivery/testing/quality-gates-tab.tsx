@@ -1,8 +1,10 @@
-import { PlayCircleOutlined } from '@ant-design/icons'
+import { useMemo, useState } from 'react'
+import { AnimatedIcon } from '@/components/animated-icon'
 import { useQuery } from '@tanstack/react-query'
 import { Button, Space, Tag, Typography, type TableColumnsType } from 'antd'
 import { ReadFeedback } from '@/components/request-feedback'
 import { StatusTag } from '@/components/status-tag'
+import { WorkbenchListToolbar } from '@/components/workbench-list-toolbar'
 import { DeliveryTable } from '../delivery-table'
 import {
   deliveryTestQueries,
@@ -33,6 +35,7 @@ export function QualityGatesTab({
   onInspectRun?: (runId: string) => void
   onTriggerPlan?: (planId: string) => void
 }) {
+  const [search, setSearch] = useState('')
   const governanceQuery = useQuery(
     deliveryTestQueries.governance({
       applicationId: applicationId || undefined,
@@ -41,6 +44,23 @@ export function QualityGatesTab({
       limit: 50,
     }),
   )
+  const filteredEntries = useMemo(() => {
+    const rows = governanceQuery.data ?? []
+    const normalized = search.trim().toLowerCase()
+    if (!normalized) return rows
+    return rows.filter((entry) =>
+      [
+        entry.bundleVersion,
+        entry.releaseBundleId,
+        entry.artifactDigest,
+        entry.environmentKey,
+        entry.applicationEnvironmentId,
+        entry.decision,
+        ...(entry.reasons ?? []),
+        ...entry.requiredPlans.map((p) => p.testPlanName || p.testPlanId),
+      ].some((value) => value?.toLowerCase().includes(normalized)),
+    )
+  }, [governanceQuery.data, search])
 
   const columns: TableColumnsType<DeliveryTestGovernanceEntry> = [
     {
@@ -90,6 +110,7 @@ export function QualityGatesTab({
     {
       title: '必过测试计划证据',
       key: 'requiredPlans',
+      sorter: (a, b) => a.requiredPlans.length - b.requiredPlans.length,
       render: (_: unknown, record) =>
         record.requiredPlans.length ? (
           <Space orientation="vertical" size={4}>
@@ -133,7 +154,7 @@ export function QualityGatesTab({
                   <Button
                     type="link"
                     size="small"
-                    icon={<PlayCircleOutlined />}
+                    icon={<AnimatedIcon name="play-circle" />}
                     style={{ padding: 0 }}
                     onClick={() => onTriggerPlan(plan.testPlanId)}
                   >
@@ -160,9 +181,22 @@ export function QualityGatesTab({
       <ReadFeedback query={governanceQuery} label="质量门禁矩阵" />
       <DeliveryTable
         rowKey={(record) => `${record.applicationEnvironmentId}:${record.releaseBundleId}`}
+        toolbar={
+          <WorkbenchListToolbar
+            inline
+            search={{
+              value: search,
+              onChange: setSearch,
+              placeholder: '搜索版本包、环境、裁决或计划',
+            }}
+          />
+        }
+        toolbarSummary={`共 ${filteredEntries.length} 条`}
+        refreshing={governanceQuery.isFetching}
+        onRefresh={() => void governanceQuery.refetch()}
         loading={governanceQuery.isLoading}
         columns={columns}
-        dataSource={governanceQuery.data ?? []}
+        dataSource={filteredEntries}
       />
     </Space>
   )

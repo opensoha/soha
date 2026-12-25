@@ -13,12 +13,17 @@ type Auth struct {
 	CLI               CLIAuth           `mapstructure:"cli"`
 	EnableDevAuth     bool              `mapstructure:"enable_dev_auth"`
 	LoginVerification LoginVerification `mapstructure:"login_verification"`
+	Login             LoginOptions      `mapstructure:"login"`
 	DevPrincipal      DevPrincipal      `mapstructure:"dev_principal"`
 	JWT               JWT               `mapstructure:"jwt"`
 }
 
 type LoginVerification struct {
 	SliderEnabled bool `mapstructure:"slider_enabled"`
+}
+
+type LoginOptions struct {
+	AutoRedirectSingleProvider bool `mapstructure:"auto_redirect_single_provider"`
 }
 
 type DevPrincipal struct {
@@ -47,6 +52,37 @@ type Monitoring struct {
 	PrometheusStepSeconds         int          `mapstructure:"prometheus_step_seconds"`
 	PrometheusClusterLabel        string       `mapstructure:"prometheus_cluster_label"`
 	GrafanaBaseURL                string       `mapstructure:"grafana_base_url"`
+}
+
+// AIFeatureNames is the canonical ordered list of modules.ai.features flags.
+var AIFeatureNames = []string{
+	"assistant.global",
+	"memory.long_term",
+	"knowledge.external_connectors",
+	"knowledge.async_ingestion",
+	"knowledge.gateway_embedding",
+	"knowledge.gateway_rerank",
+	"retrieval.agentic",
+	"retrieval.graphrag",
+	"agent.fleet_rollout",
+	"agent.environment_management",
+	"agent.conformance_suite",
+	"agent.multi_agent",
+	"evaluation.candidate_executor",
+	"evaluation.isolated_replay",
+	"evaluation.feedback_sampling",
+	"evaluation.release_gate",
+	"ai.production_operations",
+}
+
+// AIFeatureDefault returns the built-in default state for an AI workbench feature flag.
+func AIFeatureDefault(name string) bool {
+	switch strings.TrimSpace(name) {
+	case "memory.long_term", "retrieval.agentic", "retrieval.graphrag", "agent.multi_agent":
+		return false
+	default:
+		return true
+	}
 }
 
 type ModuleToggle struct {
@@ -87,6 +123,7 @@ type Modules struct {
 	Virtualization ModuleToggle `mapstructure:"virtualization"`
 	Docker         ModuleToggle `mapstructure:"docker"`
 	Security       ModuleToggle `mapstructure:"security"`
+	Asset          ModuleToggle `mapstructure:"asset"`
 	CMDB           ModuleToggle `mapstructure:"cmdb"`
 }
 

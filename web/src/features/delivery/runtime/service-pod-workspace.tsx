@@ -1,7 +1,6 @@
 import { lazy, Suspense, useEffect, useRef, useState } from 'react'
 import {
   Button,
-  Drawer,
   Input,
   InputNumber,
   Modal,
@@ -10,7 +9,8 @@ import {
   Space,
   Typography,
 } from 'antd'
-import { DeploymentUnitOutlined, ReloadOutlined, SearchOutlined } from '@ant-design/icons'
+import { AnimatedIcon } from '@/components/animated-icon'
+import { SplitInspector } from '@/components/split-card-drawer'
 import {
   useMutation,
   useQueries,
@@ -64,6 +64,7 @@ import { ServiceAddresses } from '../applications/service-addresses'
 import { createPodPreviewRequestLimit } from './pod-preview-requests'
 import './workload-detail-page.css'
 import './service-pod-workspace.css'
+import { operationModalStyles, viewportModalStyle } from '@/components/modal-styles'
 
 const { Text } = Typography
 const PodInspection = lazy(async () => ({
@@ -570,7 +571,7 @@ export function ServiceRuntimeActions({
                 }}
               >
                 <Button
-                  icon={<ReloadOutlined />}
+                  icon={<AnimatedIcon name="refresh-cw" />}
                   loading={
                     restart.isPending || restartStatefulSet.isPending || restartDaemonSet.isPending
                   }
@@ -750,6 +751,8 @@ export function ServiceRuntimeActions({
             },
           )
         }}
+        style={viewportModalStyle}
+        styles={operationModalStyles}
       >
         <p>
           {scaleTarget?.workloadName} · {scaleTarget?.clusterId} / {scaleTarget?.namespace}
@@ -783,13 +786,20 @@ export function ServiceRuntimeActions({
 
 function RuntimeRelationships({
   snapshots,
+  activePodTool,
+  onClosePodTool,
   onOpenTool,
 }: {
   snapshots: ApplicationWorkloadRuntimeDetail[]
+  activePodTool?: boolean
+  onClosePodTool?: () => void
   onOpenTool: (row: PodRow, tool: string) => void
 }) {
   const [selectedKey, setSelectedKey] = useState('')
   const [yaml, setYaml] = useState<RelationDisplayNode>()
+  useEffect(() => {
+    if (activePodTool) setYaml(undefined)
+  }, [activePodTool])
   const permissions = usePermissionSnapshot().data?.data
   const snapshot = selectedKey
     ? snapshots.find(
@@ -848,10 +858,11 @@ function RuntimeRelationships({
     edges: [],
   }
   const visibleYaml = Boolean(
-    yaml &&
-    relationDisplayNodes(data, snapshot.deployment?.relatedResources).some(
-      (node) => node.key === yaml.key && node.resource.uid === yaml.resource.uid,
-    ),
+    !activePodTool &&
+      yaml &&
+      relationDisplayNodes(data, snapshot.deployment?.relatedResources).some(
+        (node) => node.key === yaml.key && node.resource.uid === yaml.resource.uid,
+      ),
   )
   return (
     <section className="soha-runtime-relationships" aria-label="工作负载运行关系">
@@ -915,18 +926,25 @@ function RuntimeRelationships({
           return node.resource.kind === 'Secret' ? (
             <Text type="secondary">仅展示 Secret 引用身份，不回显数据</Text>
           ) : (
-            <Button onClick={() => setYaml(node)}>
+            <Button
+              onClick={() => {
+                onClosePodTool?.()
+                setYaml(node)
+              }}
+            >
               {node.resource.uid ? '查看资源 YAML' : '按名称查看当前 YAML'}
             </Button>
           )
         }}
       />
-      <Drawer
+      <SplitInspector
+        width={440}
+        defaultWide
+        destroyOnHidden
         open={visibleYaml}
         onClose={() => setYaml(undefined)}
         title={yaml ? `${yaml.resource.kind} / ${yaml.resource.name}` : '资源 YAML'}
-        destroyOnHidden
-        size="min(880px, 100vw)"
+        dataTestId="delivery-relation-yaml-inspector"
       >
         {visibleYaml && yaml ? (
           <>
@@ -946,7 +964,7 @@ function RuntimeRelationships({
             />
           </>
         ) : null}
-      </Drawer>
+      </SplitInspector>
     </section>
   )
 }
@@ -1409,7 +1427,12 @@ export function ServicePodWorkspace({
               }
             />
           ) : (
-            <RuntimeRelationships snapshots={snapshots} onOpenTool={openTool} />
+            <RuntimeRelationships
+              snapshots={snapshots}
+              activePodTool={Boolean(requestedPod)}
+              onClosePodTool={closeTool}
+              onOpenTool={openTool}
+            />
           )
         ) : null
       ) : (
@@ -1433,7 +1456,7 @@ export function ServicePodWorkspace({
             </div>
             <Input
               aria-label={text('搜索 Pod', 'Search Pods')}
-              prefix={<SearchOutlined />}
+              prefix={<AnimatedIcon name="search" />}
               placeholder={text('搜索名称、节点或 IP', 'Search name, node or IP')}
               value={search}
               allowClear
@@ -1498,7 +1521,7 @@ export function ServicePodWorkspace({
                     data-testid={projection ? 'application-service-pod-card' : undefined}
                   >
                     <div className="soha-pod-card-heading">
-                      <DeploymentUnitOutlined aria-hidden="true" />
+                      <AnimatedIcon name="blocks" />
                       <Text strong className="soha-pod-card-name">
                         {row.pod.name}
                       </Text>
@@ -1616,17 +1639,12 @@ export function ServicePodWorkspace({
           onClose={closeTool}
         />
       ) : (
-        <Drawer
-          open={Boolean(requestedPod)}
+        <SplitInspector
+          width={440}
+          defaultWide
           destroyOnHidden
-          size="min(1040px, 100vw)"
-          rootClassName="soha-pod-drawer"
-          closable={{ placement: 'end' }}
-          classNames={{
-            header: 'soha-pod-drawer-header',
-            body: 'soha-pod-drawer-body',
-            title: 'soha-pod-drawer-title-slot',
-          }}
+          open={Boolean(requestedPod)}
+          dataTestId="delivery-pod-inspector"
           title={
             <div className="soha-pod-drawer-title">
               <strong>
@@ -1688,7 +1706,7 @@ export function ServicePodWorkspace({
               </Suspense>
             )
           ) : null}
-        </Drawer>
+        </SplitInspector>
       )}
     </div>
   )

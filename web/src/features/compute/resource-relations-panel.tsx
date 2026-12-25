@@ -3,9 +3,9 @@ import { readableQueryData } from '@/utils/query-feedback'
 import { ReadFeedback } from '@/components/request-feedback'
 import { useEffect, useMemo, useState } from 'react'
 import { Button, Empty, Input, Space, Typography } from 'antd'
-import { ArrowRightOutlined } from '@ant-design/icons'
 import { useInfiniteQuery } from '@tanstack/react-query'
 import { Link } from 'react-router-dom'
+import { armComputeSplitDetail } from '@/stores/platform-split-detail-store'
 import type {
   ComputeDomain,
   ComputeResourceKind,
@@ -20,6 +20,7 @@ import { formatDateTime } from '@/utils/time'
 import { computeQueries } from './queries'
 
 import './compute.css'
+import { AnimatedIcon } from '@/components/animated-icon'
 
 const { Text } = Typography
 const RELATION_LABELS: Record<string, [string, string]> = {
@@ -35,6 +36,14 @@ const RELATION_SOURCE_LABELS: Record<string, [string, string]> = {
   derived: ['推导关系', 'Derived'],
   persisted: ['存储关系', 'Persisted'],
   provider: ['提供方关系', 'Provider'],
+}
+const RESOURCE_KIND_LABELS: Record<string, [string, string]> = {
+  node: ['宿主机节点', 'Host node'],
+  vm: ['虚拟机', 'VM'],
+  connection: ['虚拟化平台', 'Hypervisor'],
+  runtime_host: ['Docker 主机', 'Docker Host'],
+  project: ['Docker 容器', 'Docker Container'],
+  service: ['服务', 'Service'],
 }
 export function computeResourceIdentity(
   resource: Pick<ComputeResourceRef, 'domain' | 'kind' | 'id'>,
@@ -55,7 +64,9 @@ function ResourceLink({ resource }: { resource: ComputeResourceRef }) {
   const path = resourcePath(resource)
   const label = resource.displayName || resource.id
   return path && canAccessRoute(getRouteMeta(path), data?.data) ? (
-    <Link to={path}>{label}</Link>
+    <Link to={path} onClick={(event) => armComputeSplitDetail(path, event)}>
+      {label}
+    </Link>
   ) : (
     <Text strong>{label}</Text>
   )
@@ -224,7 +235,13 @@ function RelationsExplorer({ domain, kind, resourceId }: RelationsProps) {
             >
               <Space wrap>
                 <ResourceLink resource={selectedNode} />
-                <MetadataTag label={selectedNode.kind} tone="blue" />
+                <MetadataTag
+                  label={
+                    RESOURCE_KIND_LABELS[selectedNode.kind]?.[localeCode === 'zh_CN' ? 0 : 1] ??
+                    selectedNode.kind
+                  }
+                  tone="blue"
+                />
                 <Text copyable>{selectedNode.id}</Text>
               </Space>
             </div>
@@ -239,7 +256,7 @@ function RelationsExplorer({ domain, kind, resourceId }: RelationsProps) {
                   <div className="soha-compute-relation-chain">
                     <ResourceLink resource={relation.from} />
                     <Space size={6}>
-                      <ArrowRightOutlined aria-hidden />
+                      <AnimatedIcon name="arrow-right" />
                       <MetadataTag
                         label={
                           RELATION_LABELS[relation.type]?.[localeCode === 'zh_CN' ? 0 : 1] ??
@@ -247,7 +264,7 @@ function RelationsExplorer({ domain, kind, resourceId }: RelationsProps) {
                         }
                         tone="blue"
                       />
-                      <ArrowRightOutlined aria-hidden />
+                      <AnimatedIcon name="arrow-right" />
                     </Space>
                     <ResourceLink resource={relation.to} />
                   </div>

@@ -73,15 +73,15 @@ func (c APIClient) CheckComputeProviderInstanceHealth(ctx context.Context, domai
 	return out.Data, nil
 }
 
-func (c APIClient) DiscoverComputeProviderInstance(ctx context.Context, domain sohaapi.ComputeProviderDomain, providerKey, instanceRef, idempotencyKey string, input sohaapi.ComputeProviderDiscoverRequest) (ComputeTaskView, error) {
+func (c APIClient) DiscoverComputeProviderInstance(ctx context.Context, domain sohaapi.ComputeProviderDomain, providerKey, instanceRef, idempotencyKey string, input sohaapi.ComputeProviderDiscoverRequest) (sohaapi.ComputeActionReceipt, error) {
 	return c.mutateComputeProviderInstance(ctx, domain, providerKey, instanceRef, "discoveries", idempotencyKey, input)
 }
 
-func (c APIClient) mutateComputeProviderInstance(ctx context.Context, domain sohaapi.ComputeProviderDomain, providerKey, instanceRef, action, idempotencyKey string, input any) (ComputeTaskView, error) {
-	var out itemResponse[ComputeTaskView]
+func (c APIClient) mutateComputeProviderInstance(ctx context.Context, domain sohaapi.ComputeProviderDomain, providerKey, instanceRef, action, idempotencyKey string, input any) (sohaapi.ComputeActionReceipt, error) {
+	var out itemResponse[sohaapi.ComputeActionReceipt]
 	path := computeProviderInstancePath(domain, providerKey, instanceRef) + "/" + action
 	if err := c.doJSON(ctx, http.MethodPost, path, c.Token, idempotencyHeaders(idempotencyKey), input, &out); err != nil {
-		return ComputeTaskView{}, err
+		return sohaapi.ComputeActionReceipt{}, err
 	}
 	return out.Data, nil
 }
@@ -103,50 +103,135 @@ func (c APIClient) ListComputeResourceRelations(ctx context.Context, domain soha
 	return out.Data, nil
 }
 
-func (c APIClient) ExecuteComputeResourceAction(ctx context.Context, domain sohaapi.ComputeDomain, kind sohaapi.ComputeResourceKind, id, action, idempotencyKey string, input sohaapi.ComputeResourceActionRequest) (ComputeTaskView, error) {
-	var out itemResponse[ComputeTaskView]
+func (c APIClient) ExecuteComputeResourceAction(ctx context.Context, domain sohaapi.ComputeDomain, kind sohaapi.ComputeResourceKind, id, action, idempotencyKey string, input sohaapi.ComputeResourceActionRequest) (sohaapi.ComputeActionReceipt, error) {
+	var out itemResponse[sohaapi.ComputeActionReceipt]
 	path := computeResourcePath(domain, kind, id) + "/actions/" + url.PathEscape(strings.TrimSpace(action))
 	if err := c.doJSON(ctx, http.MethodPost, path, c.Token, idempotencyHeaders(idempotencyKey), input, &out); err != nil {
-		return ComputeTaskView{}, err
+		return sohaapi.ComputeActionReceipt{}, err
 	}
 	return out.Data, nil
 }
 
-func (c APIClient) ListComputeTasks(ctx context.Context, params sohaapi.ListComputeTasksParams) (sohaapi.ComputeTaskListEnvelope, error) {
-	var out sohaapi.ComputeTaskListEnvelope
-	if err := c.doJSON(ctx, http.MethodGet, "/api/v1/compute/tasks"+computeTaskQuery(params), c.Token, nil, nil, &out); err != nil {
-		return sohaapi.ComputeTaskListEnvelope{}, err
+type OperationDomain string
+
+const (
+	OperationDomainVirtualization   OperationDomain = "virtualization"
+	OperationDomainContainerRuntime OperationDomain = "container_runtime"
+)
+
+func (d OperationDomain) Valid() bool {
+	return d == OperationDomainVirtualization || d == OperationDomainContainerRuntime
+}
+
+type DomainOperation struct {
+	ID               string `json:"id"`
+	Domain           string `json:"domain"`
+	Kind             string `json:"kind"`
+	Status           string `json:"status,omitempty"`
+	NormalizedStatus string `json:"normalizedStatus"`
+	Summary          string `json:"summary,omitempty"`
+}
+
+func domainOperationBasePath(domain OperationDomain, id string) (string, error) {
+	id = url.PathEscape(strings.TrimSpace(id))
+	switch domain {
+	case OperationDomainVirtualization:
+		return "/api/v1/virtualization/operations/" + id, nil
+	case OperationDomainContainerRuntime:
+		return "/api/v1/docker/operations/" + id, nil
+	default:
+		return "", fmt.Errorf("invalid operation domain %q", domain)
+	}
+}
+
+func (c APIClient) GetDomainOperation(ctx context.Context, domain OperationDomain, id string) (DomainOperation, error) {
+	path, err := domainOperationBasePath(domain, id)
+	if err != nil {
+		return DomainOperation{}, err
+	}
+	var out itemResponse[map[string]any]
+	if err := c.doJSON(ctx, http.MethodGet, path, c.Token, nil, nil, &out); err != nil {
+		return DomainOperation{}, err
+	}
+	return decodeDomainOperation(domain, id, out.Data), nil
+}
+
+func (c APIClient) CancelDomainOperation(ctx context.Context, domain OperationDomain, id, idempotencyKey, reason string) (DomainOperation, error) {
+	base, err := domainOperationBasePath(domain, id)
+	if err != nil {
+		return DomainOperation{}, err
+	}
+	var body any
+	if strings.TrimSpace(reason) != "" {
+		body = map[string]string{"reason": strings.TrimSpace(reason)}
+	}
+	var out itemResponse[map[string]any]
+	if err := c.doJSON(ctx, http.MethodPost, base+"/cancel", c.Token, idempotencyHeaders(idempotencyKey), body, &out); err != nil {
+		return DomainOperation{}, err
+	}
+	return decodeDomainOperation(domain, id, out.Data), nil
+}
+
+func (c APIClient) ListDomainOperationLogs(ctx context.Context, domain OperationDomain, id string) (any, error) {
+	base, err := domainOperationBasePath(domain, id)
+	if err != nil {
+		return nil, err
+	}
+	var out map[string]any
+	if err := c.doJSON(ctx, http.MethodGet, base+"/logs", c.Token, nil, nil, &out); err != nil {
+		return nil, err
 	}
 	return out, nil
 }
 
-func (c APIClient) ListComputeTaskLogs(ctx context.Context, domain ComputeTaskDomain, taskID string) (sohaapi.ComputeTaskLogListEnvelope, error) {
-	var out sohaapi.ComputeTaskLogListEnvelope
-	if err := c.doJSON(ctx, http.MethodGet, computeTaskPath(domain, taskID)+"/logs", c.Token, nil, nil, &out); err != nil {
-		return sohaapi.ComputeTaskLogListEnvelope{}, err
+func decodeDomainOperation(domain OperationDomain, fallbackID string, data map[string]any) DomainOperation {
+	str := func(keys ...string) string {
+		for _, k := range keys {
+			if v, ok := data[k]; ok && v != nil {
+				if s := strings.TrimSpace(fmt.Sprint(v)); s != "" && s != "<nil>" {
+					return s
+				}
+			}
+		}
+		return ""
 	}
-	return out, nil
-}
-
-func (c APIClient) CancelComputeTaskWithKey(ctx context.Context, domain ComputeTaskDomain, taskID, idempotencyKey string, input ComputeTaskMutationRequest) (ComputeTaskView, error) {
-	return c.mutateComputeTask(ctx, domain, taskID, "cancel", idempotencyKey, input)
-}
-
-func (c APIClient) RetryComputeTask(ctx context.Context, domain ComputeTaskDomain, taskID string, input ComputeTaskMutationRequest) (ComputeTaskView, error) {
-	return c.RetryComputeTaskWithKey(ctx, domain, taskID, computeIdempotencyKey(string(domain), taskID, "retry", input), input)
-}
-
-func (c APIClient) RetryComputeTaskWithKey(ctx context.Context, domain ComputeTaskDomain, taskID, idempotencyKey string, input ComputeTaskMutationRequest) (ComputeTaskView, error) {
-	return c.mutateComputeTask(ctx, domain, taskID, "retry", idempotencyKey, input)
-}
-
-func (c APIClient) mutateComputeTask(ctx context.Context, domain ComputeTaskDomain, taskID, action, idempotencyKey string, input ComputeTaskMutationRequest) (ComputeTaskView, error) {
-	var out itemResponse[ComputeTaskView]
-	path := computeTaskPath(domain, taskID) + "/" + action
-	if err := c.doJSON(ctx, http.MethodPost, path, c.Token, idempotencyHeaders(idempotencyKey), input, &out); err != nil {
-		return ComputeTaskView{}, err
+	rawStatus := str("status", "normalizedStatus")
+	normalized := normalizeOperationStatus(str("normalizedStatus", "status"))
+	idVal := str("id")
+	if idVal == "" {
+		idVal = fallbackID
 	}
-	return out.Data, nil
+	domainVal := str("domain")
+	if domainVal == "" {
+		domainVal = string(domain)
+	}
+	return DomainOperation{
+		ID:               idVal,
+		Domain:           domainVal,
+		Kind:             str("kind", "taskKind", "operationKind"),
+		Status:           rawStatus,
+		NormalizedStatus: normalized,
+		Summary:          str("summary", "message", "error"),
+	}
+}
+
+func normalizeOperationStatus(status string) string {
+	switch strings.ToLower(strings.TrimSpace(status)) {
+	case "queued", "pending":
+		return "queued"
+	case "running", "in_progress":
+		return "running"
+	case "completed", "succeeded", "success":
+		return "succeeded"
+	case "failed", "error":
+		return "failed"
+	case "canceled", "cancelled":
+		return "canceled"
+	case "callback_timeout", "timeout", "timed_out":
+		return "timeout"
+	default:
+		return strings.ToLower(strings.TrimSpace(status))
+	}
 }
 
 func computeProviderInstancePath(domain sohaapi.ComputeProviderDomain, providerKey, instanceRef string) string {
@@ -186,21 +271,6 @@ func computeProviderInstanceQuery(params sohaapi.ListComputeProviderInstancesPar
 
 func computeRelationQuery(params sohaapi.ListComputeResourceRelationsParams) string {
 	values := url.Values{}
-	setComputeQuery(values, "cursor", string(params.Cursor))
-	setComputeInt(values, "limit", int(params.Limit))
-	return encodeComputeQuery(values)
-}
-
-func computeTaskQuery(params sohaapi.ListComputeTasksParams) string {
-	values := url.Values{}
-	setComputeQuery(values, "domain", string(params.Domain))
-	setComputeQuery(values, "providerKey", params.ProviderKey)
-	setComputeQuery(values, "status", string(params.Status))
-	setComputeQuery(values, "category", string(params.Category))
-	setComputeQuery(values, "resourceKind", params.ResourceKind)
-	setComputeQuery(values, "resourceId", params.ResourceID)
-	setComputeQuery(values, "sortBy", params.SortBy)
-	setComputeQuery(values, "sortOrder", string(params.SortOrder))
 	setComputeQuery(values, "cursor", string(params.Cursor))
 	setComputeInt(values, "limit", int(params.Limit))
 	return encodeComputeQuery(values)

@@ -1,8 +1,8 @@
 import { Button, Collapse, Form, Input, Select, Switch, Typography } from 'antd'
-import { PlusOutlined, MinusCircleOutlined } from '@ant-design/icons'
 import { KeyValueFields } from '@/features/platform/resource-creation/forms'
 import { useI18n } from '@/i18n'
 import type { IngressEditValues } from './edit-model'
+import { AnimatedIcon } from '@/components/animated-icon'
 
 export function IngressEditorForm({
   id,
@@ -70,7 +70,7 @@ export function IngressEditorForm({
                   </Form.Item>
                   <Button
                     aria-label={zh ? '删除 Host 规则' : 'Remove host rule'}
-                    icon={<MinusCircleOutlined />}
+                    icon={<AnimatedIcon name="minus-circle" />}
                     onClick={() => remove(rule.name)}
                   />
                 </div>
@@ -102,13 +102,13 @@ export function IngressEditorForm({
                           )}
                           <Button
                             aria-label={zh ? '删除路径' : 'Remove path'}
-                            icon={<MinusCircleOutlined />}
+                            icon={<AnimatedIcon name="minus-circle" />}
                             onClick={() => removePath(path.name)}
                           />
                         </div>
                       ))}
                       <Button
-                        icon={<PlusOutlined />}
+                        icon={<AnimatedIcon name="plus" />}
                         onClick={() =>
                           addPath({
                             path: '/',
@@ -126,7 +126,7 @@ export function IngressEditorForm({
               </div>
             ))}
             <Button
-              icon={<PlusOutlined />}
+              icon={<AnimatedIcon name="plus" />}
               onClick={() =>
                 add({
                   host: '',
@@ -164,12 +164,12 @@ export function IngressEditorForm({
                 </Form.Item>
                 <Button
                   aria-label={zh ? '删除 TLS' : 'Remove TLS'}
-                  icon={<MinusCircleOutlined />}
+                  icon={<AnimatedIcon name="minus-circle" />}
                   onClick={() => remove(field.name)}
                 />
               </div>
             ))}
-            <Button icon={<PlusOutlined />} onClick={() => add({ hosts: '', secretName: '' })}>
+            <Button icon={<AnimatedIcon name="plus" />} onClick={() => add({ hosts: '', secretName: '' })}>
               {zh ? '添加 TLS' : 'Add TLS'}
             </Button>
           </section>

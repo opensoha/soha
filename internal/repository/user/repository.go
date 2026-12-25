@@ -40,7 +40,7 @@ func New(db *gorm.DB) *Repository {
 
 func (r *Repository) FindByLogin(ctx context.Context, login string) (User, error) {
 	row := dbtx.DB(ctx, r.db).Raw(`
-		SELECT id, username, email, display_name, status, tags, preferences, authz_version
+		SELECT id, username, email, display_name, status, tags, preferences, authz_version, created_at
 		FROM users
 		WHERE username = ? OR email = ?
 		LIMIT 1
@@ -50,7 +50,7 @@ func (r *Repository) FindByLogin(ctx context.Context, login string) (User, error
 
 func (r *Repository) FindByEmail(ctx context.Context, email string) (User, error) {
 	row := dbtx.DB(ctx, r.db).Raw(`
-		SELECT id, username, email, display_name, status, tags, preferences, authz_version
+		SELECT id, username, email, display_name, status, tags, preferences, authz_version, created_at
 		FROM users
 		WHERE email = ?
 		LIMIT 1
@@ -60,7 +60,7 @@ func (r *Repository) FindByEmail(ctx context.Context, email string) (User, error
 
 func (r *Repository) GetByID(ctx context.Context, userID string) (User, error) {
 	row := dbtx.DB(ctx, r.db).Raw(`
-		SELECT id, username, email, display_name, status, tags, preferences, authz_version
+		SELECT id, username, email, display_name, status, tags, preferences, authz_version, created_at
 		FROM users
 		WHERE id = ?
 		LIMIT 1
@@ -108,7 +108,11 @@ func (r *Repository) UpsertUser(ctx context.Context, user User) error {
 	if err != nil {
 		return fmt.Errorf("marshal user tags: %w", err)
 	}
-	preferences, err := json.Marshal(user.Preferences)
+	prefsMap := user.Preferences
+	if prefsMap == nil {
+		prefsMap = map[string]any{}
+	}
+	preferences, err := json.Marshal(prefsMap)
 	if err != nil {
 		return fmt.Errorf("marshal user preferences: %w", err)
 	}
@@ -134,6 +138,37 @@ func (r *Repository) UpsertUser(ctx context.Context, user User) error {
 			return fmt.Errorf("%w: user email or username already exists", apperrors.ErrConflict)
 		}
 		return err
+	}
+	return nil
+}
+
+func (r *Repository) UpdateUserUIPreferences(ctx context.Context, userID string, uiJSON []byte) error {
+	userID = strings.TrimSpace(userID)
+	if userID == "" {
+		return ErrNotFound
+	}
+	now := time.Now().UTC()
+	var result *gorm.DB
+	if len(uiJSON) == 0 {
+		result = dbtx.DB(ctx, r.db).Exec(`
+			UPDATE users
+			SET preferences = ((CASE WHEN preferences IS NOT NULL AND jsonb_typeof(preferences::jsonb) = 'object' THEN preferences::jsonb ELSE '{}'::jsonb END) - 'ui')::json,
+				updated_at = ?
+			WHERE id = ?
+		`, now, userID)
+	} else {
+		result = dbtx.DB(ctx, r.db).Exec(`
+			UPDATE users
+			SET preferences = ((CASE WHEN preferences IS NOT NULL AND jsonb_typeof(preferences::jsonb) = 'object' THEN preferences::jsonb ELSE '{}'::jsonb END) || jsonb_build_object('ui', ?::jsonb))::json,
+				updated_at = ?
+			WHERE id = ?
+		`, string(uiJSON), now, userID)
+	}
+	if result.Error != nil {
+		return result.Error
+	}
+	if result.RowsAffected == 0 {
+		return ErrNotFound
 	}
 	return nil
 }
@@ -737,15 +772,39 @@ func (r *Repository) RevokeSessionsByUserID(ctx context.Context, userID string) 
 }
 
 func (r *Repository) RevokeOtherSessionsByUserID(ctx context.Context, userID, keepSessionID string) error {
+	_, err := r.RevokeOtherSessionsByUserIDReturning(ctx, userID, keepSessionID)
+	return err
+}
+
+func (r *Repository) RevokeOtherSessionsByUserIDReturning(ctx context.Context, userID, keepSessionID string) ([]string, error) {
 	keepSessionID = strings.TrimSpace(keepSessionID)
-	if keepSessionID == "" {
-		return r.RevokeSessionsByUserID(ctx, userID)
+	var rows []struct {
+		ID string `gorm:"column:id"`
 	}
-	return dbtx.DB(ctx, r.db).Exec(`
-		UPDATE sessions
-		SET status = 'revoked', updated_at = ?
-		WHERE user_id = ? AND status = 'active' AND id <> ?
-	`, time.Now().UTC(), userID, keepSessionID).Error
+	var err error
+	if keepSessionID == "" {
+		err = dbtx.DB(ctx, r.db).Raw(`
+			UPDATE sessions
+			SET status = 'revoked', updated_at = ?
+			WHERE user_id = ? AND status = 'active'
+			RETURNING id
+		`, time.Now().UTC(), userID).Scan(&rows).Error
+	} else {
+		err = dbtx.DB(ctx, r.db).Raw(`
+			UPDATE sessions
+			SET status = 'revoked', updated_at = ?
+			WHERE user_id = ? AND status = 'active' AND id <> ?
+			RETURNING id
+		`, time.Now().UTC(), userID, keepSessionID).Scan(&rows).Error
+	}
+	if err != nil {
+		return nil, err
+	}
+	ids := make([]string, 0, len(rows))
+	for _, row := range rows {
+		ids = append(ids, row.ID)
+	}
+	return ids, nil
 }
 
 func (r *Repository) CreateEphemeralToken(ctx context.Context, token EphemeralToken) error {
@@ -969,7 +1028,11 @@ func (r *Repository) CreateUser(ctx context.Context, input domainaccess.UserInpu
 	if err != nil {
 		return domainaccess.UserRecord{}, fmt.Errorf("marshal user tags: %w", err)
 	}
-	preferences, err := json.Marshal(input.Preferences)
+	prefsMap := input.Preferences
+	if prefsMap == nil {
+		prefsMap = map[string]any{}
+	}
+	preferences, err := json.Marshal(prefsMap)
 	if err != nil {
 		return domainaccess.UserRecord{}, fmt.Errorf("marshal user preferences: %w", err)
 	}
@@ -1036,7 +1099,11 @@ func (r *Repository) UpdateUser(ctx context.Context, userID string, input domain
 	if err != nil {
 		return domainaccess.UserRecord{}, fmt.Errorf("marshal user tags: %w", err)
 	}
-	preferences, err := json.Marshal(input.Preferences)
+	prefsMap := input.Preferences
+	if prefsMap == nil {
+		prefsMap = map[string]any{}
+	}
+	preferences, err := json.Marshal(prefsMap)
 	if err != nil {
 		return domainaccess.UserRecord{}, fmt.Errorf("marshal user preferences: %w", err)
 	}
@@ -1340,7 +1407,8 @@ func scanUser(row *sql.Row) (User, error) {
 	var user User
 	var tags []byte
 	var preferences []byte
-	if err := row.Scan(&user.ID, &user.Username, &user.Email, &user.DisplayName, &user.Status, &tags, &preferences, &user.AuthzVersion); err != nil {
+	var createdAt sql.NullTime
+	if err := row.Scan(&user.ID, &user.Username, &user.Email, &user.DisplayName, &user.Status, &tags, &preferences, &user.AuthzVersion, &createdAt); err != nil {
 		if errors.Is(err, sql.ErrNoRows) {
 			return User{}, ErrNotFound
 		}
@@ -1354,6 +1422,9 @@ func scanUser(row *sql.Row) (User, error) {
 	}
 	if user.AuthzVersion < 1 {
 		user.AuthzVersion = 1
+	}
+	if createdAt.Valid {
+		user.CreatedAt = createdAt.Time.UTC()
 	}
 	return user, nil
 }

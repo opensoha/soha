@@ -1,7 +1,7 @@
 {
   "schemaVersion": "authorization.opensoha.io/v1",
   "catalogVersion": "2.0.0",
-  "contentHash": "sha256:a9122d88cc03ff2fe584e8c2df615b0ac824ebe091ef9378d2be1ad691ee71e6",
+  "contentHash": "sha256:3ded943dfa7fb59ce0b3bb2a7b4bb15fbea7769385835a764913292d34de7383",
   "permissions": [
     {
       "key": "access.directory.create",
@@ -1745,6 +1745,147 @@
       "assignable": true
     },
     {
+      "key": "asset.assets.manage",
+      "domain": "asset",
+      "resource": "assets",
+      "action": "manage",
+      "displayName": "管理资产台账与标签",
+      "riskLevel": "mutate",
+      "scopeKinds": [
+        "tenant",
+        "workspace",
+        "resource"
+      ],
+      "approvalPolicy": "never",
+      "status": "active",
+      "assignable": true
+    },
+    {
+      "key": "asset.assets.view",
+      "domain": "asset",
+      "resource": "assets",
+      "action": "view",
+      "displayName": "查看资产台账",
+      "riskLevel": "read",
+      "scopeKinds": [
+        "tenant",
+        "workspace",
+        "resource"
+      ],
+      "approvalPolicy": "never",
+      "status": "active",
+      "assignable": true
+    },
+    {
+      "key": "asset.audits.manage",
+      "domain": "asset",
+      "resource": "audits",
+      "action": "manage",
+      "displayName": "管理资产盘点",
+      "riskLevel": "mutate",
+      "scopeKinds": [
+        "tenant",
+        "workspace",
+        "resource"
+      ],
+      "approvalPolicy": "never",
+      "status": "active",
+      "assignable": true
+    },
+    {
+      "key": "asset.collaboration.manage",
+      "domain": "asset",
+      "resource": "collaboration",
+      "action": "manage",
+      "displayName": "管理协同与审批规则",
+      "riskLevel": "mutate",
+      "scopeKinds": [
+        "tenant",
+        "workspace"
+      ],
+      "approvalPolicy": "never",
+      "status": "active",
+      "assignable": true
+    },
+    {
+      "key": "asset.contracts.manage",
+      "domain": "asset",
+      "resource": "contracts",
+      "action": "manage",
+      "displayName": "管理资产合同",
+      "riskLevel": "mutate",
+      "scopeKinds": [
+        "tenant",
+        "workspace"
+      ],
+      "approvalPolicy": "never",
+      "status": "active",
+      "assignable": true
+    },
+    {
+      "key": "asset.endpoint.isolate",
+      "domain": "asset",
+      "resource": "endpoint",
+      "action": "isolate",
+      "displayName": "隔离资产关联终端",
+      "riskLevel": "execute",
+      "scopeKinds": [
+        "tenant",
+        "workspace",
+        "resource"
+      ],
+      "approvalPolicy": "never",
+      "status": "active",
+      "assignable": true
+    },
+    {
+      "key": "asset.financial.view",
+      "domain": "asset",
+      "resource": "financial",
+      "action": "view",
+      "displayName": "查看资产财务金额",
+      "riskLevel": "read",
+      "scopeKinds": [
+        "tenant",
+        "workspace"
+      ],
+      "approvalPolicy": "never",
+      "status": "active",
+      "assignable": true
+    },
+    {
+      "key": "asset.requests.approve",
+      "domain": "asset",
+      "resource": "requests",
+      "action": "approve",
+      "displayName": "审批资产流转申请",
+      "riskLevel": "execute",
+      "scopeKinds": [
+        "tenant",
+        "workspace",
+        "resource"
+      ],
+      "approvalPolicy": "never",
+      "status": "active",
+      "assignable": true
+    },
+    {
+      "key": "asset.requests.fulfill",
+      "domain": "asset",
+      "resource": "requests",
+      "action": "fulfill",
+      "displayName": "办理资产发放与回收",
+      "riskLevel": "mutate",
+      "scopeKinds": [
+        "tenant",
+        "workspace",
+        "resource"
+      ],
+      "approvalPolicy": "never",
+      "status": "active",
+      "assignable": true
+    },
+    {
       "key": "delivery.application-environments.approve",
       "domain": "delivery",
       "resource": "application-environments",
@@ -3126,70 +3267,6 @@
       "resource": "services",
       "action": "view",
       "displayName": "查看容器运行态",
-      "riskLevel": "read",
-      "scopeKinds": [
-        "workspace",
-        "project",
-        "resource"
-      ],
-      "approvalPolicy": "never",
-      "status": "active",
-      "assignable": true
-    },
-    {
-      "key": "docker.templates.create",
-      "domain": "docker",
-      "resource": "templates",
-      "action": "create",
-      "displayName": "创建Docker 模板",
-      "riskLevel": "mutate",
-      "scopeKinds": [
-        "workspace",
-        "project",
-        "resource"
-      ],
-      "approvalPolicy": "never",
-      "status": "active",
-      "assignable": true
-    },
-    {
-      "key": "docker.templates.delete",
-      "domain": "docker",
-      "resource": "templates",
-      "action": "delete",
-      "displayName": "删除Docker 模板",
-      "riskLevel": "high",
-      "scopeKinds": [
-        "workspace",
-        "project",
-        "resource"
-      ],
-      "approvalPolicy": "eligible",
-      "status": "active",
-      "assignable": true
-    },
-    {
-      "key": "docker.templates.update",
-      "domain": "docker",
-      "resource": "templates",
-      "action": "update",
-      "displayName": "修改Docker 模板",
-      "riskLevel": "mutate",
-      "scopeKinds": [
-        "workspace",
-        "project",
-        "resource"
-      ],
-      "approvalPolicy": "never",
-      "status": "active",
-      "assignable": true
-    },
-    {
-      "key": "docker.templates.view",
-      "domain": "docker",
-      "resource": "templates",
-      "action": "view",
-      "displayName": "查看 Docker 模板",
       "riskLevel": "read",
       "scopeKinds": [
         "workspace",
@@ -7807,6 +7884,21 @@
       "assignable": true
     },
     {
+      "key": "platform.nodes.metrics.view",
+      "domain": "platform",
+      "resource": "nodes.metrics",
+      "action": "view",
+      "displayName": "查看节点指标",
+      "riskLevel": "read",
+      "scopeKinds": [
+        "workspace",
+        "cluster"
+      ],
+      "approvalPolicy": "never",
+      "status": "active",
+      "assignable": true
+    },
+    {
       "key": "platform.nodes.update",
       "domain": "platform",
       "resource": "nodes",
@@ -8015,81 +8107,6 @@
         "cluster",
         "namespace",
         "resource"
-      ],
-      "approvalPolicy": "never",
-      "status": "active",
-      "assignable": true
-    },
-    {
-      "key": "platform.resource-monitoring.conntrack.view",
-      "domain": "platform",
-      "resource": "resource-monitoring.conntrack",
-      "action": "view",
-      "displayName": "查看资源监控连接跟踪",
-      "riskLevel": "read",
-      "scopeKinds": [
-        "workspace",
-        "cluster"
-      ],
-      "approvalPolicy": "never",
-      "status": "active",
-      "assignable": true
-    },
-    {
-      "key": "platform.resource-monitoring.cpu.view",
-      "domain": "platform",
-      "resource": "resource-monitoring.cpu",
-      "action": "view",
-      "displayName": "查看资源监控CPU",
-      "riskLevel": "read",
-      "scopeKinds": [
-        "workspace",
-        "cluster"
-      ],
-      "approvalPolicy": "never",
-      "status": "active",
-      "assignable": true
-    },
-    {
-      "key": "platform.resource-monitoring.memory.view",
-      "domain": "platform",
-      "resource": "resource-monitoring.memory",
-      "action": "view",
-      "displayName": "查看资源监控内存",
-      "riskLevel": "read",
-      "scopeKinds": [
-        "workspace",
-        "cluster"
-      ],
-      "approvalPolicy": "never",
-      "status": "active",
-      "assignable": true
-    },
-    {
-      "key": "platform.resource-monitoring.overview.view",
-      "domain": "platform",
-      "resource": "resource-monitoring.overview",
-      "action": "view",
-      "displayName": "查看资源监控总览",
-      "riskLevel": "read",
-      "scopeKinds": [
-        "workspace",
-        "cluster"
-      ],
-      "approvalPolicy": "never",
-      "status": "active",
-      "assignable": true
-    },
-    {
-      "key": "platform.resource-monitoring.pods.view",
-      "domain": "platform",
-      "resource": "resource-monitoring.pods",
-      "action": "view",
-      "displayName": "查看资源监控Pod 容量",
-      "riskLevel": "read",
-      "scopeKinds": [
-        "workspace",
-        "cluster"
       ],
       "approvalPolicy": "never",
       "status": "active",
@@ -9025,54 +9042,6 @@
       "scopeKinds": [
         "tenant",
         "workspace"
-      ],
-      "approvalPolicy": "never",
-      "status": "active",
-      "assignable": true
-    },
-    {
-      "key": "settings.branding.create",
-      "domain": "settings",
-      "resource": "branding",
-      "action": "create",
-      "displayName": "创建品牌设置",
-      "riskLevel": "mutate",
-      "scopeKinds": [
-        "tenant",
-        "workspace",
-        "resource"
-      ],
-      "approvalPolicy": "never",
-      "status": "active",
-      "assignable": true
-    },
-    {
-      "key": "settings.branding.update",
-      "domain": "settings",
-      "resource": "branding",
-      "action": "update",
-      "displayName": "修改品牌设置",
-      "riskLevel": "mutate",
-      "scopeKinds": [
-        "tenant",
-        "workspace",
-        "resource"
-      ],
-      "approvalPolicy": "never",
-      "status": "active",
-      "assignable": true
-    },
-    {
-      "key": "settings.branding.view",
-      "domain": "settings",
-      "resource": "branding",
-      "action": "view",
-      "displayName": "查看品牌设置",
-      "riskLevel": "read",
-      "scopeKinds": [
-        "tenant",
-        "workspace",
-        "resource"
       ],
       "approvalPolicy": "never",
       "status": "active",
@@ -10059,6 +10028,21 @@
       "resource": "ai",
       "action": "view",
       "displayName": "访问 AI 工作台",
+      "riskLevel": "read",
+      "scopeKinds": [
+        "tenant",
+        "workspace"
+      ],
+      "approvalPolicy": "never",
+      "status": "active",
+      "assignable": true
+    },
+    {
+      "key": "workbench.asset.view",
+      "domain": "workbench",
+      "resource": "asset",
+      "action": "view",
+      "displayName": "访问资产工作台",
       "riskLevel": "read",
       "scopeKinds": [
         "tenant",

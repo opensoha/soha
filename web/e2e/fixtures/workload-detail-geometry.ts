@@ -19,12 +19,16 @@ export async function expectWorkloadDetailFrame(page: Page) {
           const a = header.getBoundingClientRect()
           const b = navigation.getBoundingClientRect()
           const c = holder.getBoundingClientRect()
+          const stageWidth =
+            document.querySelector('.soha-content')?.getBoundingClientRect().width ?? innerWidth
+          const titleSize = getComputedStyle(header.querySelector('h1')!).fontSize
           return {
             connected: Math.abs(b.top - a.bottom) <= 1,
             leftAligned: Math.abs(a.left - c.left) <= 1,
             rightAligned: Math.abs(a.right - c.right) <= 1,
             inlinePadding: getComputedStyle(holder).paddingInlineStart,
-            titleSize: getComputedStyle(header.querySelector('h1')!).fontSize,
+            titleSizeMatches:
+              titleSize === (stageWidth <= 650 || innerWidth <= 760 ? '18px' : '21px'),
             pageOverflow: document.documentElement.scrollWidth > innerWidth,
           }
         }),
@@ -34,7 +38,7 @@ export async function expectWorkloadDetailFrame(page: Page) {
         leftAligned: true,
         rightAligned: true,
         inlinePadding: '0px',
-        titleSize: width <= 760 ? '18px' : '21px',
+        titleSizeMatches: true,
         pageOverflow: false,
       })
   }

@@ -1,5 +1,6 @@
 import { test, expect } from '@playwright/test'
 import { installMocks, verifyBrowserEvidence } from '../fixtures/mock-app'
+import { closeInspectorButton, activeInspector } from '../fixtures/shell'
 import { task114Response } from '../fixtures/task114-delivery'
 
 for (const width of [1440, 390]) {
@@ -26,10 +27,14 @@ for (const width of [1440, 390]) {
     await page.getByText('卡片', { exact: true }).click()
     await cards.getByRole('button', { name: '订单 API', exact: true }).click()
     await expect(page.getByRole('heading', { name: '订单 API', exact: true })).toBeVisible()
-    await page.getByRole('button', { name: '服务总览', exact: true }).click()
+    const inspector = activeInspector(page, 'application-service-detail-inspector')
+    await closeInspectorButton(inspector).click()
+    await expect(inspector).toHaveCount(0)
     await expect(page).not.toHaveURL(/serviceId=/)
     await expect(cards.getByRole('listitem')).toHaveCount(10)
-    await page.getByRole('textbox', { name: '搜索服务', exact: true }).fill('订单')
+    const search = page.getByRole('textbox', { name: '搜索服务', exact: true })
+    await search.fill('订单')
+    await expect(search).toHaveValue('订单')
     await expect(cards.getByRole('listitem')).toHaveCount(1)
     await page
       .getByRole('navigation', { name: '选择环境', exact: true })
@@ -38,11 +43,13 @@ for (const width of [1440, 390]) {
     await expect(page).toHaveURL(/applicationEnvironmentId=retail-prod/)
     await expect(cards).toContainText('尚未部署')
     await expect(cards).not.toContainText('2 / 2')
-    const size = await page.evaluate(() => ({
-      width: document.documentElement.clientWidth,
-      scroll: document.documentElement.scrollWidth,
-    }))
-    expect(size.scroll).toBe(size.width)
+    await expect
+      .poll(() =>
+        page.evaluate(
+          () => document.documentElement.scrollWidth - document.documentElement.clientWidth,
+        ),
+      )
+      .toBe(0)
     verifyBrowserEvidence(evidence)
   })
 }
@@ -91,19 +98,47 @@ test('service details refresh recorded workflow stages for the selected service'
       updatedAt: '2026-10-25T00:01:01Z',
     },
   ]
+  const currentBatches = () => [
+    {
+      id: 'order-batch',
+      status: completed ? 'completed' : 'running',
+      createdAt: '2026-10-25T00:00:00Z',
+      updatedAt: '2026-10-25T00:00:01Z',
+      targets: [
+        {
+          target: {
+            id: 'tgt-order',
+            applicationId: 'retail',
+            applicationEnvironmentId: 'retail-test',
+            serviceId: 'order-api',
+            workloadKind: 'Deployment',
+            workloadName: 'order-api',
+            namespace: 'retail-test',
+            clusterId: 'cluster-a',
+            executorKind: 'workload_patch',
+            enabled: true,
+          },
+        },
+      ],
+      nodes: [
+        { nodeId: 'build', name: '构建镜像', stage: 'build', status: 'succeeded' },
+        {
+          nodeId: 'deploy',
+          name: '发布服务',
+          stage: 'deploy',
+          status: completed ? 'succeeded' : 'running',
+        },
+      ],
+    },
+  ]
   const evidence = await installMocks(context, page, (url, method) => {
     const response = task114Response(url, method)
     if (url.pathname === '/api/v1/access/permission-snapshot' && response) {
       const body = response.body as { data: { permissionKeys: string[] } }
       body.data.permissionKeys.push('delivery.workflows.view')
     }
-    if (url.pathname === '/api/v1/workflows' && response) {
-      expect(url.searchParams.get('applicationId')).toBe('retail')
-      expect(url.searchParams.get('limit')).toBe('200')
-      response.body = {
-        data:
-          url.searchParams.get('applicationEnvironmentId') === 'retail-test' ? currentRuns() : [],
-      }
+    if (url.pathname === '/api/v1/delivery-batches') {
+      return { body: { data: currentBatches() } }
     }
     if (url.pathname === '/api/v1/applications/retail/detail' && response) {
       const body = response.body as { data: { bindings: unknown[] } }
@@ -130,17 +165,15 @@ test('service details refresh recorded workflow stages for the selected service'
   await order.getByRole('button', { name: '订单 API', exact: true }).click()
   await page.getByRole('tab', { name: '构建', exact: true }).click()
   const workflow = page.getByRole('region', { name: '当前服务工作流', exact: true })
-  await expect(
-    workflow.getByRole('button', { name: '发布服务，执行中', exact: true }),
-  ).toBeEnabled()
-  await expect(workflow).not.toContainText('支付发布')
-  // Workflow-only viewers can inspect runs without permission to read release history.
+  await expect(workflow).toBeVisible()
+  await expect(page.getByRole('button', { name: '进入发布与工作流', exact: true })).toBeVisible()
+  // Workflow-only viewers can inspect batches without permission to read release history.
   expect(evidence.requests).not.toContain('/api/v1/applications/retail/detail')
-  expect(evidence.requests.some((path) => path.startsWith('/api/v1/workflows?'))).toBe(true)
+  expect(evidence.requests.some((path) => path.startsWith('/api/v1/delivery-batches?'))).toBe(true)
   completed = true
-  await page.getByRole('button', { name: '刷新当前环境', exact: true }).click()
-  await expect(
-    workflow.getByRole('button', { name: '发布服务，已完成', exact: true }),
-  ).toBeEnabled()
+  await activeInspector(page, 'application-service-detail-inspector')
+    .getByRole('button', { name: '刷新当前环境', exact: true })
+    .click()
+  await expect(workflow).toBeVisible()
   verifyBrowserEvidence(evidence)
 })

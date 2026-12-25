@@ -311,7 +311,7 @@ async function setup(
 ) {
   const state = { reads: [] as string[], writes: [] as string[], fail: options.fail }
   const name = options.name ?? sampleName
-  const evidence = await installMocks(context, page, (url, method, request) => {
+  const evidence = await installMocks(context, page, (url, method) => {
     if (url.pathname === '/api/v1/access/permission-snapshot') {
       const body = baselineResponse(url.pathname)!
       if (!body.data || !('permissionKeys' in body.data) || !body.data.permissionKeys)
@@ -327,38 +327,6 @@ async function setup(
       )
       // Deliberately do not grant platform.configuration.secret-data.view.
       return { body }
-    }
-    if (
-      url.pathname === '/api/v1/clusters/cluster-a/resource-creation/scope-decision' &&
-      method === 'POST'
-    ) {
-      const input = request.postDataJSON() as {
-        kind: string
-        resourceGroup: string
-        action: string
-        namespace?: string
-      }
-      const owner = owners.find((item) => item.label === input.kind)
-      if (!owner || input.resourceGroup !== 'configuration' || input.action !== 'create')
-        return undefined
-      if (owner.namespaced) expect([undefined, namespace]).toContain(input.namespace)
-      else expect(input.namespace).toBeUndefined()
-      return {
-        body: {
-          data: {
-            allowed: false,
-            reason: 'Synthetic role has no create permission',
-            allowedActions: [],
-            resourceScope: {
-              clusterIds: ['cluster-a'],
-              namespaces: owner.namespaced ? [namespace] : [],
-              resourceGroups: ['configuration'],
-              resourceKinds: [owner.label],
-            },
-            capability: { key: 'resource.create', status: 'available', mode: 'agent' },
-          },
-        },
-      }
     }
     if (url.pathname === '/api/v1/clusters/cluster-a/resources/graph') {
       state.reads.push(url.pathname + url.search)
@@ -425,10 +393,9 @@ async function setup(
       return undefined
     }
     state.reads.push(url.pathname + url.search)
-    if (
-      url.searchParams.has('namespace') &&
-      (!owner.namespaced || url.searchParams.get('namespace') !== namespace)
-    )
+    const namespaceParam = requestedName ? 'namespace' : 'namespaces'
+    const requestedNamespace = url.searchParams.get(namespaceParam)
+    if (requestedNamespace !== null && (!owner.namespaced || requestedNamespace !== namespace))
       return {
         status: 400,
         body: { error: { code: 'scope_mismatch', message: 'Incorrect configuration scope' } },
@@ -544,7 +511,10 @@ for (const owner of owners) {
       expect(request.searchParams.has('page')).toBe(false)
       expect(request.searchParams.has('pageSize')).toBe(false)
       expect(request.searchParams.has('keyword')).toBe(false)
-      if (!owner.namespaced) expect(request.searchParams.has('namespace')).toBe(false)
+      if (!owner.namespaced) {
+        expect(request.searchParams.has('namespace')).toBe(false)
+        expect(request.searchParams.has('namespaces')).toBe(false)
+      }
     }
     expect(state.writes).toEqual([])
     verifyBrowserEvidence(evidence)

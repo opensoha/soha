@@ -37,7 +37,12 @@ func validateWebhookInput(input domain.Input) error {
 	if w == nil || input.Schedule != nil {
 		return apperrors.ErrInvalidArgument
 	}
-	if w.Provider != "gitlab_standard" || w.RepositoryID == "" || len(w.RepositoryID) > 200 || w.RefType != "branch" && w.RefType != "tag" {
+	switch w.Provider {
+	case "gitlab_standard", "github", "gitea", "standard_webhook":
+	default:
+		return apperrors.ErrInvalidArgument
+	}
+	if w.RepositoryID == "" || len(w.RepositoryID) > 200 || w.RefType != "branch" && w.RefType != "tag" {
 		return apperrors.ErrInvalidArgument
 	}
 	if w.RefValue == "" || len(w.RefValue) > 512 || strings.ContainsAny(w.RefValue, "\x00\r\n") || strings.HasPrefix(w.RefValue, "-") {
@@ -119,8 +124,8 @@ func (s *Service) target(ctx context.Context, p domainidentity.Principal, item d
 		if err != nil {
 			return "", err
 		}
-		if execute && (repository.Provider != "gitlab" || repository.SourceConnectionID == "" || repository.ProviderRepositoryID == "") {
-			return "", fmt.Errorf("%w: use a registered GitLab repository", apperrors.ErrInvalidArgument)
+		if execute && (repository.SourceConnectionID == "" || repository.ProviderRepositoryID == "" || !webhookMatchesRepositoryProvider(string(item.Webhook.Provider), repository.Provider)) {
+			return "", fmt.Errorf("%w: use a registered repository matching the webhook provider", apperrors.ErrInvalidArgument)
 		}
 		definition = map[string]any{"target": definition, "repositoryId": repository.ID, "providerRepositoryId": repository.ProviderRepositoryID, "connectionId": repository.SourceConnectionID, "url": repository.URL}
 	}

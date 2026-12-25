@@ -1,7 +1,8 @@
 import { ContextFeedback } from '@/components/context-feedback'
+import { operationModalStyles, viewportModalStyle } from '@/components/modal-styles'
 import { useOperationMutation } from '@/components/use-operation-mutation'
 import { queryAccessDenied, readableQueryData } from '@/utils/query-feedback'
-import { PlusOutlined, RocketOutlined } from '@ant-design/icons'
+import { AnimatedIcon } from '@/components/animated-icon'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { Button, Form, Input, Modal, Segmented } from 'antd'
 import { useEffect, useState } from 'react'
@@ -128,7 +129,7 @@ function EvaluationLifecyclePageContent({
           disabled={blocked}
           size="small"
           type="primary"
-          icon={<PlusOutlined />}
+          icon={<AnimatedIcon name="plus" />}
           onClick={() => {
             if (!blocked) {
               setMode(defaultMode)
@@ -197,6 +198,8 @@ function EvaluationLifecyclePageContent({
         onOk={() => void submit().catch(() => undefined)}
         confirmLoading={replay.isPending || policy.isPending || curate.isPending || gate.isPending}
         destroyOnHidden
+        style={viewportModalStyle}
+        styles={operationModalStyles}
       >
         <Segmented
           disabled={blocked}
@@ -214,7 +217,7 @@ function EvaluationLifecyclePageContent({
               value: 'gate',
               label: (
                 <>
-                  <RocketOutlined /> Gate
+                  <AnimatedIcon name="rocket" /> Gate
                 </>
               ),
             },

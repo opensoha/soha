@@ -8,7 +8,6 @@ import type {
   DockerPortMappingInput,
   DockerProjectInput,
   DockerQuickCreateHostInput,
-  DockerTemplateInput,
 } from './docker-types'
 
 export interface UpdateDockerHostVariables {
@@ -40,11 +39,6 @@ export interface DockerServiceActionVariables {
 export interface UpdateDockerPortVariables {
   id: string
   payload: DockerPortMappingInput
-}
-
-export interface UpdateDockerTemplateVariables {
-  id: string
-  payload: DockerTemplateInput
 }
 
 export function invalidateDockerQueries(queryClient: QueryClient) {
@@ -146,25 +140,6 @@ export const dockerMutations = {
     mutationOptions({
       mutationKey: dockerMutationKeys.port('delete'),
       mutationFn: (id: string) => dockerApi.deletePort(id),
-      onSuccess: () => invalidateDockerQueries(queryClient),
-    }),
-  createTemplate: (queryClient: QueryClient) =>
-    mutationOptions({
-      mutationKey: dockerMutationKeys.template('create'),
-      mutationFn: (payload: DockerTemplateInput) => dockerApi.createTemplate(payload),
-      onSuccess: () => invalidateDockerQueries(queryClient),
-    }),
-  updateTemplate: (queryClient: QueryClient) =>
-    mutationOptions({
-      mutationKey: dockerMutationKeys.template('update'),
-      mutationFn: ({ id, payload }: UpdateDockerTemplateVariables) =>
-        dockerApi.updateTemplate(id, payload),
-      onSuccess: () => invalidateDockerQueries(queryClient),
-    }),
-  deleteTemplate: (queryClient: QueryClient) =>
-    mutationOptions({
-      mutationKey: dockerMutationKeys.template('delete'),
-      mutationFn: (id: string) => dockerApi.deleteTemplate(id),
       onSuccess: () => invalidateDockerQueries(queryClient),
     }),
   cancelOperation: (queryClient: QueryClient) =>

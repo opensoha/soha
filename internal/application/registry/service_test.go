@@ -8,6 +8,7 @@ import (
 	appaccess "github.com/opensoha/soha/internal/application/access"
 	domainidentity "github.com/opensoha/soha/internal/domain/identity"
 	domainregistry "github.com/opensoha/soha/internal/domain/registry"
+	"github.com/opensoha/soha/internal/platform/apperrors"
 	"github.com/opensoha/soha/internal/platform/secretcrypto"
 )
 
@@ -20,6 +21,15 @@ type captureRegistryRepository struct {
 
 func (r *captureRegistryRepository) List(context.Context, int) ([]domainregistry.Connection, error) {
 	return append([]domainregistry.Connection(nil), r.items...), nil
+}
+
+func (r *captureRegistryRepository) GetByID(_ context.Context, id string) (domainregistry.Connection, error) {
+	for _, item := range r.items {
+		if item.ID == id {
+			return item, nil
+		}
+	}
+	return domainregistry.Connection{}, apperrors.ErrNotFound
 }
 
 func (r *captureRegistryRepository) Create(_ context.Context, item domainregistry.Connection) (domainregistry.Connection, error) {

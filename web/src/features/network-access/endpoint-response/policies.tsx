@@ -4,7 +4,6 @@ import {
   App,
   Button,
   Descriptions,
-  Drawer,
   Form,
   Input,
   Modal,
@@ -12,16 +11,9 @@ import {
   Tabs,
 } from 'antd'
 import type { TableColumnsType } from 'antd'
-import {
-  CloudUploadOutlined,
-  DeleteOutlined,
-  EditOutlined,
-  EyeOutlined,
-  HistoryOutlined,
-  PlusOutlined,
-  ReloadOutlined,
-  RollbackOutlined,
-} from '@ant-design/icons'
+import { AnimatedIcon } from '@/components/animated-icon'
+import { operationModalStyles, viewportModalStyle } from '@/components/modal-styles'
+import { SplitInspector } from '@/components/split-card-drawer'
 import type {
   NetworkEndpointResponsePolicy,
   NetworkEndpointResponsePolicyConfiguration,
@@ -169,7 +161,7 @@ export function EndpointResponsePolicies({
               ? [
                   {
                     key: 'edit',
-                    icon: <EditOutlined />,
+                    icon: <AnimatedIcon name="pencil" />,
                     label: text('编辑策略', 'Edit policy'),
                     disabled: pending,
                     onClick: () => edit(row),
@@ -178,7 +170,7 @@ export function EndpointResponsePolicies({
               : []),
             {
               key: 'preview',
-              icon: <EyeOutlined />,
+              icon: <AnimatedIcon name="eye" />,
               label: text('查看与预览', 'Details and preview'),
               onClick: () => {
                 preview.reset()
@@ -190,7 +182,7 @@ export function EndpointResponsePolicies({
               ? [
                   {
                     key: 'publish',
-                    icon: <CloudUploadOutlined />,
+                    icon: <AnimatedIcon name="cloud-upload" />,
                     label: text('发布', 'Publish'),
                     disabled: pending || row.revision === row.publishedRevision,
                     onClick: () => {
@@ -223,7 +215,7 @@ export function EndpointResponsePolicies({
               ? [
                   {
                     key: 'delete',
-                    icon: <DeleteOutlined />,
+                    icon: <AnimatedIcon name="trash-2" />,
                     label: text('删除', 'Delete'),
                     danger: true,
                     disabled: pending,
@@ -273,7 +265,7 @@ export function EndpointResponsePolicies({
               )}
             </span>
             <ManagementIconButton
-              icon={<ReloadOutlined />}
+              icon={<AnimatedIcon name="refresh-cw" />}
               aria-label={text('刷新策略', 'Refresh policies')}
               tooltip={text('刷新', 'Refresh')}
               loading={policies.isFetching}
@@ -282,7 +274,7 @@ export function EndpointResponsePolicies({
             {can('network_access.endpoint_response_policies.create') && (
               <Button
                 type="primary"
-                icon={<PlusOutlined />}
+                icon={<AnimatedIcon name="plus" />}
                 disabled={pending}
                 onClick={() => edit()}
               >
@@ -299,6 +291,8 @@ export function EndpointResponsePolicies({
           editor === 'new' ? 'New endpoint response policy' : 'Edit endpoint response policy',
         )}
         width={760}
+        style={viewportModalStyle}
+        styles={operationModalStyles}
         destroyOnHidden
         mask={{ closable: false }}
         confirmLoading={save.isPending}
@@ -320,11 +314,13 @@ export function EndpointResponsePolicies({
           {save.feedback}
         </Form>
       </Modal>
-      <Drawer
+      <SplitInspector
         open={selected !== null}
-        title={selected?.configuration.name}
-        size="large"
+        defaultWide
         destroyOnHidden
+        width={400}
+        dataTestId="network-access-response-policy-inspector"
+        title={selected?.configuration.name}
         onClose={() => setSelected(null)}
       >
         {selected && publish.feedback}
@@ -459,7 +455,7 @@ export function EndpointResponsePolicies({
                 key: 'history',
                 label: (
                   <Space>
-                    <HistoryOutlined />
+                    <AnimatedIcon name="history" />
                     {text('发布历史', 'Publication history')}
                   </Space>
                 ),
@@ -492,7 +488,7 @@ export function EndpointResponsePolicies({
                                   ? [
                                       {
                                         key: 'rollback',
-                                        icon: <RollbackOutlined />,
+                                        icon: <AnimatedIcon name="rotate-ccw" />,
                                         label: text('回滚发布', 'Roll back'),
                                         disabled: pending,
                                         onClick: () => {
@@ -530,7 +526,7 @@ export function EndpointResponsePolicies({
             ]}
           />
         )}
-      </Drawer>
+      </SplitInspector>
     </>
   )
 }

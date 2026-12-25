@@ -1,17 +1,13 @@
-import { ManagementState } from '@/components/management-list'
 import { ReadFeedback, useInlineApiError } from '@/components/request-feedback'
 import { PodDetailEvents } from './pod-detail-events'
 import { PodContainerSquare, PodDetailOverview } from './pod-detail-overview'
-import { podContainerTerminated } from './container-status'
 import { PodResourceCell } from './pod-resource-cell'
 import { PodDetailStorage } from './pod-detail-storage'
 import { PodContainerDetails } from './pod-container-details'
 import './pod-detail.css'
 import { StatusTag } from '@/components/status-tag'
-import { hasAllowedAction, hasPermission, usePermissionSnapshot } from '@/features/auth'
+import { hasPermission, usePermissionSnapshot } from '@/features/auth'
 import { useAIPageContext } from '@/features/copilot'
-import { useClusterCapability } from '@/features/platform/cluster-capabilities'
-import { useRealtimeSessionDock } from '@/features/platform/session-dock'
 import { buildRelatedResourcePath } from '@/features/platform/workloads-model'
 import '@/features/platform/workloads/styles.css'
 import { useI18n } from '@/i18n'
@@ -19,16 +15,17 @@ import { readableQueryData } from '@/utils/query-feedback'
 import { formatRelativeTime } from '@/utils/time'
 import { WorkloadDetailHeader } from '../shared/workload-detail-header'
 import { WorkloadRefresh, useWorkloadRefresh } from '../shared/workload-refresh'
-import { CodeOutlined, FileTextOutlined, ReloadOutlined } from '@ant-design/icons'
 import { useQuery } from '@tanstack/react-query'
 import type { TabsProps } from 'antd'
-import { Button, Card, Select, Space, Spin, Tooltip, Typography } from 'antd'
+import { Button, Card, Space, Spin, Tooltip, Typography } from 'antd'
 import { lazy, Suspense, useEffect, useMemo, useState } from 'react'
-import { Link as RouterLink, useNavigate, useParams, useSearchParams } from 'react-router-dom'
+import { Link as RouterLink, useParams, useSearchParams } from 'react-router-dom'
 import { useWorkloadDetailScope } from '../shared/detail-scope'
 import { WorkloadDetailShell } from '../shared/detail-shell'
+import { useWorkloadPodSessions, WorkloadPodSessionButtons } from '../shared/pod-session-actions'
 import { podQueries } from './queries'
 import { usePodDetailDelete } from './use-pod-detail-delete'
+import { AnimatedIcon } from '@/components/animated-icon'
 
 const { Text } = Typography
 
@@ -44,36 +41,27 @@ const PodDetailResources = lazy(async () => {
 
 export function PodDetailPage() {
   const { localeCode } = useI18n()
-  const navigate = useNavigate()
   const permissionSnapshotQuery = usePermissionSnapshot()
   const permissionSnapshot = permissionSnapshotQuery.data?.data
-  const canViewPodLogs = hasPermission(permissionSnapshot, 'platform.pods.logs')
-  const canExecPod = hasPermission(permissionSnapshot, 'platform.pods.exec')
   const params = useParams()
   const [searchParams, setSearchParams] = useSearchParams()
   const podName = params.podName as string
   const { clusterId, namespace: detailNamespace } = useWorkloadDetailScope()
-  const { openSession, closeSession, sessions = [] } = useRealtimeSessionDock()
-  const [terminalShell, setTerminalShell] = useState('/bin/sh')
+  const sessions = useWorkloadPodSessions(clusterId)
   const requestedTab =
     searchParams.get('tab') === 'relationships'
       ? 'related-resources'
       : searchParams.get('tab') || 'overview'
-  const activeTabKey =
-    [
-      'overview',
-      'logs',
-      'terminal',
-      'events',
-      'metrics',
-      'volumes',
-      'related-resources',
-      'yaml',
-    ].includes(requestedTab) &&
-    !(requestedTab === 'logs' && !canViewPodLogs) &&
-    !(requestedTab === 'terminal' && !canExecPod)
-      ? requestedTab
-      : 'overview'
+  const activeTabKey = [
+    'overview',
+    'events',
+    'metrics',
+    'volumes',
+    'related-resources',
+    'yaml',
+  ].includes(requestedTab)
+    ? requestedTab
+    : 'overview'
   const parsedRange = Number(searchParams.get('range') || 60)
   const metricsRangeMinutes = [15, 60, 360, 1440].includes(parsedRange) ? parsedRange : 60
   const [expanded, setExpanded] = useState<string[]>([])
@@ -81,13 +69,6 @@ export function PodDetailPage() {
     setSearchParams((previous) => {
       const next = new URLSearchParams(previous)
       next.set('tab', key)
-      return next
-    })
-  }
-  function setContainer(name: string) {
-    setSearchParams((previous) => {
-      const next = new URLSearchParams(previous)
-      next.set('container', name)
       return next
     })
   }
@@ -109,18 +90,6 @@ export function PodDetailPage() {
       { replace: true },
     )
   }
-  const podLogsCapability = useClusterCapability('pod.logs', localeCode)
-  const podExecCapability = useClusterCapability('pod.exec', localeCode)
-  const logsStreamingDisabledReason =
-    podLogsCapability.status === 'partial' ? podLogsCapability.reason : undefined
-  const terminalPartialReason =
-    localeCode === 'zh_CN'
-      ? '当前连接模式仅支持非交互式 exec，暂不支持交互终端。'
-      : 'The current connection mode only supports non-interactive exec, not interactive terminals.'
-  const terminalLoadingReason =
-    localeCode === 'zh_CN'
-      ? '正在读取当前集群的终端能力。'
-      : 'Reading terminal capability for the current cluster.'
   const detailScope = { clusterId, namespace: detailNamespace }
   const detailRefresh = useWorkloadRefresh()
   const podDetailQuery = useQuery({
@@ -129,13 +98,12 @@ export function PodDetailPage() {
     refetchIntervalInBackground: false,
   })
   const visiblePodDetailQueryData = readableQueryData(podDetailQuery)
-  const podDelete = usePodDetailDelete(
+  const podDetail =
     visiblePodDetailQueryData?.name === podName &&
-      visiblePodDetailQueryData.namespace === detailNamespace
+    visiblePodDetailQueryData.namespace === detailNamespace
       ? visiblePodDetailQueryData
-      : undefined,
-    detailScope,
-  )
+      : undefined
+  const podDelete = usePodDetailDelete(podDetail, detailScope)
   const readsContainerConfiguration =
     activeTabKey === 'overview' &&
     expanded.length > 0 &&
@@ -178,91 +146,16 @@ export function PodDetailPage() {
         : null,
   )
 
-  const containerOptions = useMemo(
-    () =>
-      (visiblePodDetailQueryData?.containers ?? []).map((item) => ({
-        value: item.name,
-        label: item.name,
-      })),
-    [visiblePodDetailQueryData?.containers],
-  )
-
-  const requestedContainer = searchParams.get('container') || ''
-  const container = containerOptions.some((item) => item.value === requestedContainer)
-    ? requestedContainer
-    : (
-        visiblePodDetailQueryData?.containers?.find((item) => item.role !== 'init') ??
-        visiblePodDetailQueryData?.containers?.[0]
-      )?.name || ''
-  const identity = `${clusterId}/${detailNamespace}/${podName}/${visiblePodDetailQueryData?.uid ?? ''}`
+  const containers = podDetail?.containers ?? []
+  const requestedContainer = searchParams.get('container')
+  const selectedContainer =
+    containers.find((item) => item.name === requestedContainer) ??
+    containers.find((item) => item.role !== 'init') ??
+    containers[0]
+  const identity = JSON.stringify([clusterId, detailNamespace, podName, podDetail?.uid])
   useEffect(() => {
     setExpanded([])
   }, [identity])
-  const podDetail = visiblePodDetailQueryData
-  const selectedContainer = podDetail?.containers?.find((item) => item.name === container)
-  const containerTerminated = podContainerTerminated(selectedContainer)
-  const logsAllowedByPolicy = hasAllowedAction(podDetail?.allowedActions, 'logs')
-  const logsDisabled =
-    podLogsCapability.isLoading || podLogsCapability.disabled || !logsAllowedByPolicy
-  const logsDisabledReason = podLogsCapability.isLoading
-    ? localeCode === 'zh_CN'
-      ? '正在读取当前集群的 Pod 日志能力。'
-      : 'Reading pod log capability for the current cluster.'
-    : podLogsCapability.disabled
-      ? podLogsCapability.reason
-      : localeCode === 'zh_CN'
-        ? '当前环境或资源范围不允许查看 Pod 日志。'
-        : 'Pod logs are not allowed in the current environment or resource scope.'
-  const terminalAllowedByPolicy = hasAllowedAction(podDetail?.allowedActions, 'exec')
-  const terminalDisabled =
-    podExecCapability.isLoading ||
-    podExecCapability.disabled ||
-    podExecCapability.status === 'partial' ||
-    !terminalAllowedByPolicy
-  const terminalDisabledReason = podExecCapability.isLoading
-    ? terminalLoadingReason
-    : podExecCapability.status === 'partial'
-      ? podExecCapability.reason || terminalPartialReason
-      : podExecCapability.disabled
-        ? podExecCapability.reason
-        : localeCode === 'zh_CN'
-          ? '当前环境或资源范围不允许打开 Pod 终端。'
-          : 'Pod terminal access is not allowed in the current environment or resource scope.'
-
-  function openLogSession() {
-    if (!clusterId || !detailNamespace || !canViewPodLogs || logsDisabled) return
-    openSession({
-      clusterId,
-      container: container || undefined,
-      kind: 'logs',
-      namespace: detailNamespace,
-      podName,
-      podUid: podDetail?.uid,
-      streamingDisabledReason: logsStreamingDisabledReason,
-    })
-  }
-
-  function openTerminalSession() {
-    if (
-      !clusterId ||
-      !detailNamespace ||
-      !canExecPod ||
-      terminalDisabled ||
-      !container ||
-      containerTerminated
-    )
-      return
-    openSession({
-      clusterId,
-      container: container || undefined,
-      kind: 'terminal',
-      namespace: detailNamespace,
-      podName,
-      podUid: podDetail?.uid,
-      shell: terminalShell,
-    })
-  }
-
   useAIPageContext({
     sourceWorkbench: 'platform',
     sourceTitle: `Pod ${podName}`,
@@ -279,7 +172,7 @@ export function PodDetailPage() {
       readyContainers: podDetail?.containers?.filter((item) => item.ready).length,
       restarts: podDetail?.containers?.reduce((sum, item) => sum + (item.restartCount || 0), 0),
       activeTab: activeTabKey,
-      container,
+      container: selectedContainer?.name,
     },
     promptHint:
       localeCode === 'zh_CN'
@@ -352,11 +245,9 @@ export function PodDetailPage() {
       zh={localeCode === 'zh_CN'}
       expanded={expanded}
       onExpand={setExpanded}
-      onContainerAction={openContainerTab}
-      canLogs={canViewPodLogs && !logsDisabled}
-      canExec={canExecPod && !terminalDisabled}
-      logsReason={logsDisabledReason}
-      execReason={terminalDisabledReason}
+      containerActions={(container) => (
+        <WorkloadPodSessionButtons actions={sessions} pods={[podDetail]} container={container} />
+      )}
       nodeLink={nodeLink}
       namespaceLink={namespaceLink}
       accountLink={
@@ -381,7 +272,7 @@ export function PodDetailPage() {
             <Button
               type="text"
               size="small"
-              icon={<ReloadOutlined />}
+              icon={<AnimatedIcon name="refresh-cw" />}
               loading={containerConfigurationQuery.isFetching}
               aria-label={localeCode === 'zh_CN' ? '刷新容器详情' : 'Refresh container details'}
               onClick={() => void containerConfigurationQuery.refetch()}
@@ -532,151 +423,8 @@ export function PodDetailPage() {
       </Suspense>
     ) : null,
   }
-  const matchingDock = (kind: 'logs' | 'terminal') =>
-    sessions.find(
-      (session) =>
-        session.kind === kind &&
-        session.clusterId === clusterId &&
-        session.namespace === detailNamespace &&
-        session.podName === podName &&
-        session.podUid === podDetail?.uid &&
-        session.container === (container || undefined) &&
-        (kind === 'logs' || session.shell === terminalShell),
-    )
-  const logDock = matchingDock('logs')
-  const terminalDock = matchingDock('terminal')
-  const closeDockSession = (id: string) => (
-    <Button size="small" onClick={() => closeSession(id)}>
-      {localeCode === 'zh_CN' ? '关闭会话' : 'Close session'}
-    </Button>
-  )
-  const logsTab: NonNullable<TabsProps['items']>[number] = {
-    key: 'logs',
-    label: logsDisabled ? (
-      <Tooltip title={logsDisabledReason}>
-        <span>{localeCode === 'zh_CN' ? '日志' : 'Logs'}</span>
-      </Tooltip>
-    ) : localeCode === 'zh_CN' ? (
-      '日志'
-    ) : (
-      'Logs'
-    ),
-    disabled: logsDisabled,
-    children:
-      activeTabKey !== 'logs' ? null : podLogsCapability.isLoading ? (
-        <ManagementState compact kind="loading" />
-      ) : logsDisabled ? (
-        <ManagementState
-          compact
-          kind="unsupported"
-          title={localeCode === 'zh_CN' ? '当前无法查看日志' : 'Logs unavailable'}
-          description={logsDisabledReason}
-        />
-      ) : (
-        <Card className="soha-detail-card">
-          <Space wrap>
-            <Select
-              aria-label={localeCode === 'zh_CN' ? '日志容器' : 'Log container'}
-              size="small"
-              style={{ width: 220 }}
-              options={containerOptions}
-              value={container || undefined}
-              onChange={setContainer}
-            />
-            <Button icon={<FileTextOutlined />} onClick={openLogSession}>
-              {logDock
-                ? localeCode === 'zh_CN'
-                  ? '查看会话'
-                  : 'Show session'
-                : localeCode === 'zh_CN'
-                  ? '打开日志会话'
-                  : 'Open log session'}
-            </Button>
-            {logDock && closeDockSession(logDock.id)}
-            <Button
-              onClick={() => {
-                const query = new URLSearchParams()
-                if (clusterId) query.set('cluster', clusterId)
-                if (detailNamespace) query.set('namespace', detailNamespace)
-                query.append('pod', podName)
-                if (container) query.append('container', container)
-                navigate(`/monitoring-workbench/logs?${query.toString()}`)
-              }}
-            >
-              {localeCode === 'zh_CN' ? '在日志中心打开' : 'Open in log center'}
-            </Button>
-            {logsStreamingDisabledReason && (
-              <Text type="secondary">{logsStreamingDisabledReason}</Text>
-            )}
-          </Space>
-        </Card>
-      ),
-  }
-
-  const terminalTab: NonNullable<TabsProps['items']>[number] = {
-    key: 'terminal',
-    label: (
-      <Tooltip title={terminalDisabled ? terminalDisabledReason : undefined}>
-        {localeCode === 'zh_CN' ? '终端' : 'Terminal'}
-      </Tooltip>
-    ),
-    disabled: terminalDisabled,
-    children:
-      activeTabKey !== 'terminal' ? null : podExecCapability.isLoading ? (
-        <ManagementState compact kind="loading" />
-      ) : terminalDisabled ? (
-        <ManagementState
-          compact
-          kind="unsupported"
-          title={localeCode === 'zh_CN' ? '当前无法连接终端' : 'Terminal unavailable'}
-          description={terminalDisabledReason}
-        />
-      ) : (
-        <Card className="soha-detail-card">
-          <div className="soha-terminal-controls">
-            <label className="soha-pod-detail-selector">
-              {localeCode === 'zh_CN' ? '容器:' : 'Container:'}
-              <Select
-                aria-label={localeCode === 'zh_CN' ? '选择容器' : 'Select container'}
-                value={container || undefined}
-                onChange={setContainer}
-                options={containerOptions}
-              />
-            </label>
-            <label className="soha-pod-detail-selector">
-              Shell:
-              <Select
-                aria-label="Shell"
-                value={terminalShell}
-                onChange={setTerminalShell}
-                options={['/bin/sh', '/bin/bash', '/bin/ash'].map((value) => ({
-                  value,
-                  label: value,
-                }))}
-              />
-            </label>
-            <Button
-              icon={<CodeOutlined />}
-              size="small"
-              onClick={openTerminalSession}
-              disabled={!container || containerTerminated}
-            >
-              {terminalDock
-                ? localeCode === 'zh_CN'
-                  ? '查看会话'
-                  : 'Show session'
-                : localeCode === 'zh_CN'
-                  ? '打开终端会话'
-                  : 'Open terminal session'}
-            </Button>
-            {terminalDock && closeDockSession(terminalDock.id)}
-          </div>
-        </Card>
-      ),
-  }
   const header = (
     <WorkloadDetailHeader
-      clusterId={podDetail ? clusterId : undefined}
       kind="Pod"
       name={podName}
       namespace={podDetail?.namespace || detailNamespace}
@@ -686,6 +434,11 @@ export function PodDetailPage() {
       backTo={`/workloads/pods?clusterId=${encodeURIComponent(clusterId || '')}&namespace=${encodeURIComponent(detailNamespace || '')}`}
       actions={
         <>
+          <WorkloadPodSessionButtons
+            actions={sessions}
+            pods={podDetail ? [podDetail] : []}
+            container={selectedContainer}
+          />
           <WorkloadRefresh
             resourceLabel="Pod"
             label={localeCode === 'zh_CN' ? '刷新' : 'Refresh'}
@@ -706,36 +459,6 @@ export function PodDetailPage() {
           {podDelete.button}
         </>
       }
-      overflowMenuItems={[
-        ...(canViewPodLogs
-          ? [
-              {
-                key: 'logs',
-                label: (
-                  <Tooltip title={logsDisabled ? logsDisabledReason : undefined}>
-                    {localeCode === 'zh_CN' ? '查看日志' : 'View logs'}
-                  </Tooltip>
-                ),
-                disabled: logsDisabled,
-              },
-            ]
-          : []),
-        ...(canExecPod
-          ? [
-              {
-                key: 'terminal',
-                label: (
-                  <Tooltip title={terminalDisabled ? terminalDisabledReason : undefined}>
-                    {localeCode === 'zh_CN' ? '打开终端' : 'Open terminal'}
-                  </Tooltip>
-                ),
-                disabled: terminalDisabled,
-              },
-            ]
-          : []),
-        { key: 'yaml', label: 'YAML' },
-      ]}
-      onOverflowMenuSelect={setActiveTabKey}
       facts={
         <>
           <span className="soha-pod-detail-squares">
@@ -775,17 +498,9 @@ export function PodDetailPage() {
         hideMetadataOverview
         hideRelationshipsTab
         extraOverview={runtimeOverview}
-        extraTabPanes={[
-          ...(canViewPodLogs ? [logsTab] : []),
-          ...(canExecPod ? [terminalTab] : []),
-          eventsTab,
-          metricsTab,
-          volumesTab,
-          relatedResourcesTab,
-        ]}
+        extraTabPanes={[eventsTab, metricsTab, volumesTab, relatedResourcesTab]}
         activeTabKey={activeTabKey}
         onTabChange={setActiveTabKey}
-        yamlLast
       />
     </div>
   )

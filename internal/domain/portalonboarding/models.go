@@ -46,15 +46,15 @@ func CanonicalStepDefinitions() []StepDefinition {
 			Title:       "开启多因素认证",
 			Description: "为账户启用 MFA 或通行密钥，保护企业应用与个人助手。",
 			ActionLabel: "配置安全认证",
-			ActionPath:  "/portal/security",
+			ActionPath:  "/portal/profile?tab=security",
 			Optional:    false,
 		},
 		{
 			Key:         StepDesktopClient,
 			Title:       "安装并登录 Soha App 桌面端入网",
 			Description: "安装桌面客户端并登录，让工作区设备获得统一入网能力。",
-			ActionLabel: "获取桌面端",
-			ActionPath:  "/software",
+			ActionLabel: "管理我的设备",
+			ActionPath:  "/portal/profile?tab=devices",
 			Optional:    false,
 		},
 		{
@@ -70,7 +70,7 @@ func CanonicalStepDefinitions() []StepDefinition {
 			Title:       "唤醒个人助手 Heya 协作空间",
 			Description: "与 Heya 开始一次协作，探索个人助手带来的工作方式。",
 			ActionLabel: "打开 Heya",
-			ActionPath:  "/ai/workbench",
+			ActionPath:  "/heya",
 			Optional:    true,
 		},
 		{

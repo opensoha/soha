@@ -1,12 +1,7 @@
+import { operationModalStyles, viewportModalStyle } from '@/components/modal-styles'
 import { useOperationMutation } from '@/components/use-operation-mutation'
 import { queryAccessDenied, readableQueryData } from '@/utils/query-feedback'
-import {
-  PlusOutlined,
-  ReloadOutlined,
-  SafetyCertificateOutlined,
-  StopOutlined,
-  SyncOutlined,
-} from '@ant-design/icons'
+import { AnimatedIcon } from '@/components/animated-icon'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { App, Button, Form, Input, Modal, Select } from 'antd'
 import { useEffect, useState } from 'react'
@@ -118,7 +113,7 @@ function KnowledgeProductionPageContent({
       disabled={blocked}
       size="small"
       type={tab === 'connectors' ? 'primary' : 'default'}
-      icon={<PlusOutlined />}
+      icon={<AnimatedIcon name="plus" />}
       onClick={() => {
         if (!blocked) {
           connectorForm.resetFields()
@@ -135,7 +130,7 @@ function KnowledgeProductionPageContent({
       disabled={blocked}
       size="small"
       type="primary"
-      icon={<SyncOutlined />}
+      icon={<AnimatedIcon name="sync" />}
       onClick={() => {
         if (!blocked) {
           syncForm.resetFields()
@@ -182,7 +177,7 @@ function KnowledgeProductionPageContent({
             {
               key: 'validate',
               label: '验证',
-              icon: <SafetyCertificateOutlined />,
+              icon: <AnimatedIcon name="shield-check" />,
               disabled: blocked,
               onClick: () => validateConnector.mutate(row.id),
             },
@@ -201,7 +196,7 @@ function KnowledgeProductionPageContent({
             {
               key: 'retry',
               label: '重试',
-              icon: <ReloadOutlined />,
+              icon: <AnimatedIcon name="refresh-cw" />,
               disabled: blocked,
               onClick: () => jobAction.mutate({ id: row.id, action: 'retry' }),
             },
@@ -209,7 +204,7 @@ function KnowledgeProductionPageContent({
             {
               key: 'cancel',
               label: '取消',
-              icon: <StopOutlined />,
+              icon: <AnimatedIcon name="circle-stop" />,
               danger: true,
               disabled: blocked,
               onClick: () =>
@@ -242,6 +237,8 @@ function KnowledgeProductionPageContent({
         onOk={() => void submitConnector().catch(() => undefined)}
         confirmLoading={createConnector.isPending}
         destroyOnHidden
+        style={viewportModalStyle}
+        styles={operationModalStyles}
       >
         <> {createConnector.feedback} </>
         <Form
@@ -324,6 +321,8 @@ function KnowledgeProductionPageContent({
         onOk={() => void submitSync().catch(() => undefined)}
         confirmLoading={startSync.isPending}
         destroyOnHidden
+        style={viewportModalStyle}
+        styles={operationModalStyles}
       >
         <> {startSync.feedback} </>
         <Form disabled={blocked} form={syncForm} layout="vertical" preserve={false}>

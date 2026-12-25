@@ -1,7 +1,7 @@
-import { DeleteOutlined, PlusOutlined } from '@ant-design/icons'
 import { Button, Card, Divider, Form, Input, InputNumber, Select, Space, Typography } from 'antd'
 import { useRef } from 'react'
 import type { AppHostingSettings } from '../types'
+import { AnimatedIcon } from '@/components/animated-icon'
 
 type Governance = NonNullable<AppHostingSettings['governance']>
 type QuotaOverride = Governance['quotaOverrides'][number]
@@ -149,7 +149,7 @@ export function GovernanceSettingsFields({
               <Button
                 aria-label={`移除第 ${index + 1} 条覆盖`}
                 disabled={disabled}
-                icon={<DeleteOutlined />}
+                icon={<AnimatedIcon name="trash-2" />}
                 type="text"
                 onClick={() => onChange({
                   ...draft, quotaOverrides: draft.quotaOverrides.filter((item) => item.rowKey !== rowKey),
@@ -197,7 +197,7 @@ export function GovernanceSettingsFields({
         ))}
         <Button
           disabled={disabled || draft.quotaOverrides.length >= MAX_OVERRIDES}
-          icon={<PlusOutlined />}
+          icon={<AnimatedIcon name="plus" />}
           onClick={() => onChange({
             ...draft,
             quotaOverrides: [...draft.quotaOverrides, {

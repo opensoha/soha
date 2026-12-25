@@ -10,11 +10,12 @@ const (
 	CategoryNetworkAccess Category = "network_access"
 	CategoryHeya          Category = "heya"
 	CategoryAIGateway     Category = "ai_gateway"
+	CategoryAsset         Category = "asset"
 )
 
 func (c Category) Valid() bool {
 	switch c {
-	case CategoryDelivery, CategoryAppHosting, CategoryNetworkAccess, CategoryHeya, CategoryAIGateway:
+	case CategoryDelivery, CategoryAppHosting, CategoryNetworkAccess, CategoryHeya, CategoryAIGateway, CategoryAsset:
 		return true
 	default:
 		return false
@@ -159,6 +160,7 @@ type Counts struct {
 	NetworkAccess    int
 	Heya             int
 	AIGateway        int
+	Asset            int
 }
 
 type DegradedSource struct {

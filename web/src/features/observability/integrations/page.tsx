@@ -1,4 +1,5 @@
 import { AdminTable } from '@/components/admin-table'
+import { operationModalStyles, viewportModalStyle } from '@/components/modal-styles'
 import {
   ManagementIconButton,
   ManagementState,
@@ -11,7 +12,6 @@ import { hasPermission, usePermissionSnapshot } from '@/features/auth'
 import { queryAccessDenied } from '@/utils/query-feedback'
 import { tableColumnPresets } from '@/utils/table-columns'
 import { formatDateTime } from '@/utils/time'
-import { CopyOutlined, EditOutlined, ExperimentOutlined, PlusOutlined } from '@ant-design/icons'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import type { TableProps } from 'antd'
 import { App, Button, Form, Input, Modal, Select, Space, Switch, Tag, Typography } from 'antd'
@@ -34,6 +34,7 @@ import type {
   AlertIntegrationTestFormValues,
   AlertIntegrationTestResult,
 } from './types'
+import { AnimatedIcon } from '@/components/animated-icon'
 
 const { Text } = Typography
 
@@ -328,7 +329,7 @@ export function AlertIntegrationsPage() {
             </Text>
             <ManagementIconButton
               aria-label="复制 Webhook 地址"
-              icon={<CopyOutlined />}
+              icon={<AnimatedIcon name="copy" />}
               size="small"
               tooltip="复制地址"
               onClick={() => copyText(webhookURL, 'Webhook 地址')}
@@ -379,14 +380,14 @@ export function AlertIntegrationsPage() {
             {
               key: 'test',
               label: '测试告警集成',
-              icon: <ExperimentOutlined />,
+              icon: <AnimatedIcon name="flask-conical" />,
               disabled: !canTestIntegration || testIntegration.isPending || denied,
               onClick: () => openTest(record),
             },
             {
               key: 'copy',
               label: '复制 Webhook 地址',
-              icon: <CopyOutlined />,
+              icon: <AnimatedIcon name="copy" />,
               onClick: () => copyText(buildWebhookURL(record.webhookPath), 'Webhook 地址'),
             },
             ...(canUpdateIntegration
@@ -394,7 +395,7 @@ export function AlertIntegrationsPage() {
                   {
                     key: 'edit',
                     label: '编辑告警集成',
-                    icon: <EditOutlined />,
+                    icon: <AnimatedIcon name="pencil" />,
                     disabled: blocked,
                     onClick: () => openEditor(record),
                   },
@@ -428,7 +429,7 @@ export function AlertIntegrationsPage() {
               {canTestIntegration ? (
                 <Button
                   disabled={testIntegration.isPending || denied || !canTestIntegration}
-                  icon={<ExperimentOutlined />}
+                  icon={<AnimatedIcon name="flask-conical" />}
                   onClick={() => openTest()}
                 >
                   测试 Payload
@@ -437,7 +438,7 @@ export function AlertIntegrationsPage() {
               {canCreateIntegration ? (
                 <Button
                   disabled={blocked}
-                  icon={<PlusOutlined />}
+                  icon={<AnimatedIcon name="plus" />}
                   type="primary"
                   onClick={() => openEditor(null)}
                 >
@@ -461,7 +462,8 @@ export function AlertIntegrationsPage() {
 
       <Modal
         className="soha-observability-modal"
-        style={{ top: 32 }}
+        style={viewportModalStyle}
+        styles={operationModalStyles}
         classNames={{
           body: 'soha-observability-modal-body',
           header: 'soha-observability-modal-header',
@@ -530,7 +532,8 @@ export function AlertIntegrationsPage() {
 
       <Modal
         className="soha-observability-modal"
-        style={{ top: 32 }}
+        style={viewportModalStyle}
+        styles={operationModalStyles}
         classNames={{
           body: 'soha-observability-modal-body',
           header: 'soha-observability-modal-header',
@@ -603,7 +606,8 @@ export function AlertIntegrationsPage() {
 
       <Modal
         className="soha-observability-modal"
-        style={{ top: 32 }}
+        style={viewportModalStyle}
+        styles={operationModalStyles}
         classNames={{
           body: 'soha-observability-modal-body',
           header: 'soha-observability-modal-header',
@@ -621,7 +625,7 @@ export function AlertIntegrationsPage() {
         <Space orientation="vertical" style={{ width: '100%' }} size={12}>
           <Input readOnly value={createdSecret?.token || ''} />
           <Button
-            icon={<CopyOutlined />}
+            icon={<AnimatedIcon name="copy" />}
             onClick={() => copyText(createdSecret?.token || '', 'Token')}
           >
             复制 Token

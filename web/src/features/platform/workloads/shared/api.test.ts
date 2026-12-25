@@ -27,7 +27,7 @@ describe('workload shared api', () => {
 
     await expect(listWorkloads('pods', scope)).resolves.toEqual([])
     expect(apiMocks.get).toHaveBeenCalledWith(
-      '/clusters/cluster-a/workloads/pods?namespace=team%2Fa',
+      '/clusters/cluster-a/workloads/pods?namespaces=team%2Fa',
     )
   })
 
@@ -52,7 +52,7 @@ describe('workload shared api', () => {
     expect(apiMocks.get.mock.calls[0][0]).toContain('/api%2Fserver/detail?')
     expect(apiMocks.get.mock.calls[1][0]).toContain('/api%2Fserver/yaml?')
     expect(apiMocks.get.mock.calls[2][0]).toContain('/api%2Fserver/metrics?')
-    expect(apiMocks.get.mock.calls[3][0]).toContain('/events?namespace=team%2Fa&limit=100')
+    expect(apiMocks.get.mock.calls[3][0]).toContain('/events?namespaces=team%2Fa&limit=100')
   })
 
   it('passes YAML input through and returns the updated domain value', async () => {

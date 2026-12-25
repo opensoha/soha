@@ -5,6 +5,7 @@ import { act } from 'react'
 import { createRoot, type Root } from 'react-dom/client'
 import { MemoryRouter } from 'react-router-dom'
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
+import { usePreferencesStore } from '@/stores/preferences-store'
 import { OIDCCallbackPage } from './oidc-callback-page'
 
 const mockNavigate = vi.fn()
@@ -55,6 +56,7 @@ describe('OIDCCallbackPage', () => {
     mockExchangeOIDCCode.mockReset()
     mockFetchPermissionSnapshot.mockReset()
     mockPublishAuthSessionAvailable.mockReset()
+    usePreferencesStore.setState({ themeMode: 'light', localeCode: 'zh_CN' })
     window.history.replaceState({}, '', '/login/callback?code=one-time-code&return_to=%2Fportal')
     container = document.createElement('div')
     document.body.appendChild(container)
@@ -97,5 +99,25 @@ describe('OIDCCallbackPage', () => {
 
     expect(mockPublishAuthSessionAvailable).toHaveBeenCalledTimes(1)
     expect(mockNavigate).toHaveBeenCalledWith('/portal', { replace: true })
+  })
+
+  it('renders unified AuthStageShell error state in English when localeCode is en_US', async () => {
+    usePreferencesStore.setState({ themeMode: 'dark', localeCode: 'en_US' })
+    window.history.replaceState({}, '', '/login/callback?error=access_denied')
+    await act(async () => {
+      root.render(
+        <AntApp>
+          <MemoryRouter initialEntries={['/login/callback?error=access_denied']}>
+            <OIDCCallbackPage />
+          </MemoryRouter>
+        </AntApp>,
+      )
+    })
+
+    expect(container.querySelector('.soha-auth-shell')).not.toBeNull()
+    expect(container.querySelector('.soha-auth-theme-toggle')).toBeNull()
+    expect(container.textContent).toContain('Sign-in failed')
+    expect(container.textContent).toContain('access_denied')
+    expect(container.textContent).toContain('Back to sign-in')
   })
 })

@@ -2,17 +2,19 @@ import { test, expect, type BrowserContext, type Page } from '@playwright/test'
 import { baselineResponse } from '../fixtures/baseline-data'
 import { installMocks, verifyBrowserEvidence } from '../fixtures/mock-app'
 import { expectWorkloadDetailFrame } from '../fixtures/workload-detail-geometry'
+import { switchThemeMode } from '../fixtures/shell'
 
 const prefix = '/api/v1/clusters/cluster-a/workloads/replicasets/report-abc'
 const path = '/workloads/replicasets/report-abc?clusterId=cluster-a&namespace=monitoring'
 async function setup(
   context: BrowserContext,
   page: Page,
-  { standalone = false, readonly = false, retained = false } = {},
+  { standalone = false, readonly = false, retained = false, allowSessions = false } = {},
 ) {
   const pods = Array.from({ length: 40 }, (_, i) => ({
     name: `report-${String(i).padStart(3, '0')}`,
     namespace: 'monitoring',
+    uid: `pod-uid-${i}`,
     phase: 'Running',
     nodeName: 'worker-a',
     readyContainers: '1/1',
@@ -84,6 +86,7 @@ async function setup(
       body.data.permissionKeys.push(
         'platform.workloads.replica-sets.view',
         'platform.pods.view',
+        ...(allowSessions ? ['platform.pods.logs', 'platform.pods.exec'] : []),
         'platform.configuration.config-maps.view',
         ...(readonly
           ? []
@@ -99,7 +102,13 @@ async function setup(
     if (endpoint === '/api/v1/clusters/capabilities')
       return {
         body: {
-          data: ['resource.yaml.view', 'resource.yaml.apply', 'workload.mutations'].map((key) => ({
+          data: [
+            'resource.yaml.view',
+            'resource.yaml.apply',
+            'workload.mutations',
+            'pod.logs',
+            'pod.exec',
+          ].map((key) => ({
             key,
             direct: { status: 'available' },
             agent: { status: 'available' },
@@ -210,7 +219,15 @@ async function setup(
       return {
         body: {
           items: [
-            ...pods.map((p) => ({ ...p, cpu: '50m', memory: '128Mi' })),
+            ...pods.map((pod, index) => {
+              const usage = { ...pod, cpu: '50m', memory: '128Mi' }
+              if (!allowSessions || index >= 3) return usage
+              return {
+                ...usage,
+                uid: index === 2 ? 'recreated-uid' : pod.uid,
+                allowedActions: ['view', 'logs', 'exec'],
+              }
+            }),
             { ...pods[0], namespace: 'other', cpu: '999m' },
           ],
         },
@@ -254,9 +271,18 @@ test('ReplicaSet six tabs, scoped parent links, complete Pods, events and resour
   context,
   page,
 }) => {
-  const { state, evidence } = await setup(context, page)
+  const { state, evidence } = await setup(context, page, { allowSessions: true })
   await page.goto(path)
   await expectWorkloadDetailFrame(page)
+  const header = page.locator('.soha-workload-detail-header')
+  await expect(header.getByRole('button', { name: '终端', exact: true })).toBeEnabled()
+  const logs = header.getByRole('button', { name: '日志', exact: true })
+  await expect(logs).toBeEnabled()
+  await logs.click()
+  await expect(page.getByRole('menuitem', { name: 'report-000', exact: true })).toBeVisible()
+  await expect(page.getByRole('menuitem', { name: 'report-001', exact: true })).toBeVisible()
+  await expect(page.getByRole('menuitem', { name: 'report-002', exact: true })).toHaveCount(0)
+  await logs.click()
   await expect(page.getByRole('tab')).toHaveCount(6)
   await expect(page.getByText('Deployment 当前修订', { exact: true }).first()).toBeVisible()
   await expect(page.getByRole('link', { name: '查看 Deployment 版本历史' })).toHaveAttribute(
@@ -296,26 +322,31 @@ test('ReplicaSet six tabs, scoped parent links, complete Pods, events and resour
     .click()
   await expect(page.getByRole('radio', { name: '列表', exact: true })).toBeChecked()
   await page.getByRole('tab', { name: 'YAML', exact: true }).click()
-  await expect(page.locator('.soha-k8s-yaml-editor .view-lines:visible').first()).toContainText(
-    'kind: ReplicaSet',
-  )
+  await expect(
+    page
+      .locator(
+        '.soha-k8s-yaml-editor .monaco-editor:not(.original-in-monaco-diff-editor) .view-lines:visible',
+      )
+      .first(),
+  ).toContainText('kind: ReplicaSet')
   const editor = page.getByRole('textbox', { name: 'YAML 草稿编辑器', exact: true })
   await editor.press('ControlOrMeta+Home')
   await editor.pressSequentially('# retained-rs-draft')
   await editor.press('Enter')
-  const comparison = page.getByRole('radiogroup', { name: 'YAML 对比方式' })
-  await comparison.getByText('双栏对比', { exact: true }).click()
-  await comparison.getByText('变更审阅', { exact: true }).click()
-  await comparison.getByText('编辑', { exact: true }).click()
-  await expect(page.locator('.soha-k8s-yaml-editor .view-lines:visible').first()).toContainText(
-    'retained-rs-draft',
-  )
-  expect(state.writes).toEqual([])
   await page.getByRole('tab', { name: '概览', exact: true }).click()
   await expect(page.getByRole('tab', { name: '概览', exact: true })).toHaveAttribute(
     'aria-selected',
     'true',
   )
+  await page.getByRole('tab', { name: 'YAML', exact: true }).click()
+  await expect(
+    page
+      .locator(
+        '.soha-k8s-yaml-editor .monaco-editor:not(.original-in-monaco-diff-editor) .view-lines:visible',
+      )
+      .first(),
+  ).toContainText('retained-rs-draft')
+  expect(state.writes).toEqual([])
   await verifyBrowserEvidence(evidence)
 })
 
@@ -384,7 +415,7 @@ test('ReplicaSet readonly and template errors preserve truthful state on narrow 
   expect(state.reads.some((p) => p.includes('/deployments/report/rollouts'))).toBe(false)
   await notice.getByRole('button', { name: '关闭', exact: true }).click()
   await expect(notice).toHaveCount(0)
-  await page.getByRole('button', { name: '切换到深色模式', exact: true }).click()
+  await switchThemeMode(page, 'dark')
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1)).toBe(
     true,
   )

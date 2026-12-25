@@ -26,5 +26,6 @@ export const capabilityTaskQueries = {
         version || query.state.error || taskCanResume(query.state.data?.data.status ?? '')
           ? false
           : 3000,
+      refetchIntervalInBackground: false,
     }),
 }

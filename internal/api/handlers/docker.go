@@ -78,13 +78,6 @@ type DockerPortMappingService interface {
 	DeletePortMapping(context.Context, domainidentity.Principal, string) error
 }
 
-type DockerTemplateService interface {
-	ListTemplates(context.Context, domainidentity.Principal, domaindocker.TemplateFilter) (domaindocker.Page[domaindocker.Template], error)
-	CreateTemplate(context.Context, domainidentity.Principal, domaindocker.TemplateInput) (domaindocker.Template, error)
-	UpdateTemplate(context.Context, domainidentity.Principal, string, domaindocker.TemplateInput) (domaindocker.Template, error)
-	DeleteTemplate(context.Context, domainidentity.Principal, string) error
-}
-
 type DockerOperationService interface {
 	ListOperations(context.Context, domainidentity.Principal, domaindocker.OperationFilter) (domaindocker.Page[domaindocker.Operation], error)
 	GetOperation(context.Context, domainidentity.Principal, string) (domaindocker.Operation, error)
@@ -107,7 +100,6 @@ type DockerService interface {
 	DockerProjectStorageService
 	DockerServiceRuntimeService
 	DockerPortMappingService
-	DockerTemplateService
 	DockerOperationService
 	DockerRunnerOperationService
 }
@@ -125,7 +117,6 @@ type DockerServices struct {
 	ProjectStorage     DockerProjectStorageService
 	Services           DockerServiceRuntimeService
 	PortMappings       DockerPortMappingService
-	Templates          DockerTemplateService
 	Operations         DockerOperationService
 	RunnerOperations   DockerRunnerOperationService
 	Planning           DockerPlanningService
@@ -144,7 +135,6 @@ type DockerHandler struct {
 	projectStorage     DockerProjectStorageService
 	services           DockerServiceRuntimeService
 	portMappings       DockerPortMappingService
-	templates          DockerTemplateService
 	operations         DockerOperationService
 	runnerOperations   DockerRunnerOperationService
 	planning           DockerPlanningService
@@ -169,7 +159,7 @@ func NewDockerHandlerWithRunnerKeys(service DockerService, keys keyring.Ring) *D
 		DeploymentRequests: deploymentRequests,
 		VersionedRuntime:   versionedRuntime,
 		Hosts:              service, HostInstallation: service, Projects: service, ProjectRuntime: service,
-		ProjectStorage: service, Services: service, PortMappings: service, Templates: service,
+		ProjectStorage: service, Services: service, PortMappings: service,
 		Operations: service, RunnerOperations: service, Planning: planning, Identities: identities, Configuration: configuration,
 	}, keys)
 }
@@ -198,7 +188,7 @@ func NewDockerHandlerWithServices(services DockerServices, keys keyring.Ring) *D
 		hosts:              services.Hosts, hostInstallation: services.HostInstallation, projects: services.Projects,
 		identities:     services.Identities,
 		projectRuntime: services.ProjectRuntime, projectStorage: services.ProjectStorage,
-		services: services.Services, portMappings: services.PortMappings, templates: services.Templates,
+		services: services.Services, portMappings: services.PortMappings,
 		operations: services.Operations, runnerOperations: services.RunnerOperations, planning: services.Planning, runnerKeys: keys,
 	}
 }
@@ -209,6 +199,8 @@ func (h *DockerHandler) ListHosts(c *gin.Context) {
 		Search:       c.Query("search"),
 		Environment:  c.Query("environment"),
 		Architecture: c.Query("architecture"),
+		SortBy:       c.Query("sortBy"),
+		SortOrder:    c.Query("sortOrder"),
 		Page:         queryInt(c, "page", 1),
 		PageSize:     queryInt(c, "pageSize", 50),
 		Limit:        queryLimit(c, 100),
@@ -355,6 +347,8 @@ func (h *DockerHandler) ListProjects(c *gin.Context) {
 		SourceKind:  c.Query("sourceKind"),
 		Search:      c.Query("search"),
 		Environment: c.Query("environment"),
+		SortBy:      c.Query("sortBy"),
+		SortOrder:   c.Query("sortOrder"),
 		Page:        queryInt(c, "page", 1),
 		PageSize:    queryInt(c, "pageSize", 50),
 		Limit:       queryLimit(c, 100),
@@ -619,6 +613,8 @@ func (h *DockerHandler) ListServices(c *gin.Context) {
 		ProjectID: c.Query("projectId"),
 		Status:    c.Query("status"),
 		Search:    c.Query("search"),
+		SortBy:    c.Query("sortBy"),
+		SortOrder: c.Query("sortOrder"),
 		Page:      queryInt(c, "page", 1),
 		PageSize:  queryInt(c, "pageSize", 50),
 		Limit:     queryLimit(c, 100),
@@ -652,6 +648,8 @@ func (h *DockerHandler) ListPortMappings(c *gin.Context) {
 		ServiceID: c.Query("serviceId"),
 		Status:    c.Query("status"),
 		Search:    c.Query("search"),
+		SortBy:    c.Query("sortBy"),
+		SortOrder: c.Query("sortOrder"),
 		Page:      queryInt(c, "page", 1),
 		PageSize:  queryInt(c, "pageSize", 50),
 		Limit:     queryLimit(c, 100),
@@ -699,62 +697,6 @@ func (h *DockerHandler) DeletePortMapping(c *gin.Context) {
 	apiresponse.JSON(c, http.StatusOK, gin.H{"status": "ok"})
 }
 
-func (h *DockerHandler) ListTemplates(c *gin.Context) {
-	filter := domaindocker.TemplateFilter{
-		Kind:     c.Query("kind"),
-		Search:   c.Query("search"),
-		Page:     queryInt(c, "page", 1),
-		PageSize: queryInt(c, "pageSize", 50),
-		Limit:    queryLimit(c, 100),
-	}
-	if value := strings.TrimSpace(c.Query("enabled")); value != "" {
-		enabled := value == "true" || value == "1"
-		filter.Enabled = &enabled
-	}
-	page, err := h.templates.ListTemplates(c.Request.Context(), apiMiddleware.PrincipalFromContext(c), filter)
-	if err != nil {
-		writeError(c, err)
-		return
-	}
-	apiresponse.Item(c, http.StatusOK, page)
-}
-
-func (h *DockerHandler) CreateTemplate(c *gin.Context) {
-	var req domaindocker.TemplateInput
-	if err := c.ShouldBindJSON(&req); err != nil {
-		apiresponse.Error(c, http.StatusBadRequest, "invalid_argument", "invalid docker template payload")
-		return
-	}
-	item, err := h.templates.CreateTemplate(c.Request.Context(), apiMiddleware.PrincipalFromContext(c), req)
-	if err != nil {
-		writeError(c, err)
-		return
-	}
-	apiresponse.Item(c, http.StatusCreated, item)
-}
-
-func (h *DockerHandler) UpdateTemplate(c *gin.Context) {
-	var req domaindocker.TemplateInput
-	if err := c.ShouldBindJSON(&req); err != nil {
-		apiresponse.Error(c, http.StatusBadRequest, "invalid_argument", "invalid docker template payload")
-		return
-	}
-	item, err := h.templates.UpdateTemplate(c.Request.Context(), apiMiddleware.PrincipalFromContext(c), c.Param("id"), req)
-	if err != nil {
-		writeError(c, err)
-		return
-	}
-	apiresponse.Item(c, http.StatusOK, item)
-}
-
-func (h *DockerHandler) DeleteTemplate(c *gin.Context) {
-	if err := h.templates.DeleteTemplate(c.Request.Context(), apiMiddleware.PrincipalFromContext(c), c.Param("id")); err != nil {
-		writeError(c, err)
-		return
-	}
-	apiresponse.JSON(c, http.StatusOK, gin.H{"status": "ok"})
-}
-
 func (h *DockerHandler) ListOperations(c *gin.Context) {
 	filter := domaindocker.OperationFilter{
 		HostID:        c.Query("hostId"),
@@ -765,6 +707,8 @@ func (h *DockerHandler) ListOperations(c *gin.Context) {
 		Abnormal:      queryBool(c, "abnormal"),
 		Pending:       queryBool(c, "pending"),
 		Search:        c.Query("search"),
+		SortBy:        c.Query("sortBy"),
+		SortOrder:     c.Query("sortOrder"),
 		Page:          queryInt(c, "page", 1),
 		PageSize:      queryInt(c, "pageSize", 50),
 		Limit:         queryLimit(c, 100),

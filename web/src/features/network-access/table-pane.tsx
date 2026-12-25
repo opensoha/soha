@@ -8,7 +8,7 @@ import {
   ManagementTableToolbar,
 } from '@/components/management-list'
 import { useI18n } from '@/i18n'
-import { ReloadOutlined } from '@ant-design/icons'
+import { AnimatedIcon } from '@/components/animated-icon'
 import type { TableColumnsType } from 'antd'
 import { Button } from 'antd'
 import { useMemo, useState, type ReactNode } from 'react'
@@ -72,7 +72,7 @@ export function TablePane<
       {createAction}
       <ManagementIconButton
         aria-label={t('networkAccess.refresh', '刷新')}
-        icon={<ReloadOutlined />}
+        icon={<AnimatedIcon name="refresh-cw" />}
         loading={refreshing}
         tooltip={t('networkAccess.refresh', '刷新')}
         onClick={onRefresh}

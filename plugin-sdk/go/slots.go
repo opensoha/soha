@@ -59,6 +59,18 @@ type ProxyRequest struct {
 	Parameters json.RawMessage `json:"parameters,omitempty"`
 }
 
+// CollaborationProvider handles messaging, approval, and webhook normalization
+// over the private subprocess RPC channel so IM plugins require no public port.
+type CollaborationProvider interface {
+	Collaborate(ctx context.Context, request CollaborationRequest) (json.RawMessage, error)
+}
+
+type CollaborationRequest struct {
+	Operation  string          `json:"operation"`
+	BindingID  string          `json:"bindingId"`
+	Parameters json.RawMessage `json:"parameters,omitempty"`
+}
+
 func (s *Server) RegisterStorageDriver(h StorageDriver) error {
 	if nilHandler(h) {
 		return ErrInvalidRequest
@@ -98,6 +110,15 @@ func (s *Server) RegisterNetworkProxyEngine(h NetworkProxyEngine) error {
 	return registerSlot(s, SlotNetworkProxyEngine, h.Proxy)
 }
 
+func (s *Server) RegisterCollaborationProvider(h CollaborationProvider) error {
+	if nilHandler(h) {
+		return ErrInvalidRequest
+	}
+	return registerSlot(s, SlotCollaborationProvider, func(ctx context.Context, req CollaborationRequest, _ io.ReadWriter) (json.RawMessage, error) {
+		return h.Collaborate(ctx, req)
+	})
+}
+
 func registerSlot[T interface{ valid() bool }](s *Server, slot Slot, fn func(context.Context, T, io.ReadWriter) (json.RawMessage, error)) error {
 	return s.register(slot, map[string]ActionFunc{string(slot): func(ctx context.Context, meta json.RawMessage, body io.ReadWriter) (json.RawMessage, error) {
 		var req T
@@ -135,6 +156,10 @@ func (r CredentialRequest) valid() bool {
 
 func (r ProxyRequest) valid() bool {
 	return namePattern.MatchString(r.Network) && validLabel(r.Address)
+}
+
+func (r CollaborationRequest) valid() bool {
+	return namePattern.MatchString(r.Operation) && validLabel(r.BindingID)
 }
 
 func validLabel(value string) bool {

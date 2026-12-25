@@ -196,6 +196,43 @@ security:
 	}
 }
 
+func TestLoadKeepsAssetModuleEnabledWhenOmittedFromModulesBlock(t *testing.T) {
+	dir := t.TempDir()
+	path := filepath.Join(dir, "config.yaml")
+	if err := os.WriteFile(path, []byte(`
+runtime:
+  execution_runner_token: runner-token-123456789012345678901234
+database:
+  password: postgres-password-123456
+auth:
+  enable_dev_auth: false
+  dev_principal:
+    password: admin-password-123456
+  jwt:
+    secret: jwt-secret-123456789012345678901234567890
+monitoring:
+  enabled: true
+  webhook_token: webhook-token-123456789012345678901234
+modules:
+  security:
+    enabled: true
+  cmdb:
+    enabled: false
+security:
+  credential_encryption_key: credential-key-123456789012345678901234
+`), 0o600); err != nil {
+		t.Fatalf("write config file: %v", err)
+	}
+	t.Setenv("SOHA_CONFIG_FILE", path)
+	cfg, err := Load()
+	if err != nil {
+		t.Fatalf("Load() error = %v", err)
+	}
+	if !cfg.Modules.Asset.Enabled {
+		t.Fatal("cfg.Modules.Asset.Enabled = false, want true when omitted from partial modules block")
+	}
+}
+
 func TestLoadRepoDefaultConfigWithoutGeneratedEnv(t *testing.T) {
 	t.Setenv("SOHA_CONFIG_FILE", filepath.Join("..", "..", "..", "configs", "config.example.yaml"))
 

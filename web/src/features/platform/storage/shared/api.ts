@@ -1,6 +1,7 @@
 import { api } from '@/services/api-client'
 import type { ApiResponse, ResourceYAMLView, ScopeKey } from '@/types'
 import {
+  buildStorageCreatePath,
   buildStorageDetailPath,
   buildStorageItemPath,
   buildStorageListPath,
@@ -40,7 +41,7 @@ export async function createStorageResource(
   { scope, content }: CreateStorageVariables,
 ): Promise<ResourceYAMLView> {
   const response = await api.post<ApiResponse<ResourceYAMLView>>(
-    buildStorageListPath(kind, scope),
+    buildStorageCreatePath(kind, scope),
     {
       content,
       ...(scope.namespace ? { namespace: scope.namespace } : {}),

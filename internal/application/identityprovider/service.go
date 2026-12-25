@@ -12,12 +12,14 @@ import (
 	"encoding/pem"
 	"errors"
 	"fmt"
+	"net/http"
 	"net/url"
 	"regexp"
 	"slices"
 	"sort"
 	"strconv"
 	"strings"
+	"sync"
 	"time"
 
 	"github.com/golang-jwt/jwt/v5"
@@ -70,19 +72,25 @@ type oidcValidatedRefreshRepository interface {
 }
 
 type Service struct {
-	repo                  domainprovider.Repository
-	users                 UserRepository
-	permissions           *appaccess.PermissionResolver
-	audit                 AuditRecorder
-	encryptionKey         string
-	encryptionKeys        keyring.Ring
-	saml                  SAMLIdentityProviderRuntime
-	outpostSigningKeyID   string
-	outpostSigningKey     ed25519.PrivateKey
-	publicAccessURL       func() string
-	outpostRuntimeControl OutpostRuntimeControl
-	jwksCache             *jwksCacheState
-	proxyMem              *proxyMemoryStore
+	repo                      domainprovider.Repository
+	users                     UserRepository
+	permissions               *appaccess.PermissionResolver
+	audit                     AuditRecorder
+	encryptionKey             string
+	encryptionKeys            keyring.Ring
+	saml                      SAMLIdentityProviderRuntime
+	outpostSigningKeyID       string
+	outpostSigningKey         ed25519.PrivateKey
+	publicAccessURL           func() string
+	outpostRuntimeControl     OutpostRuntimeControl
+	jwksCache                 *jwksCacheState
+	proxyMem                  func() *proxyMemoryStore
+	backchannelClient         *http.Client
+	defaultBackchannelClient  *http.Client
+	backchannelSync           bool
+	backchannelFallbackIssuer string
+	backchannelSem            chan struct{}
+	backchannelInitOnce       *sync.Once
 }
 
 func (s *Service) SetPublicAccessURL(accessURL func() string) { s.publicAccessURL = accessURL }
@@ -101,24 +109,34 @@ func (s *Service) SetOutpostSigningKey(keyID string, key ed25519.PrivateKey) {
 }
 
 func New(repo domainprovider.Repository, users UserRepository, permissions *appaccess.PermissionResolver, audit AuditRecorder, encryptionKey string) *Service {
+	var once sync.Once
 	return &Service{
-		repo:          repo,
-		users:         users,
-		permissions:   permissions,
-		audit:         audit,
-		encryptionKey: strings.TrimSpace(encryptionKey),
-		jwksCache:     &jwksCacheState{},
+		repo:                     repo,
+		users:                    users,
+		permissions:              permissions,
+		audit:                    audit,
+		encryptionKey:            strings.TrimSpace(encryptionKey),
+		jwksCache:                &jwksCacheState{},
+		proxyMem:                 sync.OnceValue(newProxyMemoryStore),
+		backchannelSem:           make(chan struct{}, maxBackchannelConcurrency),
+		defaultBackchannelClient: newDefaultBackchannelHTTPClient(),
+		backchannelInitOnce:      &once,
 	}
 }
 
 func NewWithEncryptionKeys(repo domainprovider.Repository, users UserRepository, permissions *appaccess.PermissionResolver, audit AuditRecorder, encryptionKeys keyring.Ring) *Service {
+	var once sync.Once
 	return &Service{
-		repo:           repo,
-		users:          users,
-		permissions:    permissions,
-		audit:          audit,
-		encryptionKeys: encryptionKeys,
-		jwksCache:      &jwksCacheState{},
+		repo:                     repo,
+		users:                    users,
+		permissions:              permissions,
+		audit:                    audit,
+		encryptionKeys:           encryptionKeys,
+		jwksCache:                &jwksCacheState{},
+		proxyMem:                 sync.OnceValue(newProxyMemoryStore),
+		backchannelSem:           make(chan struct{}, maxBackchannelConcurrency),
+		defaultBackchannelClient: newDefaultBackchannelHTTPClient(),
+		backchannelInitOnce:      &once,
 	}
 }
 
@@ -195,6 +213,8 @@ func (s *Service) Discovery(issuer string) domainprovider.DiscoveryDocument {
 			"authorization_code",
 			"refresh_token",
 		},
+		BackchannelLogoutSupported:        true,
+		BackchannelLogoutSessionSupported: true,
 	}
 }
 
@@ -247,12 +267,36 @@ func (s *Service) Authorize(ctx context.Context, issuer string, principal domain
 	if err != nil {
 		return domainprovider.AuthorizeResult{}, authorizeRedirectError(redirectURI, input.State, responseMode, "invalid_request", err)
 	}
+	now := time.Now().UTC()
+	authorizationSourceIP := canonicalAuthorizationSource(requestctx.FromContext(ctx).SourceIP)
+	if _, err := s.currentOIDCAccess(ctx, client.ClientID, provider.ID, principal.UserID, input.PlatformSessionID, authorizationSourceIP); err != nil {
+		if errors.Is(err, apperrors.ErrMFARequired) {
+			if prompts["none"] {
+				return domainprovider.AuthorizeResult{}, authorizeRedirectError(redirectURI, input.State, responseMode, "interaction_required", err)
+			}
+			return domainprovider.AuthorizeResult{}, err
+		}
+		return domainprovider.AuthorizeResult{}, authorizeRedirectError(redirectURI, input.State, responseMode, authorizeRedirectErrorCode(err), err)
+	}
+	needConsent, err := s.shouldRequireConsent(ctx, client, principal.UserID, scopes, prompts)
+	if err != nil {
+		return domainprovider.AuthorizeResult{}, err
+	}
+	if needConsent {
+		if prompts["none"] {
+			consentErr := fmt.Errorf("%w: user consent required", apperrors.ErrAccessDenied)
+			return domainprovider.AuthorizeResult{}, authorizeRedirectError(redirectURI, input.State, responseMode, "consent_required", consentErr)
+		}
+		consentToken, err := s.createConsentChallenge(ctx, issuer, provider, client, principal, redirectURI, responseMode, scopes, input, codeChallengeMethod, authTime, amr, authorizationSourceIP, now)
+		if err != nil {
+			return domainprovider.AuthorizeResult{}, err
+		}
+		return domainprovider.AuthorizeResult{}, &domainprovider.AuthorizeConsentError{ConsentToken: consentToken}
+	}
 	rawCode, err := randomToken(32)
 	if err != nil {
 		return domainprovider.AuthorizeResult{}, err
 	}
-	now := time.Now().UTC()
-	authorizationSourceIP := canonicalAuthorizationSource(requestctx.FromContext(ctx).SourceIP)
 	if err := s.repo.CreateAuthorizationCode(ctx, domainprovider.AuthorizationCode{
 		ID:                  uuid.NewString(),
 		ProviderID:          provider.ID,
@@ -278,15 +322,6 @@ func (s *Service) Authorize(ctx context.Context, issuer string, principal domain
 		return domainprovider.AuthorizeResult{}, fmt.Errorf("create authorization code: %w", err)
 	}
 	state := input.State
-	if _, err := s.currentOIDCAccess(ctx, client.ClientID, provider.ID, principal.UserID, input.PlatformSessionID, authorizationSourceIP); err != nil {
-		if errors.Is(err, apperrors.ErrMFARequired) {
-			if prompts["none"] {
-				return domainprovider.AuthorizeResult{}, authorizeRedirectError(redirectURI, state, responseMode, "interaction_required", err)
-			}
-			return domainprovider.AuthorizeResult{}, err
-		}
-		return domainprovider.AuthorizeResult{}, authorizeRedirectError(redirectURI, state, responseMode, authorizeRedirectErrorCode(err), err)
-	}
 	s.recordAudit(ctx, principal, "oidc.authorize", "success", provider, client, map[string]any{
 		"redirectUri":       redirectURI,
 		"scopes":            scopes,
@@ -878,7 +913,7 @@ func (s *Service) EndSession(ctx context.Context, issuer string, input domainpro
 	hint := strings.TrimSpace(input.IDTokenHint)
 	redirectURI := strings.TrimSpace(input.PostLogoutRedirectURI)
 	if hint == "" {
-		return s.endSessionWithoutHint(ctx, redirectURI, input.CurrentSessionID)
+		return s.endSessionWithoutHint(ctx, issuer, redirectURI, input.CurrentSessionID)
 	}
 	claims, err := s.parseOIDCToken(ctx, issuer, hint, domainprovider.TokenTypeID, false, true)
 	if err != nil {
@@ -895,7 +930,7 @@ func (s *Service) EndSession(ctx context.Context, issuer string, input domainpro
 	if callerUser != "" && callerUser != claims.Subject {
 		return domainprovider.EndSessionResult{}, fmt.Errorf("%w: logout subject does not match authenticated user", apperrors.ErrAccessDenied)
 	}
-	ownsSession, err := s.revokeOwnedEndSession(ctx, client.ClientID, claims, callerUser, strings.TrimSpace(input.CurrentSessionID))
+	ownsSession, err := s.revokeOwnedEndSession(ctx, issuer, client.ClientID, claims, callerUser, strings.TrimSpace(input.CurrentSessionID))
 	if err != nil {
 		return domainprovider.EndSessionResult{}, err
 	}
@@ -906,13 +941,18 @@ func (s *Service) EndSession(ctx context.Context, issuer string, input domainpro
 	}, nil
 }
 
-func (s *Service) endSessionWithoutHint(ctx context.Context, redirectURI, currentSessionID string) (domainprovider.EndSessionResult, error) {
+func (s *Service) endSessionWithoutHint(ctx context.Context, issuer, redirectURI, currentSessionID string) (domainprovider.EndSessionResult, error) {
 	if redirectURI != "" {
 		return domainprovider.EndSessionResult{}, oauthInvalidRequestError("id_token_hint is required with post_logout_redirect_uri")
+	}
+	var revoked []domainprovider.OIDCSession
+	if s.repo != nil {
+		revoked, _ = s.repo.RevokeOIDCSessionsByPlatformSession(ctx, strings.TrimSpace(currentSessionID), time.Now().UTC())
 	}
 	if err := s.revokePlatformSessionIfPresent(ctx, currentSessionID); err != nil {
 		return domainprovider.EndSessionResult{}, err
 	}
+	s.dispatchBackchannelLogouts(ctx, issuer, revoked)
 	return domainprovider.EndSessionResult{ClearCookies: true}, nil
 }
 
@@ -953,7 +993,7 @@ func (s *Service) VerifyOIDCLogoutConfirmation(sessionID, token string) bool {
 	return false
 }
 
-func (s *Service) revokeOwnedEndSession(ctx context.Context, clientID string, claims *oidcTokenClaims, callerUser, callerSession string) (bool, error) {
+func (s *Service) revokeOwnedEndSession(ctx context.Context, issuer, clientID string, claims *oidcTokenClaims, callerUser, callerSession string) (bool, error) {
 	now := time.Now().UTC()
 	session, sessErr := s.repo.GetOIDCSession(ctx, claims.SessionID, now)
 	ownsSession := (callerUser != "" && callerUser == claims.Subject) ||
@@ -961,19 +1001,28 @@ func (s *Service) revokeOwnedEndSession(ctx context.Context, clientID string, cl
 	if !ownsSession {
 		return false, nil
 	}
+	logoutSessions := make([]domainprovider.OIDCSession, 0, 2)
 	if sessErr == nil {
 		if err := s.repo.RevokeOIDCSession(ctx, session.ID, clientID, now); err != nil {
 			return false, err
+		}
+		logoutSessions = append(logoutSessions, session)
+		if siblings, sibErr := s.repo.RevokeOIDCSessionsByPlatformSession(ctx, session.PlatformSessionID, now); sibErr == nil {
+			logoutSessions = append(logoutSessions, siblings...)
 		}
 		if err := s.revokePlatformSessionIfPresent(ctx, session.PlatformSessionID); err != nil {
 			return false, err
 		}
 	}
 	if callerSession != "" && (sessErr != nil || callerSession != session.PlatformSessionID) {
+		if siblings, sibErr := s.repo.RevokeOIDCSessionsByPlatformSession(ctx, callerSession, now); sibErr == nil {
+			logoutSessions = append(logoutSessions, siblings...)
+		}
 		if err := s.revokePlatformSessionIfPresent(ctx, callerSession); err != nil {
 			return false, err
 		}
 	}
+	s.dispatchBackchannelLogouts(ctx, issuer, logoutSessions)
 	return true, nil
 }
 
@@ -1636,6 +1685,9 @@ func (s *Service) resolveProxyProvider(ctx context.Context, input domainprovider
 		if !providerEnabled(provider) || provider.Type != domainprovider.ProviderTypeProxy {
 			continue
 		}
+		if len(configStringSlice(provider.Config, "externalHosts", "external_hosts")) > 0 && !proxyHostMatches(provider, domainportal.Application{}, host) {
+			continue
+		}
 		application, err := s.repo.GetProviderApplication(ctx, provider.ID)
 		if err != nil {
 			continue
@@ -1948,6 +2000,12 @@ func (s *Service) parseOIDCToken(ctx context.Context, issuer, tokenString, token
 	parseOpts := oidcJWTParserOptions(expectedIssuer, allowExpired)
 	claims := &oidcTokenClaims{}
 	token, err := jwt.ParseWithClaims(tokenString, claims, oidcKeyFunc(publicKeys), parseOpts...)
+	if err != nil && errors.Is(err, errOIDCUnknownSigningKey) {
+		if refreshed, reloadErr := s.forceReloadOIDCPublicKeyMap(ctx); reloadErr == nil && refreshed != nil {
+			claims = &oidcTokenClaims{}
+			token, err = jwt.ParseWithClaims(tokenString, claims, oidcKeyFunc(refreshed), parseOpts...)
+		}
+	}
 	if err != nil || !token.Valid {
 		return nil, fmt.Errorf("%w: invalid token", apperrors.ErrUnauthorized)
 	}
@@ -1980,12 +2038,14 @@ func oidcJWTParserOptions(expectedIssuer string, allowExpired bool) []jwt.Parser
 	return append(opts, jwt.WithIssuer(expectedIssuer))
 }
 
+var errOIDCUnknownSigningKey = errors.New("unknown signing key")
+
 func oidcKeyFunc(publicKeys map[string]cachedPublicKey) jwt.Keyfunc {
 	return func(token *jwt.Token) (any, error) {
 		kid, _ := token.Header["kid"].(string)
 		entry, ok := publicKeys[kid]
 		if !ok {
-			return nil, fmt.Errorf("unknown signing key")
+			return nil, errOIDCUnknownSigningKey
 		}
 		if !strings.EqualFold(token.Method.Alg(), entry.alg) {
 			return nil, fmt.Errorf("unexpected signing method: %s", token.Method.Alg())
@@ -2392,46 +2452,47 @@ func oidcClientFromInput(clientID string, input domainprovider.OIDCClientInput, 
 	if err != nil {
 		return domainprovider.OIDCClient{}, err
 	}
-	status := strings.ToLower(strings.TrimSpace(input.Status))
-	if status == "" {
-		status = domainprovider.OIDCClientStatusEnabled
+	status, err := normalizeOIDCClientStatus(input.Status)
+	if err != nil {
+		return domainprovider.OIDCClient{}, err
 	}
-	if status != domainprovider.OIDCClientStatusEnabled && status != domainprovider.OIDCClientStatusDisabled {
-		return domainprovider.OIDCClient{}, fmt.Errorf("%w: unsupported oidc client status", apperrors.ErrInvalidArgument)
+	consentPolicy, err := normalizeOIDCConsentPolicy(input.ConsentPolicy)
+	if err != nil {
+		return domainprovider.OIDCClient{}, err
 	}
-	secretHash := ""
-	if strings.TrimSpace(plainSecret) != "" {
-		if err := validateOIDCClientSecretLength(plainSecret); err != nil {
-			return domainprovider.OIDCClient{}, err
-		}
-		raw, err := bcrypt.GenerateFromPassword([]byte(plainSecret), bcrypt.DefaultCost)
-		if err != nil {
-			return domainprovider.OIDCClient{}, fmt.Errorf("hash oidc client secret: %w", err)
-		}
-		secretHash = string(raw)
+	backchannelLogoutURI, err := normalizeBackchannelLogoutURI(input.BackchannelLogoutURI)
+	if err != nil {
+		return domainprovider.OIDCClient{}, err
+	}
+	secretHash, err := hashOIDCClientSecret(plainSecret)
+	if err != nil {
+		return domainprovider.OIDCClient{}, err
 	}
 	now := time.Now().UTC()
 	if clientID == "" {
 		clientID = uuid.NewString()
 	}
 	return domainprovider.OIDCClient{
-		ID:                     clientID,
-		ProviderID:             providerID,
-		ClientID:               oidcClientID,
-		ClientType:             clientType,
-		ClientSecretHash:       secretHash,
-		RedirectURIs:           redirectURIs,
-		RedirectURIRegexes:     redirectURIRegexes,
-		PostLogoutRedirectURIs: postLogoutRedirectURIs,
-		AllowedScopes:          scopes,
-		AllowedGrantTypes:      grantTypes,
-		RequirePKCE:            requirePKCE,
-		AccessTokenTTLSeconds:  ttlSeconds(input.AccessTokenTTLSeconds, defaultOIDCAccessTokenTTLSeconds),
-		IDTokenTTLSeconds:      ttlSeconds(input.IDTokenTTLSeconds, defaultOIDCIDTokenTTLSeconds),
-		RefreshTokenTTLSeconds: ttlSeconds(input.RefreshTokenTTLSeconds, 0),
-		Status:                 status,
-		CreatedAt:              now,
-		UpdatedAt:              now,
+		ID:                               clientID,
+		ProviderID:                       providerID,
+		ClientID:                         oidcClientID,
+		ClientType:                       clientType,
+		ClientSecretHash:                 secretHash,
+		RedirectURIs:                     redirectURIs,
+		RedirectURIRegexes:               redirectURIRegexes,
+		PostLogoutRedirectURIs:           postLogoutRedirectURIs,
+		AllowedScopes:                    scopes,
+		AllowedGrantTypes:                grantTypes,
+		RequirePKCE:                      requirePKCE,
+		AccessTokenTTLSeconds:            ttlSeconds(input.AccessTokenTTLSeconds, defaultOIDCAccessTokenTTLSeconds),
+		IDTokenTTLSeconds:                ttlSeconds(input.IDTokenTTLSeconds, defaultOIDCIDTokenTTLSeconds),
+		RefreshTokenTTLSeconds:           ttlSeconds(input.RefreshTokenTTLSeconds, 0),
+		ConsentPolicy:                    consentPolicy,
+		BackchannelLogoutURI:             backchannelLogoutURI,
+		BackchannelLogoutSessionRequired: input.BackchannelLogoutSessionRequired,
+		Status:                           status,
+		CreatedAt:                        now,
+		UpdatedAt:                        now,
 	}, nil
 }
 
@@ -2521,8 +2582,8 @@ func proxyOriginalURL(input domainprovider.ProxyAuthInput) string {
 	if value := strings.TrimSpace(input.OriginalURL); value != "" {
 		return value
 	}
-	proto := strings.TrimSpace(input.ForwardedProto)
-	if proto == "" {
+	proto := strings.ToLower(strings.TrimSpace(input.ForwardedProto))
+	if proto != "http" && proto != "https" {
 		proto = "https"
 	}
 	host := proxyRequestHost(input)
@@ -2707,9 +2768,18 @@ func proxyHostsEqual(left, right string) bool {
 	if left == "" || right == "" {
 		return false
 	}
-	leftHost, _ := contractauth.SplitProxyHostPort(left)
-	rightHost, _ := contractauth.SplitProxyHostPort(right)
-	return left == right || (leftHost != "" && leftHost == rightHost)
+	leftHost, leftPort := contractauth.SplitProxyHostPort(left)
+	rightHost, rightPort := contractauth.SplitProxyHostPort(right)
+	if leftHost == "" || leftHost != rightHost {
+		return false
+	}
+	normPort := func(p string) string {
+		if p == "443" || p == "80" {
+			return ""
+		}
+		return p
+	}
+	return normPort(leftPort) == normPort(rightPort)
 }
 
 func normalizeProxyHost(value string) string {

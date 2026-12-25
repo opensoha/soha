@@ -2,6 +2,7 @@ import { expect, test, type BrowserContext, type Page } from '@playwright/test'
 import { installMocks, verifyBrowserEvidence } from '../fixtures/mock-app'
 import { verifyGeometry } from '../fixtures/geometry'
 import { chooseRowAction } from '../fixtures/row-actions'
+import { activeInspector, switchThemeMode } from '../fixtures/shell'
 
 const from = '2026-10-16T01:00:00Z'
 const to = '2026-10-16T02:00:00Z'
@@ -271,23 +272,50 @@ test('overview retains independent stale evidence and hides a refused region', a
   page,
 }, info) => {
   const { state, evidence } = await mocks(context, page)
+  const recentAlertsResponse = () =>
+    page.waitForResponse((response) => {
+      const url = new URL(response.url())
+      return (
+        response.request().method() === 'GET' &&
+        url.pathname === '/api/v1/alert-events' &&
+        url.searchParams.get('limit') === '8'
+      )
+    })
   await page.goto('/monitoring-workbench/overview')
   const recentGrid = page.locator('.soha-monitoring-recent-grid')
-  await expect(recentGrid.getByText('Checkout latency QA', { exact: true })).toBeVisible()
+  const alert = recentGrid.getByText('Checkout latency QA', { exact: true })
+  const event = recentGrid.getByText('Checkout event QA', { exact: true })
+  await expect(alert).toBeVisible()
+  await expect(event).toBeVisible()
+  const alertReads = () => state.reads.filter((read) => read.path === '/alert-events').length
+  const initialAlertReads = alertReads()
   state.failedPath = '/alert-events'
   state.status = 503
-  await page.getByRole('button', { name: '刷新观测总览' }).click()
-  await expect(page.getByText(/最近告警未更新/)).toBeVisible()
-  await expect(recentGrid.getByText('Checkout latency QA', { exact: true })).toBeVisible()
-  await expect(recentGrid.getByText('Checkout event QA', { exact: true })).toBeVisible()
+  const [failedRead] = await Promise.all([
+    recentAlertsResponse(),
+    page.getByRole('button', { name: '刷新观测总览', exact: true }).click(),
+  ])
+  expect(failedRead.status()).toBe(503)
+  const notice = page.locator('.soha-read-feedback-notification')
+  await expect(notice.getByText('最近告警未更新，正在展示上次读取结果')).toBeVisible()
+  expect(alertReads()).toBe(initialAlertReads + 1)
+  await expect(alert).toBeVisible()
+  await expect(event).toBeVisible()
   await page.screenshot({
     path: info.outputPath('observation-overview-stale.png'),
     animations: 'disabled',
   })
   state.status = 403
-  await page.getByRole('button', { name: '重试读取' }).click()
+  const [deniedRead] = await Promise.all([
+    recentAlertsResponse(),
+    notice.getByRole('button', { name: '重试读取最近告警', exact: true }).click(),
+  ])
+  expect(deniedRead.status()).toBe(403)
   await expect(page.getByText('最近告警无访问权限')).toBeVisible()
-  await expect(recentGrid.getByText('Checkout latency QA', { exact: true })).toBeHidden()
+  await expect(alert).toBeHidden()
+  expect(alertReads()).toBe(initialAlertReads + 2)
+  await expect(event).toBeVisible()
+  expect(state.writes).toEqual([])
   verifyBrowserEvidence(evidence)
 })
 
@@ -433,7 +461,7 @@ test('service drawer keeps independently readable dependencies and hides refused
   const { state, evidence } = await mocks(context, page)
   await page.goto(`/monitoring-workbench/services?${windowQuery}`)
   await chooseRowAction(page, 'Checkout QA', '查看服务详情')
-  const drawer = page.getByRole('dialog')
+  const drawer = activeInspector(page, 'observability-service-inspector')
   await expect(drawer.getByText('inventory-qa', { exact: true })).toBeVisible()
   state.failedPath = '/observability/services/checkout/topology'
   state.status = 503
@@ -482,7 +510,12 @@ test('refused data source save clears private draft while preserving the write r
     .getByRole('button', { name: /保\s*存/, exact: true })
     .click()
   await expect(page.getByRole('dialog')).toBeHidden()
-  await expect(page.getByText(/更新日志数据源：操作请求失败/)).toBeVisible()
+  const notice = page.locator('.soha-operation-feedback').filter({
+    hasText: '更新日志数据源：操作请求失败',
+  })
+  await expect(notice).toBeVisible()
+  await notice.getByRole('button', { name: '关闭', exact: true }).click()
+  await expect(notice).toBeHidden()
   await chooseRowAction(page, '生产日志 QA', '编辑日志数据源')
   await page.getByRole('button', { name: '下一步' }).click()
   await page.getByRole('button', { name: '下一步' }).click()
@@ -521,7 +554,14 @@ test('validation returned unhealthy is an observed failure and can be retried', 
   await page.goto('/monitoring-workbench/log-data-sources')
   state.validationStatus = 'failed'
   await chooseRowAction(page, '生产日志 QA', '验证日志数据源')
-  await expect(page.getByText('验证目标未就绪')).toBeVisible()
+  const notice = page.locator('.soha-operation-feedback').filter({ hasText: '验证目标未就绪' })
+  await expect(notice).toBeVisible()
+  // A browser can skip the CSS transition and never send a completion event.
+  await page.addStyleTag({
+    content: '.soha-operation-feedback { transition: none !important; animation: none !important }',
+  })
+  await notice.getByRole('button', { name: '关闭', exact: true }).click()
+  await expect(notice).toBeHidden()
   state.validationStatus = 'healthy'
   await chooseRowAction(page, '生产日志 QA', '验证日志数据源')
   await expect(page.getByText('连接验证记录已返回')).toBeVisible()
@@ -578,8 +618,7 @@ test('dark narrow observation controls support keyboard and reduced motion', asy
   await page.emulateMedia({ reducedMotion: 'reduce' })
   await page.goto(`/monitoring-workbench/metrics?metricKey=cpu_usage&${windowQuery}`)
   await expect(page.getByText('Checkout CPU', { exact: true })).toBeVisible()
-  await page.getByRole('button', { name: '切换到深色模式' }).click()
-  await expect(page.getByRole('button', { name: '切换到浅色模式' })).toBeVisible()
+  await switchThemeMode(page, 'dark')
   await page.setViewportSize({ width: 390, height: 844 })
   await page.getByRole('button', { name: /查询指标/ }).focus()
   await page.keyboard.press('Enter')

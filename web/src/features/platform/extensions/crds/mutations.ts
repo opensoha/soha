@@ -4,9 +4,19 @@ import { crdKeys } from './keys'
 import type { ApplyCustomResourceVariables, CustomResourceTarget } from './types'
 
 async function invalidateCustomResource(queryClient: QueryClient, target: CustomResourceTarget) {
+  const collections = crdKeys.resourceCollections(target.clusterId, target.crd)
   await Promise.all([
     queryClient.invalidateQueries({
-      queryKey: crdKeys.resources(target.clusterId, target.crd, target.namespace),
+      queryKey: collections,
+      predicate: ({ queryKey }) => {
+        if (queryKey.length !== collections.length + 1) return false
+        const scope = queryKey[collections.length]
+        return (
+          !target.namespace ||
+          scope === '__all__' ||
+          (typeof scope === 'string' && scope.split(',').includes(target.namespace))
+        )
+      },
     }),
     queryClient.invalidateQueries({ queryKey: crdKeys.yaml(target) }),
   ])
@@ -37,16 +47,6 @@ export const crdMutations = {
     mutationOptions({
       mutationKey: [...crdKeys.all, 'delete'] as const,
       mutationFn: deleteCustomResource,
-      onSuccess: (_data, target) =>
-        Promise.all([
-          invalidateCustomResource(queryClient, target),
-          ...(target.namespace
-            ? [
-                queryClient.invalidateQueries({
-                  queryKey: crdKeys.resources(target.clusterId, target.crd, null),
-                }),
-              ]
-            : []),
-        ]),
+      onSuccess: (_data, target) => invalidateCustomResource(queryClient, target),
     }),
 }

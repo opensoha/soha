@@ -23,7 +23,7 @@ import (
 type reviewedDeployRoles struct{}
 
 func (reviewedDeployRoles) ListRolePermissions(context.Context) (map[string][]string, error) {
-	return map[string][]string{"reviewed": {appaccess.PermDockerProjectsView, appaccess.PermDockerTemplatesView, appaccess.PermDockerProjectsDeploy, appaccess.PermDockerOperationsView}}, nil
+	return map[string][]string{"reviewed": {appaccess.PermDockerProjectsView, appaccess.PermDockerProjectsDeploy, appaccess.PermDockerOperationsView}}, nil
 }
 
 func reviewedDeployWithPostgres(t *testing.T, store *dbstore.Store) {

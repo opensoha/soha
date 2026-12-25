@@ -3,10 +3,10 @@ import { formatAgeSeconds } from '@/utils/time'
 import { tableColumnPresets } from '@/utils/table-columns'
 import { usePlatformScopeStore } from '@/stores/platform-scope-store'
 import { useI18n } from '@/i18n'
-import type { TableColumnsType } from 'antd'
+import { type TableColumnsType } from 'antd'
 import { useNavigate } from 'react-router-dom'
 import { ConfigurationNameLink, ConfigurationResourceListPage } from '../shared/list-page'
-import { CONFIGMAP_DEFAULT_TEMPLATE, type ConfigMapResource } from './types'
+import { type ConfigMapResource } from './types'
 
 export function ConfigurationConfigMapsPage() {
   const { localeCode } = useI18n()
@@ -55,14 +55,12 @@ export function ConfigurationConfigMapsPage() {
       autoRefresh
       permissionKey="platform.configuration.config-maps"
       columns={columns}
-      defaultTemplate={CONFIGMAP_DEFAULT_TEMPLATE}
       emptyDescription={{
         zh_CN: '当前范围没有 ConfigMaps',
         en_US: 'No configmaps in the current scope',
       }}
       kind="configmaps"
       label="ConfigMaps"
-      singularLabel="ConfigMap"
       onEdit={(record) =>
         navigate(
           `/configuration/configmaps/${encodeURIComponent(record.name)}?${new URLSearchParams({ clusterId: clusterId || '', namespace: record.namespace, tab: 'data', edit: 'true' })}`,

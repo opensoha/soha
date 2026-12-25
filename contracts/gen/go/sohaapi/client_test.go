@@ -77,40 +77,6 @@ func TestJSONResponseSizeBoundary(t *testing.T) {
 	}
 }
 
-func TestStreamComputeTaskErrorSizeBoundary(t *testing.T) {
-	const payload = `{"error":{"code":"UPSTREAM_FAILED","message":"stream unavailable"}}`
-	for _, test := range []struct {
-		name  string
-		bytes int
-	}{
-		{name: "bounded error", bytes: len(payload)},
-		{name: "oversized error", bytes: maxStreamErrorBytes + 1},
-	} {
-		t.Run(test.name, func(t *testing.T) {
-			client := newTestClient(t, func(w http.ResponseWriter, _ *http.Request) {
-				w.Header().Set("X-Request-ID", "stream-fixture")
-				w.WriteHeader(http.StatusBadGateway)
-				_, _ = io.WriteString(w, payload+strings.Repeat(" ", test.bytes-len(payload)))
-			})
-			err := client.StreamComputeTask(t.Context(), ComputeTaskDomainVirtualization, "test", func(ComputeTaskStreamEvent) error {
-				t.Fatal("error response invoked the stream handler")
-				return nil
-			})
-			if test.bytes <= maxStreamErrorBytes {
-				if err == nil || !strings.Contains(err.Error(), "UPSTREAM_FAILED: stream unavailable") {
-					t.Fatalf("bounded response error = %v", err)
-				}
-				return
-			}
-			var oversized *ResponseTooLargeError
-			if !errors.As(err, &oversized) || oversized.StatusCode != http.StatusBadGateway ||
-				oversized.Limit != maxStreamErrorBytes || oversized.RequestID != "stream-fixture" {
-				t.Fatalf("oversized stream response error = %v", err)
-			}
-		})
-	}
-}
-
 func TestRunnerClaimClientsAcceptNoContent(t *testing.T) {
 	cases := []struct {
 		name string
@@ -337,65 +303,6 @@ func TestIdentityMFAClientSurface(t *testing.T) {
 	}
 }
 
-func TestComputeTaskCenterClientSurface(t *testing.T) {
-	requests := 0
-	client := newTestClient(t, func(w http.ResponseWriter, r *http.Request) {
-		requests++
-		switch requests {
-		case 1:
-			assertCommonRequest(t, r, http.MethodGet, "/api/v1/compute/tasks")
-			assertQuery(t, r, map[string]string{
-				"domain": "virtualization", "resourceKind": "cluster", "resourceId": "cluster-1", "sortBy": "status", "sortOrder": "desc", "limit": "1",
-			})
-			writeJSON(t, w, map[string]any{"items": []any{}})
-		case 2:
-			assertCommonRequest(t, r, http.MethodGet, "/api/v1/compute/tasks/virtualization/task%2Fone")
-			writeJSON(t, w, computeTaskEnvelopeFixture("task/one"))
-		case 3:
-			assertCommonRequest(t, r, http.MethodGet, "/api/v1/compute/tasks/virtualization/task%2Fone/logs")
-			writeJSON(t, w, map[string]any{"items": []map[string]any{{
-				"id": "log-1", "taskId": "task/one", "logLevel": "info", "message": "started", "createdAt": "2026-07-16T08:00:00Z",
-			}}})
-		case 4:
-			assertCommonRequest(t, r, http.MethodPost, "/api/v1/compute/tasks/virtualization/task%2Fone/cancel")
-			if key := r.Header.Get("Idempotency-Key"); !strings.HasPrefix(key, "compute-") {
-				t.Fatalf("cancel Idempotency-Key = %q", key)
-			}
-			if body := decodeJSONRequestBody[ComputeTaskMutationRequest](t, r); body.Reason != "operator request" {
-				t.Fatalf("cancel reason = %q", body.Reason)
-			}
-			writeJSON(t, w, computeTaskEnvelopeFixture("task/one"))
-		case 5:
-			assertCommonRequest(t, r, http.MethodPost, "/api/v1/compute/tasks/virtualization/task%2Fone/retry")
-			if key := r.Header.Get("Idempotency-Key"); key != "retry-key-1" {
-				t.Fatalf("retry Idempotency-Key = %q", key)
-			}
-			writeJSON(t, w, computeTaskEnvelopeFixture("task/two"))
-		default:
-			t.Fatalf("unexpected request %s %s", r.Method, r.URL.Path)
-		}
-	})
-
-	items, err := client.ListComputeTasks(context.Background(), ListComputeTasksParams{
-		Domain: ComputeTaskDomainVirtualization, ResourceKind: "cluster", ResourceID: "cluster-1", SortBy: "status", SortOrder: ListComputeTasksParamsSortOrder("desc"), Limit: 1,
-	})
-	if err != nil || len(items.Items) != 0 {
-		t.Fatalf("ListComputeTasks = %#v, %v", items, err)
-	}
-	if task, err := client.GetComputeTask(context.Background(), ComputeTaskDomainVirtualization, "task/one"); err != nil || task.ID != "task/one" {
-		t.Fatalf("GetComputeTask = %#v, %v", task, err)
-	}
-	if logs, err := client.ListComputeTaskLogs(context.Background(), ComputeTaskDomainVirtualization, "task/one"); err != nil || len(logs) != 1 {
-		t.Fatalf("ListComputeTaskLogs = %#v, %v", logs, err)
-	}
-	if _, err := client.CancelComputeTask(context.Background(), ComputeTaskDomainVirtualization, "task/one", ComputeTaskMutationRequest{Reason: "operator request"}); err != nil {
-		t.Fatalf("CancelComputeTask returned error: %v", err)
-	}
-	if task, err := client.RetryComputeTaskWithKey(context.Background(), ComputeTaskDomainVirtualization, "task/one", "retry-key-1", ComputeTaskMutationRequest{}); err != nil || task.ID != "task/two" {
-		t.Fatalf("RetryComputeTask = %#v, %v", task, err)
-	}
-}
-
 func TestComputeInventoryClientSurface(t *testing.T) {
 	requests := 0
 	client := newTestClient(t, func(w http.ResponseWriter, r *http.Request) {
@@ -433,7 +340,7 @@ func TestComputeInventoryClientSurface(t *testing.T) {
 			if key := r.Header.Get("Idempotency-Key"); key != "discover-key-1" {
 				t.Fatalf("discover Idempotency-Key = %q", key)
 			}
-			writeJSON(t, w, computeTaskEnvelopeFixture("discover-task"))
+			writeJSON(t, w, computeActionReceiptEnvelopeFixture("discover-op", "discover"))
 		case 9:
 			assertCommonRequest(t, r, http.MethodGet, "/api/v1/compute/resources/virtualization/vm/vm%2Fone")
 			writeJSON(t, w, map[string]any{"data": map[string]any{"id": "vm/one"}})
@@ -446,7 +353,7 @@ func TestComputeInventoryClientSurface(t *testing.T) {
 			if key := r.Header.Get("Idempotency-Key"); key != "action-key-1" {
 				t.Fatalf("action Idempotency-Key = %q", key)
 			}
-			writeJSON(t, w, computeTaskEnvelopeFixture("action-task"))
+			writeJSON(t, w, computeActionReceiptEnvelopeFixture("action-op", "start"))
 		default:
 			t.Fatalf("unexpected request %s %s", r.Method, r.URL.Path)
 		}
@@ -474,8 +381,8 @@ func TestComputeInventoryClientSurface(t *testing.T) {
 	if result, err := client.CheckComputeProviderInstanceHealth(ctx, ComputeProviderDomainVirtualization, "pve", "connection/one", "health-key-1", ComputeProviderReadRequest{ExpectedGeneration: 1}); err != nil || !result.Healthy || result.Status != "healthy" || result.CheckedAt.IsZero() {
 		t.Fatalf("CheckComputeProviderInstanceHealth = %#v, %v", result, err)
 	}
-	if _, err := client.DiscoverComputeProviderInstance(ctx, ComputeProviderDomainVirtualization, "pve", "connection/one", "discover-key-1", ComputeProviderDiscoverRequest{ExpectedGeneration: 1}); err != nil {
-		t.Fatal(err)
+	if receipt, err := client.DiscoverComputeProviderInstance(ctx, ComputeProviderDomainVirtualization, "pve", "connection/one", "discover-key-1", ComputeProviderDiscoverRequest{ExpectedGeneration: 1}); err != nil || receipt.ID != "discover-op" {
+		t.Fatalf("DiscoverComputeProviderInstance = %#v, %v", receipt, err)
 	}
 	if _, err := client.GetComputeResource(ctx, ComputeDomainVirtualization, ComputeResourceKindVM, "vm/one"); err != nil {
 		t.Fatal(err)
@@ -483,8 +390,8 @@ func TestComputeInventoryClientSurface(t *testing.T) {
 	if _, err := client.ListComputeResourceRelations(ctx, ComputeDomainVirtualization, ComputeResourceKindVM, "vm/one", ListComputeResourceRelationsParams{Cursor: "next", Limit: 20}); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := client.ExecuteComputeResourceAction(ctx, ComputeDomainVirtualization, ComputeResourceKindVM, "vm/one", "start", "action-key-1", ComputeResourceActionRequest{}); err != nil {
-		t.Fatal(err)
+	if receipt, err := client.ExecuteComputeResourceAction(ctx, ComputeDomainVirtualization, ComputeResourceKindVM, "vm/one", "start", "action-key-1", ComputeResourceActionRequest{}); err != nil || receipt.ID != "action-op" {
+		t.Fatalf("ExecuteComputeResourceAction = %#v, %v", receipt, err)
 	}
 }
 
@@ -504,34 +411,10 @@ func TestComputeProviderHealthPreservesDiagnostics(t *testing.T) {
 func TestComputeProviderHealthRejectsLegacyTask(t *testing.T) {
 	client := newTestClient(t, func(w http.ResponseWriter, r *http.Request) {
 		w.WriteHeader(http.StatusAccepted)
-		writeJSON(t, w, computeTaskEnvelopeFixture("health-task"))
+		writeJSON(t, w, map[string]any{"data": map[string]any{"id": "health-task", "status": "queued"}})
 	})
 	if _, err := client.CheckComputeProviderInstanceHealth(context.Background(), ComputeProviderDomainVirtualization, "pve", "connection-1", "", ComputeProviderReadRequest{}); err == nil || !strings.Contains(err.Error(), "upgrade the server") {
 		t.Fatalf("legacy task response should require a server upgrade, got %v", err)
-	}
-}
-
-func TestStreamComputeTask(t *testing.T) {
-	client := newTestClient(t, func(w http.ResponseWriter, r *http.Request) {
-		if r.Method != http.MethodGet || r.URL.EscapedPath() != "/api/v1/compute/tasks/virtualization/task%2Fone/stream" {
-			t.Fatalf("request = %s %s", r.Method, r.URL.EscapedPath())
-		}
-		if accept := r.Header.Get("Accept"); accept != "text/event-stream" {
-			t.Fatalf("Accept = %q", accept)
-		}
-		if r.Header.Get("Authorization") != "Bearer test-token" || r.Header.Get("User-Agent") != "sohaapi-test" {
-			t.Fatalf("unexpected authenticated stream headers: %#v", r.Header)
-		}
-		_, _ = io.WriteString(w, "event: snapshot\ndata: {\"type\":\"snapshot\",\"observedAt\":\"2026-08-24T12:00:00Z\",\"sequence\":1}\n\n")
-	})
-
-	var events []ComputeTaskStreamEvent
-	err := client.StreamComputeTask(context.Background(), ComputeTaskDomainVirtualization, "task/one", func(event ComputeTaskStreamEvent) error {
-		events = append(events, event)
-		return nil
-	})
-	if err != nil || len(events) != 1 || events[0].Sequence != 1 {
-		t.Fatalf("StreamComputeTask events=%#v err=%v", events, err)
 	}
 }
 
@@ -569,12 +452,14 @@ func TestResourceLogClientSurface(t *testing.T) {
 	}
 }
 
-func computeTaskEnvelopeFixture(id string) map[string]any {
+func computeActionReceiptEnvelopeFixture(id, action string) map[string]any {
 	return map[string]any{"data": map[string]any{
-		"id": id, "domain": "virtualization", "sourceType": "operation", "sourceId": id,
-		"kind": "sync", "category": "sync", "normalizedStatus": "running", "rawStatus": "running",
-		"resources": []any{}, "attemptCount": 1, "cancelable": true, "retryable": false,
-		"availableActions": []string{"logs", "cancel"}, "createdAt": "2026-07-16T08:00:00Z",
+		"id":          id,
+		"domain":      "virtualization",
+		"providerKey": "pve",
+		"action":      action,
+		"status":      "queued",
+		"createdAt":   "2026-07-16T08:00:00Z",
 	}}
 }
 
@@ -964,9 +849,6 @@ func TestCurrentAuthMethodsBuildBearerRequestsAndDecodeData(t *testing.T) {
 				if got := bootstrap.CurrentUser.UserID; got != "user-1" {
 					t.Fatalf("auth bootstrap current user ID = %q, want user-1", got)
 				}
-				if got := bootstrap.Branding.AppTitle; got != "OpenSoha" {
-					t.Fatalf("auth bootstrap branding appTitle = %q, want OpenSoha", got)
-				}
 				if len(bootstrap.PermissionSnapshot.PermissionKeys) != 1 || bootstrap.PermissionSnapshot.PermissionKeys[0] != "platform.clusters.view" {
 					t.Fatalf("auth bootstrap permission keys = %v", bootstrap.PermissionSnapshot.PermissionKeys)
 				}
@@ -974,14 +856,6 @@ func TestCurrentAuthMethodsBuildBearerRequestsAndDecodeData(t *testing.T) {
 			},
 			body: map[string]any{
 				"data": map[string]any{
-					"branding": map[string]any{
-						"appTitle":         "OpenSoha",
-						"sidebarTitle":     "OpenSoha",
-						"loginLogoUrl":     "/logo.svg",
-						"expandedLogoUrl":  "/logo.svg",
-						"collapsedLogoUrl": "/logo-mark.svg",
-						"faviconUrl":       "/favicon.ico",
-					},
 					"currentUser": principalJSON("user-1"),
 					"permissionSnapshot": map[string]any{
 						"permissionKeys": []string{"platform.clusters.view"},
@@ -2387,10 +2261,6 @@ func TestCLIAuthenticationTransportIsolation(t *testing.T) {
 		}},
 		{"cancel", "POST", "/api/v1/auth/cli/device-authorizations/cancel", false, func(c *Client) error {
 			_, e := c.CancelCLIDeviceAuthorization(context.Background(), CLIDeviceCancelRequest{})
-			return e
-		}},
-		{"password", "POST", "/api/v1/auth/cli/password", false, func(c *Client) error {
-			_, e := c.CLIPasswordLogin(context.Background(), PasswordLoginRequest{})
 			return e
 		}},
 		{"refresh", "POST", "/api/v1/auth/cli/refresh", false, func(c *Client) error {

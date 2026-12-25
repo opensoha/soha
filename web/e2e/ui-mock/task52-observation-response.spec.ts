@@ -2,6 +2,7 @@ import { expect, test, type BrowserContext, type Page } from '@playwright/test'
 import { verifyGeometry } from '../fixtures/geometry'
 import { installMocks, verifyBrowserEvidence } from '../fixtures/mock-app'
 import { chooseRowAction, expectRowActionDisabled } from '../fixtures/row-actions'
+import { switchThemeMode } from '../fixtures/shell'
 
 const time = '2026-10-16T04:00:00Z'
 const event = {
@@ -662,7 +663,7 @@ test('dark narrow notification editor supports keyboard and reduced motion', asy
   const { evidence } = await mocks(context, page)
   await page.emulateMedia({ reducedMotion: 'reduce' })
   await page.goto('/monitoring-workbench/notifications')
-  await page.getByRole('button', { name: '切换到深色模式' }).click()
+  await switchThemeMode(page, 'dark')
   await page.setViewportSize({ width: 390, height: 844 })
   await page.getByRole('button', { name: /新建策略/ }).focus()
   await page.keyboard.press('Enter')
@@ -701,7 +702,10 @@ test('unknown healing approval blocks the other run commands', async ({ context,
   await page.getByRole('tab', { name: '执行记录', exact: true }).click()
   state.writeStatus = 503
   await chooseRowAction(page, run.id, '通过')
-  await expect(page.getByText(/请求结果不明/)).toBeVisible()
+  const notice = page.locator('.soha-operation-feedback').filter({ hasText: '请求结果不明' })
+  await expect(notice).toBeVisible()
+  await notice.getByRole('button', { name: '关闭', exact: true }).click()
+  await expect(notice).toBeHidden()
   for (const name of ['通过', '拒绝', '重试']) {
     await expectRowActionDisabled(page, run.id, name)
   }

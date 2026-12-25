@@ -23,9 +23,20 @@ const (
 	PermWorkbenchMonitoringView                        = "workbench.monitoring.view"
 	PermWorkbenchPlatformView                          = "workbench.platform.view"
 	PermWorkbenchSecurityView                          = "workbench.security.view"
+	PermWorkbenchAssetView                             = "workbench.asset.view"
 	PermWorkbenchSettingsView                          = "workbench.settings.view"
+	PermAssetAssetsView                                = "asset.assets.view"
+	PermAssetAssetsManage                              = "asset.assets.manage"
+	PermAssetFinancialView                             = "asset.financial.view"
+	PermAssetRequestsApprove                           = "asset.requests.approve"
+	PermAssetRequestsFulfill                           = "asset.requests.fulfill"
+	PermAssetAuditsManage                              = "asset.audits.manage"
+	PermAssetContractsManage                           = "asset.contracts.manage"
+	PermAssetCollaborationManage                       = "asset.collaboration.manage"
+	PermAssetEndpointIsolate                           = "asset.endpoint.isolate"
 	PermOverviewView                                   = "overview.view"
 	PermPlatformNodesView                              = "platform.nodes.view"
+	PermPlatformNodesMetricsView                       = "platform.nodes.metrics.view"
 	PermPlatformNamespacesView                         = "platform.namespaces.view"
 	PermPlatformWorkloadsView                          = "platform.workloads.view"
 	PermPlatformWorkloadsOverviewView                  = "platform.workloads.overview.view"
@@ -256,8 +267,6 @@ const (
 	PermDockerServicesManage                           = "docker.services.manage"
 	PermDockerPortsView                                = "docker.ports.view"
 	PermDockerPortsManage                              = "docker.ports.manage"
-	PermDockerTemplatesView                            = "docker.templates.view"
-	PermDockerTemplatesManage                          = "docker.templates.manage"
 	PermDockerOperationsView                           = "docker.operations.view"
 	PermDockerOperationsManage                         = "docker.operations.manage"
 	PermAccessUsersView                                = "access.users.view"
@@ -288,8 +297,6 @@ const (
 	PermSettingsIdentityManage                         = "settings.identity.manage"
 	PermSettingsAIView                                 = "settings.ai.view"
 	PermSettingsAIManage                               = "settings.ai.manage"
-	PermSettingsBrandingView                           = "settings.branding.view"
-	PermSettingsBrandingManage                         = "settings.branding.manage"
 	PermSettingsRuntimeConfigView                      = "settings.runtime-config.view"
 	PermSettingsRuntimeConfigManage                    = "settings.runtime-config.manage"
 	PermSettingsBackupView                             = "settings.backup.view"
@@ -350,11 +357,6 @@ const (
 	PermPlatformNetworkReferenceGrantsView             = "platform.network.reference-grants.view"
 	PermPlatformObservabilityLoggingEnable             = "platform.observability.logging.enable"
 	PermPlatformObservabilityLoggingDisable            = "platform.observability.logging.disable"
-	PermPlatformResourceMonitoringOverviewView         = "platform.resource-monitoring.overview.view"
-	PermPlatformResourceMonitoringCPUView              = "platform.resource-monitoring.cpu.view"
-	PermPlatformResourceMonitoringMemoryView           = "platform.resource-monitoring.memory.view"
-	PermPlatformResourceMonitoringConntrackView        = "platform.resource-monitoring.conntrack.view"
-	PermPlatformResourceMonitoringPodsView             = "platform.resource-monitoring.pods.view"
 	PermVirtualizationVMsConnect                       = "virtualization.vms.connect"
 	PermVirtualizationVMAccessUpdate                   = "virtualization.vm_access.update"
 )
@@ -363,14 +365,6 @@ var (
 	rolePermissionMatrixMu sync.RWMutex
 	rolePermissionMatrix   map[string][]string
 )
-
-var resourceMonitoringPermissionKeys = []string{
-	PermPlatformResourceMonitoringOverviewView,
-	PermPlatformResourceMonitoringCPUView,
-	PermPlatformResourceMonitoringMemoryView,
-	PermPlatformResourceMonitoringConntrackView,
-	PermPlatformResourceMonitoringPodsView,
-}
 
 func allPermissionKeys() []string {
 	catalog, err := loadPermissionCatalog()
@@ -458,6 +452,7 @@ func pluralPermissionResource(kind string) string {
 }
 
 var opsRolePermissionKeys = []string{
+	PermPlatformNodesMetricsView,
 	PermDeliveryTriggersView,
 	PermDeliveryTemplateSourcesView,
 	PermDeliveryTriggersCreate,
@@ -472,6 +467,13 @@ var opsRolePermissionKeys = []string{
 	PermWorkbenchHomeView,
 	PermWorkbenchMonitoringView,
 	PermWorkbenchPlatformView,
+	PermWorkbenchAssetView,
+	PermAssetAssetsView,
+	PermAssetAssetsManage,
+	PermAssetRequestsApprove,
+	PermAssetRequestsFulfill,
+	PermAssetAuditsManage,
+	PermAssetEndpointIsolate,
 	PermWorkbenchSecurityView,
 	PermWorkbenchSettingsView,
 	PermSoftwarePackageView,
@@ -713,10 +715,6 @@ var opsRolePermissionKeys = []string{
 	"docker.ports.create",
 	"docker.ports.delete",
 	"docker.ports.update",
-	PermDockerTemplatesView,
-	"docker.templates.create",
-	"docker.templates.delete",
-	"docker.templates.update",
 	PermDockerOperationsView,
 	"docker.operations.cancel",
 	"docker.operations.claim",
@@ -756,9 +754,6 @@ var opsRolePermissionKeys = []string{
 	"access.identity.link.unlink",
 	PermSettingsAIView,
 	"settings.ai.update",
-	PermSettingsBrandingView,
-	"settings.branding.create",
-	"settings.branding.update",
 	PermSettingsRuntimeConfigView,
 	PermSettingsBackupView,
 	PermSettingsBackupManage,
@@ -892,7 +887,6 @@ var developerRolePermissionKeys = []string{
 	"docker.ports.create",
 	"docker.ports.delete",
 	"docker.ports.update",
-	PermDockerTemplatesView,
 	PermDockerOperationsView,
 }
 var testerRolePermissionKeys = []string{
@@ -909,12 +903,15 @@ var testerRolePermissionKeys = []string{
 	PermIdentityPortalView,
 }
 var readonlyRolePermissionKeys = []string{
+	PermPlatformNodesMetricsView,
 	PermWorkbenchAIView,
 	PermWorkbenchComputeView,
 	PermWorkbenchDeliveryView,
 	PermWorkbenchHomeView,
 	PermWorkbenchMonitoringView,
 	PermWorkbenchPlatformView,
+	PermWorkbenchAssetView,
+	PermAssetAssetsView,
 	PermWorkbenchSecurityView,
 	PermWorkbenchSettingsView,
 	PermSoftwarePackageView,
@@ -991,13 +988,15 @@ var readonlyRolePermissionKeys = []string{
 	PermDockerProjectsView,
 	PermDockerServicesView,
 	PermDockerPortsView,
-	PermDockerTemplatesView,
 	PermDockerOperationsView,
 }
 var auditorRolePermissionKeys = []string{
 	PermWorkbenchHomeView,
 	PermWorkbenchMonitoringView,
 	PermWorkbenchPlatformView,
+	PermWorkbenchAssetView,
+	PermAssetAssetsView,
+	PermAssetFinancialView,
 	PermWorkbenchSecurityView,
 	PermWorkbenchSettingsView,
 	PermSoftwarePackageView,
@@ -1022,10 +1021,10 @@ func defaultRolePermissions() map[string][]string {
 	})
 	return map[string][]string{
 		"admin":     adminPermissions,
-		"ops":       append(append([]string(nil), opsRolePermissionKeys...), resourceMonitoringPermissionKeys...),
+		"ops":       append([]string(nil), opsRolePermissionKeys...),
 		"developer": append([]string(nil), developerRolePermissionKeys...),
 		"tester":    append([]string(nil), testerRolePermissionKeys...),
-		"readonly":  append(append([]string(nil), readonlyRolePermissionKeys...), resourceMonitoringPermissionKeys...),
+		"readonly":  append([]string(nil), readonlyRolePermissionKeys...),
 		"auditor":   append([]string(nil), auditorRolePermissionKeys...),
 	}
 }

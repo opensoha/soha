@@ -18,7 +18,7 @@ class WebSocketMock {
   readyState = WebSocketMock.OPEN
   onopen?: () => void
   onmessage?: (event: MessageEvent<string>) => void
-  onclose?: () => void
+  onclose?: (event: CloseEvent) => void
   onerror?: () => void
   constructor(readonly url: string) {
     WebSocketMock.instances.push(this)
@@ -29,21 +29,21 @@ class WebSocketMock {
 function Probe({
   onEvent,
   onResyncRequired,
-  namespace = 'team-a',
+  namespaces = 'team-a',
   eventDebounceMs = 0,
   fallbackIntervalMs,
   onFallback,
 }: {
   onEvent: (event: { type: string }) => void
   onResyncRequired: () => void
-  namespace?: string
+  namespaces?: string | null
   eventDebounceMs?: number
   fallbackIntervalMs?: number | false
   onFallback?: () => void
 }) {
   const stream = useKubernetesResourceStream({
     clusterId: 'cluster-a',
-    namespace,
+    namespaces,
     eventDebounceMs,
     fallbackIntervalMs,
     onFallback,
@@ -83,7 +83,9 @@ describe('Kubernetes resource stream', () => {
     await act(async () => Promise.resolve())
     const socket = WebSocketMock.instances[0]
     expect(socket?.url).toContain('/api/v1/clusters/cluster-a/resources/stream')
-    expect(socket?.url).toContain('namespace=team-a')
+    const params = new URL(socket.url).searchParams
+    expect(params.get('namespaces')).toBe('team-a')
+    expect(params.has('namespace')).toBe(false)
 
     await act(async () => socket?.onopen?.())
     expect(container.textContent).toBe('connecting')
@@ -172,7 +174,7 @@ describe('Kubernetes resource stream', () => {
         } as MessageEvent<string>),
       )
       await act(async () => {
-        if (next === 'disconnect') socket.onclose?.()
+        if (next === 'disconnect') socket.onclose?.(new CloseEvent('close', { code: 1006 }))
         else
           socket.onmessage?.({
             data: JSON.stringify({ type: next, cacheStatus: 'warming', observedAt: 'second' }),
@@ -207,11 +209,11 @@ describe('Kubernetes resource stream', () => {
     vi.useFakeTimers()
     const onEvent = vi.fn()
     const resync = vi.fn()
-    const render = (namespace: string) =>
+    const render = (namespaces: string) =>
       act(async () =>
         root.render(
           <Probe
-            namespace={namespace}
+            namespaces={namespaces}
             onEvent={onEvent}
             onResyncRequired={resync}
             eventDebounceMs={250}
@@ -243,6 +245,18 @@ describe('Kubernetes resource stream', () => {
     await act(async () => root.render(null))
     await act(async () => vi.advanceTimersByTimeAsync(250))
     expect(onEvent).not.toHaveBeenCalled()
+  })
+
+  it.each([
+    ['team-a,team-b', 'team-a,team-b'],
+    [null, null],
+  ])('passes list scope %s to the stream', async (namespaces, expected) => {
+    await act(async () =>
+      root.render(<Probe namespaces={namespaces} onEvent={vi.fn()} onResyncRequired={vi.fn()} />),
+    )
+    const params = new URL(WebSocketMock.instances[0].url).searchParams
+    expect(params.has('namespace')).toBe(false)
+    expect(params.get('namespaces')).toBe(expected)
   })
 
   it('retains unbatched event delivery and lets the query own the polling fallback', async () => {

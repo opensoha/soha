@@ -3,12 +3,15 @@ package bootstrap
 import (
 	"context"
 	"database/sql"
+	"database/sql/driver"
+	"encoding/json"
 	"slices"
 	"strings"
 	"testing"
 	"time"
 
 	"github.com/DATA-DOG/go-sqlmock"
+	accessapp "github.com/opensoha/soha/internal/application/access"
 	appdocker "github.com/opensoha/soha/internal/application/docker"
 	appvirtualization "github.com/opensoha/soha/internal/application/virtualization"
 	domainidentity "github.com/opensoha/soha/internal/domain/identity"
@@ -269,7 +272,6 @@ func TestDefaultMenuSeedsIncludeDockerWorkbench(t *testing.T) {
 		"docker-workbench",
 		"docker-workbench-hosts",
 		"docker-workbench-projects",
-		"docker-workbench-templates",
 	} {
 		if !slices.ContainsFunc(items, func(item menuSeed) bool { return item.ID == id }) {
 			t.Fatalf("default menu seeds missing %s", id)
@@ -280,20 +282,22 @@ func TestDefaultMenuSeedsIncludeDockerWorkbench(t *testing.T) {
 func TestComputeWorkbenchSeedsUseCanonicalPathsAndDisableAsOneShell(t *testing.T) {
 	items := defaultMenuSeeds()
 	expected := map[string]string{
-		"compute-workbench":                  "/compute",
-		"compute-workbench-overview":         "/compute/overview",
-		"virtualization-workbench-clusters":  "/compute/virtualization/clusters",
-		"virtualization-workbench-storage":   "/compute/virtualization/storage",
-		"docker-workbench-hosts":             "/compute/runtimes/hosts",
-		"compute-workbench-tasks-operations": "/compute/tasks/operations",
+		"compute-workbench":                 "/compute",
+		"compute-workbench-overview":        "/compute/overview",
+		"virtualization-workbench-clusters": "/compute/virtualization/clusters",
+		"virtualization-workbench-storage":  "/compute/virtualization/storage",
+		"docker-workbench-hosts":            "/compute/runtimes/hosts",
+		"docker-workbench-projects":         "/compute/runtimes/projects",
 	}
 	for _, id := range []string{
 		"compute-workbench-tasks",
 		"compute-workbench-tasks-all",
+		"compute-workbench-tasks-operations",
 		"compute-workbench-access",
 		"virtualization-workbench-operations",
 		"virtualization-workbench-sync",
 		"docker-workbench-operations",
+		"docker-workbench-templates",
 		"compute-workbench-tasks-sync",
 		"compute-workbench-tasks-build",
 	} {
@@ -306,15 +310,26 @@ func TestComputeWorkbenchSeedsUseCanonicalPathsAndDisableAsOneShell(t *testing.T
 			t.Fatalf("missing compute menu %s at %s", id, path)
 		}
 	}
-	for _, id := range []string{"compute-workbench", "compute-workbench-overview", "compute-workbench-tasks-operations"} {
+	for _, id := range []string{"compute-workbench", "compute-workbench-overview"} {
 		if !slices.ContainsFunc(items, func(item menuSeed) bool { return item.ID == id && item.Section == "" }) {
 			t.Fatalf("compute root menu %s must not inherit the observability section", id)
 		}
 	}
-	if !slices.ContainsFunc(items, func(item menuSeed) bool {
-		return item.ID == "compute-workbench-tasks-operations" && item.Enabled && item.LabelZH == "任务中心" && item.LabelEN == "Task Center" && item.ParentID == "compute-workbench" && item.Section == "" && item.SortOrder == 82
-	}) {
-		t.Fatal("canonical compute task menu must be enabled directly after Overview")
+	wantLabels := map[string][2]string{
+		"virtualization-workbench-clusters": {"虚拟化平台", "Hypervisors"},
+		"virtualization-workbench-images":   {"系统镜像", "VM Images"},
+		"virtualization-workbench-storage":  {"虚拟化存储", "VM Storage"},
+		"virtualization-workbench-flavors":  {"实例规格", "VM Flavors"},
+		"docker-workbench":                  {"Docker", "Docker"},
+		"docker-workbench-hosts":            {"Docker 主机", "Docker Hosts"},
+		"docker-workbench-projects":         {"Docker 容器", "Docker Containers"},
+	}
+	for id, labels := range wantLabels {
+		if !slices.ContainsFunc(items, func(item menuSeed) bool {
+			return item.ID == id && item.Enabled && item.LabelZH == labels[0] && item.LabelEN == labels[1]
+		}) {
+			t.Fatalf("compute menu %s label mismatch, want %v", id, labels)
+		}
 	}
 	filtered := filterSeedMenusByModules(items, cfgpkg.ModulesConfig{})
 	for _, item := range filtered {
@@ -357,6 +372,11 @@ func TestDefaultMenuSeedsCoverCanonicalRouteMenus(t *testing.T) {
 		return item.ID == "monitoring-workbench-explore"
 	}) {
 		t.Fatal("removed Explore route must not remain in default menu seeds")
+	}
+	if slices.ContainsFunc(items, func(item menuSeed) bool {
+		return item.Path == "/resource-monitoring" || strings.HasPrefix(item.Path, "/resource-monitoring/")
+	}) {
+		t.Fatal("removed resource-monitoring pages must not remain in default menu seeds")
 	}
 }
 
@@ -581,7 +601,6 @@ func TestDefaultMenuSeedsGroupSettingsCenterMenus(t *testing.T) {
 		"system-online-users":            {section: "operations", sortOrder: 40},
 		"operations":                     {section: "operations", sortOrder: 50},
 		"audit":                          {section: "operations", sortOrder: 60},
-		"settings-branding":              {section: "extensions", sortOrder: 10},
 		"settings-runtime-configuration": {section: "operations", sortOrder: 80},
 		"settings-backup":                {section: "operations", sortOrder: 90},
 	}
@@ -696,13 +715,13 @@ func TestDefaultMenuSeedsPlaceApplicationCenterFirstInDelivery(t *testing.T) {
 	items := defaultMenuSeeds()
 	var applicationCenter *menuSeed
 	for i := range items {
-		if items[i].ID == "builds" {
+		if items[i].ID == "delivery-applications" {
 			applicationCenter = &items[i]
 			break
 		}
 	}
 	if applicationCenter == nil {
-		t.Fatal("default menu seeds missing builds")
+		t.Fatal("default menu seeds missing delivery-applications")
 	}
 
 	for _, item := range items {
@@ -718,22 +737,26 @@ func TestDefaultMenuSeedsPlaceApplicationCenterFirstInDelivery(t *testing.T) {
 func TestDefaultMenuSeedsGroupDeliveryWorkbenchByUserTask(t *testing.T) {
 	items := defaultMenuSeeds()
 	expected := map[string]string{
-		"builds":                         "delivery",
-		"delivery-overview":              "",
-		"delivery-manifest-library":      "delivery",
-		"delivery-onboarding":            "delivery",
-		"release-board":                  "delivery",
-		"delivery-testing":               "delivery",
-		"delivery-analysis":              "delivery",
-		"release-bundles":                "delivery-records",
-		"releases":                       "delivery-records",
-		"delivery-templates":             "delivery-platform",
-		"delivery-infrastructure":        "delivery-platform",
-		"delivery-blueprints":            "delivery-platform",
-		"build-templates":                "delivery-platform",
-		"workflow-templates":             "delivery-platform",
-		"delivery-environment-directory": "delivery-platform",
-		"registries":                     "delivery-platform",
+		"delivery-overview":             "",
+		"delivery-applications":         "delivery",
+		"delivery-workflows":            "delivery",
+		"delivery-batches":              "delivery",
+		"delivery-execution-tasks":      "delivery",
+		"delivery-analysis":             "delivery",
+		"delivery-test-plans":           "delivery-quality-artifacts",
+		"delivery-test-runs":            "delivery-quality-artifacts",
+		"delivery-quality-gates":        "delivery-quality-artifacts",
+		"delivery-release-bundles":      "delivery-quality-artifacts",
+		"delivery-artifacts":            "delivery-quality-artifacts",
+		"delivery-channels":             "delivery-quality-artifacts",
+		"delivery-blueprints":           "delivery-templates",
+		"delivery-deployment-templates": "delivery-templates",
+		"delivery-build-templates":      "delivery-templates",
+		"delivery-workflow-templates":   "delivery-templates",
+		"delivery-environments":         "delivery-platform",
+		"delivery-registries":           "delivery-platform",
+		"delivery-runners":              "delivery-platform",
+		"delivery-signing-keys":         "delivery-platform",
 	}
 	for _, item := range items {
 		section, ok := expected[item.ID]
@@ -926,5 +949,76 @@ func TestReconcileConsolidatedAIMenusReparentsCustomChildrenBeforeDeletingRetire
 	}
 	if err := mock.ExpectationsWereMet(); err != nil {
 		t.Fatalf("unmet sql expectations: %v", err)
+	}
+}
+
+type captureArg struct {
+	fn func(driver.Value)
+}
+
+func (c captureArg) Match(v driver.Value) bool {
+	c.fn(v)
+	return true
+}
+
+func TestSeedRolesIncludesAssetWorkbenchPermissions(t *testing.T) {
+	if bootstrapSeedVersion == "2026-12-20-delivery-workbench-flat-menus" {
+		t.Fatal("bootstrapSeedVersion must be bumped so existing databases replay seedRoles")
+	}
+	accessapp.SetRolePermissionMatrix(map[string][]string{
+		"admin": {accessapp.PermOverviewView},
+	})
+	t.Cleanup(func() { accessapp.SetRolePermissionMatrix(nil) })
+
+	db, mock := newMockBootstrapDB(t)
+	roleIDs := accessapp.BuiltinRoleIDs()
+	captured := make(map[string][]string, len(roleIDs))
+	args := make([]driver.Value, 0, len(roleIDs)*5)
+	for range roleIDs {
+		var roleID string
+		args = append(args,
+			captureArg{fn: func(v driver.Value) {
+				if s, ok := v.(string); ok {
+					roleID = s
+				}
+			}},
+			sqlmock.AnyArg(),
+			captureArg{fn: func(v driver.Value) {
+				var raw string
+				switch typed := v.(type) {
+				case string:
+					raw = typed
+				case []byte:
+					raw = string(typed)
+				}
+				var keys []string
+				if err := json.Unmarshal([]byte(raw), &keys); err == nil && roleID != "" {
+					captured[roleID] = keys
+				}
+			}},
+			sqlmock.AnyArg(),
+			sqlmock.AnyArg(),
+		)
+	}
+	mock.ExpectExec(`(?s)INSERT INTO roles .*ON CONFLICT \(id\) DO UPDATE SET`).
+		WithArgs(args...).
+		WillReturnResult(sqlmock.NewResult(0, int64(len(roleIDs))))
+
+	if err := seedRoles(context.Background(), db); err != nil {
+		t.Fatalf("seedRoles() error = %v", err)
+	}
+	if err := mock.ExpectationsWereMet(); err != nil {
+		t.Fatalf("unmet sql expectations: %v", err)
+	}
+	for _, role := range []string{"admin", "ops", "readonly", "auditor"} {
+		keys, ok := captured[role]
+		if !ok {
+			t.Fatalf("missing persisted role %q in captured args: %v", role, captured)
+		}
+		for _, perm := range []string{accessapp.PermWorkbenchAssetView, accessapp.PermAssetAssetsView} {
+			if !slices.Contains(keys, perm) {
+				t.Errorf("role %q persisted permissions missing %q", role, perm)
+			}
+		}
 	}
 }

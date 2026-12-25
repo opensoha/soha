@@ -1,27 +1,21 @@
 .soha-onboarding-pill.ant-btn {
   height: 32px;
   padding-inline: 14px;
-  border-color: var(--soha-border-color);
-  background: var(--soha-bg-surface);
-  color: var(--soha-text-secondary);
-  box-shadow: var(--soha-shadow-soft);
+  border-color: var(--soha-border);
+  background: var(--soha-paper);
+  color: var(--soha-muted);
+  box-shadow: none;
 }
 
 .soha-onboarding-pill.ant-btn:hover {
-  border-color: var(--soha-primary);
-  color: var(--soha-primary);
+  border-color: var(--soha-link);
+  color: var(--soha-link);
 }
 
 .soha-onboarding-card.ant-card {
   overflow: hidden;
-  border-color: var(--soha-border-color);
-  background:
-    radial-gradient(
-      720px 220px at 6% -18%,
-      color-mix(in srgb, var(--soha-primary) 9%, transparent),
-      transparent 70%
-    ),
-    var(--soha-bg-surface);
+  border-color: var(--soha-border);
+  background: var(--soha-paper);
 }
 
 .soha-onboarding-card .ant-card-body {
@@ -86,9 +80,9 @@
   grid-template-columns: 28px minmax(0, 1fr);
   gap: 10px;
   padding: 12px;
-  border: 1px solid var(--soha-border-color);
+  border: 1px solid var(--soha-line);
   border-radius: var(--soha-radius-panel);
-  background: var(--soha-bg-surface);
+  background: var(--soha-slot);
   transition:
     border-color var(--soha-motion-duration-fast) var(--soha-motion-ease),
     background var(--soha-motion-duration-fast) var(--soha-motion-ease);
@@ -149,14 +143,20 @@
 }
 
 .soha-onboarding-manual.ant-btn {
-  height: 28px;
-  border-color: var(--soha-border-color);
-  background: var(--soha-fill-weak);
-  color: var(--soha-text-secondary);
+  height: 32px;
+  border-color: var(--soha-border);
+  background: var(--soha-paper);
+  color: var(--soha-muted);
 }
 
-.soha-onboarding-skeleton {
-  padding: 12px 2px;
+@container soha-stage (max-width: 650px) {
+  .soha-onboarding-card__header {
+    flex-direction: column;
+  }
+
+  .soha-onboarding-dismiss.ant-btn {
+    align-self: flex-end;
+  }
 }
 
 @media (max-width: 640px) {

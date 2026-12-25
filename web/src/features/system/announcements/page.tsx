@@ -1,5 +1,6 @@
 import { ContextFeedback } from '@/components/context-feedback'
 import { ManagementRefreshButton, ManagementToolbarSearch } from '@/components/management-list'
+import { MarkdownContent, markdownToPlainText } from '@/components/markdown-content'
 import {
   hiddenModalHeaderStyle,
   operationModalStyles,
@@ -8,25 +9,14 @@ import {
 } from '@/components/modal-styles'
 import { OverviewMetricCard, type OverviewMetricItem } from '@/components/overview-visuals'
 import { ReadFeedback } from '@/components/request-feedback'
+import { SplitInspector } from '@/components/split-card-drawer'
 import { StatusTag } from '@/components/status-tag'
 import { TableRowActionMenu } from '@/components/table-row-action-menu'
 import { useOperationMutation } from '@/components/use-operation-mutation'
 import { hasPermission, usePermissionSnapshot } from '@/features/auth'
 import { queryAccessDenied, readableQueryData } from '@/utils/query-feedback'
 import { formatDateTime } from '@/utils/time'
-import {
-  ClockCircleOutlined,
-  DeleteOutlined,
-  EditOutlined,
-  EyeOutlined,
-  FileTextOutlined,
-  NotificationOutlined,
-  PauseCircleOutlined,
-  PlusOutlined,
-  PushpinOutlined,
-  SendOutlined,
-  TeamOutlined,
-} from '@ant-design/icons'
+import { AnimatedIcon } from '@/components/animated-icon'
 import type {
   AnnouncementReceipt,
   AnnouncementReceiptState,
@@ -38,7 +28,6 @@ import {
   Card,
   DatePicker,
   Descriptions,
-  Drawer,
   Form,
   Input,
   Modal,
@@ -94,6 +83,7 @@ export function AnnouncementsPage() {
   const [receiptKeyword, setReceiptKeyword] = useState('')
   const [receiptPage, setReceiptPage] = useState(1)
   const [statusView, setStatusView] = useState('all')
+  const [contentEditorMode, setContentEditorMode] = useState<'write' | 'preview'>('write')
   const permissionSnapshot = readableQueryData(permissionSnapshotQuery)?.data
   const canCreateAnnouncement = hasPermission(permissionSnapshot, 'system.announcements.create')
   const canUpdateAnnouncement = hasPermission(permissionSnapshot, 'system.announcements.update')
@@ -102,6 +92,7 @@ export function AnnouncementsPage() {
   const canWithdrawAnnouncement = hasPermission(permissionSnapshot, 'system.announcements.withdraw')
   const canSaveAnnouncement = editing ? canUpdateAnnouncement : canCreateAnnouncement
   const [announcementForm] = Form.useForm()
+  const watchedContent = Form.useWatch('content', announcementForm) as string | undefined
 
   const announcementQuery = useQuery(systemQueries.announcements())
   const announcements = readableQueryData(announcementQuery) ?? []
@@ -177,6 +168,7 @@ export function AnnouncementsPage() {
             setRangePickerOpen(false)
             setEditing(null)
             setDurationPreset('custom')
+            setContentEditorMode('write')
           },
         },
       )
@@ -186,6 +178,7 @@ export function AnnouncementsPage() {
           setModalVisible(false)
           setRangePickerOpen(false)
           setDurationPreset('custom')
+          setContentEditorMode('write')
         },
       })
     }
@@ -216,7 +209,7 @@ export function AnnouncementsPage() {
       label: '已发布',
       value: readableQueryData(announcementQuery) ? announcementSummary.published : '-',
       helper: '当前对用户可见的公告',
-      icon: <NotificationOutlined />,
+      icon: <AnimatedIcon name="megaphone" />,
       tone: 'success',
     },
     {
@@ -224,14 +217,14 @@ export function AnnouncementsPage() {
       label: '草稿',
       value: readableQueryData(announcementQuery) ? announcementSummary.draft : '-',
       helper: '仍在编辑，尚未推送',
-      icon: <FileTextOutlined />,
+      icon: <AnimatedIcon name="results" />,
     },
     {
       key: 'scheduled',
       label: '待生效',
       value: readableQueryData(announcementQuery) ? announcementSummary.scheduled : '-',
       helper: '已配置时间窗，等待生效',
-      icon: <ClockCircleOutlined />,
+      icon: <AnimatedIcon name="clock" />,
       tone: 'warning',
     },
     {
@@ -239,7 +232,7 @@ export function AnnouncementsPage() {
       label: '置顶公告',
       value: readableQueryData(announcementQuery) ? announcementSummary.sticky : '-',
       helper: '优先出现在用户端弹窗与铃铛中',
-      icon: <PushpinOutlined />,
+      icon: <AnimatedIcon name="pin" />,
     },
   ] satisfies OverviewMetricItem[]
 
@@ -262,30 +255,35 @@ export function AnnouncementsPage() {
         {
           key: 'receipts',
           label: '阅读情况',
-          icon: <TeamOutlined />,
+          icon: <AnimatedIcon name="users" />,
           onClick: () => {
             setReceiptState('all')
             setReceiptKeyword('')
             setReceiptPage(1)
+            setPreviewing(null)
             setReceiptTarget(record)
           },
         },
         {
           key: 'preview',
           label: '预览',
-          icon: <EyeOutlined />,
-          onClick: () => setPreviewing(record),
+          icon: <AnimatedIcon name="eye" />,
+          onClick: () => {
+            setReceiptTarget(null)
+            setPreviewing(record)
+          },
         },
         ...(canUpdateAnnouncement
           ? [
               {
                 key: 'edit',
                 label: '编辑',
-                icon: <EditOutlined />,
+                icon: <AnimatedIcon name="pencil" />,
                 disabled: blocked,
                 onClick: () => {
                   setEditing(record)
                   setDurationPreset('custom')
+                  setContentEditorMode('write')
                   setModalVisible(true)
                 },
               },
@@ -296,7 +294,7 @@ export function AnnouncementsPage() {
               {
                 key: 'publish',
                 label: '发布',
-                icon: <SendOutlined />,
+                icon: <AnimatedIcon name="send" />,
                 disabled: blocked,
                 onClick: () => publishMutation.mutate(record.id),
               },
@@ -307,7 +305,7 @@ export function AnnouncementsPage() {
               {
                 key: 'withdraw',
                 label: '撤回',
-                icon: <PauseCircleOutlined />,
+                icon: <AnimatedIcon name="pause-circle" />,
                 disabled: blocked,
                 onClick: () => withdrawMutation.mutate(record.id),
               },
@@ -319,7 +317,7 @@ export function AnnouncementsPage() {
               {
                 key: 'delete',
                 label: '删除',
-                icon: <DeleteOutlined />,
+                icon: <AnimatedIcon name="trash-2" />,
                 danger: true,
                 disabled: blocked,
                 onClick: () => {
@@ -363,13 +361,14 @@ export function AnnouncementsPage() {
           <Space size={8}>
             {canCreateAnnouncement ? (
               <Button
-                icon={<PlusOutlined />}
+                icon={<AnimatedIcon name="plus" />}
                 disabled={blocked}
                 type="primary"
                 size="small"
                 onClick={() => {
                   setEditing(null)
                   setDurationPreset('one-day')
+                  setContentEditorMode('write')
                   setModalVisible(true)
                 }}
               >
@@ -406,7 +405,10 @@ export function AnnouncementsPage() {
                           <Button
                             type="link"
                             className="soha-system-linklike"
-                            onClick={() => setPreviewing(record)}
+                            onClick={() => {
+                              setReceiptTarget(null)
+                              setPreviewing(record)
+                            }}
                           >
                             {record.title}
                           </Button>
@@ -421,7 +423,7 @@ export function AnnouncementsPage() {
                         className="soha-system-announcement-content"
                         ellipsis={{ rows: 2 }}
                       >
-                        {record.content}
+                        {markdownToPlainText(record.content)}
                       </Paragraph>
                       <div className="soha-list-row-extra">
                         <div className="soha-system-announcement-extra">
@@ -451,6 +453,7 @@ export function AnnouncementsPage() {
           setRangePickerOpen(false)
           setEditing(null)
           setDurationPreset('custom')
+          setContentEditorMode('write')
         }}
         onOk={() => announcementForm.submit()}
         okText={editing ? '更新' : '创建'}
@@ -503,11 +506,44 @@ export function AnnouncementsPage() {
             <Input />
           </Form.Item>
           <Form.Item
-            name="content"
             label="内容"
-            rules={[{ required: true, message: '请输入内容' }]}
+            extra="支持 Markdown（标题、加粗、列表、引用、表格、代码块、链接）与 Emoji 表情"
           >
-            <Input.TextArea rows={4} />
+            <div className="soha-system-announcement-editor">
+              <div className="soha-system-announcement-editor-toolbar">
+                <Segmented<'write' | 'preview'>
+                  aria-label="公告正文编辑模式"
+                  options={[
+                    { label: '编辑', value: 'write' },
+                    { label: '预览', value: 'preview' },
+                  ]}
+                  size="small"
+                  value={contentEditorMode}
+                  onChange={setContentEditorMode}
+                />
+              </div>
+              <div className={contentEditorMode === 'preview' ? 'is-hidden' : undefined}>
+                <Form.Item
+                  name="content"
+                  noStyle
+                  rules={[{ required: true, message: '请输入内容' }]}
+                >
+                  <Input.TextArea
+                    rows={7}
+                    placeholder={'支持 Markdown 语法与 Emoji，例如：\n### 🎉 公告标题\n- **重点事项**：说明内容'}
+                  />
+                </Form.Item>
+              </div>
+              {contentEditorMode === 'preview' ? (
+                <div className="soha-system-announcement-editor-preview">
+                  {watchedContent?.trim() ? (
+                    <MarkdownContent content={watchedContent} />
+                  ) : (
+                    <Text type="secondary">暂无正文内容可预览</Text>
+                  )}
+                </div>
+              ) : null}
+            </div>
           </Form.Item>
           <Form.Item name="level" label="级别">
             <Select
@@ -572,11 +608,14 @@ export function AnnouncementsPage() {
           </Form.Item>
         </Form>
       </Modal>
-      <Drawer
+      <SplitInspector
         title={previewing?.title || '公告详情'}
+        ariaLabel={previewing?.title || '公告详情'}
+        dataTestId="system-announcement-preview-inspector"
         open={!denied && Boolean(previewing)}
         onClose={() => setPreviewing(null)}
-        size={560}
+        width={400}
+        defaultWide
         destroyOnHidden
       >
         {previewing ? (
@@ -617,16 +656,19 @@ export function AnnouncementsPage() {
               title="正文内容"
               className="soha-system-announcement-preview-content"
             >
-              <Paragraph>{previewing.content}</Paragraph>
+              <MarkdownContent content={previewing.content} />
             </Card>
           </Space>
         ) : null}
-      </Drawer>
-      <Drawer
+      </SplitInspector>
+      <SplitInspector
         title="阅读情况"
+        ariaLabel="阅读情况"
+        dataTestId="system-announcement-receipts-inspector"
         open={!denied && Boolean(receiptTarget)}
         onClose={() => setReceiptTarget(null)}
-        size={560}
+        width={400}
+        defaultWide
         destroyOnHidden
       >
         <Space orientation="vertical" size={12} style={{ width: '100%' }}>
@@ -715,7 +757,7 @@ export function AnnouncementsPage() {
             )}
           </Spin>
         </Space>
-      </Drawer>
+      </SplitInspector>
     </div>
   )
 }

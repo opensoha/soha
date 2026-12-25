@@ -283,6 +283,7 @@ func (channel *managedSSHChannel) ReadFrame() (sohaapi.VirtualMachineSSHFrame, e
 			status, reason = "unknown", "SSH connection ended without an exit status; guest effects require verification"
 		}
 		_ = channel.service.ssh.Access.TransitionVMSSHSession(ctx, channel.sessionID, []string{"active"}, status, reason)
+		_ = channel.service.ssh.Secrets.RevokeSubjectLeases(ctx, "vm_ssh_session", channel.sessionID)
 	}
 	if errors.Is(err, context.Canceled) {
 		_ = channel.Close()

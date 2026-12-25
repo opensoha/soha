@@ -7,7 +7,7 @@ import { tableColumnPresets } from '@/utils/table-columns'
 import type { TableColumnsType } from 'antd'
 import { useNavigate } from 'react-router-dom'
 import { ConfigurationNameLink, ConfigurationResourceListPage } from '../shared/list-page'
-import { PRIORITY_CLASS_TEMPLATE, type PriorityClassResource } from './types'
+import { type PriorityClassResource } from './types'
 export function ConfigurationPriorityClassesPage() {
   const { localeCode } = useI18n(),
     zh = localeCode === 'zh_CN'
@@ -73,8 +73,6 @@ export function ConfigurationPriorityClassesPage() {
       columns={columns}
       autoRefresh
       permissionKey="platform.configuration.priority-classes"
-      defaultTemplate={PRIORITY_CLASS_TEMPLATE}
-      singularLabel="PriorityClass"
       emptyDescription={{
         zh_CN: '当前集群没有 PriorityClass',
         en_US: 'No priority classes in this cluster',

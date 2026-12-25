@@ -50,7 +50,7 @@ Open [localhost:8080](http://localhost:8080/) and sign in with the local bootstr
 
 ### Develop from source
 
-You need Go 1.27.4+, Node.js 22.23.4, and either Docker or PostgreSQL 18.4 with pgvector 0.8.5. Start from the repository root.
+You need Go 1.27.5+, Node.js 22.23.4, and either Docker or PostgreSQL 18.4 with pgvector 0.8.5. Start from the repository root.
 
 ```bash
 corepack enable
@@ -73,7 +73,7 @@ Use the [deployment guide](https://docs.opensoha.com/en/docs/operations/deployme
 
 Soha Core is a modular Go API backed by PostgreSQL. Release builds embed the React console from the same revision. The source tree includes `contracts/` for API schemas and generated SDKs, `web/` for the console, and `cli/`, `agent/`, `connectors/`, and `skills/` for their respective components. File new issues and pull requests for these components in this repository.
 
-The [desktop App](https://github.com/opensoha/soha-app), [Kubernetes Operator](https://github.com/opensoha/soha-operator), and [documentation site](https://github.com/opensoha/soha-docs) have their own repositories.
+The [Soha Connect](https://github.com/opensoha/soha-connect), [Kubernetes Operator](https://github.com/opensoha/soha-operator), and [documentation site](https://github.com/opensoha/soha-docs) have their own repositories.
 
 ## Contributing
 

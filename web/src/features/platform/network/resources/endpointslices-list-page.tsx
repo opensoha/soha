@@ -7,6 +7,7 @@ import { WorkloadRefresh, useWorkloadRefresh } from '../../workloads/shared/work
 import { SlicePorts } from './endpointslice-panels'
 import { ReadFeedback } from '@/components/request-feedback'
 import { usePlatformScopeStore } from '@/stores/platform-scope-store'
+import { useResourceNamespaceParam } from '@/features/platform/shared/use-resource-namespaces'
 import { toScopeKey } from '@/types'
 import { formatAgeSeconds } from '@/utils/time'
 import { useQuery } from '@tanstack/react-query'
@@ -25,7 +26,8 @@ export function NetworkEndpointSlicesPage() {
     hasPermission(permissions, `platform.network.endpoint-slices.${action}`)
   const canRead = permitted('view'),
     refresh = useWorkloadRefresh()
-  const { clusterId, namespace } = usePlatformScopeStore()
+  const { clusterId } = usePlatformScopeStore()
+  const namespace = useResourceNamespaceParam('network:endpointslices')
   const options = networkCoreQueries.list<EndpointSlice>(
     'endpointslices',
     toScopeKey(clusterId, namespace),

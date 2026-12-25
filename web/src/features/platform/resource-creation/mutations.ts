@@ -1,5 +1,7 @@
 import { mutationOptions, type QueryClient } from '@tanstack/react-query'
+import { clusterResourceKeys } from '../cluster-resources/keys'
 import { executeResourceCreate, preflightResourceCreate } from './api'
+import { createTargets } from './catalog'
 import { resourceCreationKeys } from './keys'
 import type { ResourceCreateRequest, ResourceRef } from './types'
 
@@ -12,26 +14,14 @@ interface ResourceExecuteVariables extends ResourceCreateVariables {
   readonly idempotencyKey: string
 }
 
-const resourcePrefixes: Record<string, readonly unknown[]> = {
-  configmap: ['platform', 'configuration', 'configmaps'],
-  secret: ['platform', 'configuration', 'secrets'],
-  persistentvolumeclaim: ['platform', 'storage', 'persistentvolumeclaims'],
-  persistentvolume: ['platform', 'storage', 'persistentvolumes'],
-  storageclass: ['platform', 'storage', 'storageclasses'],
-  serviceaccount: ['platform', 'access-control', 'serviceaccounts'],
-  role: ['platform', 'access-control', 'roles'],
-  rolebinding: ['platform', 'access-control', 'rolebindings'],
-  clusterrole: ['platform', 'access-control', 'clusterroles'],
-  clusterrolebinding: ['platform', 'access-control', 'clusterrolebindings'],
-  deployment: ['platform', 'workloads', 'deployments'],
-  statefulset: ['platform', 'workloads', 'statefulsets'],
-  daemonset: ['platform', 'workloads', 'daemonsets'],
-  job: ['platform', 'workloads', 'jobs'],
-  cronjob: ['platform', 'workloads', 'cronjobs'],
-  service: ['platform', 'network', 'services'],
-  ingress: ['platform', 'network', 'ingresses'],
-  namespace: ['platform', 'cluster-resources', 'namespaces'],
-}
+const resourcePrefixes = new Map(
+  createTargets.map(({ kind, resourceKey }) => [
+    kind.toLowerCase(),
+    kind === 'Namespace'
+      ? clusterResourceKeys.namespaceLists()
+      : ['platform', ...resourceKey.split(':'), 'list'],
+  ]),
+)
 
 export async function invalidateCreatedResourceQueries(
   queryClient: QueryClient,
@@ -39,8 +29,13 @@ export async function invalidateCreatedResourceQueries(
 ) {
   const prefixes = new Map<string, readonly unknown[]>()
   refs.forEach((ref) => {
-    const prefix = resourcePrefixes[ref.kind.toLowerCase()]
+    const kind = ref.kind.toLowerCase()
+    const prefix = resourcePrefixes.get(kind)
     if (prefix) prefixes.set(JSON.stringify(prefix), prefix)
+    if (kind === 'namespace') {
+      const namespaceOptions = resourceCreationKeys.namespaces(ref.clusterId)
+      prefixes.set(JSON.stringify(namespaceOptions), namespaceOptions)
+    }
   })
   await Promise.all(
     [...prefixes.values()].map((queryKey) => queryClient.invalidateQueries({ queryKey })),

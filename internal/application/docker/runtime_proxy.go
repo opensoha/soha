@@ -7,6 +7,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"net"
 	"net/http"
 	"net/url"
 	"regexp"
@@ -35,8 +36,20 @@ var runtimeServiceNamePattern = regexp.MustCompile(`^[A-Za-z0-9._-]+$`)
 
 var (
 	dockerRuntimeHTTPTransport = newDockerRuntimeHTTPTransport()
-	dockerRuntimeStreamClient  = &http.Client{Transport: dockerRuntimeHTTPTransport}
-	dockerRuntimeRequestClient = &http.Client{Transport: dockerRuntimeHTTPTransport, Timeout: 30 * time.Second}
+	dockerRuntimeStreamClient  = &http.Client{
+		Transport:     dockerRuntimeHTTPTransport,
+		CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse },
+	}
+	dockerRuntimeRequestClient = &http.Client{
+		Transport:     dockerRuntimeHTTPTransport,
+		Timeout:       30 * time.Second,
+		CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse },
+	}
+	dockerRuntimeWSDialer = &websocket.Dialer{
+		Proxy:            nil,
+		HandshakeTimeout: 10 * time.Second,
+		NetDialContext:   (&net.Dialer{Timeout: 10 * time.Second}).DialContext,
+	}
 )
 
 func newDockerRuntimeHTTPTransport() *http.Transport {
@@ -146,7 +159,7 @@ func (s *Service) StreamProjectTerminal(ctx context.Context, principal domainide
 	if target.BearerToken != "" {
 		headers.Set("Authorization", "Bearer "+target.BearerToken)
 	}
-	conn, handshakeResponse, err := websocket.DefaultDialer.DialContext(ctx, wsURL, headers)
+	conn, handshakeResponse, err := dockerRuntimeWSDialer.DialContext(ctx, wsURL, headers)
 	if handshakeResponse != nil {
 		defer func() { _ = handshakeResponse.Body.Close() }()
 	}
@@ -157,17 +170,30 @@ func (s *Service) StreamProjectTerminal(ctx context.Context, principal domainide
 	if err := conn.WriteJSON(dockerRuntimeMessage{Type: "init", Data: mustJSON(req)}); err != nil {
 		return err
 	}
-	var writeMu sync.Mutex
-	done := make(chan struct{})
+	sessionCtx, cancelSession := context.WithCancel(ctx)
+	defer cancelSession()
 	go func() {
-		defer close(done)
+		<-sessionCtx.Done()
+		_ = conn.Close()
+	}()
+	var writeMu sync.Mutex
+	go func() {
 		buffer := make([]byte, 4096)
 		for {
+			if sessionCtx.Err() != nil {
+				return
+			}
 			n, readErr := stdin.Read(buffer)
+			if sessionCtx.Err() != nil {
+				return
+			}
 			if n > 0 {
 				writeMu.Lock()
-				_ = conn.WriteJSON(dockerRuntimeMessage{Type: "input", Data: string(buffer[:n])})
+				wErr := conn.WriteJSON(dockerRuntimeMessage{Type: "input", Data: string(buffer[:n])})
 				writeMu.Unlock()
+				if wErr != nil {
+					return
+				}
 			}
 			if readErr != nil {
 				writeMu.Lock()
@@ -327,17 +353,18 @@ func postDockerRuntime[T any](ctx context.Context, endpoint string, token string
 		return zero, fmt.Errorf("%w: docker agent runtime returned %d: %s", apperrors.ErrClusterUnready, resp.StatusCode, strings.TrimSpace(string(detail)))
 	}
 	var out dockerRuntimeItemResponse[T]
-	if runtimePath == "/docker/runtime/volume-file" {
-		data, err := io.ReadAll(io.LimitReader(resp.Body, (8<<20)+1))
-		if err != nil || len(data) > 8<<20 {
+	const maxRuntimeResponseBytes = 8 << 20
+	data, err := io.ReadAll(io.LimitReader(resp.Body, maxRuntimeResponseBytes+1))
+	if err != nil || len(data) > maxRuntimeResponseBytes {
+		if runtimePath == "/docker/runtime/volume-file" {
 			return zero, apperrors.ErrServiceUnavailable
 		}
-		if err := json.Unmarshal(data, &out); err != nil {
-			return zero, apperrors.ErrServiceUnavailable
-		}
-		return out.Data, nil
+		return zero, fmt.Errorf("%w: docker agent runtime response exceeds %d bytes or could not be read", apperrors.ErrClusterUnready, maxRuntimeResponseBytes)
 	}
-	if err := json.NewDecoder(resp.Body).Decode(&out); err != nil {
+	if err := json.Unmarshal(data, &out); err != nil {
+		if runtimePath == "/docker/runtime/volume-file" {
+			return zero, apperrors.ErrServiceUnavailable
+		}
 		return zero, fmt.Errorf("%w: decode docker agent runtime response: %v", apperrors.ErrClusterUnready, err)
 	}
 	return out.Data, nil
@@ -354,10 +381,14 @@ func dockerRuntimeURL(endpoint string, runtimePath string) string {
 
 func dockerRuntimeWebSocketURL(endpoint string, runtimePath string) string {
 	raw := dockerRuntimeURL(endpoint, runtimePath)
-	if strings.HasPrefix(raw, "https://") {
-		return "wss://" + strings.TrimPrefix(raw, "https://")
+	lower := strings.ToLower(raw)
+	if strings.HasPrefix(lower, "https://") {
+		return "wss://" + raw[len("https://"):]
 	}
-	return "ws://" + strings.TrimPrefix(raw, "http://")
+	if strings.HasPrefix(lower, "http://") {
+		return "ws://" + raw[len("http://"):]
+	}
+	return raw
 }
 
 func runtimeComposeProjectName(project domaindocker.Project) string {

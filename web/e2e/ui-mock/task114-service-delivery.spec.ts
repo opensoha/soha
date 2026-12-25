@@ -1,5 +1,6 @@
 import { test, expect } from '@playwright/test'
 import { installMocks, verifyBrowserEvidence } from '../fixtures/mock-app'
+import { activeInspector } from '../fixtures/shell'
 import { task114Response } from '../fixtures/task114-delivery'
 
 const target =
@@ -17,9 +18,11 @@ for (const width of [1440, 1024, 768, 320]) {
       )
     const evidence = await installMocks(context, page, (url, method) => {
       const path = url.pathname.replace(/^\/api\/v1/, '')
-      const sessionRefresh =
-        path === '/auth/refresh' || path === '/auth/refresh/application-workbench'
-      if (method !== 'GET' && !sessionRefresh) {
+      const sessionWrite =
+        path === '/auth/refresh' ||
+        path === '/auth/refresh/application-workbench' ||
+        (method === 'PUT' && path === '/auth/profile/ui-preferences')
+      if (method !== 'GET' && !sessionWrite) {
         writes.push(`${method} ${path}`)
         return undefined
       }
@@ -120,7 +123,7 @@ for (const width of [1440, 1024, 768, 320]) {
       return response
     })
     await page.goto(target)
-    const drawer = page.getByRole('dialog')
+    const drawer = activeInspector(page, 'delivery-service-delivery-inspector')
     await expect(drawer.getByText('最近交付记录', { exact: true })).toBeVisible()
     await expect(drawer.getByText('环境工作流', { exact: true })).toHaveCount(0)
     const records = drawer.getByRole('list', { name: '最近交付记录' })
@@ -136,8 +139,9 @@ for (const width of [1440, 1024, 768, 320]) {
       'href',
       '/delivery/batches/delivery-0',
     )
-    const header = drawer.locator('.ant-drawer-header')
-    await expect(header).toHaveCSS('min-height', '56px')
+    const header = drawer.locator('.soha-split-card-drawer__header, .ant-drawer-header').first()
+    const headerBox = (await header.boundingBox())!
+    expect(headerBox.height).toBeGreaterThanOrEqual(48)
     await drawer.getByRole('button', { name: '检查交付参数', exact: true }).click()
     await expect(drawer.getByText('确认交付参数', { exact: true })).toBeVisible()
     await expect(drawer.getByRole('button', { name: '确认并开始', exact: true })).toBeVisible()

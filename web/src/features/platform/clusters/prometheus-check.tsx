@@ -6,9 +6,9 @@ import { useAuthStore } from '@/stores/auth-store'
 import { useI18n } from '@/i18n'
 import { readableQueryData } from '@/utils/query-feedback'
 import { ReadFeedback } from '@/components/request-feedback'
-import { monitoringQueries } from '../resource-monitoring/queries'
-import { reasonLabels } from '../resource-monitoring/model'
-import type { MonitoringView } from '../resource-monitoring/types'
+import { monitoringQueries } from '../node-metrics/queries'
+import { reasonLabels } from '../node-metrics/model'
+import type { MonitoringView } from '../node-metrics/types'
 
 export function prometheusCoverage(data: MonitoringView | undefined, clusterId: string) {
   const nodes =
@@ -68,11 +68,10 @@ export function useClusterPrometheusCheck(clusterId: string | undefined, active:
   const snapshot = readableQueryData(permissions)?.data
   const canCheck =
     hasPermission(snapshot, 'platform.nodes.view') &&
-    hasPermission(snapshot, 'platform.resource-monitoring.overview.view')
+    hasPermission(snapshot, 'platform.nodes.metrics.view')
   const signature = `${(snapshot?.permissionKeys ?? []).slice().sort().join(',')}@${permissions.dataUpdatedAt}`
   const query = useQuery({
     ...monitoringQueries.view(principal, signature, clusterId ?? '', {
-      view: 'overview',
       rangeMinutes: 15,
       stepSeconds: 60,
     }),
@@ -129,7 +128,7 @@ export function PrometheusCheckResult({
         ? '未匹配到部分主机指标，请检查 node-exporter 采集情况。如果配置了集群标签，也请核对标签名和值。'
         : 'Some host metrics did not match. Check node-exporter collection and verify the cluster label name and value if configured.'
       : t(
-          `resourceMonitoring.reason.${result.reason}`,
+          `nodeMetrics.reason.${result.reason}`,
           reasonLabels[result.reason] || result.reason,
         )
   return (

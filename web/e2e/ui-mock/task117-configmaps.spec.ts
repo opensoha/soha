@@ -1,6 +1,7 @@
 import { test, expect, type BrowserContext, type Page } from '@playwright/test'
 import { baselineResponse } from '../fixtures/baseline-data'
 import { installMocks, verifyBrowserEvidence } from '../fixtures/mock-app'
+import { selectK8sCluster, selectK8sNamespaces } from '../fixtures/shell'
 
 const root = '/api/v1/clusters/cluster-a/configuration/configmaps'
 const url =
@@ -23,7 +24,7 @@ async function setup(context: BrowserContext, page: Page, readonly = false) {
     labels: { app: 'demo' },
     annotations: { note: 'preserved' },
   }
-  const evidence = await installMocks(context, page, (requestUrl, method, request) => {
+  const evidence = await installMocks(context, page, (requestUrl, method) => {
     const path = requestUrl.pathname
     if (path === '/api/v1/clusters') {
       const body = baselineResponse(path)!
@@ -150,38 +151,6 @@ async function setup(context: BrowserContext, page: Page, readonly = false) {
         return { body: { data: {} } }
       }
     }
-    if (
-      path === '/api/v1/clusters/cluster-a/resource-creation/scope-decision' &&
-      method === 'POST'
-    ) {
-      const input = request.postDataJSON() as {
-        resourceGroup: string
-        kind: string
-        action: string
-        namespace?: string
-      }
-      expect(input).toMatchObject({
-        resourceGroup: 'configuration',
-        kind: 'ConfigMap',
-        action: 'create',
-      })
-      expect([undefined, 'monitoring']).toContain(input.namespace)
-      return {
-        body: {
-          data: {
-            allowed: !readonly,
-            allowedActions: readonly ? [] : ['create'],
-            resourceScope: {
-              clusterIds: ['cluster-a'],
-              namespaces: ['monitoring'],
-              resourceGroups: ['configuration'],
-              resourceKinds: ['ConfigMap'],
-            },
-            capability: { key: 'resource.create', status: 'available', mode: 'agent' },
-          },
-        },
-      }
-    }
     return undefined
   })
   return { state, evidence }
@@ -195,7 +164,7 @@ test('ConfigMaps continuous list, namespace scope and detail navigation', async 
   await page.goto('/configuration/configmaps?clusterId=cluster-a')
   await expect(page.getByRole('status').filter({ hasText: '42' })).toBeVisible()
   await page.getByRole('button', { name: '切换到命名空间 monitoring' }).first().click()
-  await expect(page).toHaveURL(/namespace=monitoring/)
+  await expect(page.locator('.soha-resource-namespace-select').first()).toContainText('monitoring')
   await page.getByText('application-settings', { exact: true }).click()
   await expect(page.getByRole('heading', { name: 'application-settings' })).toBeVisible()
   await expect(page.getByRole('tab', { name: '数据', exact: true })).toBeVisible()
@@ -273,18 +242,11 @@ test('an explicit header cluster switch replaces the pinned ConfigMap scope', as
   const { evidence } = await setup(context, page)
   await page.goto(url + '&tab=data')
   await expect(page.getByRole('heading', { name: 'application-settings' })).toBeVisible()
-  await page.locator('.soha-platform-scope-select.is-cluster').click()
-  await page
-    .locator('.ant-select-item-option-content:visible')
-    .filter({ hasText: /^stage-cluster$/ })
-    .click()
-  await expect(page).toHaveURL(/clusterId=cluster-b&tab=data$/)
+  await selectK8sCluster(page, 'stage-cluster')
+  await expect(page).toHaveURL(/\/configuration\/configmaps(?:\?|$)/)
   await expect(page.getByRole('heading', { name: 'application-settings' })).toHaveCount(0)
-  await page.locator('.soha-platform-scope-select.is-namespace').click()
-  await page
-    .locator('.ant-select-item-option-content:visible')
-    .filter({ hasText: /^staging$/ })
-    .click()
+  await expect(page.locator('.soha-resource-namespace-select').first()).toContainText('staging')
+  await page.getByRole('button', { name: 'application-settings', exact: true }).click()
   await expect(page.getByRole('heading', { name: 'application-settings' })).toBeVisible()
   expect(evidence.requests).toContain(
     '/api/v1/clusters/cluster-b/configuration/configmaps/application-settings/detail?namespace=staging',
@@ -302,10 +264,11 @@ for (const selectedNamespace of [null, 'monitoring']) {
     await expect(page.getByRole('status').filter({ hasText: '42' })).toBeVisible()
     if (selectedNamespace) {
       await page.getByRole('button', { name: '切换到命名空间 monitoring' }).first().click()
-      await expect(page).toHaveURL(/namespace=monitoring/)
+    } else {
+      await selectK8sNamespaces(page, 'all')
     }
-    const scopeField = page.locator('.soha-platform-scope-select.is-namespace')
-    const expectedScope = selectedNamespace ?? '全部命名空间'
+    const scopeField = page.locator('.soha-resource-namespace-select').first()
+    const expectedScope = selectedNamespace ?? 'All（全部）'
     await expect(scopeField).toContainText(expectedScope)
     await page.getByText('application-settings', { exact: true }).click()
     await expect(page.getByRole('heading', { name: 'application-settings' })).toBeVisible()
@@ -314,18 +277,14 @@ for (const selectedNamespace of [null, 'monitoring']) {
         (path) => path === root + '/application-settings/detail?namespace=monitoring',
       ),
     ).toBe(true)
-    await expect(scopeField).toContainText(expectedScope)
     await page.getByRole('tab', { name: '数据', exact: true }).click()
     // Refresh the document: the detail URL still identifies monitoring, not the list filter.
     await page.reload()
     await expect(page.getByRole('heading', { name: 'application-settings' })).toBeVisible()
-    await expect(scopeField).toContainText(expectedScope)
     const back = page.getByRole('link', { name: '返回ConfigMap列表', exact: true })
-    expect(
-      new URL((await back.getAttribute('href'))!, 'http://127.0.0.1:4179').searchParams.get(
-        'namespace',
-      ),
-    ).toBe(selectedNamespace)
+    const backUrl = new URL((await back.getAttribute('href'))!, 'http://127.0.0.1:4179')
+    expect(backUrl.pathname).toBe('/configuration/configmaps')
+    expect(backUrl.searchParams.get('clusterId')).toBe('cluster-a')
     await back.click()
     await expect(page.getByRole('status').filter({ hasText: '42' })).toBeVisible()
     await expect(scopeField).toContainText(expectedScope)
@@ -335,7 +294,7 @@ for (const selectedNamespace of [null, 'monitoring']) {
     const listRead = state.reads
       .filter((path) => new URL(path, 'http://localhost').pathname === root)
       .at(-1)!
-    expect(new URL(listRead, 'http://localhost').searchParams.get('namespace')).toBe(
+    expect(new URL(listRead, 'http://localhost').searchParams.get('namespaces')).toBe(
       selectedNamespace,
     )
     verifyBrowserEvidence(evidence)

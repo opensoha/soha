@@ -3,6 +3,7 @@ import { resolve } from 'node:path'
 import type { KubernetesResourceGraph } from '@opensoha/contracts/gen/ts/sohaapi'
 import { baselineResponse } from '../fixtures/baseline-data'
 import { installMocks, verifyBrowserEvidence } from '../fixtures/mock-app'
+import { switchThemeMode } from '../fixtures/shell'
 const apiRoot = '/api/v1/clusters/cluster-a'
 const root = apiRoot + '/network/ingressclasses'
 const detailURL = '/network/ingressclasses/nginx?clusterId=cluster-a'
@@ -230,14 +231,18 @@ test('refresh retains data on 503 and removes protected content on 403', async (
   await expect(page.getByRole('heading', { name: 'nginx', exact: true })).toBeVisible()
   state.fail = 503
   await page.getByRole('button', { name: '刷新 IngressClass', exact: true }).click()
-  await expect(page.getByText('IngressClass read failed', { exact: false }).first()).toBeVisible()
+  const notice = page.locator('.soha-read-feedback-notification')
+  await notice.getByText('查看详情', { exact: true }).click()
+  await expect(
+    notice.getByText('IngressClass: IngressClass read failed', { exact: true }),
+  ).toBeVisible()
+  await expect(
+    notice.getByText('IngressClass YAML: IngressClass read failed', { exact: true }),
+  ).toBeVisible()
   await expect(page.getByRole('heading', { name: 'nginx', exact: true })).toBeVisible()
   await expect(page.getByRole('switch', { name: /刷新失败/ })).toBeVisible({ timeout: 15_000 })
-  await page
-    .locator('.soha-read-feedback-notification')
-    .getByRole('button', { name: '关闭', exact: true })
-    .click()
-  await expect(page.locator('.soha-read-feedback-notification')).toHaveCount(0)
+  await notice.getByRole('button', { name: '关闭', exact: true }).click()
+  await expect(notice).toHaveCount(0)
   state.fail = 403
   await page.getByRole('button', { name: '刷新 IngressClass', exact: true }).click()
   await expect(page.getByRole('heading', { name: 'nginx', exact: true })).toHaveCount(0)
@@ -269,7 +274,7 @@ test('IngressClass relationship cards wrap long values in dark narrow view', asy
   const graph = panel(page).getByRole('application', { name: 'Kubernetes 资源关系图' })
   const longIngress = graph.getByRole('button', { name: `Ingress monitoring/${longIngressName}` })
   await expect(longIngress).toBeVisible()
-  await page.getByRole('button', { name: '切换到深色模式' }).click()
+  await switchThemeMode(page, 'dark')
   await expect(page.locator('html')).toHaveAttribute('data-theme-mode', 'dark')
   await longIngress.click()
   const inspector = panel(page).getByRole('complementary', { name: '选中资源信息' })
@@ -287,18 +292,26 @@ test('IngressClass YAML draft survives tabs and refresh without writing', async 
   const { state, evidence } = await setup(context, page)
   await page.goto(detailURL + '&tab=yaml')
   const editor = page.getByRole('textbox', { name: 'YAML 草稿编辑器', exact: true })
-  await expect(page.locator('.soha-k8s-yaml-editor .view-lines:visible').first()).toContainText(
-    'IngressClass',
-  )
+  await expect(
+    page
+      .locator(
+        '.soha-k8s-yaml-editor .monaco-editor:not(.original-in-monaco-diff-editor) .view-lines:visible',
+      )
+      .first(),
+  ).toContainText('IngressClass')
   await editor.press('ControlOrMeta+Home')
   await editor.pressSequentially('# retained class draft')
   await editor.press('Enter')
   await page.getByRole('tab', { name: '概览', exact: true }).click()
   await page.getByRole('button', { name: '刷新 IngressClass', exact: true }).click()
   await page.getByRole('tab', { name: 'YAML', exact: true }).click()
-  await expect(page.locator('.soha-k8s-yaml-editor .view-lines:visible').first()).toContainText(
-    'retained class draft',
-  )
+  await expect(
+    page
+      .locator(
+        '.soha-k8s-yaml-editor .monaco-editor:not(.original-in-monaco-diff-editor) .view-lines:visible',
+      )
+      .first(),
+  ).toContainText('retained class draft')
   expect(state.writes).toEqual([])
   expect(state.reads.every((p) => !p.includes('namespace='))).toBe(true)
   verifyBrowserEvidence(evidence)

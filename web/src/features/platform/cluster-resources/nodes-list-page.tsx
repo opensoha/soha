@@ -1,65 +1,51 @@
+import { ResourceNameLink } from '../shared/resource-table-cells'
 import { KubernetesResourceTable } from '../shared/kubernetes-resource-table'
 import {
-  ManagementQueryField,
   ManagementState,
   ManagementTableToolbar,
   ManagementRefreshButton,
 } from '@/components/management-list'
 import { MetadataTag } from '@/components/status-tag'
 import { TableCellText } from '@/components/table-cell-content'
-import { ResourceNameLink } from '../shared/resource-table-cells'
 import { NodeStateTags } from '../shared/node-state-tags'
 import { useAIPageContext } from '@/features/copilot'
 import { useKubernetesResourceStream } from '../shared/resource-stream'
 import { ResourceStreamStatus } from '../shared/resource-stream-status'
+import { ResourceSearchInput } from '@/features/platform/shared/resource-search-input'
 import {
-  WorkloadQueryPanel,
-  WorkloadSearchInput,
-  useWorkloadTableDensity,
-} from '../workloads/shared/list-controls'
+  matchesCompiledSearch,
+  useResourceSearch,
+} from '@/features/platform/shared/resource-search'
+import { useWorkloadTableDensity } from '../workloads/shared/list-controls'
 import '../styles/base.css'
 import { useI18n } from '@/i18n'
 import { usePlatformScopeStore } from '@/stores/platform-scope-store'
+import { armPlatformSplitDetail } from '@/stores/platform-split-detail-store'
 import { readableQueryData } from '@/utils/query-feedback'
 import { formatAgeSeconds } from '@/utils/time'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
-import { Grid, Select, Space, type TableColumnsType } from 'antd'
-import { useCallback, useEffect, useMemo, useState } from 'react'
+import { Grid, Space, type TableColumnsType } from 'antd'
+import { useCallback, useMemo } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { nodeQueries } from './queries'
 import { toClusterScope } from './scope'
 import type { ClusterNode } from './types'
 import { useNodeActions } from './use-node-actions'
 import { useNodeMonitoring } from './use-node-monitoring'
-import { filterNodes, nodeUsage } from './node-list-model'
+import { NODE_LIST_METRIC_MINUTES, nodeReady, nodeUsage } from './node-list-model'
 import { NodeTaints, NodeUsageCell } from './node-cells'
 import './nodes-list-page.css'
 import './node-detail.css'
 
 export function ClusterNodesPage() {
   const { t, localeCode } = useI18n()
-  const zh = localeCode === 'zh_CN'
   const navigate = useNavigate()
+  const zh = localeCode === 'zh_CN'
   const pinColumns = Boolean(Grid.useBreakpoint().md)
   const queryClient = useQueryClient()
   const { clusterId } = usePlatformScopeStore()
   const scope = toClusterScope(clusterId)
-  const [keyword, setKeyword] = useState('')
-  const [ready, setReady] = useState('')
-  const [scheduling, setScheduling] = useState('')
-  const [role, setRole] = useState('')
-  const reset = () => {
-    setKeyword('')
-    setReady('')
-    setScheduling('')
-    setRole('')
-  }
-  useEffect(() => {
-    setKeyword('')
-    setReady('')
-    setScheduling('')
-    setRole('')
-  }, [clusterId])
+  const search = useResourceSearch()
   const { tableSize, densityButton } = useWorkloadTableDensity(localeCode)
   const nodeListQuery = nodeQueries.list(scope)
   const nodeStream = useKubernetesResourceStream({
@@ -76,10 +62,26 @@ export function ClusterNodesPage() {
   const nodesQuery = useQuery(nodeListQuery)
   const nodes = readableQueryData(nodesQuery) ?? []
   const actions = useNodeActions({ scope, nodes })
-  const monitoring = useNodeMonitoring(clusterId)
+  const monitoring = useNodeMonitoring(clusterId, undefined, NODE_LIST_METRIC_MINUTES)
   const rows = useMemo(
-    () => filterNodes(nodes, keyword, ready, scheduling, role),
-    [nodes, keyword, ready, scheduling, role],
+    () =>
+      nodes.filter((node) =>
+        matchesCompiledSearch(
+          [
+            node.name,
+            node.internalIp,
+            node.status,
+            nodeReady(node.status ?? '') ? 'ready' : 'not-ready',
+            node.unschedulable ? 'cordoned' : 'schedulable',
+            node.version,
+            ...(node.roles ?? []),
+            ...Object.entries(node.labels ?? {}).map(([k, v]) => `${k}=${v}`),
+            ...(node.taints ?? []).map((t) => `${t.key}=${t.value ?? ''}:${t.effect}`),
+          ],
+          search.compiled,
+        ),
+      ),
+    [nodes, search.compiled],
   )
   const nameCollator = useMemo(
     () => new Intl.Collator(zh ? 'zh-CN' : 'en-US', { numeric: true, sensitivity: 'base' }),
@@ -97,12 +99,13 @@ export function ClusterNodesPage() {
     entityName: clusterId || 'nodes',
     clusterId: clusterId ?? undefined,
     node: actions.editingNodeName ?? undefined,
-    visibleFilters: { keyword, ready, scheduling, role },
+    visibleFilters: { keyword: search.keyword, regexMode: search.regexMode },
     pinnedData: { nodeCount: nodes.length },
   })
   const { column: actionColumn, isDraining } = actions
-  const { data: monitoringData, canRead: canReadMonitoring, query: monitoringQuery } = monitoring
+  const { metrics, canRead: canReadMonitoring, query: monitoringQuery } = monitoring
   const monitoringFailed = monitoringQuery.isError
+  const monitoringLoading = monitoringQuery.isLoading
   const columns = useMemo<TableColumnsType<ClusterNode>>(
     () => [
       {
@@ -113,16 +116,24 @@ export function ClusterNodesPage() {
         ellipsis: { showTitle: false },
         defaultSortOrder: 'ascend',
         sorter: (a, b) => nameCollator.compare(a.name, b.name),
-        render: (name: string) => (
-          <Link className="soha-node-name" to={detailPath(name)}>
-            <TableCellText value={name} />
-          </Link>
-        ),
+        render: (name: string) => {
+          const targetPath = detailPath(name)
+          return (
+            <Link
+              className="soha-node-name"
+              to={targetPath}
+              onClick={(event) => armPlatformSplitDetail(targetPath, event)}
+            >
+              <TableCellText value={name} />
+            </Link>
+          )
+        },
       },
       {
         title: zh ? '状态' : 'Status',
         dataIndex: 'status',
         width: 160,
+        minWidth: zh ? 156 : 202,
         render: (_, n) => (
           <NodeStateTags
             status={n.status}
@@ -133,41 +144,20 @@ export function ClusterNodesPage() {
         ),
       },
       {
-        title: 'CPU',
-        key: 'hostCpu',
-        width: 148,
-        sorter: (a, b) =>
-          (nodeUsage(monitoringData, clusterId, a.name, 'cpu').value ?? -1) -
-          (nodeUsage(monitoringData, clusterId, b.name, 'cpu').value ?? -1),
-        render: (_, n) => (
-          <NodeUsageCell
-            kind="cpu"
-            usage={nodeUsage(monitoringData, clusterId, n.name, 'cpu')}
-            canRead={canReadMonitoring}
-            failed={monitoringFailed}
-          />
-        ),
-      },
-      {
-        title: zh ? '内存' : 'Memory',
-        key: 'hostMemory',
-        width: 148,
-        sorter: (a, b) =>
-          (nodeUsage(monitoringData, clusterId, a.name, 'memory').value ?? -1) -
-          (nodeUsage(monitoringData, clusterId, b.name, 'memory').value ?? -1),
-        render: (_, n) => (
-          <NodeUsageCell
-            kind="memory"
-            usage={nodeUsage(monitoringData, clusterId, n.name, 'memory')}
-            canRead={canReadMonitoring}
-            failed={monitoringFailed}
-          />
+        title: zh ? '角色' : 'Roles',
+        dataIndex: 'roles',
+        width: 128,
+        minWidth: 92,
+        render: (roles: string[]) => (
+          <Space size={4} wrap>
+            {roles?.length ? roles.map((r) => <MetadataTag key={r} label={r} />) : '—'}
+          </Space>
         ),
       },
       {
         title: 'Pods',
         dataIndex: 'podCount',
-        width: 80,
+        width: 68,
         render: (count: number, n) => (
           <ResourceNameLink
             name={String(count)}
@@ -176,16 +166,36 @@ export function ClusterNodesPage() {
           />
         ),
       },
-      {
-        title: zh ? '角色' : 'Roles',
-        dataIndex: 'roles',
-        width: 160,
-        render: (roles: string[]) => (
-          <Space size={4} wrap>
-            {roles?.length ? roles.map((r) => <MetadataTag key={r} label={r} />) : '—'}
-          </Space>
+      ...(
+        [
+          { kind: 'cpu', key: 'hostCpu', title: 'CPU', width: 180 },
+          { kind: 'memory', key: 'hostMemory', title: zh ? '内存' : 'Memory', width: 180 },
+          {
+            kind: 'tcp',
+            key: 'tcpEstablished',
+            title: zh ? 'TCP 已建立连接' : 'Established TCP connections',
+            width: zh ? 184 : 218,
+          },
+        ] as const
+      ).map(({ kind, key, title, width }) => ({
+        key,
+        title,
+        width,
+        className: 'soha-node-trend-column',
+        minWidth: !zh && kind === 'tcp' ? width : 158,
+        sorter: (a: ClusterNode, b: ClusterNode) =>
+          (nodeUsage(metrics, a, kind).value ?? -1) - (nodeUsage(metrics, b, kind).value ?? -1),
+        render: (_: unknown, node: ClusterNode) => (
+          <NodeUsageCell
+            kind={kind}
+            usage={nodeUsage(metrics, node, kind)}
+            canRead={canReadMonitoring}
+            failed={monitoringFailed}
+            loading={monitoringLoading}
+            showTrend
+          />
         ),
-      },
+      })),
       { title: 'IP', dataIndex: 'internalIp', width: 144, render: (v: string) => v || '—' },
       {
         title: zh ? '版本' : 'Version',
@@ -197,6 +207,7 @@ export function ClusterNodesPage() {
         title: zh ? '污点' : 'Taints',
         key: 'taints',
         width: 180,
+        minWidth: 144,
         render: (_, n) => <NodeTaints taints={n.taints} compact />,
       },
       {
@@ -212,67 +223,17 @@ export function ClusterNodesPage() {
       pinColumns,
       nameCollator,
       detailPath,
-      clusterId,
       navigate,
       isDraining,
       actionColumn,
-      monitoringData,
+      metrics,
       canReadMonitoring,
       monitoringFailed,
+      monitoringLoading,
     ],
   )
   return (
     <div className="soha-page soha-cluster-nodes-page">
-      <WorkloadQueryPanel
-        localeCode={localeCode}
-        hasActiveFilters={Boolean(keyword || ready || scheduling || role)}
-        onReset={reset}
-      >
-        <WorkloadSearchInput
-          label={zh ? '关键词' : 'Keyword'}
-          value={keyword}
-          onChange={setKeyword}
-          placeholder={zh ? '搜索名称 / IP / 标签 / 污点' : 'Name / IP / labels / taints'}
-          width={260}
-        />
-        <ManagementQueryField label={zh ? '状态' : 'Status'}>
-          <Select
-            aria-label={zh ? '节点状态' : 'Node status'}
-            value={ready}
-            onChange={setReady}
-            options={[
-              { value: '', label: zh ? '全部状态' : 'All states' },
-              { value: 'ready', label: 'Ready' },
-              { value: 'not-ready', label: zh ? '未就绪 / 未知' : 'Not ready / unknown' },
-            ]}
-          />
-        </ManagementQueryField>
-        <ManagementQueryField label={zh ? '调度' : 'Scheduling'}>
-          <Select
-            aria-label={zh ? '节点调度' : 'Node scheduling'}
-            value={scheduling}
-            onChange={setScheduling}
-            options={[
-              { value: '', label: zh ? '全部调度状态' : 'All scheduling states' },
-              { value: 'schedulable', label: zh ? '允许调度' : 'Schedulable' },
-              { value: 'cordoned', label: zh ? '禁止调度' : 'Cordoned' },
-            ]}
-          />
-        </ManagementQueryField>
-        <ManagementQueryField label={zh ? '角色' : 'Role'}>
-          <Select
-            aria-label={zh ? '节点角色' : 'Node role'}
-            value={role}
-            onChange={setRole}
-            options={[
-              { value: '', label: zh ? '全部角色' : 'All roles' },
-              ...[...new Set(nodes.flatMap((n) => n.roles ?? []))]
-                .sort()
-                .map((r) => ({ value: r, label: r })),
-            ]}
-          />
-        </ManagementQueryField>
-      </WorkloadQueryPanel>
       {actions.feedback}
       {!clusterId ? (
         <ManagementState
@@ -285,8 +246,19 @@ export function ClusterNodesPage() {
           resourceKey="nodes"
           resourceLabel={t('common.nodes', 'Nodes')}
           allRows={nodes}
-          filterKey={JSON.stringify([keyword, ready, scheduling, role])}
+          filterKey={search.filterKey}
           scopeMode="cluster"
+          toolbarLeading={
+            <ResourceSearchInput
+              value={search.keyword}
+              onChange={search.setKeyword}
+              regexMode={search.regexMode}
+              onRegexModeChange={search.setRegexMode}
+              invalid={search.compiled.invalid}
+              invalidMessage={search.compiled.error}
+              placeholder={zh ? '搜索名称 / IP / 标签 / 污点' : 'Name / IP / labels / taints'}
+            />
+          }
           error={nodesQuery.error}
           hasReadData={nodesQuery.data !== undefined}
           onRetry={() => nodesQuery.refetch()}
@@ -327,7 +299,7 @@ export function ClusterNodesPage() {
           localSorting
           tableSize={tableSize}
           tableLayout="fixed"
-          scroll={{ x: 1650 }}
+          scroll={{ x: zh ? 1860 : 1894 }}
         />
       )}
       {actions.dialogs}

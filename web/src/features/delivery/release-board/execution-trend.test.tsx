@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { MemoryRouter } from 'react-router-dom'
-import { deliveryKeys, normalizeBatchListParams, normalizeDeliveryListParams } from '../keys'
+import { normalizeBatchListParams, normalizeDeliveryListParams } from '../keys'
 import type { BuildRecord, WorkflowRun, DeliveryBatch } from '../types'
 import { executionDuration, executionPoints, executionTone } from './execution-trend-model'
 import { ExecutionTrendPlot } from './execution-trend'
@@ -59,9 +59,6 @@ describe('execution trends', () => {
       workflowId: 'workflow',
       limit: 10,
     })
-    expect(deliveryKeys.builds.list({ buildSourceId: 'a' })).not.toEqual(
-      deliveryKeys.builds.list({ buildSourceId: 'b' }),
-    )
   })
 
   it('renders ten compact status bars in chronological order with accessible detail links', () => {
@@ -94,7 +91,7 @@ describe('execution trends', () => {
     expect(markup).not.toContain('<svg')
     expect(markup).not.toContain('soha-execution-trend__unknown')
     expect(markup).toContain('耗时未知')
-    expect(markup).toContain('href="/builds/10"')
+    expect(markup).toContain('href="/delivery/batches/10"')
     expect(markup).toContain('soha-execution-trend--danger')
     expect(markup).toContain('soha-execution-trend--primary')
     expect(markup).toContain('aria-label="10 ·')

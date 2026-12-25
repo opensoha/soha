@@ -52,6 +52,7 @@ it('delays short submissions and updates one floating notice without occupying t
       type: 'success',
       title: '配置已保存',
       duration: 3,
+      placement: 'topRight',
     }),
   )
 })

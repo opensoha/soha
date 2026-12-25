@@ -3,6 +3,7 @@ package handlers
 import (
 	"errors"
 	"net/http"
+	"net/url"
 	"strconv"
 	"strings"
 
@@ -41,6 +42,56 @@ func parseMetricsWindow(c *gin.Context) (int, int) {
 	minimumStepSeconds := max(15, (rangeMinutes*60+maxMetricPoints-2)/(maxMetricPoints-1))
 	stepSeconds := min(max(parseLimit(c.Query("stepSeconds"), 60), minimumStepSeconds), 3600)
 	return rangeMinutes, stepSeconds
+}
+
+func parseListNamespaces(c *gin.Context) (string, bool) {
+	query, err := url.ParseQuery(c.Request.URL.RawQuery)
+	if err != nil || query.Has("namespace") {
+		apiresponse.Error(c, http.StatusBadRequest, "invalid_argument", "expected a valid list query using namespaces")
+		return "", false
+	}
+	rawValues := query["namespaces"]
+	parsed, errMsg := normalizeNamespaceQueryList(rawValues)
+	if errMsg != "" {
+		apiresponse.Error(c, http.StatusBadRequest, "invalid_argument", errMsg)
+		return "", false
+	}
+	return strings.Join(parsed, ","), true
+}
+
+const maxQueryNamespaces = 32
+
+func normalizeNamespaceQueryList(rawValues []string) ([]string, string) {
+	parsed := make([]string, 0, len(rawValues))
+	seen := make(map[string]struct{}, len(rawValues))
+	length := 0
+	for _, raw := range rawValues {
+		length += len(raw)
+		if length > 2048 || strings.TrimSpace(raw) == "" {
+			return nil, "invalid namespaces query parameter"
+		}
+		for _, part := range strings.Split(raw, ",") {
+			trimmed := strings.TrimSpace(part)
+			if trimmed == "" {
+				continue
+			}
+			if strings.ContainsAny(trimmed, " \t\r\n") {
+				return nil, "invalid namespaces query parameter"
+			}
+			if _, exists := seen[trimmed]; exists {
+				continue
+			}
+			if len(parsed) >= maxQueryNamespaces {
+				return nil, "at most 32 namespaces can be filtered at once"
+			}
+			seen[trimmed] = struct{}{}
+			parsed = append(parsed, trimmed)
+		}
+	}
+	if len(rawValues) > 0 && len(parsed) == 0 {
+		return nil, "invalid namespaces query parameter"
+	}
+	return parsed, ""
 }
 
 func parseOffset(value string) int {

@@ -1,3 +1,4 @@
+export { DockActions } from './dock-actions'
 export {
   RealtimeSessionDockProvider,
   RealtimeSessionDockTrigger,

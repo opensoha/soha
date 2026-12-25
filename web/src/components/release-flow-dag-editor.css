@@ -153,9 +153,8 @@
   padding: 5px;
   border: 1px solid var(--soha-glass-border);
   border-radius: calc(var(--soha-radius-control, 8px) + 4px);
-  background: var(--soha-workflow-inspector-bg);
+  background: var(--soha-paper);
   box-shadow: var(--soha-glass-shadow);
-  backdrop-filter: blur(var(--soha-glass-blur));
 }
 
 .soha-dag-floating-inspector {
@@ -169,9 +168,8 @@
   padding: 14px 16px;
   border: 1px solid var(--soha-glass-border);
   border-radius: var(--soha-radius-panel);
-  background: var(--soha-workflow-inspector-bg);
+  background: var(--soha-paper);
   box-shadow: var(--soha-glass-shadow);
-  backdrop-filter: blur(var(--soha-glass-blur));
 }
 
 .soha-dag-floating-inspector__head {

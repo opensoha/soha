@@ -382,3 +382,61 @@ func TestDAGSchedulerUsesExistingWorkerForDurablePollAndQueue(t *testing.T) {
 		t.Fatalf("missing work: %+v", ids)
 	}
 }
+
+func TestDeliveryRecipeV2PublishRollbackNotifyStages(t *testing.T) {
+	definition := domainworkflow.DeliveryWorkflowDefinition{
+		Name:   "recipe-v2",
+		Stages: []string{"build", "plan", "publish", "health", "notify", "rollback"},
+		Targets: []domainworkflow.DeliveryTargetInput{{
+			ID: "svc1", ApplicationID: "app1", ServiceID: "svc1", ApplicationEnvironmentID: "env1", Action: "build_deploy",
+		}},
+	}
+
+	for _, test := range []struct {
+		name, failedStage, wantStatus string
+		wantNodes                     map[string]string
+	}{
+		{"success", "", "completed", map[string]string{"svc1:publish": "completed", "svc1:rollback": "skipped", "svc1:notify": "completed"}},
+		{"failed health", "svc1:health", "failed", map[string]string{"svc1:rollback": "completed", "svc1:notify": "completed"}},
+		{"failed build", "svc1:build", "failed", map[string]string{"svc1:rollback": "skipped", "svc1:notify": "completed"}},
+	} {
+		t.Run(test.name, func(t *testing.T) {
+			service, repo, runtime := newDeliveryExecutorCheck(t, definition)
+			if test.failedStage != "" {
+				runtime.states[test.failedStage] = "failed"
+			}
+			assertDeliveryRecipeOutcome(t, service, repo, 40, test.wantStatus, test.wantNodes)
+		})
+	}
+	t.Run("user cancellation", func(t *testing.T) {
+		service, repo, runtime := newDeliveryExecutorCheck(t, definition)
+		runtime.states["svc1:publish"] = "waiting_execution"
+		for range 3 {
+			tickDeliveryCheck(t, service, repo)
+		}
+		if _, err := repo.StopManagedRun(t.Context(), repo.run.ID, "user", "operator canceled"); err != nil {
+			t.Fatal(err)
+		}
+		runtime.stopAck = true
+		assertDeliveryRecipeOutcome(t, service, repo, 20, "canceled", map[string]string{"svc1:rollback": "canceled", "svc1:notify": "canceled"})
+	})
+}
+
+func assertDeliveryRecipeOutcome(t *testing.T, service *Service, repo *deliveryExecutorRepository, maxTicks int, wantStatus string, wantNodes map[string]string) {
+	t.Helper()
+	for i := 0; i < maxTicks && !deliveryRunTerminal(repo.run.Status); i++ {
+		tickDeliveryCheck(t, service, repo)
+	}
+	if repo.run.Status != wantStatus {
+		t.Fatalf("recipe v2 run status = %s, want %s (%+v)", repo.run.Status, wantStatus, repo.run.NodeRuns)
+	}
+	statuses := map[string]string{}
+	for _, node := range repo.run.NodeRuns {
+		statuses[node.NodeID] = node.Status
+	}
+	for node, want := range wantNodes {
+		if statuses[node] != want {
+			t.Fatalf("recipe v2 node %s status = %q, want %q (%+v)", node, statuses[node], want, statuses)
+		}
+	}
+}

@@ -22,7 +22,7 @@
   margin-inline-start: auto;
 }
 .manifest-deployment-state__digest {
-  color: var(--soha-text-secondary);
+  color: var(--soha-muted);
   font-size: var(--soha-font-size-supporting);
   overflow-wrap: anywhere;
 }

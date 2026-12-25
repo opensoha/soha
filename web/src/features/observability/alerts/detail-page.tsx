@@ -1,20 +1,16 @@
 import { AdminTable } from '@/components/admin-table'
 import { ManagementState } from '@/components/management-list'
+import { operationModalStyles, viewportModalStyle } from '@/components/modal-styles'
 import { ReadFeedback } from '@/components/request-feedback'
+import { SplitInspector } from '@/components/split-card-drawer'
 import { BooleanTag, StatusTag } from '@/components/status-tag'
 import { useOperationMutation } from '@/components/use-operation-mutation'
 import { hasPermission, usePermissionSnapshot } from '@/features/auth'
 import { getAIWorkbenchPathForMode, useAIPageContext } from '@/features/copilot'
 import { queryAccessDenied, readableQueryData } from '@/utils/query-feedback'
 import { formatDateTime } from '@/utils/time'
-import {
-  ApartmentOutlined,
-  DashboardOutlined,
-  FileSearchOutlined,
-  LineChartOutlined,
-} from '@ant-design/icons'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
-import { Button, Card, Descriptions, Drawer, Modal, Select, Space, Tabs, Typography } from 'antd'
+import { Button, Card, Descriptions, Modal, Select, Space, Tabs, Typography } from 'antd'
 import { useEffect, useState, type ReactNode } from 'react'
 import { useNavigate, useParams } from 'react-router-dom'
 import '../observability-pages.css'
@@ -23,6 +19,7 @@ import { alertDiagnosticPaths, alertDisplayStatus, stringifyAlertPayload } from 
 import { observabilityAlertMutations } from './mutations'
 import { observabilityAlertQueries } from './queries'
 import type { AlertDeliveryMetadata, HealingRun } from './types'
+import { AnimatedIcon } from '@/components/animated-icon'
 
 const { Paragraph } = Typography
 
@@ -491,7 +488,8 @@ function AlertEventDetailBody({
       />
       <Modal
         className="soha-observability-modal"
-        style={{ top: 32 }}
+        style={viewportModalStyle}
+        styles={operationModalStyles}
         classNames={{
           body: 'soha-observability-modal-body',
           header: 'soha-observability-modal-header',
@@ -588,16 +586,16 @@ function AlertEventDetailActions({
       </Button>
       {diagnosticPaths ? (
         <>
-          <Button icon={<LineChartOutlined />} onClick={() => navigate(diagnosticPaths.metrics)}>
+          <Button icon={<AnimatedIcon name="line-chart" />} onClick={() => navigate(diagnosticPaths.metrics)}>
             指标
           </Button>
-          <Button icon={<ApartmentOutlined />} onClick={() => navigate(diagnosticPaths.traces)}>
+          <Button icon={<AnimatedIcon name="network" />} onClick={() => navigate(diagnosticPaths.traces)}>
             链路
           </Button>
-          <Button icon={<FileSearchOutlined />} onClick={() => navigate(diagnosticPaths.logs)}>
+          <Button icon={<AnimatedIcon name="file-search" />} onClick={() => navigate(diagnosticPaths.logs)}>
             日志
           </Button>
-          <Button icon={<DashboardOutlined />} onClick={() => navigate(diagnosticPaths.dashboards)}>
+          <Button icon={<AnimatedIcon name="gauge" />} onClick={() => navigate(diagnosticPaths.dashboards)}>
             Dashboard
           </Button>
         </>
@@ -704,19 +702,16 @@ export function AlertEventDetailDrawer({
 }) {
   const detail = useAlertEventDetailController(eventId, open && eventId !== '')
   return (
-    <Drawer
-      data-testid="alert-event-drawer"
-      open={open}
-      onClose={onClose}
+    <SplitInspector
+      dataTestId="alert-event-drawer"
+      defaultWide
       destroyOnHidden
-      size="large"
+      fullLabel="在详情页打开"
+      onClose={onClose}
+      onOpenFull={eventId ? () => onOpenStandalone(eventId) : undefined}
+      open={open}
       title={detail.event?.title || '告警事件详情'}
-      extra={
-        <AlertEventDetailActions
-          detail={detail}
-          extra={<Button onClick={() => onOpenStandalone(eventId)}>在详情页打开</Button>}
-        />
-      }
+      width={400}
     >
       {eventId ? (
         <>
@@ -725,6 +720,9 @@ export function AlertEventDetailDrawer({
               ? `${detail.event.sourceSystem || detail.event.sourceType} · ${detail.event.status}`
               : '查看告警事件、规则运行、自愈与通知链路'}
           </Paragraph>
+          <div className="soha-alert-inspector-actions">
+            <AlertEventDetailActions detail={detail} />
+          </div>
           <AlertEventDetailBody detail={detail} inDrawer />
         </>
       ) : (
@@ -735,6 +733,6 @@ export function AlertEventDetailDrawer({
           description="请选择一条告警事件。"
         />
       )}
-    </Drawer>
+    </SplitInspector>
   )
 }

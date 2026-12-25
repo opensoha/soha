@@ -14,6 +14,7 @@ import { useEffect, useRef, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { podMutations } from './mutations'
 import type { PodDetail, PodTarget } from './types'
+import { operationModalStyles, viewportModalStyle } from '@/components/modal-styles'
 
 export function usePodDetailDelete(detail: PodDetail | undefined, scope: ScopeKey) {
   const { localeCode } = useI18n()
@@ -108,6 +109,8 @@ export function usePodDetailDelete(detail: PodDetail | undefined, scope: ScopeKe
             // The shared mutation owns the persistent error and uncertain-write fence.
           }
         }}
+        style={viewportModalStyle}
+        styles={operationModalStyles}
       >
         <p>{[scope.clusterId, scope.namespace, detail?.name].filter(Boolean).join(' / ')}</p>
         <p>

@@ -1,4 +1,3 @@
-import { QuestionCircleOutlined } from '@ant-design/icons'
 import { Button, Card, Tooltip } from 'antd'
 import { Link } from 'react-router-dom'
 import { MetadataTag, StatusTag } from '@/components/status-tag'
@@ -16,6 +15,7 @@ import {
 import type { PvcConfiguration } from './detail-model'
 import { PersistentVolumeClaimLifecyclePanel } from './lifecycle-panel'
 import './styles.css'
+import { AnimatedIcon } from '@/components/animated-icon'
 
 export function PvcOverview({
   detail,
@@ -39,7 +39,7 @@ export function PvcOverview({
         <Button
           type="text"
           size="small"
-          icon={<QuestionCircleOutlined />}
+          icon={<AnimatedIcon name="circle-help" />}
           aria-label={`${label}${zh ? '说明' : ' information'}`}
         />
       </Tooltip>

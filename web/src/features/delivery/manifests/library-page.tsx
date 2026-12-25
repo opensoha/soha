@@ -5,7 +5,6 @@ import {
   App,
   Button,
   Descriptions,
-  Drawer,
   Form,
   Input,
   Modal,
@@ -14,14 +13,8 @@ import {
   Typography,
 } from 'antd'
 import type { TableColumnsType } from 'antd'
-import {
-  DeleteOutlined,
-  EditOutlined,
-  FileAddOutlined,
-  HistoryOutlined,
-  PlusOutlined,
-  RocketOutlined,
-} from '@ant-design/icons'
+import { AnimatedIcon } from '@/components/animated-icon'
+import { SplitInspector } from '@/components/split-card-drawer'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useSearchParams } from 'react-router-dom'
 import { ManagementDataPage } from '@/components/management-data-page'
@@ -44,6 +37,7 @@ import { manifestQueries } from './queries'
 import { ManifestOperationsPanel } from './operations-panel'
 import type { ManifestFilter, ManifestPackage, ManifestPackageInput } from './types'
 import './styles.css'
+import { operationModalStyles, viewportModalStyle } from '@/components/modal-styles'
 
 const { Text } = Typography
 
@@ -66,13 +60,30 @@ spec:
                   number: 80
 `
 
-function emptyInput(applicationId = '', serviceId?: string): ManifestPackageInput {
+const DEFAULT_CRD = `apiVersion: example.io/v1alpha1
+kind: AppCache
+metadata:
+  name: example-cache
+spec:
+  replicas: 1
+  storageClass: standard
+`
+
+function emptyInput(
+  applicationId = '',
+  serviceId?: string,
+  preset: 'ingress' | 'crd' = 'ingress',
+): ManifestPackageInput {
   return {
     name: '',
     applicationId,
     serviceId,
     renderer: 'raw_yaml',
-    files: [{ path: 'base/ingress.yaml', content: DEFAULT_INGRESS }],
+    files: [
+      preset === 'crd'
+        ? { path: 'base/custom-resource.yaml', content: DEFAULT_CRD }
+        : { path: 'base/ingress.yaml', content: DEFAULT_INGRESS },
+    ],
     bindings: [],
   }
 }
@@ -195,6 +206,7 @@ export function ManifestLibraryWorkspace({
   }
 
   const openEditor = (item: ManifestPackage | null) => {
+    setRevisionTarget(null)
     setEditing(item)
     editorForm.setFieldsValue(
       item
@@ -306,21 +318,24 @@ export function ManifestLibraryWorkspace({
               ? {
                   key: 'edit',
                   label: '编辑清单',
-                  icon: <EditOutlined />,
+                  icon: <AnimatedIcon name="pencil" />,
                   onClick: () => openEditor(item),
                 }
               : null,
             {
               key: 'revisions',
               label: '查看版本',
-              icon: <HistoryOutlined />,
-              onClick: () => setRevisionTarget(item),
+              icon: <AnimatedIcon name="history" />,
+              onClick: () => {
+                setEditing(undefined)
+                setRevisionTarget(item)
+              },
             },
             canPublish
               ? {
                   key: 'publish',
                   label: '发布版本',
-                  icon: <RocketOutlined />,
+                  icon: <AnimatedIcon name="rocket" />,
                   onClick: () => setPublishTarget(item),
                 }
               : null,
@@ -329,7 +344,7 @@ export function ManifestLibraryWorkspace({
               ? {
                   key: 'delete',
                   label: '删除清单',
-                  icon: <DeleteOutlined />,
+                  icon: <AnimatedIcon name="trash-2" />,
                   danger: true,
                   onClick: () => {
                     modal.confirm({
@@ -394,7 +409,7 @@ export function ManifestLibraryWorkspace({
           headerExtra: (
             <ManagementTableToolbar>
               {canEdit ? (
-                <Button type="primary" icon={<PlusOutlined />} onClick={() => openEditor(null)}>
+                <Button type="primary" icon={<AnimatedIcon name="plus" />} onClick={() => openEditor(null)}>
                   新建清单包
                 </Button>
               ) : null}
@@ -437,12 +452,14 @@ export function ManifestLibraryWorkspace({
         }}
       />
 
-      <Drawer
-        open={editing !== undefined}
-        size={920}
+      <SplitInspector
+        width={440}
+        defaultWide
         destroyOnHidden
+        open={editing !== undefined && !revisionTarget}
         title={editing ? `编辑 ${editing.name}` : '新建清单包'}
         onClose={() => setEditing(undefined)}
+        dataTestId="delivery-manifest-editor-inspector"
         footer={
           canEdit ? (
             <div className="soha-manifest-drawer-footer">
@@ -495,11 +512,32 @@ export function ManifestLibraryWorkspace({
                     <Form.Item label="渲染方式" name="renderer" rules={[{ required: true }]}>
                       <Select
                         options={[
-                          { value: 'raw_yaml', label: '原生 YAML' },
+                          { value: 'raw_yaml', label: '原生 YAML / 声明式 CRD' },
                           { value: 'kustomize', label: 'Kustomize' },
                         ]}
                       />
                     </Form.Item>
+                    {!editing ? (
+                      <Form.Item
+                        label="快速模板"
+                        extra="声明式 CRD 会自动执行 GVK 检查、DryRun 校验与敏感字段脱敏。"
+                      >
+                        <Select
+                          defaultValue="ingress"
+                          options={[
+                            { value: 'ingress', label: 'Ingress（K8s 标准资源）' },
+                            { value: 'crd', label: '声明式 CRD（从零声明 CustomResource）' },
+                          ]}
+                          onChange={(preset: 'ingress' | 'crd') => {
+                            editorForm.setFieldValue('renderer', 'raw_yaml')
+                            editorForm.setFieldValue(
+                              'files',
+                              emptyInput(applicationId, serviceId, preset).files,
+                            )
+                          }}
+                        />
+                      </Form.Item>
+                    ) : null}
                     <Form.Item className="soha-manifest-form-wide" label="描述" name="description">
                       <Input.TextArea rows={3} />
                     </Form.Item>
@@ -520,7 +558,7 @@ export function ManifestLibraryWorkspace({
                           <Text strong>清单文件</Text>
                           {!gitFilesReadOnly ? (
                             <Button
-                              icon={<FileAddOutlined />}
+                              icon={<AnimatedIcon name="file-plus" />}
                               onClick={() =>
                                 add({
                                   path: `base/resource-${fields.length + 1}.yaml`,
@@ -550,7 +588,7 @@ export function ManifestLibraryWorkspace({
                                 <Button
                                   danger
                                   type="text"
-                                  icon={<DeleteOutlined />}
+                                  icon={<AnimatedIcon name="trash-2" />}
                                   aria-label="删除文件"
                                   onClick={() => remove(field.name)}
                                 />
@@ -585,7 +623,7 @@ export function ManifestLibraryWorkspace({
                         <div className="soha-manifest-section-head">
                           <Text strong>发布目标</Text>
                           <Button
-                            icon={<PlusOutlined />}
+                            icon={<AnimatedIcon name="plus" />}
                             onClick={() =>
                               add({
                                 applicationEnvironmentId: '',
@@ -647,7 +685,7 @@ export function ManifestLibraryWorkspace({
                             <Button
                               danger
                               type="text"
-                              icon={<DeleteOutlined />}
+                              icon={<AnimatedIcon name="trash-2" />}
                               aria-label={`删除环境绑定 ${index + 1}`}
                               onClick={() => remove(field.name)}
                             />
@@ -670,13 +708,15 @@ export function ManifestLibraryWorkspace({
             ]}
           />
         </Form>
-      </Drawer>
+      </SplitInspector>
 
-      <Drawer
+      <SplitInspector
+        width={440}
+        destroyOnHidden
         open={Boolean(revisionTarget)}
-        size={680}
         title={`${revisionTarget?.name ?? ''} · 版本记录`}
         onClose={() => setRevisionTarget(null)}
+        dataTestId="delivery-manifest-revisions-inspector"
       >
         {(revisionsQuery.data ?? []).map((revision) => (
           <Descriptions
@@ -703,7 +743,7 @@ export function ManifestLibraryWorkspace({
         {!revisionsQuery.isLoading && (revisionsQuery.data?.length ?? 0) === 0 ? (
           <Text type="secondary">尚未发布版本</Text>
         ) : null}
-      </Drawer>
+      </SplitInspector>
 
       <Modal
         open={Boolean(publishTarget)}
@@ -718,6 +758,8 @@ export function ManifestLibraryWorkspace({
           setPublishTarget(null)
           setPublishNote('')
         }}
+        style={viewportModalStyle}
+        styles={operationModalStyles}
       >
         <Input.TextArea
           value={publishNote}

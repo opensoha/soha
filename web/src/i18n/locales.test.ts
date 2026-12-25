@@ -30,6 +30,6 @@ describe('locale dictionaries', () => {
     expect(enUS['permission.key.virtualization.sync.sync']).toBe(
       'Synchronize virtualization resources',
     )
-    expect(enUS['route.compute-workbench-tasks-operations.title']).toBe('Task Center')
+    expect(enUS['route.virtualization-workbench-clusters.title']).toBe('Hypervisors')
   })
 })

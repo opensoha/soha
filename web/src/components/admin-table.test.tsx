@@ -7,6 +7,7 @@ import { App } from 'antd'
 import { MemoryRouter } from 'react-router-dom'
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest'
 import { AdminTable, type AdminTableProps } from './admin-table'
+import { fitColumnWidths } from './table-column-layout'
 import { tableColumnPresets } from '@/utils/table-columns'
 import { ApiError } from '@/services/api-error'
 
@@ -1034,5 +1035,41 @@ describe('AdminTable', () => {
     expect(captured.tableProps.columns[0].fixed).toBe(false)
     await renderNode(<AdminTable columns={columns} dataSource={[{ id: '1' }]} rowKey="id" />)
     expect(captured.tableProps.columns[0].fixed).toBe('right')
+  })
+
+  it('fits column widths proportionally to available container width', () => {
+    const cols = [
+      { id: 'name', width: 200, min: 120 },
+      { id: 'status', width: 100, min: 80 },
+    ]
+    const grown = fitColumnWidths(cols, 450)
+    expect(grown.name + grown.status).toBe(450)
+    expect(grown.name).toBeGreaterThan(200)
+    expect(grown.status).toBeGreaterThan(100)
+
+    const shrunk = fitColumnWidths(
+      [
+        { id: 'name', width: 320, min: 160 },
+        { id: 'ns', width: 160, min: 100 },
+        { id: 'node', width: 200, min: 100 },
+      ],
+      520,
+    )
+    expect(shrunk.name + shrunk.ns + shrunk.node).toBe(520)
+    expect(shrunk.name).toBeGreaterThanOrEqual(160)
+    expect(shrunk.ns).toBeGreaterThanOrEqual(100)
+    expect(shrunk.node).toBeGreaterThanOrEqual(100)
+
+    const atFloor = fitColumnWidths(
+      [
+        { id: 'a', width: 160, min: 120 },
+        { id: 'b', width: 140, min: 120 },
+      ],
+      100,
+    )
+    expect(atFloor).toEqual({ a: 120, b: 120 })
+
+    expect(fitColumnWidths(cols, 0)).toEqual({ name: 200, status: 100 })
+    expect(fitColumnWidths([{ id: 'only', width: 120, min: 80 }], 1200, 800)).toEqual({ only: 800 })
   })
 })

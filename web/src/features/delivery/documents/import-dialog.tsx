@@ -14,6 +14,7 @@ import type {
 import { documentKindLabels } from './model'
 import { DocumentDiagnostics } from './source-editor'
 import { useUnsavedDocument } from './use-unsaved-document'
+import { operationModalStyles, viewportModalStyle } from '@/components/modal-styles'
 
 export async function readDeliveryDocumentFiles(files: File[]): Promise<DeliveryDocumentFile[]> {
   if (!files.length || files.length > 100) throw new Error('请选择 1–100 个 YAML 或 JSON 文件。')
@@ -124,6 +125,8 @@ export function DeliveryDocumentImportDialog({
           </Button>
         </Space>
       }
+      style={viewportModalStyle}
+      styles={operationModalStyles}
     >
       <Space orientation="vertical" style={{ width: '100%' }}>
         <MutationFeedback

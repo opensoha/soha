@@ -62,6 +62,7 @@ type User struct {
 	Tags         []string
 	Preferences  map[string]any
 	AuthzVersion int64
+	CreatedAt    time.Time
 }
 
 type AuthzState struct {
@@ -114,21 +115,23 @@ type LinkedIdentity struct {
 }
 
 type UserProfile struct {
-	UserID      string           `json:"userId"`
-	Username    string           `json:"username"`
-	DisplayName string           `json:"displayName"`
-	Email       string           `json:"email"`
-	Phone       string           `json:"phone,omitempty"`
-	AvatarURL   string           `json:"avatarUrl,omitempty"`
-	AvatarFit   string           `json:"avatarFit,omitempty"`
-	Status      string           `json:"status"`
-	Roles       []string         `json:"roles"`
-	Teams       []string         `json:"teams"`
-	Projects    []string         `json:"projects"`
-	Tags        []string         `json:"tags"`
-	Identities  []LinkedIdentity `json:"identities"`
-	Sessions    []SessionRecord  `json:"sessions"`
-	LastLoginAt *time.Time       `json:"lastLoginAt,omitempty"`
+	UserID        string           `json:"userId"`
+	Username      string           `json:"username"`
+	DisplayName   string           `json:"displayName"`
+	Email         string           `json:"email"`
+	Phone         string           `json:"phone,omitempty"`
+	AvatarURL     string           `json:"avatarUrl,omitempty"`
+	AvatarFit     string           `json:"avatarFit,omitempty"`
+	Status        string           `json:"status"`
+	Roles         []string         `json:"roles"`
+	Teams         []string         `json:"teams"`
+	Projects      []string         `json:"projects"`
+	Tags          []string         `json:"tags"`
+	Identities    []LinkedIdentity `json:"identities"`
+	Sessions      []SessionRecord  `json:"sessions"`
+	UIPreferences *UIPreferences   `json:"uiPreferences,omitempty"`
+	CreatedAt     *time.Time       `json:"createdAt,omitempty"`
+	LastLoginAt   *time.Time       `json:"lastLoginAt,omitempty"`
 }
 
 type ProfileUpdate struct {
@@ -137,6 +140,36 @@ type ProfileUpdate struct {
 	Phone       string `json:"phone,omitempty"`
 	AvatarURL   string `json:"avatarUrl,omitempty"`
 	AvatarFit   string `json:"avatarFit,omitempty"`
+}
+
+type UIPreferencesModeColors struct {
+	Surface   string `json:"surface,omitempty"`
+	Border    string `json:"border,omitempty"`
+	NavActive string `json:"navActive,omitempty"`
+	Ink       string `json:"ink,omitempty"`
+	Text      string `json:"text,omitempty"`
+	Muted     string `json:"muted,omitempty"`
+	Success   string `json:"success,omitempty"`
+	Warning   string `json:"warning,omitempty"`
+	Danger    string `json:"danger,omitempty"`
+	Sky1      string `json:"sky1,omitempty"`
+	Sky2      string `json:"sky2,omitempty"`
+	Sky3      string `json:"sky3,omitempty"`
+}
+
+type UIPreferencesThemeColors struct {
+	Light UIPreferencesModeColors `json:"light,omitempty"`
+	Dark  UIPreferencesModeColors `json:"dark,omitempty"`
+}
+
+type UIPreferences struct {
+	ThemeMode        string                    `json:"themeMode,omitempty"`
+	LocaleCode       string                    `json:"localeCode,omitempty"`
+	AccentColor      string                    `json:"accentColor,omitempty"`
+	LightCanvasColor string                    `json:"lightCanvasColor,omitempty"`
+	DarkCanvasColor  string                    `json:"darkCanvasColor,omitempty"`
+	CornerRadius     *int                      `json:"cornerRadius,omitempty"`
+	ThemeColors      *UIPreferencesThemeColors `json:"themeColors,omitempty"`
 }
 
 type PasswordChange struct {
@@ -178,16 +211,50 @@ type AuthResult struct {
 }
 
 type DesktopAuthAttemptCreate struct {
-	ProviderID          string `json:"providerId"`
-	RedirectURI         string `json:"redirectUri"`
-	CodeChallenge       string `json:"codeChallenge"`
-	CodeChallengeMethod string `json:"codeChallengeMethod"`
+	ProviderID          string             `json:"providerId"`
+	ClientID            string             `json:"clientId,omitempty"`
+	DeviceName          string             `json:"deviceName,omitempty"`
+	ClientVersion       string             `json:"clientVersion,omitempty"`
+	RedirectURI         string             `json:"redirectUri"`
+	CodeChallenge       string             `json:"codeChallenge"`
+	CodeChallengeMethod string             `json:"codeChallengeMethod"`
+	PermissionKeys      []string           `json:"permissionKeys,omitempty"`
+	AccessMode          string             `json:"accessMode,omitempty"`
+	GovernedAI          *GovernedAIBinding `json:"governedAI,omitempty"`
 }
 
 type DesktopAuthAttempt struct {
 	AttemptID        string    `json:"attemptId"`
 	AuthorizationURL string    `json:"authorizationUrl"`
 	ExpiresAt        time.Time `json:"expiresAt"`
+}
+
+type DesktopWebConsentInspect struct {
+	ConsentToken string `json:"consentToken"`
+}
+
+type DesktopWebConsentView struct {
+	AttemptID                string             `json:"attemptId"`
+	ClientID                 string             `json:"clientId"`
+	DeviceName               string             `json:"deviceName"`
+	ClientVersion            string             `json:"clientVersion"`
+	CallbackHost             string             `json:"callbackHost"`
+	User                     Principal          `json:"user"`
+	ExpiresAt                time.Time          `json:"expiresAt"`
+	PermissionKeys           []string           `json:"permissionKeys,omitempty"`
+	AccessMode               string             `json:"accessMode,omitempty"`
+	GovernedAI               *GovernedAIBinding `json:"governedAI,omitempty"`
+	SessionAbsoluteExpiresIn int                `json:"sessionAbsoluteExpiresIn,omitempty"`
+}
+
+type DesktopWebConsentDecision struct {
+	ConsentToken string `json:"consentToken"`
+	Decision     string `json:"decision"`
+}
+
+type DesktopWebConsentDecisionResult struct {
+	Status      string `json:"status"`
+	RedirectURL string `json:"redirectUrl,omitempty"`
 }
 
 type StreamTicketRequest struct {

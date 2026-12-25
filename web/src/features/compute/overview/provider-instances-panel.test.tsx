@@ -87,7 +87,7 @@ describe('provider instances panel', () => {
           mutate: vi.fn(),
         } as never
       })
-      render(<ProviderInstancesPanel canViewTask canDiscover canTest enabled localeCode="zh_CN" />)
+      render(<ProviderInstancesPanel canDiscover canTest enabled localeCode="zh_CN" />)
       await vi.waitFor(() =>
         expect(document.querySelector('.soha-operation-feedback')).not.toBeNull(),
       )
@@ -188,7 +188,7 @@ describe('provider instances panel', () => {
       )
       const container = render(
         <>
-          <ProviderInstancesPanel canViewTask canDiscover canTest enabled localeCode="zh_CN" />
+          <ProviderInstancesPanel canDiscover canTest enabled localeCode="zh_CN" />
           <LocationProbe />
         </>,
       )
@@ -198,38 +198,35 @@ describe('provider instances panel', () => {
         container.querySelector<HTMLButtonElement>(`button[aria-label="${label}"]`)?.click(),
       )
       const mutation = action === 'health' ? health : discover
-      expect(mutation).toHaveBeenCalledWith(
-        {
+      if (action === 'health') {
+        expect(mutation).toHaveBeenCalledWith(
+          {
+            domain: 'virtualization',
+            providerKey: 'pve',
+            instanceRef: 'connection-1',
+            input,
+          },
+          expect.objectContaining({ onSuccess: expect.any(Function) }),
+        )
+        expect(discover).not.toHaveBeenCalled()
+        expect(mutation.mock.calls[0][1].onError).toBeUndefined()
+        act(() =>
+          mutation.mock.calls[0][1].onSuccess({
+            data: { healthy: true, status: 'healthy', message: 'Provider reachable' },
+          }),
+        )
+        expect(container.querySelector('output')?.textContent).toBe('/')
+        expect(document.body.textContent).toContain('连接正常')
+        expect(document.body.textContent).toContain('Provider reachable')
+      } else {
+        expect(mutation).toHaveBeenCalledWith({
           domain: 'virtualization',
           providerKey: 'pve',
           instanceRef: 'connection-1',
           input,
-        },
-        expect.objectContaining({ onSuccess: expect.any(Function) }),
-      )
-      expect(action === 'health' ? discover : health).not.toHaveBeenCalled()
-      expect(mutation.mock.calls[0][1].onError).toBeUndefined()
-      act(() =>
-        mutation.mock.calls[0][1].onSuccess({
-          data:
-            action === 'health'
-              ? { healthy: true, status: 'healthy', message: 'Provider reachable' }
-              : {
-                  domain: 'virtualization',
-                  id: 'task-1',
-                  normalizedStatus: 'succeeded',
-                  result: { summary: 'Provider reachable' },
-                },
-        }),
-      )
-      expect(container.querySelector('output')?.textContent).toBe(
-        action === 'health'
-          ? '/'
-          : '/compute/tasks/operations?domain=virtualization&taskId=task-1&view=logs',
-      )
-      if (action === 'health') {
-        expect(document.body.textContent).toContain('连接正常')
-        expect(document.body.textContent).toContain('Provider reachable')
+        })
+        expect(health).not.toHaveBeenCalled()
+        expect(container.querySelector('output')?.textContent).toBe('/')
       }
     },
   )

@@ -1,22 +1,22 @@
 import { useCallback, useState, type ReactNode } from 'react'
 import { Badge, Button, Tooltip } from 'antd'
-import { ReloadOutlined } from '@ant-design/icons'
+import { ResourceAutoRefreshPopover } from '@/features/platform/shared/resource-auto-refresh'
 import { useI18n } from '@/i18n'
 import { useDocumentHidden } from '@/utils/use-document-hidden'
 import './workload-refresh.css'
-
-const INTERVAL = 15_000
+import { AnimatedIcon } from '@/components/animated-icon'
 
 /** Only the resource owner attaches this cadence to its named queries. */
 export function useWorkloadRefresh() {
   const [enabled, setEnabled] = useState(true)
+  const [intervalSeconds, setIntervalSeconds] = useState(15)
   const hidden = useDocumentHidden()
   const interval = useCallback(
     (query: { state: { status: string } }) =>
-      enabled && !hidden && query.state.status !== 'error' ? INTERVAL : false,
-    [enabled, hidden],
+      enabled && !hidden && query.state.status !== 'error' ? intervalSeconds * 1000 : false,
+    [enabled, hidden, intervalSeconds],
   )
-  return { enabled, setEnabled, hidden, interval }
+  return { enabled, setEnabled, hidden, interval, intervalSeconds, setIntervalSeconds }
 }
 
 type RefreshQuery = { isFetching?: boolean; isError?: boolean; isEnabled?: boolean }
@@ -43,6 +43,7 @@ export function WorkloadRefresh({
   const { localeCode } = useI18n()
   const zh = localeCode === 'zh_CN'
   const active = queries.filter((query) => query.isEnabled !== false)
+  const controlsDisabled = disabled || (compact && active.length === 0)
   const fetching = active.some((query) => query.isFetching)
   const failed = active.some((query) => query.isError)
   const state = fetching
@@ -94,25 +95,39 @@ export function WorkloadRefresh({
         .filter(Boolean)
         .join(' ')}
     >
-      <Tooltip
-        title={hint}
-        trigger={['hover', 'focus']}
-        styles={{ root: { pointerEvents: 'none' } }}
-      >
-        <Button
-          type="text"
-          size="small"
-          disabled={disabled}
-          role="switch"
-          aria-checked={settings.enabled}
-          aria-label={`${zh ? '自动刷新' : 'Auto-refresh'}：${hint}`}
-          data-refresh-state={state}
-          className="soha-workload-refresh-dot"
-          onClick={() => settings.setEnabled((value) => !value)}
+      {compact ? (
+        <ResourceAutoRefreshPopover
+          disabled={controlsDisabled}
+          paused={settings.hidden}
+          enabled={settings.enabled}
+          onEnabledChange={settings.setEnabled}
+          intervalSeconds={settings.intervalSeconds}
+          onIntervalChange={settings.setIntervalSeconds}
+          refreshing={fetching}
+          refreshFailed={failed}
+          localeCode={localeCode}
+        />
+      ) : (
+        <Tooltip
+          title={hint}
+          trigger={['hover', 'focus']}
+          styles={{ root: { pointerEvents: 'none' } }}
         >
-          <Badge status={status[state]} aria-hidden />
-        </Button>
-      </Tooltip>
+          <Button
+            type="text"
+            size="small"
+            disabled={controlsDisabled}
+            role="switch"
+            aria-checked={settings.enabled}
+            aria-label={`${zh ? '自动刷新' : 'Auto-refresh'}：${hint}`}
+            data-refresh-state={state}
+            className="soha-workload-refresh-dot"
+            onClick={() => settings.setEnabled((value) => !value)}
+          >
+            <Badge status={status[state]} aria-hidden />
+          </Button>
+        </Tooltip>
+      )}
       {beforeRefresh}
       <Tooltip
         title={label ?? (zh ? `刷新 ${resourceLabel}` : `Refresh ${resourceLabel}`)}
@@ -121,8 +136,8 @@ export function WorkloadRefresh({
         <Button
           type={compact ? 'text' : 'default'}
           size={compact ? 'small' : undefined}
-          disabled={disabled}
-          icon={<ReloadOutlined />}
+          disabled={controlsDisabled}
+          icon={<AnimatedIcon name="refresh-cw" />}
           loading={fetching}
           aria-label={label ?? (zh ? `刷新 ${resourceLabel}` : `Refresh ${resourceLabel}`)}
           onClick={() => {

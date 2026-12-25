@@ -9,7 +9,7 @@ import { useNavigate } from 'react-router-dom'
 import { ConfigurationNameLink, ConfigurationResourceListPage } from '../shared/list-page'
 import { ResourceQuotaUsage } from './quota-usage'
 import { quotaPeak, quotaRows } from './quota-model'
-import { RESOURCE_QUOTA_TEMPLATE, type ResourceQuotaResource } from './types'
+import { type ResourceQuotaResource } from './types'
 
 export function ConfigurationResourceQuotasPage() {
   const { localeCode } = useI18n()
@@ -86,8 +86,6 @@ export function ConfigurationResourceQuotasPage() {
       columns={columns}
       autoRefresh
       permissionKey="platform.configuration.resource-quotas"
-      defaultTemplate={RESOURCE_QUOTA_TEMPLATE}
-      singularLabel="ResourceQuota"
       emptyDescription={{
         zh_CN: '当前范围没有 ResourceQuota',
         en_US: 'No resource quotas in the current scope',

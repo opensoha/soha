@@ -19,6 +19,7 @@ import type {
   NetworkRADIUSControlInput,
 } from '@opensoha/contracts/gen/ts/sohaapi'
 import { AdminTable } from '@/components/admin-table'
+import { operationModalStyles, viewportModalStyle } from '@/components/modal-styles'
 import { ReadFeedback } from '@/components/request-feedback'
 import { StatusTag } from '@/components/status-tag'
 import { useOperationMutation } from '@/components/use-operation-mutation'
@@ -393,6 +394,9 @@ export function RadiusServicesPanel({
         <Modal
           okText="确定"
           cancelText="取消"
+          style={viewportModalStyle}
+          styles={operationModalStyles}
+          destroyOnHidden
           open={Boolean(pending) && !denied}
           title="确认 RADIUS 管理变更"
           onCancel={() => {

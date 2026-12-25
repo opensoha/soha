@@ -22,9 +22,9 @@
 .soha-docker-volume-list,
 .soha-docker-volume-preview {
   min-width: 0;
-  border: 1px solid var(--soha-border-color);
+  border: 1px solid var(--soha-border);
   border-radius: var(--soha-radius-panel);
-  background: var(--soha-bg-surface);
+  background: var(--soha-paper);
 }
 
 .soha-docker-volume-list {
@@ -40,7 +40,7 @@
   cursor: pointer;
   padding: 8px 10px;
   border: 0;
-  border-bottom: 1px solid var(--soha-border-color);
+  border-bottom: 1px solid var(--soha-border);
   color: inherit;
   background: transparent;
   font: inherit;
@@ -96,6 +96,17 @@
 }
 
 @media (max-width: 900px) {
+  .soha-docker-volume-browser {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+@container soha-stage (max-width: 650px) {
+  .soha-docker-volume-browser {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+@container soha-inspector (max-width: 480px) {
   .soha-docker-volume-browser {
     grid-template-columns: minmax(0, 1fr);
   }

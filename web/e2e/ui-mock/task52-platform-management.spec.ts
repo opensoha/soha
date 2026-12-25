@@ -1,6 +1,7 @@
 import { test, expect, type BrowserContext, type Page } from '@playwright/test'
 import { installMocks, verifyBrowserEvidence } from '../fixtures/mock-app'
 import { verifyGeometry } from '../fixtures/geometry'
+import { switchThemeMode } from '../fixtures/shell'
 
 const root = '/api/v1/clusters/cluster-a'
 const configMapRefresh = '刷新 ConfigMaps'
@@ -183,7 +184,22 @@ async function platformMocks(context: BrowserContext, page: Page) {
   await context.addInitScript(() =>
     localStorage.setItem(
       'soha-scope',
-      JSON.stringify({ state: { clusterId: 'cluster-a', namespace: 'monitoring' }, version: 0 }),
+      JSON.stringify({
+        state: {
+          clusterId: 'cluster-a',
+          namespace: 'monitoring',
+          resourceNamespaces: {
+            'cluster-a::configuration:configmaps': ['monitoring'],
+            'cluster-a::configuration:hpas': ['monitoring'],
+            'cluster-a::network:services': ['monitoring'],
+            'cluster-a::storage:PersistentVolumeClaim': ['monitoring'],
+            'cluster-a::access-control:roles': ['monitoring'],
+            'cluster-a::workloads:deployments': ['monitoring'],
+            'cluster-a::helm:releases': ['monitoring'],
+          },
+        },
+        version: 2,
+      }),
     ),
   )
   const permissions = [
@@ -299,7 +315,7 @@ async function platformMocks(context: BrowserContext, page: Page) {
       const list = lists.find((item) => path === root + item.path)
       if (list) {
         if (list.path !== '/infrastructure/nodes')
-          expect(url.searchParams.get('namespace')).toBe('monitoring')
+          expect(url.searchParams.get('namespaces')).toBe('monitoring')
         return {
           body: {
             data:
@@ -385,7 +401,7 @@ for (const theme of ['light', 'dark']) {
   }) => {
     const { state, evidence } = await platformMocks(context, page)
     await page.goto('/configuration/configmaps')
-    if (theme === 'dark') await page.getByLabel('切换到深色模式').click()
+    if (theme === 'dark') await switchThemeMode(page, 'dark')
     const table = page.locator('.soha-kubernetes-resource-table')
     const header = table.locator('.ant-table-thead th').first()
     const cell = table
@@ -394,10 +410,15 @@ for (const theme of ['light', 'dark']) {
       .locator(':scope > .ant-table-cell')
       .first()
     const handle = header.getByRole('separator', { name: '调整名称列宽', exact: true })
-    const declared = Number(await handle.getAttribute('aria-valuenow'))
+    await expect(handle).toBeVisible()
     await expect
-      .poll(() => header.evaluate((node) => node.getBoundingClientRect().width))
-      .toBeCloseTo(declared, 0)
+      .poll(() =>
+        header.evaluate((node) => {
+          const declared = node.querySelector('[role="separator"]')?.getAttribute('aria-valuenow')
+          return declared ? node.getBoundingClientRect().width - Number(declared) : Infinity
+        }),
+      )
+      .toBeCloseTo(0, 0)
     await page.getByRole('button', { name: '列设置', exact: true }).click()
     await page.getByRole('spinbutton', { name: '列宽像素', exact: true }).fill('280')
     await page.getByRole('spinbutton', { name: '列宽像素', exact: true }).press('Tab')
@@ -804,7 +825,7 @@ test('Task117 namespace navigation and destructive confirmation stay distinct', 
   await menu.getByRole('menuitem', { name: 'Helm', exact: true }).click()
   await expect(page).toHaveURL('/helm/releases?clusterId=cluster-a&namespace=monitoring')
   await expect(page.getByText('ingress-controller', { exact: true })).toBeVisible()
-  expect(evidence.requests).toContain(root + '/helm/releases?namespace=monitoring')
+  expect(evidence.requests).toContain(root + '/helm/releases?namespaces=monitoring')
   expect(state.writes).toEqual([])
   verifyBrowserEvidence(evidence)
 })

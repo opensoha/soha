@@ -50,8 +50,8 @@ func (s *Service) cliAvailable(creation bool) error {
 	if isNilDependency(s.cliState) || isNilDependency(s.cliSessions) || s.cliReceiptKeys.Active().ID() == "" {
 		return cliError(apperrors.ErrServiceUnavailable, "cli_auth_unavailable", "CLI authentication is unavailable")
 	}
-	if creation && !s.cfg.CLI.Enabled {
-		return cliError(apperrors.ErrAccessDenied, "cli_auth_disabled", "CLI device and password login are disabled; use an existing Key or contact the administrator")
+	if creation && !s.authConfig().CLI.Enabled {
+		return cliError(apperrors.ErrAccessDenied, "cli_auth_disabled", "CLI interactive login is disabled; use an existing Key or contact the administrator")
 	}
 	return nil
 }
@@ -154,7 +154,7 @@ func (s *Service) cliPermissions(ctx context.Context, p domainidentity.Principal
 	return keys, nil
 }
 func (s *Service) requireCLIBrowser(ctx context.Context, p domainidentity.Principal, a domainidentity.AccessContext, origin string) error {
-	public, err := url.Parse(s.cfg.CLI.PublicURL)
+	public, err := url.Parse(s.authConfig().CLI.PublicURL)
 	if err != nil || canonicalCLIOrigin(origin) == "" || canonicalCLIOrigin(origin) != canonicalCLIOrigin(public.Scheme+"://"+public.Host) {
 		return cliError(apperrors.ErrAccessDenied, "invalid_origin", "Open the device link from the configured Soha site")
 	}
@@ -222,7 +222,7 @@ func (s *Service) openCLIReceipt(ctx context.Context, binding, ciphertext string
 		return domainidentity.AuthResult{}, apperrors.ErrUnauthorized
 	}
 	session, err := s.sessions.GetAuthSessionByID(ctx, receipt.Result.Tokens.SessionID)
-	if err != nil || session.ProviderType != "cli_v2" || session.Status != "active" || !session.ExpiresAt.After(s.cliNow().UTC()) {
+	if err != nil || (session.ProviderType != "cli_v2" && session.ProviderType != "soha_web") || session.Status != "active" || !session.ExpiresAt.After(s.cliNow().UTC()) {
 		return domainidentity.AuthResult{}, apperrors.ErrUnauthorized
 	}
 	if _, err := s.requireActiveAuthzState(ctx, session.UserID); err != nil {

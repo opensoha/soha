@@ -54,7 +54,6 @@
   "e2e/ui-mock/task117-replicaset-detail.spec.ts": 14,
   "e2e/ui-mock/task117-replicationcontroller-detail.spec.ts": 18,
   "e2e/ui-mock/task117-resource-details.spec.ts": 41,
-  "e2e/ui-mock/task117-resource-monitoring.spec.ts": 16,
   "e2e/ui-mock/task117-services.spec.ts": 37,
   "e2e/ui-mock/task117-statefulset-detail.spec.ts": 17,
   "e2e/ui-mock/task117-storage-rbac-batch.spec.ts": 42,

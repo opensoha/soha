@@ -126,6 +126,8 @@
         "GET /api/v1/provider/proxy/start",
         "HEAD /api/v1/provider/proxy/auth",
         "OPTIONS /api/v1/provider/proxy/auth",
+        "POST /api/v1/auth/desktop/web/decision",
+        "POST /api/v1/auth/desktop/web/inspect",
         "POST /api/v1/provider/proxy/app/logout",
         "POST /api/v1/provider/proxy/auth",
         "POST /api/v1/provider/proxy/logout"
@@ -162,6 +164,13 @@
         "POST /api/v1/ai-gateway/approval-requests/:param/approve",
         "POST /api/v1/ai-gateway/approval-requests/:param/cancel",
         "POST /api/v1/ai-gateway/approval-requests/:param/reject"
+      ]
+    },
+    {
+      "category": "asset_mobile_scan",
+      "reason": "Employee-accessible non-financial asset scan endpoint added during Batch 3 security remediation (mobile scanner previously hit admin-only /assets/:id).",
+      "routes": [
+        "GET /api/v1/portal/my-assets/scan"
       ]
     }
   ]

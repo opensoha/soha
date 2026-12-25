@@ -239,17 +239,6 @@ export function ReferenceGrantDetailPage() {
                   queries={activeQueries}
                   resourceLabel="ReferenceGrant"
                   onRefresh={() => Promise.all(activeQueries.map((q) => q.refetch()))}
-                  beforeRefresh={
-                    canUpdate ? (
-                      <Button
-                        disabled={remove.blocked}
-                        aria-label={zh ? '编辑 ReferenceGrant' : 'Edit ReferenceGrant'}
-                        onClick={() => setTab('yaml')}
-                      >
-                        {zh ? '编辑' : 'Edit'}
-                      </Button>
-                    ) : undefined
-                  }
                 />
                 {canDelete && (
                   <Button

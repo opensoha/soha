@@ -382,14 +382,44 @@ func (h silenceDAGNodeHandler) execute(ctx context.Context, input dagNodeExecuti
 	return result
 }
 
-type notifyDAGNodeHandler struct{}
+type notifyDAGNodeHandler struct {
+	notifier WorkflowNotifier
+}
 
-func (notifyDAGNodeHandler) execute(_ context.Context, input dagNodeExecutionInput) dagNodeHandlerResult {
+func (h notifyDAGNodeHandler) execute(ctx context.Context, input dagNodeExecutionInput) dagNodeHandlerResult {
 	channel := configString(input.node.Config, "channel")
-	if channel == "" {
+	policyID := configString(input.node.Config, "policyId")
+	if channel == "" && policyID == "" {
 		return skippedDAGNode("notification skipped because channel is not configured")
 	}
-	return completedDAGNode(fmt.Sprintf("notification queued for channel %s", channel))
+	if h.notifier == nil {
+		return completedDAGNode(fmt.Sprintf("notification queued for channel %s", channel))
+	}
+	var channelIDs []string
+	if channel != "" {
+		channelIDs = []string{channel}
+	}
+	res, err := h.notifier.DeliverWorkflowNotification(ctx, domainalert.WorkflowNotificationRequest{
+		EventID:    input.run.ID + ":" + input.node.ID,
+		PolicyID:   policyID,
+		ChannelIDs: channelIDs,
+		Title:      fmt.Sprintf("工作流 %s · %s", input.run.WorkflowName, input.node.Name),
+		Summary:    firstNonEmpty(configString(input.node.Config, "message"), fmt.Sprintf("workflow %s node %s", input.run.WorkflowName, input.node.Name)),
+		Severity:   firstNonEmpty(configString(input.node.Config, "severity"), "info"),
+		Status:     "resolved",
+		Labels: map[string]string{
+			"applicationId": input.app.ID,
+			"workflowRunId": input.run.ID,
+			"nodeId":        input.node.ID,
+		},
+	})
+	if err != nil {
+		return failedDAGNode(err)
+	}
+	if res.DeliveredCount == 0 && res.FailedCount == 0 && res.SkippedCount > 0 {
+		return skippedDAGNode(firstNonEmpty(res.Summary, "notification skipped"))
+	}
+	return completedDAGNode(firstNonEmpty(res.Summary, fmt.Sprintf("notification delivered for channel %s", channel)))
 }
 
 type unsupportedDAGNodeHandler struct{}

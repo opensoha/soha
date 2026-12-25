@@ -73,7 +73,7 @@ type clusterCredentialSeed struct {
 // While the stored version matches this constant, the static seed block is
 // skipped entirely. Config-driven sync (admin user, clusters) runs separately
 // during startup so runtime config updates do not depend on replaying defaults.
-const bootstrapSeedVersion = "2026-12-07-single-concept-menus"
+const bootstrapSeedVersion = "2026-12-22-asset-workbench-plan-a-menus"
 
 const bootstrapSeedVersionKey = "bootstrap.seed_version"
 
@@ -104,14 +104,6 @@ func seedInitialDefaults(ctx context.Context, tx *gorm.DB, modules cfgpkg.Module
 		}
 	}
 	return writeSeedVersion(ctx, tx, bootstrapSeedVersionKey, bootstrapSeedVersion)
-}
-
-func syncDisabledModuleMenus(ctx context.Context, db *gorm.DB, modules cfgpkg.ModulesConfig) error {
-	items := defaultMenuSeeds()
-	if err := validateMenuSeeds(items); err != nil {
-		return err
-	}
-	return deleteDisabledModuleMenus(ctx, db, items, modules)
 }
 
 func syncBootstrapRuntime(ctx context.Context, store *dbinfra.Store, cfg cfgpkg.Config) error {
@@ -439,7 +431,7 @@ func seedRoles(ctx context.Context, db *gorm.DB) error {
 	roleIDs := accessapp.BuiltinRoleIDs()
 	items := make([]roleSeed, 0, len(roleIDs))
 	for _, name := range roleIDs {
-		canonicalPermissionKeys, err := accessapp.CanonicalAssignablePermissionKeys(accessapp.PermissionKeysForRoles([]string{name}))
+		canonicalPermissionKeys, err := accessapp.CanonicalAssignablePermissionKeys(accessapp.DefaultPermissionKeysForRole(name))
 		if err != nil {
 			return fmt.Errorf("canonicalize permission keys for role %s: %w", name, err)
 		}

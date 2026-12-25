@@ -19,7 +19,7 @@
 
 .soha-namespace-label-more {
   flex-shrink: 0;
-  color: var(--soha-text-secondary);
+  color: var(--soha-muted);
   font-variant-numeric: tabular-nums;
 }
 
@@ -40,7 +40,7 @@
 }
 
 .soha-namespace-label-key {
-  color: var(--soha-text-secondary);
+  color: var(--soha-muted);
   font-size: 12px;
 }
 

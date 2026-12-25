@@ -13,7 +13,10 @@ export function ServiceEditorForm({
   onChange,
   onSubmit,
   value,
-}: ResourceFormRendererProps<ServiceFormValues> & { id: string }) {
+}: ResourceFormRendererProps<ServiceFormValues> & {
+  id: string
+  onSubmit: (values: ServiceFormValues) => void
+}) {
   const [form] = Form.useForm<ServiceFormValues>()
   const zh = localeCode === 'zh_CN'
   useEffect(() => {
@@ -27,7 +30,7 @@ export function ServiceEditorForm({
       layout="vertical"
       disabled={disabled}
       onValuesChange={() => onChange(form.getFieldsValue(true) as ServiceFormValues)}
-      onFinish={(values) => onSubmit?.({ ...value, ...values })}
+      onFinish={(values) => onSubmit({ ...value, ...values })}
     >
       <Form.Item name="name" hidden>
         <Input disabled />

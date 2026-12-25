@@ -6,8 +6,10 @@ import { App as AntdApp } from 'antd'
 import { createRoot, type Root } from 'react-dom/client'
 import { MemoryRouter } from 'react-router-dom'
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
+import { SplitCardDrawerHost, useSplitCardDrawerStore } from '@/components/split-card-drawer'
 import { I18nProvider } from '@/i18n'
 import { useAuthStore } from '@/stores/auth-store'
+import { usePreferencesStore } from '@/stores/preferences-store'
 import { PortalMyHostedAppsPage } from './page'
 
 const apiMocks = vi.hoisted(() => ({
@@ -135,6 +137,7 @@ beforeAll(() => {
 
 beforeEach(() => {
   vi.clearAllMocks()
+  usePreferencesStore.setState({ drawerPresentation: 'split-card' })
   permissionState.keys = [
     'workbench.home.view',
     'identity.portal.view',
@@ -158,6 +161,7 @@ afterEach(async () => {
   await act(async () => {
     for (const root of mountedRoots.splice(0)) root.unmount()
   })
+  useSplitCardDrawerStore.getState().resetSplitCard()
   useAuthStore.getState().clearAuth()
   document.body.innerHTML = ''
 })
@@ -169,7 +173,7 @@ async function flushAsync() {
   })
 }
 
-async function renderMyAppsPage(onClient?: (client: QueryClient) => void) {
+async function renderMyAppsPage(onClient?: (client: QueryClient) => void, withHost = false) {
   const container = document.createElement('div')
   document.body.appendChild(container)
   const root = createRoot(container)
@@ -184,7 +188,14 @@ async function renderMyAppsPage(onClient?: (client: QueryClient) => void) {
         <QueryClientProvider client={queryClient}>
           <MemoryRouter initialEntries={['/portal/my-apps']}>
             <I18nProvider>
-              <PortalMyHostedAppsPage />
+              {withHost ? (
+                <div className="soha-workspace-body">
+                  <PortalMyHostedAppsPage />
+                  <SplitCardDrawerHost />
+                </div>
+              ) : (
+                <PortalMyHostedAppsPage />
+              )}
             </I18nProvider>
           </MemoryRouter>
         </QueryClientProvider>
@@ -250,7 +261,10 @@ describe('Portal My Hosted Apps page', () => {
       await act(async () => node?.click())
       await flushAsync()
     }
-    await clickText('button', '管理 / 详情', container)
+    const ownedRow = container.querySelector<HTMLTableRowElement>('tbody tr[data-row-key="app-owned"]')
+    expect(ownedRow).not.toBeNull()
+    await act(async () => ownedRow?.click())
+    await flushAsync()
     expect(
       apiMocks.get.mock.calls.some(([path]) => /runtime-config|runtime-usage|\/logs$/.test(path)),
     ).toBe(false)
@@ -364,14 +378,14 @@ describe('Portal My Hosted Apps page', () => {
     expect(container.textContent).toContain('全公司待审批')
     expect(container.textContent).toContain('管理员封停')
 
-    const manageButtons = Array.from(container.querySelectorAll('button')).filter(
-      (b) => b.textContent?.trim() === '管理 / 详情',
+    const rows = Array.from(
+      container.querySelectorAll<HTMLTableRowElement>('tbody tr[data-row-key]'),
     )
-    expect(manageButtons.length).toBeGreaterThanOrEqual(3)
+    expect(rows.length).toBe(3)
 
-    // Open owner app drawer
+    // Open owner app drawer via row click
     await act(async () => {
-      manageButtons[0]?.click()
+      rows[0]?.click()
     })
     await flushAsync()
 
@@ -498,13 +512,13 @@ describe('Portal My Hosted Apps page', () => {
     })
 
     const container = await renderMyAppsPage()
-    const manageButtons = Array.from(container.querySelectorAll('button')).filter(
-      (b) => b.textContent?.trim() === '管理 / 详情',
+    const rows = Array.from(
+      container.querySelectorAll<HTMLTableRowElement>('tbody tr[data-row-key]'),
     )
 
     // Open collaborator app drawer
     await act(async () => {
-      manageButtons[0]?.click()
+      rows[0]?.click()
     })
     await flushAsync()
 
@@ -582,7 +596,7 @@ describe('Portal My Hosted Apps page', () => {
     await flushAsync()
 
     await act(async () => {
-      manageButtons[1]?.click()
+      rows[1]?.click()
     })
     await flushAsync()
     expect(document.body.textContent).toContain('高频循环请求触发平台保护')
@@ -604,5 +618,63 @@ describe('Portal My Hosted Apps page', () => {
     const container = await renderMyAppsPage()
     expect(container.textContent).toContain('soha host deploy ./dist --name "季度看板"')
     expect(container.textContent).toContain('前往 Heya 个人助手一键发布')
+  })
+
+  it('docks HostedAppDetailDrawer inside Pane 4 with wide default, width toggle, and close', async () => {
+    apiMocks.get.mockImplementation(async (path: string) => {
+      if (path.includes('scope=mine')) {
+        return { data: { items: [ownerApp], total: 1 } }
+      }
+      if (path === '/app-hosting/apps/app-owned') {
+        return { data: ownerApp }
+      }
+      if (path.startsWith('/app-hosting/apps/app-owned/revisions')) {
+        return { data: { items: [], total: 0 } }
+      }
+      if (path.startsWith('/app-hosting/approvals/mine')) {
+        return { data: { items: [], total: 0 } }
+      }
+      return { data: { items: [], total: 0 } }
+    })
+
+    const container = await renderMyAppsPage(undefined, true)
+    const menuTrigger = container.querySelector<HTMLButtonElement>(
+      'button[aria-label="更多操作：季度经营看板"]',
+    )
+    expect(menuTrigger).not.toBeNull()
+    await act(async () => menuTrigger?.click())
+    await flushAsync()
+    const revisionsMenuItem = Array.from(
+      document.querySelectorAll<HTMLElement>('[role="menuitem"]'),
+    ).find((item) => item.textContent?.includes('版本与回滚'))
+    expect(revisionsMenuItem).toBeDefined()
+    await act(async () => revisionsMenuItem?.click())
+    await flushAsync()
+
+    const inspector = container.querySelector<HTMLElement>(
+      '[data-testid="hosted-app-detail-inspector"]',
+    )
+    expect(inspector).not.toBeNull()
+    expect(inspector?.hidden).toBe(false)
+    expect(inspector?.classList.contains('is-wide')).toBe(true)
+    expect(inspector?.textContent).toContain('季度经营看板')
+    const activeTab = inspector?.querySelector<HTMLElement>('[role="tab"][aria-selected="true"]')
+    expect(activeTab?.textContent?.trim()).toBe('版本与回滚')
+
+    const widthToggle = inspector?.querySelector<HTMLButtonElement>(
+      '.soha-split-card-drawer__mode-btn',
+    )
+    expect(widthToggle).not.toBeNull()
+    await act(async () => widthToggle?.click())
+    await flushAsync()
+    expect(inspector?.classList.contains('is-wide')).toBe(false)
+
+    const closeBtn = inspector?.querySelector<HTMLButtonElement>(
+      '.soha-split-card-drawer__close-btn',
+    )
+    expect(closeBtn).not.toBeNull()
+    await act(async () => closeBtn?.click())
+    await flushAsync()
+    expect(inspector?.hidden).toBe(true)
   })
 })

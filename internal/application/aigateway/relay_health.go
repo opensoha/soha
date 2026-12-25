@@ -24,28 +24,68 @@ func (s *Service) RunLLMRelayHealthChecks(ctx context.Context, principal domaini
 }
 
 func (s *Service) StartRelayHealthChecks(ctx context.Context) {
-	if s == nil || !s.relayConfig.Enabled || !s.relayConfig.HealthCheckEnabled || s.llmRelayRepository() == nil {
+	if s == nil || ctx == nil {
 		return
 	}
-	interval := s.relayConfig.HealthCheckInterval
+	s.relayHealthMu.Lock()
+	s.relayHealthCtx = ctx
+	s.relayHealthMu.Unlock()
+	s.restartRelayHealthChecks()
+}
+
+func (s *Service) restartRelayHealthChecks() {
+	if s == nil {
+		return
+	}
+	s.relayHealthMu.Lock()
+	s.relayHealthGen++
+	gen := s.relayHealthGen
+	parentCtx := s.relayHealthCtx
+	prevCancel := s.relayHealthCancel
+	s.relayHealthCancel = nil
+	if prevCancel != nil {
+		prevCancel()
+	}
+	s.relayHealthMu.Unlock()
+
+	cfg := s.currentRelayConfig()
+	if parentCtx == nil || parentCtx.Err() != nil || !cfg.Enabled || !cfg.HealthCheckEnabled || s.llmRelayRepository() == nil {
+		return
+	}
+	interval := cfg.HealthCheckInterval
 	if interval <= 0 {
 		interval = time.Minute
 	}
-	s.relayHealthOnce.Do(func() {
-		go func() {
-			s.runScheduledRelayHealthChecks(ctx)
-			ticker := time.NewTicker(interval)
-			defer ticker.Stop()
-			for {
-				select {
-				case <-ctx.Done():
-					return
-				case <-ticker.C:
-					s.runScheduledRelayHealthChecks(ctx)
-				}
+	runCtx, cancel := context.WithCancel(parentCtx)
+	s.relayHealthMu.Lock()
+	if s.relayHealthGen != gen || s.relayHealthCtx != parentCtx {
+		s.relayHealthMu.Unlock()
+		cancel()
+		return
+	}
+	s.relayHealthCancel = cancel
+	s.relayHealthMu.Unlock()
+
+	go func() {
+		defer func() {
+			s.relayHealthMu.Lock()
+			if s.relayHealthGen == gen {
+				s.relayHealthCancel = nil
 			}
+			s.relayHealthMu.Unlock()
 		}()
-	})
+		s.runScheduledRelayHealthChecks(runCtx)
+		ticker := time.NewTicker(interval)
+		defer ticker.Stop()
+		for {
+			select {
+			case <-runCtx.Done():
+				return
+			case <-ticker.C:
+				s.runScheduledRelayHealthChecks(runCtx)
+			}
+		}
+	}()
 }
 
 func (s *Service) runScheduledRelayHealthChecks(ctx context.Context) {

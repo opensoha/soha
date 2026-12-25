@@ -11,7 +11,6 @@ import (
 	sohaapi "github.com/opensoha/soha/contracts/gen/go/sohaapi"
 	appaccess "github.com/opensoha/soha/internal/application/access"
 	"github.com/opensoha/soha/internal/application/aigateway/relayport"
-	appcompute "github.com/opensoha/soha/internal/application/compute"
 	appvirtualization "github.com/opensoha/soha/internal/application/virtualization"
 	domainaigateway "github.com/opensoha/soha/internal/domain/aigateway"
 	domainalert "github.com/opensoha/soha/internal/domain/alert"
@@ -203,9 +202,6 @@ type ComputeReadService interface {
 	Overview(context.Context, domainidentity.Principal) (sohaapi.ComputeOverview, error)
 	GetResource(context.Context, domainidentity.Principal, string, string, string) (map[string]any, error)
 	ListResourceRelations(context.Context, domainidentity.Principal, string, string, string, string, int) (sohaapi.ComputeResourceRelations, error)
-	ListTasks(context.Context, domainidentity.Principal, appcompute.TaskFilter) (sohaapi.ComputeTaskListEnvelope, error)
-	GetTask(context.Context, domainidentity.Principal, string, string) (sohaapi.ComputeTaskView, error)
-	ListTaskLogs(context.Context, domainidentity.Principal, string, string) (sohaapi.ComputeTaskLogListEnvelope, error)
 }
 
 type Service struct {
@@ -231,6 +227,7 @@ type Service struct {
 	secrets         SecretReferenceResolver
 
 	rateLimits          RateLimitBackend
+	relayMu             sync.RWMutex
 	relayConfig         LLMRelayConfig
 	relaySelector       *relaySelector
 	relayCredentials    *relayCredentialCodec
@@ -238,7 +235,10 @@ type Service struct {
 	relayCache          *relayResponseCache
 	relayConcurrencyMu  sync.Mutex
 	relayConcurrency    map[string]int
-	relayHealthOnce     sync.Once
+	relayHealthMu       sync.Mutex
+	relayHealthCtx      context.Context
+	relayHealthCancel   context.CancelFunc
+	relayHealthGen      uint64
 	apps                ApplicationService
 	delivery            DeliveryService
 	catalog             CatalogService
@@ -434,16 +434,77 @@ func normalizedRelayConfig(cfg LLMRelayConfig) LLMRelayConfig {
 	return cfg
 }
 
+func (s *Service) currentRelayState() (LLMRelayConfig, relayport.Transport) {
+	s.relayMu.RLock()
+	defer s.relayMu.RUnlock()
+	return s.relayConfig, s.relayTransport
+}
+
+func (s *Service) currentRelayConfig() LLMRelayConfig {
+	s.relayMu.RLock()
+	defer s.relayMu.RUnlock()
+	return s.relayConfig
+}
+
+func (s *Service) currentRelayTransport() relayport.Transport {
+	s.relayMu.RLock()
+	defer s.relayMu.RUnlock()
+	return s.relayTransport
+}
+
+func (s *Service) ReconfigureRelay(cfg LLMRelayConfig, transport relayport.Transport) error {
+	if s == nil {
+		return fmt.Errorf("%w: AI Gateway service is required", apperrors.ErrInvalidArgument)
+	}
+	prev := s.currentRelayConfig()
+	if cfg.CredentialEncryptionKey == "" {
+		cfg.CredentialEncryptionKey = prev.CredentialEncryptionKey
+	}
+	if cfg.CredentialEncryptionKeys.Active().ID() == "" {
+		cfg.CredentialEncryptionKeys = prev.CredentialEncryptionKeys
+	}
+	nextCfg := normalizedRelayConfig(cfg)
+	if nextCfg.Enabled {
+		if err := validateRelayTransportValue(transport); err != nil {
+			return err
+		}
+	}
+	credentials := newRelayCredentialCodec(nextCfg)
+	cache := newRelayResponseCache(s.llmRelayRepository(), credentials, nextCfg)
+
+	s.relayMu.Lock()
+	prevTransport := s.relayTransport
+	s.relayConfig = nextCfg
+	s.relayTransport = transport
+	s.relayCredentials = credentials
+	s.relayCache = cache
+	s.relayMu.Unlock()
+
+	if prevTransport != nil && prevTransport != transport {
+		if closer, ok := prevTransport.(interface{ CloseIdleConnections() }); ok {
+			closer.CloseIdleConnections()
+		}
+	}
+
+	s.restartRelayHealthChecks()
+	return nil
+}
+
 func (s *Service) ValidateRelayTransport() error {
-	if !s.relayConfig.Enabled {
+	cfg, transport := s.currentRelayState()
+	if !cfg.Enabled {
 		return nil
 	}
-	return s.requireRelayTransport()
+	return validateRelayTransportValue(transport)
 }
 
 func (s *Service) requireRelayTransport() error {
-	if s.relayTransport != nil {
-		value := reflect.ValueOf(s.relayTransport)
+	return validateRelayTransportValue(s.currentRelayTransport())
+}
+
+func validateRelayTransportValue(transport relayport.Transport) error {
+	if transport != nil {
+		value := reflect.ValueOf(transport)
 		switch value.Kind() {
 		case reflect.Chan, reflect.Func, reflect.Interface, reflect.Map, reflect.Pointer, reflect.Slice:
 			if !value.IsNil() {

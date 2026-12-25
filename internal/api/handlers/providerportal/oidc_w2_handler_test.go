@@ -349,3 +349,62 @@ func TestOIDCLogoutWithoutHintConfirmsBrowserSession(t *testing.T) {
 		t.Fatalf("confirmed POST: status=%d, cookie writes=%d, revoked=%v", post.Code, len(post.Result().Cookies()), users.revoked)
 	}
 }
+
+type stubLogoutUIPrefsReader struct {
+	prefs *domainidentity.UIPreferences
+}
+
+func (s stubLogoutUIPrefsReader) CurrentUIPreferences(context.Context, domainidentity.Principal) (*domainidentity.UIPreferences, error) {
+	return s.prefs, nil
+}
+
+func TestOIDCLogoutConfirmationAppliesUserUIPreferences(t *testing.T) {
+	gin.SetMode(gin.TestMode)
+	users := &logoutTestUsers{}
+	service := appidentityprovider.New(nil, users, nil, nil, "logout-test-key")
+	radius := 14
+	handler := New(Services{
+		OIDCLogout: service,
+		UIPreferences: stubLogoutUIPrefsReader{
+			prefs: &domainidentity.UIPreferences{
+				ThemeMode:       "dark",
+				LocaleCode:      "en_US",
+				AccentColor:     "#7c3aed",
+				DarkCanvasColor: "#0b1020",
+				CornerRadius:    &radius,
+			},
+		},
+	})
+	router := gin.New()
+	router.Use(func(c *gin.Context) {
+		c.Set("principal", domainidentity.Principal{UserID: "user-1"})
+		c.Set("access_context", domainidentity.AccessContext{TokenKind: "session_access", SessionID: "browser-session"})
+		c.Next()
+	})
+	router.GET("/oauth2/logout", handler.OIDCEndSession)
+
+	rec := httptest.NewRecorder()
+	req := httptest.NewRequest(http.MethodGet, "/oauth2/logout", nil)
+	req.Header.Set("Accept-Language", "zh-CN")
+	router.ServeHTTP(rec, req)
+
+	if rec.Code != http.StatusOK {
+		t.Fatalf("status = %d, want 200", rec.Code)
+	}
+	body := rec.Body.String()
+	for _, want := range []string{
+		`lang="en-US"`,
+		`Sign out of Soha?`,
+		`color-scheme:dark`,
+		`--bg:#0b1020`,
+		`--primary:#7c3aed`,
+		`--card-radius:18px`,
+	} {
+		if !strings.Contains(body, want) {
+			t.Fatalf("expected logout HTML to contain %q, body=%s", want, body)
+		}
+	}
+	if strings.Contains(body, `@media(prefers-color-scheme:dark)`) {
+		t.Fatalf("forced dark mode should not emit prefers-color-scheme media query: %s", body)
+	}
+}

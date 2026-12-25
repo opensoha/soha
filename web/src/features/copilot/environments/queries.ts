@@ -12,5 +12,6 @@ export const environmentQueries = {
       queryKey: environmentKeys.leases(),
       queryFn: environmentsApi.leases.list,
       refetchInterval: 10_000,
+      refetchIntervalInBackground: false,
     }),
 }

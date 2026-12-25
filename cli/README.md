@@ -62,7 +62,7 @@ command for installed binaries.
 
 ## Build
 
-Internal source builds use Go1.27.4 and the committed Root workspace containing
+Internal source builds use Go1.27.5 and the committed Root workspace containing
 Core, Contracts, CLI and Agent. From Root:
 
 ```sh
@@ -138,8 +138,6 @@ refresh with short CLI processes using the same profile.
 | `SOHA_CONFIG` | Use another config file path. |
 | `SOHA_SERVER` | Select an instance for login or environment authentication; stored credentials require the same canonical server. The login default is `https://mcp.opensoha.com`. |
 | `SOHA_TOKEN` | Supply a bearer credential without persistence or refresh; prefer a scoped PAT/service-account Key for CI. Logout cannot unset a shell variable. |
-| `SOHA_LOGIN` | Provide the default login name for `login`. |
-| `SOHA_PASSWORD` | Provide the login password non-interactively. Prefer short-lived shell scope or a secret manager. |
 | `SOHA_HTTP_TIMEOUT` | HTTP request timeout, such as `10s`, `1m`, or bare seconds like `15`. Defaults to `30s`. |
 | `SOHA_AI_CLIENT_ID` | Default AI client ID stored by `login`. |
 | `SOHA_AI_CLIENT` | Default AI client display name stored by `login`. |
@@ -152,16 +150,20 @@ soha --timeout 10s capabilities
 soha capabilities --timeout 10s
 ```
 
-`soha login` defaults to a browser link and a six-digit code, retaining leading
-zeroes. Open the complete request-bound link, sign in through the existing Web
-password/third-party/MFA flow, enter the code and explicitly approve the terminal.
-Remote/non-interactive terminals use `--device-code --no-browser`. Interrupted
-pending logins resume with the same request; `--restart` cancels before replacing it.
+`soha login` defaults to environment-aware browser login (`--method auto`). On
+interactive desktop terminals, it opens Soha Web Authorization Code + PKCE
+against a local loopback callback (`127.0.0.1`). In SSH, CI, container, or
+headless Linux environments—or when the server does not advertise `browser_pkce`,
+loopback binding fails, or the browser cannot be opened—it automatically falls
+back to the 6-digit device-code flow. Use `--device-code --no-browser` for
+explicit headless/remote login, or `--method browser` to require loopback PKCE.
+Interrupted pending device logins resume with the same request; `--restart`
+cancels before replacing it.
 
-Use `--with-token` to import a PAT or service-account Key from stdin. The CLI
-validates `/auth/context`, including service identities; it does not require
-`/auth/me`. Explicit password login uses `--method password --login NAME` and
-`--password-stdin`; interactive password entry hides terminal echo.
+Use `--with-token` (or `SOHA_TOKEN`) to import a PAT or service-account Key for
+CI and automation. The CLI validates `/auth/context`, including service
+identities; it does not require `/auth/me`. Direct CLI password login has been
+removed.
 
 `--credential-store ephemeral` only validates credentials. Before normal exit it
 revokes a newly created session, preserving existing profiles and shared Keys.
@@ -428,7 +430,7 @@ For the generated command reference, run `soha docs --format markdown` or read
 | Command | Purpose | Common examples |
 | --- | --- | --- |
 | `version` | Print build version information. | `soha version`, `soha version --json` |
-| `login` | Authenticate through browser/device code, Key or explicit password. | `soha login --server http://localhost:8080 --profile local` |
+| `login` | Authenticate through browser PKCE, 6-digit device code, or Key. | `soha login --server http://localhost:8080 --profile local` |
 | `auth status`, `whoami`, `logout` | Check authentication, inspect the confirmed identity or revoke/clear credentials. | `soha auth status --profile local`, `soha whoami --profile local --json`, `soha logout --profile local` |
 | `auth sessions`, `auth revoke-session`, `auth mfa` | List/revoke CLI sessions and manage CLI MFA step-up. | `soha auth sessions --profile local`, `soha auth mfa status --profile local` |
 | `tui` | Launch the interactive terminal workbench. | `soha tui --profile local --cluster-id cluster-1 --namespace default` |

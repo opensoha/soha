@@ -13,7 +13,7 @@ import (
 func TestNativePlanValidationKeepsExecutionAndPublicViewPermissionsSeparate(t *testing.T) {
 	repo, docker := &memoryGatewayRepository{}, &contractDockerService{}
 	service := contractTestService(repo, docker)
-	service.permissions = appaccess.NewPermissionResolver(stubRolePermissionReader{matrix: map[string][]string{"operator": {appaccess.PermObserveAIChatUse, appaccess.PermAIGatewayInvoke, appaccess.PermDockerProjectsView, appaccess.PermDockerTemplatesView, appaccess.PermDockerProjectsDeploy, appaccess.PermDockerOperationsView, appaccess.PermDockerServicesView, appaccess.ManagedActionPermission(appaccess.PermDockerOperationsManage, "cancel")}}})
+	service.permissions = appaccess.NewPermissionResolver(stubRolePermissionReader{matrix: map[string][]string{"operator": {appaccess.PermObserveAIChatUse, appaccess.PermAIGatewayInvoke, appaccess.PermDockerProjectsView, appaccess.PermDockerProjectsDeploy, appaccess.PermDockerOperationsView, appaccess.PermDockerServicesView, appaccess.ManagedActionPermission(appaccess.PermDockerOperationsManage, "cancel")}}})
 	input := domainaigateway.CapabilityTaskInput{IdempotencyKey: "native:task", Plan: domainaigateway.CapabilityPlan{Goal: "Deploy and verify the actual operation", TimeoutSeconds: 600, VerificationSteps: []string{"assess"}, Steps: []domainaigateway.CapabilityPlanStep{
 		{ID: "plan", Call: sohaapi.CapabilityCall{ToolName: "docker.projects.deploy.plan", CapabilityVersion: "1", Input: map[string]any{"projectId": "project-1"}}},
 		{ID: "deploy", DependsOn: []string{"plan"}, Call: sohaapi.CapabilityCall{ToolName: "docker.projects.deploy.trigger", CapabilityVersion: "1", Input: map[string]any{"projectId": "project-1", "idempotencyKey": "native:operation"}}},

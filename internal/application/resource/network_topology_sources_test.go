@@ -4,8 +4,10 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"net/http"
 	"net/http/httptest"
+	"slices"
 	"strings"
 	"sync/atomic"
 	"testing"
@@ -20,15 +22,24 @@ import (
 )
 
 type topologyDirectFixture struct {
-	calls   int
-	err     error
-	queries []cr.NetworkTopologySourceQuery
+	calls      int
+	err        error
+	failOnCall int
+	batchSizes []int
+	queries    []cr.NetworkTopologySourceQuery
 }
 
 func (f *topologyDirectFixture) NetworkTopologySnapshot(_ context.Context, clusterID string, input cr.NetworkTopologySnapshotRequest) (cr.NetworkTopologySnapshot, error) {
 	f.calls++
+	f.batchSizes = append(f.batchSizes, len(input.Queries))
 	f.queries = append(f.queries, input.Queries...)
-	return topologySourceFixture(clusterID, input), f.err
+	if err := cr.ValidateNetworkTopologySnapshotRequest(input); err != nil {
+		return cr.NetworkTopologySnapshot{}, err
+	}
+	if f.err != nil && (f.failOnCall == 0 || f.calls == f.failOnCall) {
+		return cr.NetworkTopologySnapshot{}, f.err
+	}
+	return topologySourceFixture(clusterID, input), nil
 }
 
 type topologyScopedAuthorizer struct {
@@ -243,6 +254,85 @@ func TestTopologyTransportFailureHasOneCoverageEntryPerSource(t *testing.T) {
 		t.Fatalf("coverage count = %d, nodes = %d", count, len(view.Nodes))
 	}
 }
+
+func TestTopologyPrioritizesCoreSourcesAcrossMultiNamespaceBatches(t *testing.T) {
+	namespaces := make([]string, maxNamespaceFilterItems)
+	for i := range namespaces {
+		namespaces[i] = fmt.Sprintf("team-%02d", i)
+	}
+	for _, mode := range []domaincluster.ConnectionMode{domaincluster.ConnectionModeDirectKubeconfig, domaincluster.ConnectionModeAgent} {
+		t.Run(string(mode), func(t *testing.T) {
+			provider := &topologyDirectFixture{}
+			connection := domaincluster.Connection{Summary: domaincluster.Summary{ID: "c", ConnectionMode: mode}}
+			authorizer := rbacGraphTestAuthorizer(func(request domainaccess.Request) domainaccess.Decision {
+				return domainaccess.Decision{Allowed: request.Resource.Kind != "Pod" || request.Namespace.Namespace != namespaces[0]}
+			})
+			network := &Network{
+				resourceAccess: &resourceAccess{resolver: stubConnectionResolver{connection: connection}, authorizer: authorizer, audit: discardAuditRecorder{}},
+				topologyDirect: provider,
+				topologyAgent: func(domaincluster.Connection) (TopologySourceAgent, error) {
+					return topologyAgentFixture{source: provider}, nil
+				},
+			}
+			view, err := network.GetNetworkTopology(context.Background(), domainidentity.Principal{}, "c", strings.Join(namespaces, ","))
+			if err != nil {
+				t.Fatal(err)
+			}
+			if !slices.Equal(provider.batchSizes, []int{cr.NetworkTopologyMaxQueries, cr.NetworkTopologyMaxQueries - 1}) {
+				t.Fatalf("snapshot batch sizes = %v", provider.batchSizes)
+			}
+			queried := make(map[cr.NetworkTopologySourceQuery]bool, len(provider.queries))
+			for _, query := range provider.queries {
+				if queried[query] {
+					t.Fatalf("duplicate query %+v", query)
+				}
+				queried[query] = true
+			}
+			for _, source := range []string{"kubernetes.services", "kubernetes.ingresses", "kubernetes.pods"} {
+				for _, namespace := range namespaces {
+					wantRead := source != "kubernetes.pods" || namespace != namespaces[0]
+					query := cr.NetworkTopologySourceQuery{SourceID: source, Namespace: namespace}
+					if queried[query] != wantRead {
+						t.Errorf("source read for %+v = %v, want %v", query, queried[query], wantRead)
+					}
+				}
+			}
+			budgetCoverage := slices.ContainsFunc(view.Coverage, func(item cr.NetworkTopologyCoverage) bool {
+				return item.State == "partial" && item.Truncated && item.ReasonCode == "query_budget"
+			})
+			if !view.Truncated || !budgetCoverage {
+				t.Fatal("query budget is missing from topology coverage")
+			}
+		})
+	}
+}
+
+func TestTopologyKeepsFirstBatchWhenLaterReadFails(t *testing.T) {
+	provider := &topologyDirectFixture{err: context.DeadlineExceeded, failOnCall: 2}
+	network := &Network{topologyDirect: provider}
+	connection := domaincluster.Connection{Summary: domaincluster.Summary{ID: "c", ConnectionMode: domaincluster.ConnectionModeDirectKubeconfig}}
+	request := cr.NetworkTopologySnapshotRequest{}
+	for i := range cr.NetworkTopologyMaxQueries {
+		request.Queries = append(request.Queries, cr.NetworkTopologySourceQuery{
+			SourceID: "kubernetes.services", Namespace: fmt.Sprintf("team-%02d", i),
+		})
+	}
+	request.Queries[0].Namespace = "team"
+	request.Queries = append(request.Queries, cr.NetworkTopologySourceQuery{SourceID: "kubernetes.pods", Namespace: "team"})
+	snapshot := network.readTopologyBatches(context.Background(), connection, "c", request)
+	if len(snapshot.Sources) != len(request.Queries) {
+		t.Fatalf("got %d coverage entries, want %d", len(snapshot.Sources), len(request.Queries))
+	}
+	first := snapshot.Sources[0]
+	if first.Coverage.State != "available" || len(first.Objects) != 1 {
+		t.Fatalf("first batch observation lost: %+v", first)
+	}
+	last := snapshot.Sources[len(snapshot.Sources)-1]
+	if last.Coverage.State != "error" || last.Coverage.ReasonCode != "timeout" || len(last.Objects) != 0 {
+		t.Fatalf("failed batch coverage = %+v", last)
+	}
+}
+
 func topologySourceFixture(clusterID string, input cr.NetworkTopologySnapshotRequest) cr.NetworkTopologySnapshot {
 	result := cr.NetworkTopologySnapshot{Version: cr.NetworkTopologySnapshotFeature}
 	for _, query := range input.Queries {

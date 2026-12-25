@@ -15,7 +15,7 @@ import {
 import type { ComponentProps, MutableRefObject, ReactNode, Ref } from 'react'
 import { Button, Checkbox, Popover, Table, Typography } from 'antd'
 import type { GetRef, TableProps } from 'antd'
-import { ArrowDownOutlined, ArrowUpOutlined, SettingOutlined } from '@ant-design/icons'
+import { AnimatedIcon } from './animated-icon'
 import {
   ManagementDensityButton,
   ManagementRefreshButton,
@@ -27,6 +27,7 @@ import './admin-table.css'
 import {
   ColumnLayoutControls,
   ColumnResizeHandle,
+  fitColumnWidths,
   useTableColumnLayout,
 } from './table-column-layout'
 
@@ -151,12 +152,19 @@ const MemoTable = memo(Table<any>)
 const TABLE_COMPONENTS = { header: { cell: TableHeaderCell } }
 const VIRTUAL_TABLE_COMPONENTS = { ...TABLE_COMPONENTS, body: { wrapper: VirtualTableBody } }
 const TABLE_COLUMN: TableProps['column'] = {
-  sortIcon: ({ sortOrder }) =>
-    sortOrder ? (
-      <span aria-hidden className="soha-table-sort-icon">
-        {sortOrder === 'ascend' ? <ArrowUpOutlined /> : <ArrowDownOutlined />}
-      </span>
-    ) : null,
+  sortIcon: ({ sortOrder }) => (
+    <span aria-hidden className={`soha-table-sort-icon${sortOrder ? ' is-active' : ' is-idle'}`}>
+      <AnimatedIcon
+        name={
+          sortOrder === 'ascend'
+            ? 'arrow-up'
+            : sortOrder === 'descend'
+              ? 'arrow-down'
+              : 'chevrons-up-down'
+        }
+      />
+    </span>
+  ),
 }
 
 export interface AdminTableProps {
@@ -194,6 +202,7 @@ export interface AdminTableProps {
   columnSettingPlacement?: 'toolbar' | 'header' | 'outside' | 'hidden'
   columnSettingIconOnly?: boolean
   columnLayoutKey?: string
+  autoFitColumns?: boolean
   defaultHiddenColumnKeys?: string[]
   onFitColumns?: () => void
   onResetColumns?: () => void
@@ -205,6 +214,7 @@ export interface AdminTableProps {
   selectCurrentPageOnly?: boolean
   title?: ReactNode
   toolbar?: ReactNode
+  toolbarActions?: ReactNode
   toolbarExtra?: ReactNode
   viewportScroll?: boolean
   virtual?: boolean
@@ -416,8 +426,9 @@ export function AdminTable({
   tableSize = 'small',
   tableRef,
   columnSettingPlacement = 'toolbar',
-  columnSettingIconOnly = false,
+  columnSettingIconOnly = true,
   columnLayoutKey,
+  autoFitColumns = false,
   defaultHiddenColumnKeys,
   onFitColumns,
   onResetColumns,
@@ -425,6 +436,7 @@ export function AdminTable({
   selectCurrentPageOnly = false,
   title,
   toolbar,
+  toolbarActions,
   toolbarExtra,
   viewportScroll = false,
   virtual = false,
@@ -678,12 +690,58 @@ export function AdminTable({
     columnLayoutKey,
     visibleColumnIds,
   ])
+  const selectionWidth = rowSelection
+    ? columnLayoutKey && typeof rowSelection.columnWidth === 'number'
+      ? rowSelection.columnWidth
+      : 56
+    : 0
+  const expansionWidth =
+    columnLayoutKey &&
+    (rest.expandedRowRender || rest.expandable?.expandedRowRender) &&
+    !rest.hideExpandedColumn
+      ? Number(rest.expandable?.columnWidth) || 48
+      : 0
+  const actionChromeWidth = useMemo(
+    () =>
+      columnOptions
+        .filter((option) => isActionColumn(option.column))
+        .reduce((total, option) => total + (getColumnWidth(option.column) ?? 168), 0),
+    [columnOptions],
+  )
+  const fittedBaseWidths = useMemo(() => {
+    if (!columnLayoutKey || !autoFitColumns || layoutViewportWidth <= 0) return {}
+    const activeSelectable = layoutColumns.filter((descriptor) =>
+      activeColumnIds.includes(descriptor.id),
+    )
+    const available = Math.max(
+      0,
+      layoutViewportWidth - actionChromeWidth - selectionWidth - expansionWidth,
+    )
+    return fitColumnWidths(activeSelectable, available)
+  }, [
+    columnLayoutKey,
+    autoFitColumns,
+    layoutViewportWidth,
+    layoutColumns,
+    activeColumnIds,
+    actionChromeWidth,
+    selectionWidth,
+    expansionWidth,
+  ])
+  const effectiveLayoutColumns = useMemo(
+    () =>
+      layoutColumns.map((descriptor) => ({
+        ...descriptor,
+        width: fittedBaseWidths[descriptor.id] ?? descriptor.width,
+      })),
+    [layoutColumns, fittedBaseWidths],
+  )
   const activeColumns = useMemo(
     () =>
       columnOptions
         .filter((option) => isActionColumn(option.column) || activeColumnIds.includes(option.id))
         .map((option) => {
-          const descriptor = layoutColumns.find((item) => item.id === option.id)
+          const descriptor = effectiveLayoutColumns.find((item) => item.id === option.id)
           if (!columnLayoutKey || !descriptor) return option.column
           const width = Math.max(
             descriptor.min,
@@ -719,7 +777,7 @@ export function AdminTable({
     [
       columnOptions,
       activeColumnIds,
-      layoutColumns,
+      effectiveLayoutColumns,
       columnLayoutKey,
       layoutWidths,
       setLayoutWidth,
@@ -731,28 +789,9 @@ export function AdminTable({
       (total, column) => total + (getColumnWidth(column) ?? 168),
       0,
     )
-    const selectionWidth = rowSelection
-      ? columnLayoutKey && typeof rowSelection.columnWidth === 'number'
-        ? rowSelection.columnWidth
-        : 56
-      : 0
-    const expansionWidth =
-      columnLayoutKey &&
-      (rest.expandedRowRender || rest.expandable?.expandedRowRender) &&
-      !rest.hideExpandedColumn
-        ? Number(rest.expandable?.columnWidth) || 48
-        : 0
     const width = columnWidth + selectionWidth + expansionWidth
     return columnLayoutKey ? Math.max(1, width) : Math.max(960, width)
-  }, [
-    activeColumns,
-    rowSelection,
-    columnLayoutKey,
-    rest.expandedRowRender,
-    rest.hideExpandedColumn,
-    rest.expandable?.expandedRowRender,
-    rest.expandable?.columnWidth,
-  ])
+  }, [activeColumns, selectionWidth, expansionWidth, columnLayoutKey])
   const estimatedScrollWidth = Math.max(
     contentScrollWidth,
     columnLayoutKey ? layoutViewportWidth : 0,
@@ -790,7 +829,9 @@ export function AdminTable({
         const width =
           native.querySelector<HTMLElement>('.ant-table-container')?.clientWidth ??
           native.clientWidth
-        if (width > 0) setLayoutViewportWidth(width)
+        if (width > 0) {
+          setLayoutViewportWidth((prev) => (Math.abs(prev - width) < 1 ? prev : width))
+        }
         const body = native.querySelector<HTMLElement>('[role="region"]')
         if (virtual && body && document.activeElement instanceof HTMLElement) {
           revealVirtualCell(body, document.activeElement, scrollHorizontally)
@@ -939,9 +980,7 @@ export function AdminTable({
         (Number.parseFloat(window.getComputedStyle(shell).paddingBottom) || 0)
       const paginationHeight = paginationElement?.getBoundingClientRect().height ?? 0
       const horizontalScrollbarSpace =
-        virtual && Boolean(horizontalScrollbarVisible)
-          ? VIRTUAL_HORIZONTAL_SCROLLBAR_SPACE
-          : 0
+        virtual && Boolean(horizontalScrollbarVisible) ? VIRTUAL_HORIZONTAL_SCROLLBAR_SPACE : 0
       const headerBottom = headerRect.bottom - contentRect.top + content.scrollTop
       const availableHeight = Math.floor(
         content.clientHeight -
@@ -1034,7 +1073,7 @@ export function AdminTable({
             />
             {columnLayoutKey ? (
               <ColumnLayoutControls
-                columns={layoutColumns}
+                columns={effectiveLayoutColumns}
                 widths={layout.widths}
                 setWidth={layout.setWidth}
                 fit={() => {
@@ -1066,7 +1105,7 @@ export function AdminTable({
               ? 'soha-admin-table-column-setting-button is-icon-only'
               : 'soha-admin-table-column-setting-button'
           }
-          icon={<SettingOutlined />}
+          icon={<AnimatedIcon name="columns-3" />}
           size="small"
           type={columnSettingIconOnly ? 'text' : 'default'}
         >
@@ -1119,11 +1158,12 @@ export function AdminTable({
       </>
     ) : null
   const resolvedToolbarExtra =
-    toolbarExtra || toolbarControls || toolbarColumnSetting ? (
+    toolbarExtra || toolbarControls || toolbarColumnSetting || toolbarActions ? (
       <>
         {toolbarExtra}
         {toolbarControls}
         {toolbarColumnSetting}
+        {toolbarActions}
       </>
     ) : null
 

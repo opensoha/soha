@@ -2,9 +2,9 @@
   container-type: inline-size;
   min-width: 0;
   padding: 0 16px 16px;
-  border: 1px solid var(--soha-border-color);
+  border: 1px solid var(--soha-border);
   border-radius: var(--soha-radius-panel, 8px);
-  background: var(--soha-bg-surface);
+  background: var(--soha-paper);
 }
 
 .soha-identity-catalog-toolbar {
@@ -50,7 +50,7 @@
 
 .soha-identity-application-card-field > .ant-typography-secondary,
 .soha-identity-application-card-access > .ant-typography-secondary {
-  font-size: var(--soha-font-size-supporting);
+  font-size: 12px;
 }
 
 .soha-identity-application-card-controls .soha-identity-inline-switch {
@@ -106,9 +106,9 @@
 
 .soha-identity-app-name-cell .ant-avatar {
   flex: 0 0 auto;
-  border: 1px solid var(--soha-border-color);
-  color: var(--soha-color-primary);
-  background: var(--soha-fill-weak);
+  border: 1px solid var(--soha-border);
+  color: var(--soha-primary);
+  background: var(--soha-slot);
 }
 
 .soha-identity-app-name-copy {
@@ -122,7 +122,7 @@
 
 .soha-identity-app-description.ant-typography {
   margin: 0;
-  color: var(--soha-text-secondary);
+  color: var(--soha-muted);
 }
 
 .soha-identity-app-form {
@@ -163,8 +163,8 @@
 }
 
 .soha-identity-app-icon-field .ant-avatar {
-  border: 1px solid var(--soha-border-color);
-  background: var(--soha-fill-weak);
+  border: 1px solid var(--soha-border);
+  background: var(--soha-slot);
 }
 
 .soha-identity-app-icon-file-input {
@@ -177,7 +177,7 @@
   gap: 12px;
   margin-top: 4px;
   padding-top: 16px;
-  border-top: 1px solid var(--soha-border-color);
+  border-top: 1px solid var(--soha-border);
 }
 
 .soha-identity-access-control-header {
@@ -206,7 +206,7 @@
   gap: 8px;
   margin-top: 16px;
   padding-top: 16px;
-  border-top: 1px solid var(--soha-border-color);
+  border-top: 1px solid var(--soha-border);
 }
 
 .soha-identity-policy-conditions {
@@ -251,5 +251,31 @@
 
   .soha-identity-assignment-row .ant-btn {
     width: 100%;
+  }
+}
+
+@container soha-stage (max-width: 650px) {
+  .soha-identity-form-grid,
+  .soha-identity-assignment-row,
+  .soha-identity-policy-conditions,
+  .soha-identity-policy-time-window {
+    grid-template-columns: 1fr;
+  }
+
+  .soha-identity-publish-controls {
+    flex-wrap: wrap;
+  }
+
+  .soha-identity-assignment-row .ant-btn {
+    width: 100%;
+  }
+}
+
+@container soha-inspector (max-width: 480px) {
+  .soha-identity-form-grid,
+  .soha-identity-assignment-row,
+  .soha-identity-policy-conditions,
+  .soha-identity-policy-time-window {
+    grid-template-columns: 1fr;
   }
 }

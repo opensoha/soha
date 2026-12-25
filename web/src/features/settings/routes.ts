@@ -44,7 +44,6 @@ export const settingsRoutes = defineRoutes([
         'settings.identity.view',
         'ai.gateway.tokens.view',
         'settings.ai.view',
-        'settings.branding.view',
         'settings.system-integrations.view',
         'settings.runtime-config.view',
         'settings.backup.view',
@@ -127,28 +126,6 @@ export const settingsRoutes = defineRoutes([
     load: async () => {
       const module = await import('./personal-tokens/page')
       return { default: module.SettingsPersonalTokensPage }
-    },
-  },
-  {
-    meta: {
-      id: 'settings-branding',
-      path: '/settings/branding',
-      title: '品牌设置',
-      description: '品牌 Logo 与标题配置',
-      icon: 'IconSetting',
-      group: 'settings',
-      requiresAuth: true,
-      tabbar: true,
-      navVisible: true,
-      parentId: 'settings',
-      menuId: 'settings-branding',
-      permissionKey: 'settings.branding.view',
-      scopeMode: 'passive',
-    },
-    shell: 'app',
-    load: async () => {
-      const module = await import('./branding/page')
-      return { default: module.BrandingSettingsPage }
     },
   },
   {

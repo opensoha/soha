@@ -1,4 +1,5 @@
 import { ContextFeedback } from '@/components/context-feedback'
+import { operationModalStyles, viewportModalStyle } from '@/components/modal-styles'
 import { Button, Descriptions, Modal, Space, Tag } from 'antd'
 import type { ReactNode } from 'react'
 import type { DirectoryChangeCounts, DirectorySyncPreview } from './types'
@@ -63,6 +64,9 @@ export function ChangePreviewModal({
       closable={{ disabled: syncing }}
       keyboard={!syncing}
       loading={loading}
+      destroyOnHidden
+      style={viewportModalStyle}
+      styles={operationModalStyles}
     >
       {feedback}
       {preview ? (

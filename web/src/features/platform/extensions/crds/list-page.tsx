@@ -1,10 +1,6 @@
 import { useKubernetesResourceActions } from '@/features/platform/shared/use-kubernetes-resource-actions'
 import { KubernetesResourceTable } from '@/features/platform/shared/kubernetes-resource-table'
-import {
-  ManagementDensityButton,
-  ManagementState,
-  ManagementTableToolbar,
-} from '@/components/management-list'
+import { ManagementState, ManagementTableToolbar } from '@/components/management-list'
 import { hasPermission, usePermissionSnapshot } from '@/features/auth'
 import '@/features/platform/extensions/styles.css'
 import {
@@ -13,20 +9,23 @@ import {
 } from '@/features/platform/workloads/shared/workload-refresh'
 import { useI18n } from '@/i18n'
 import { readableQueryData } from '@/utils/query-feedback'
-import { DeleteOutlined } from '@ant-design/icons'
 import { useQuery } from '@tanstack/react-query'
 import type { TableColumnsType } from 'antd'
 import { Button, Space, Tag, Typography } from 'antd'
-import { useCallback, useDeferredValue, useMemo, useState } from 'react'
+import { useCallback, useMemo, useState } from 'react'
 import { useNavigate, useSearchParams } from 'react-router-dom'
-import { ResourceQueryPanel } from '../shared/resource-query-panel'
-import { includesSearch, normalizeSearchKeyword } from '../shared/search'
+import { ResourceSearchInput } from '@/features/platform/shared/resource-search-input'
+import {
+  compileResourceSearch,
+  matchesCompiledSearch,
+} from '@/features/platform/shared/resource-search'
 import { DeleteCRDDefinitionModal } from './delete-definition-modal'
 import { buildCRDApiGroupDetailPath } from './paths'
 import { crdQueries } from './queries'
 import type { CRDApiGroupSummary } from './types'
 import { groupCRDsByApi } from './utils'
 import { useCRDClusterScope } from './use-cluster-scope'
+import { AnimatedIcon } from '@/components/animated-icon'
 const { Text } = Typography
 
 const groupKey = (record: CRDApiGroupSummary) => record.group
@@ -54,8 +53,11 @@ export function CRDPage() {
       },
       { replace: true },
     )
-  const [tableSize, setTableSize] = useState<'small' | 'middle'>('small')
-  const normalizedKeyword = normalizeSearchKeyword(useDeferredValue(searchKeyword))
+  const [regexMode, setRegexMode] = useState(false)
+  const compiledSearch = useMemo(
+    () => compileResourceSearch(searchKeyword, regexMode),
+    [searchKeyword, regexMode],
+  )
   const catalogRefresh = useWorkloadRefresh()
   const catalogQuery = useQuery({
     ...crdQueries.catalog(clusterId),
@@ -75,14 +77,13 @@ export function CRDPage() {
   const filteredApiGroups = useMemo(
     () =>
       apiGroups.filter((item) =>
-        includesSearch(
+        matchesCompiledSearch(
           [item.group, ...item.crdNames, ...item.kindNames, ...item.versions],
-          normalizedKeyword,
+          compiledSearch,
         ),
       ),
-    [apiGroups, normalizedKeyword],
+    [apiGroups, compiledSearch],
   )
-  const densityLabel = localeCode === 'zh_CN' ? '切换表格密度' : 'Toggle table density'
   const groupPath = useCallback(
     (group: string) =>
       `${buildCRDApiGroupDetailPath(group)}?${new URLSearchParams({ ...(clusterId ? { clusterId } : {}), ...(searchKeyword ? { q: searchKeyword } : {}) })}`,
@@ -103,7 +104,7 @@ export function CRDPage() {
             {
               key: 'delete-definition',
               label: localeCode === 'zh_CN' ? '删除 CRD 定义' : 'Delete CRD definition',
-              icon: <DeleteOutlined />,
+              icon: <AnimatedIcon name="trash-2" />,
               danger: true,
               disabled: !clusterId || !hasDeletableDefinition,
               reason: hasDeletableDefinition
@@ -146,7 +147,9 @@ export function CRDPage() {
             }}
           >
             <span className="soha-crd-group-card">
-              <code className="soha-crd-group-card__value">{record.group}</code>
+              <code className="soha-crd-group-card__value" title={record.group}>
+                {record.group}
+              </code>
             </span>
           </Button>
         ),
@@ -174,6 +177,7 @@ export function CRDPage() {
         title: t('page.extensions.crd.kindCountColumn', 'Kind Count'),
         key: 'kindCount',
         width: 120,
+        minWidth: 100,
         render: (_value, record) => (
           <Text>{localeCode === 'zh_CN' ? `${record.crdCount} 个` : record.crdCount}</Text>
         ),
@@ -201,6 +205,7 @@ export function CRDPage() {
         title: t('page.extensions.crd.scopeColumn', 'Scope mix'),
         key: 'scope',
         width: 220,
+        minWidth: 120,
         render: (_value, record) => (
           <Space size={[4, 4]} wrap>
             {record.namespacedCount ? (
@@ -247,21 +252,27 @@ export function CRDPage() {
 
   return (
     <div className="soha-page">
-      <ResourceQueryPanel
-        placeholder={
-          localeCode === 'zh_CN'
-            ? '搜索 API Group / CRD / Kind / Version'
-            : 'Search API group / CRD / kind / version'
-        }
-        searchKeyword={searchKeyword}
-        setSearchKeyword={setSearchKeyword}
-      />
       <KubernetesResourceTable
         resourceKey={'crds'}
         resourceLabel={'API Groups'}
         allRows={apiGroups}
-        filterKey={searchKeyword}
+        filterKey={JSON.stringify([compiledSearch.query, compiledSearch.regexMode])}
         scopeMode={'cluster'}
+        toolbarLeading={
+          <ResourceSearchInput
+            value={searchKeyword}
+            onChange={setSearchKeyword}
+            regexMode={regexMode}
+            onRegexModeChange={setRegexMode}
+            invalid={compiledSearch.invalid}
+            invalidMessage={compiledSearch.error}
+            placeholder={
+              localeCode === 'zh_CN'
+                ? '搜索 API Group / CRD / Kind / Version'
+                : 'Search API group / CRD / kind / version'
+            }
+          />
+        }
         error={catalogQuery.isEnabled === false ? null : catalogQuery.error}
         hasReadData={catalogQuery.data !== undefined}
         onRetry={catalogQuery.isEnabled === false ? undefined : () => catalogQuery.refetch()}
@@ -274,17 +285,11 @@ export function CRDPage() {
         rowKey="group"
         loading={catalogQuery.isLoading}
         localSorting
-        tableSize={tableSize}
+        tableSize="small"
         scroll={{ x: 'max-content' }}
         onRow={onRow}
         headerExtra={
           <ManagementTableToolbar>
-            <ManagementDensityButton
-              aria-label={densityLabel}
-              title={densityLabel}
-              tooltip={densityLabel}
-              onClick={() => setTableSize((current) => (current === 'middle' ? 'small' : 'middle'))}
-            />
             <WorkloadRefresh
               compact
               settings={catalogRefresh}

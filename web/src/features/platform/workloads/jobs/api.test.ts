@@ -35,7 +35,7 @@ describe('job api', () => {
       relatedResources: [{ kind: 'CronJob', name: 'nightly' }],
     })
     expect(apiMocks.get.mock.calls[0][0]).toBe(
-      '/clusters/cluster-a/workloads/jobs?namespace=team%2Fa',
+      '/clusters/cluster-a/workloads/jobs?namespaces=team%2Fa',
     )
     expect(apiMocks.get.mock.calls[1][0]).toContain(
       '/jobs/nightly%2Freport/detail?namespace=team%2Fa',

@@ -223,13 +223,11 @@ it('closes the approval confirmation but retains an uncertain original-target de
   await vi.waitFor(() => expect(button('批准').disabled).toBe(false))
   await act(async () => button('批准').click())
   expect(document.body.textContent).toContain('批准并执行已保存的变更？')
-  expect(document.body.querySelector('.ant-modal-confirm-content')?.textContent).toContain(
-    'original',
-  )
+  expect(document.body.querySelector('.soha-chat-dialog-popup')?.textContent).toContain('original')
   expect(decide).not.toHaveBeenCalled()
   await act(async () => button('批准并执行').click())
   await vi.waitFor(() => expect(document.body.textContent).toContain('提交审批决定：请求结果不明'))
-  await vi.waitFor(() => expect(document.body.querySelector('.ant-modal-confirm')).toBeNull())
+  await vi.waitFor(() => expect(document.body.querySelector('.soha-chat-dialog-popup')).toBeNull())
   expect(button('批准').disabled).toBe(true)
   await act(async () => button('批准').click())
   expect(decide).toHaveBeenCalledTimes(1)

@@ -609,3 +609,21 @@ func TestLegacyMCPCapabilitiesRouteRemoved(t *testing.T) {
 		t.Fatalf("OpenAPI /mcp/capabilities tombstone must remain removed")
 	}
 }
+
+func TestCLILegacyPasswordRouteRemoved(t *testing.T) {
+	document := decodeOpenAPIDocument(t)
+	baseURL := strings.TrimSuffix(document.Servers[0].URL, "/")
+
+	gin.SetMode(gin.TestMode)
+	router := gin.New()
+	registerPublicRoutes(router.Group(baseURL), allRoutesEnabledConfig(), routeTestDependencies())
+	registerProtectedRoutes(router.Group(baseURL), allRoutesEnabledConfig(), routeTestDependencies())
+	for _, route := range router.Routes() {
+		if route.Method == "POST" && normalizeRoutePattern(route.Path) == baseURL+"/auth/cli/password" {
+			t.Fatalf("legacy route %s %s must remain removed from Core runtime", route.Method, route.Path)
+		}
+	}
+	if _, ok := document.Paths["/auth/cli/password"]; ok {
+		t.Fatalf("OpenAPI /auth/cli/password must remain removed")
+	}
+}

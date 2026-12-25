@@ -26,7 +26,7 @@ describe('network shared contracts', () => {
     const scope = toScopeKey(' cluster-a ', ' team/a ')
 
     expect(buildNetworkListPath('services', scope)).toBe(
-      '/clusters/cluster-a/network/services?namespace=team%2Fa',
+      '/clusters/cluster-a/network/services?namespaces=team%2Fa',
     )
     expect(buildNetworkYAMLPath('ingresses', scope, ' app/api ')).toBe(
       '/clusters/cluster-a/network/ingresses/app%2Fapi/yaml?namespace=team%2Fa',
@@ -73,7 +73,7 @@ describe('network shared contracts', () => {
     const yamlPath = '/clusters/cluster-a/network/services/api/yaml?namespace=team-a'
     expect(apiMocks.get).toHaveBeenNthCalledWith(
       1,
-      '/clusters/cluster-a/network/services?namespace=team-a',
+      '/clusters/cluster-a/network/services?namespaces=team-a',
     )
     expect(apiMocks.get).toHaveBeenNthCalledWith(2, yamlPath)
     expect(apiMocks.put).toHaveBeenCalledWith(yamlPath, { content: 'kind: Service' })

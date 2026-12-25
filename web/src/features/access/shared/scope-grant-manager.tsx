@@ -2,10 +2,11 @@ import { MutationFeedback, ReadFeedback } from '@/components/request-feedback'
 import { readableQueryData, writeOutcomeUnknown } from '@/utils/query-feedback'
 import { useMemo, useRef, useState } from 'react'
 import { App, Button, Card, Modal, Space, Tag, Tooltip } from 'antd'
-import { DeleteOutlined, EditOutlined, PlusOutlined } from '@ant-design/icons'
+import { AnimatedIcon } from '@/components/animated-icon'
 import type { TableColumnsType } from 'antd'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { AdminTable } from '@/components/admin-table'
+import { operationModalStyles, viewportModalStyle } from '@/components/modal-styles'
 import {
   ManagementRefreshButton,
   ManagementState,
@@ -283,7 +284,7 @@ function ScopeGrantSession({
                   {
                     key: 'edit',
                     label: '编辑',
-                    icon: <EditOutlined />,
+                    icon: <AnimatedIcon name="pencil" />,
                     onClick: () => openEditor(record),
                   },
                 ]
@@ -294,7 +295,7 @@ function ScopeGrantSession({
                   {
                     key: 'delete',
                     label: '删除',
-                    icon: <DeleteOutlined />,
+                    icon: <AnimatedIcon name="trash-2" />,
                     danger: true,
                     disabled: blocked || grantsQuery.isError,
                     onClick: () => {
@@ -420,7 +421,7 @@ function ScopeGrantSession({
             <Button
               size={inline ? 'small' : undefined}
               disabled={!canUseEditor}
-              icon={<PlusOutlined />}
+              icon={<AnimatedIcon name="plus" />}
               type="primary"
               onClick={() => openEditor(null)}
             >
@@ -520,6 +521,9 @@ function ScopeGrantSession({
           }}
           footer={null}
           width={880}
+          destroyOnHidden
+          style={viewportModalStyle}
+          styles={operationModalStyles}
         >
           <div className="soha-page">
             {feedback}

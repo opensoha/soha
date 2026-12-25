@@ -49,8 +49,30 @@ const apiMocks = vi.hoisted(() => ({
   ),
 }))
 
+let cachedScopeKey = ''
+let cachedResourceNamespaces: Record<string, string[] | 'all'> = {}
+function getTestScope() {
+  const { clusterId, namespace } = testState.scope
+  const key = `${clusterId ?? ''}::${namespace ?? ''}`
+  if (key !== cachedScopeKey) {
+    cachedScopeKey = key
+    const val: string[] | 'all' = namespace ? [namespace] : 'all'
+    cachedResourceNamespaces = clusterId
+      ? {
+          [`${clusterId}::network:services`]: val,
+          [`${clusterId}::network:ingresses`]: val,
+        }
+      : {}
+  }
+  return {
+    ...testState.scope,
+    resourceNamespaces: cachedResourceNamespaces,
+    setResourceNamespaces: vi.fn(),
+  }
+}
+
 vi.mock('@/stores/platform-scope-store', () => ({
-  usePlatformScopeStore: () => testState.scope,
+  usePlatformScopeStore: () => getTestScope(),
 }))
 
 vi.mock('@/services/api-client', () => ({ api: apiMocks }))
@@ -256,7 +278,7 @@ describe('network core pages', () => {
   it('preserves Service list search and API path with shared continuous browsing', async () => {
     const yamlPath = '/clusters/cluster-a/network/services/core-dns/yaml?namespace=team-a'
     const planPath = '/clusters/cluster-a/resources/update-plan'
-    testState.responses['/clusters/cluster-a/network/services?namespace=team-a'] = [
+    testState.responses['/clusters/cluster-a/network/services?namespaces=team-a'] = [
       {
         name: 'core-dns',
         namespace: 'team-a',
@@ -324,7 +346,7 @@ describe('network core pages', () => {
     )
 
     expect(apiMocks.get).toHaveBeenCalledWith(
-      '/clusters/cluster-a/network/services?namespace=team-a',
+      '/clusters/cluster-a/network/services?namespaces=team-a',
     )
     expect(
       container.querySelector('[data-testid="admin-table"]')?.getAttribute('data-page-size'),
@@ -441,7 +463,7 @@ describe('network core pages', () => {
   })
 
   it('renders Ingress list from the unchanged endpoint', async () => {
-    testState.responses['/clusters/cluster-a/network/ingresses?namespace=team-a'] = [
+    testState.responses['/clusters/cluster-a/network/ingresses?namespaces=team-a'] = [
       {
         name: 'web',
         namespace: 'team-a',
@@ -460,7 +482,7 @@ describe('network core pages', () => {
     )
 
     expect(apiMocks.get).toHaveBeenCalledWith(
-      '/clusters/cluster-a/network/ingresses?namespace=team-a',
+      '/clusters/cluster-a/network/ingresses?namespaces=team-a',
     )
     expect(container.textContent).toContain('example.test')
     expect(container.textContent).toContain('web')
@@ -469,7 +491,7 @@ describe('network core pages', () => {
   it('keeps five Service tabs and loads only configuration, backends and YAML', async () => {
     const detailPath = '/clusters/cluster-a/network/services/api/detail?namespace=team-a'
     const metricsPath = '/clusters/cluster-a/network/services/api/metrics?namespace=team-a'
-    const eventsPath = '/clusters/cluster-a/events?namespace=team-a&limit=100'
+    const eventsPath = '/clusters/cluster-a/events?namespaces=team-a&limit=100'
     const yamlPath = '/clusters/cluster-a/network/services/api/yaml?namespace=team-a'
     testState.responses[detailPath] = {
       name: 'api',

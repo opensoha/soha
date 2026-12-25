@@ -31,25 +31,24 @@ export function WorkloadDetailDelivery({
   const zh = localeCode === 'zh_CN'
   const permissions = readableQueryData(usePermissionSnapshot())?.data
   const canRead = hasPermission(permissions, 'delivery.applications.view')
-  const canWorkflow =
-    kind === 'Deployment' && canRead && hasPermission(permissions, 'delivery.workflows.view')
-  const canRelease =
-    kind === 'Deployment' && canRead && hasPermission(permissions, 'delivery.releases.view')
+  const canBatch = canRead && hasPermission(permissions, 'delivery.workflows.view')
+  const canTasks = canRead && hasPermission(permissions, 'delivery.execution-tasks.view')
+  const canBundles = canRead && hasPermission(permissions, 'delivery.release-bundles.view')
   const bindings = useQuery({ ...deliveryQueries.environments.list(), enabled: canRead })
   const applications = useQuery(deliveryQueries.applications.list(canRead))
-  const builds = useQuery(deliveryQueries.builds.list({}, canRead))
-  const workflows = useQuery(deliveryQueries.workflows.list({}, { enabled: canWorkflow }))
-  const releases = useQuery(deliveryQueries.releases.list({}, { enabled: canRelease }))
+  const batches = useQuery(deliveryQueries.batches.list({ limit: 50 }, { enabled: canBatch }))
+  const tasks = useQuery(deliveryQueries.executionTasks.list({ limit: 50, enabled: canTasks }))
+  const bundles = useQuery(deliveryQueries.releaseBundles.list({ limit: 50, enabled: canBundles }))
   const previousRefresh = useRef(refreshToken)
   const refresh = useRef(() => {})
   refresh.current = () => {
     if (canRead) {
       void bindings.refetch()
       void applications.refetch()
-      void builds.refetch()
     }
-    if (canWorkflow) void workflows.refetch()
-    if (canRelease) void releases.refetch()
+    if (canBatch) void batches.refetch()
+    if (canTasks) void tasks.refetch()
+    if (canBundles) void bundles.refetch()
   }
   useEffect(() => {
     if (previousRefresh.current !== refreshToken) {
@@ -77,9 +76,9 @@ export function WorkloadDetailDelivery({
       (a, b) => (Date.parse(b.createdAt || '') || 0) - (Date.parse(a.createdAt || '') || 0),
     )[0]
   const apps = canRead ? readableQueryData(applications) : undefined
-  const buildRows = canRead ? readableQueryData(builds) : undefined
-  const workflowRows = canWorkflow ? readableQueryData(workflows) : undefined
-  const releaseRows = canRelease ? readableQueryData(releases) : undefined
+  const batchRows = canBatch ? readableQueryData(batches) : undefined
+  const taskRows = canTasks ? readableQueryData(tasks) : undefined
+  const bundleRows = canBundles ? readableQueryData(bundles) : undefined
   if (!canRead)
     return (
       <ManagementState
@@ -100,12 +99,14 @@ export function WorkloadDetailDelivery({
         query={applications}
         label={zh ? '应用目录' : 'Applications'}
       />
-      <ReadFeedback canRead={canRead} query={builds} label={zh ? '构建记录' : 'Builds'} />
-      {canWorkflow && (
-        <ReadFeedback canRead query={workflows} label={zh ? '工作流' : 'Workflows'} />
+      {canBatch && (
+        <ReadFeedback canRead query={batches} label={zh ? '交付批次' : 'Delivery batches'} />
       )}
-      {canRelease && (
-        <ReadFeedback canRead query={releases} label={zh ? '应用发布' : 'Application releases'} />
+      {canTasks && (
+        <ReadFeedback canRead query={tasks} label={zh ? '执行任务' : 'Execution tasks'} />
+      )}
+      {canBundles && (
+        <ReadFeedback canRead query={bundles} label={zh ? '版本包' : 'Release bundles'} />
       )}
       {bindings.isLoading && (
         <ManagementState compact title={zh ? '正在读取交付绑定' : 'Loading delivery bindings'} />
@@ -122,26 +123,16 @@ export function WorkloadDetailDelivery({
       )}
       {matches?.map((binding) => {
         const app = apps?.find((item) => item.id === binding.applicationId)
-        const build = latest(
-          buildRows?.filter((item) => item.applicationId === binding.applicationId),
-        )
-        const workflow = latest(
-          workflowRows?.filter(
-            (item) =>
-              item.applicationId === binding.applicationId &&
-              item.clusterId === scope.clusterId &&
-              item.namespace === scope.namespace &&
-              item.deploymentName === name,
+        const batch = latest(
+          batchRows?.filter((item) =>
+            item.targets.some((snapshot) => snapshot.target.applicationId === binding.applicationId),
           ),
         )
-        const release = latest(
-          releaseRows?.filter(
-            (item) =>
-              item.applicationId === binding.applicationId &&
-              item.clusterId === scope.clusterId &&
-              item.namespace === scope.namespace &&
-              item.deploymentName === name,
-          ),
+        const task = latest(
+          taskRows?.filter((item) => item.applicationId === binding.applicationId),
+        )
+        const bundle = latest(
+          bundleRows?.filter((item) => item.applicationId === binding.applicationId),
         )
         return (
           <Card
@@ -161,9 +152,9 @@ export function WorkloadDetailDelivery({
                   loading={
                     bindings.isFetching ||
                     applications.isFetching ||
-                    builds.isFetching ||
-                    workflows.isFetching ||
-                    releases.isFetching
+                    batches.isFetching ||
+                    tasks.isFetching ||
+                    bundles.isFetching
                   }
                   onClick={() => refresh.current()}
                 >
@@ -178,41 +169,33 @@ export function WorkloadDetailDelivery({
                 {matchingIdentity(binding)?.name}
               </Typography.Paragraph>
             )}
-            {kind !== 'Deployment' && (
-              <Typography.Paragraph type="secondary">
-                {zh
-                  ? `当前交付执行记录仅提供 Deployment 标识，不能准确归属到此 ${kind}。此处展示精确环境绑定与应用构建；完整执行记录可从应用详情查看。`
-                  : 'Execution records currently identify Deployments only. Exact environment bindings and application builds are shown here; open the application for its execution history.'}
-              </Typography.Paragraph>
-            )}
             <div className="soha-workload-delivery-grid">
               {[
                 {
-                  label: zh ? '最近应用构建' : 'Latest application build',
-                  record: build,
-                  path: '/builds/',
-                  allowed: canRead,
-                  loading: builds.isLoading,
-                  error: builds.isError,
+                  label: zh ? '最近交付批次' : 'Latest delivery batch',
+                  record: batch,
+                  path: '/delivery/batches/',
+                  allowed: canBatch,
+                  loading: batches.isLoading,
+                  error: batches.isError,
                 },
                 {
-                  label: zh ? '最近工作流' : 'Latest workflow',
-                  record: workflow,
-                  path: '/workflows/',
-                  allowed: canWorkflow,
-                  loading: workflows.isLoading,
-                  error: workflows.isError,
+                  label: zh ? '最近执行任务' : 'Latest execution task',
+                  record: task,
+                  path: '/delivery/execution-tasks/',
+                  allowed: canTasks,
+                  loading: tasks.isLoading,
+                  error: tasks.isError,
                 },
                 {
-                  label: zh ? '最近应用发布' : 'Latest application release',
-                  record: release,
-                  path: '/releases/',
-                  allowed: canRelease,
-                  loading: releases.isLoading,
-                  error: releases.isError,
+                  label: zh ? '最近版本包' : 'Latest release bundle',
+                  record: bundle,
+                  path: '/delivery/release-bundles/',
+                  allowed: canBundles,
+                  loading: bundles.isLoading,
+                  error: bundles.isError,
                 },
               ]
-                .filter((_, index) => kind === 'Deployment' || index === 0)
                 .map(({ label, record: item, path, allowed, loading, error }) => {
                   return (
                     <article key={label}>

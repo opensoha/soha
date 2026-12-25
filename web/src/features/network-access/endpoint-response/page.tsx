@@ -5,7 +5,6 @@ import {
   App,
   Button,
   Descriptions,
-  Drawer,
   Form,
   Input,
   InputNumber,
@@ -14,7 +13,9 @@ import {
   Tabs,
 } from 'antd'
 import type { TableColumnsType } from 'antd'
-import { EyeOutlined, PlusOutlined, ReloadOutlined, StopOutlined } from '@ant-design/icons'
+import { AnimatedIcon } from '@/components/animated-icon'
+import { operationModalStyles, viewportModalStyle } from '@/components/modal-styles'
+import { SplitInspector } from '@/components/split-card-drawer'
 import type {
   NetworkEndpointResponseEvent,
   NetworkEndpointMaintenanceInput,
@@ -110,7 +111,7 @@ export function EndpointResponseEvents({ can, filters }: PaneProps) {
           items={[
             {
               key: 'view',
-              icon: <EyeOutlined />,
+              icon: <AnimatedIcon name="eye" />,
               label: text('查看会话处置', 'View session response'),
               onClick: () => {
                 restore.reset()
@@ -157,7 +158,7 @@ export function EndpointResponseEvents({ can, filters }: PaneProps) {
               )}
             </span>
             <ManagementIconButton
-              icon={<ReloadOutlined />}
+              icon={<AnimatedIcon name="refresh-cw" />}
               aria-label={text('刷新事件', 'Refresh events')}
               tooltip={text('刷新', 'Refresh')}
               loading={events.isFetching}
@@ -166,14 +167,15 @@ export function EndpointResponseEvents({ can, filters }: PaneProps) {
           </ManagementTableToolbar>
         }
       />
-      <Drawer
+      <SplitInspector
         open={Boolean(eventId)}
-        title={text('会话联动详情', 'Session response details')}
-        size="large"
+        defaultWide
         destroyOnHidden
-        onClose={() => {
-          if (!restore.isPending) setEventId('')
-        }}
+        width={400}
+        dataTestId="network-access-response-event-inspector"
+        title={text('会话联动详情', 'Session response details')}
+        canClose={() => !restore.isPending}
+        onClose={() => setEventId('')}
       >
         {event.isLoading && <ManagementState compact kind="loading" />}
         <ReadFeedback query={event} label={text('会话联动详情', 'Session response details')} />
@@ -292,10 +294,12 @@ export function EndpointResponseEvents({ can, filters }: PaneProps) {
             )}
           </>
         )}
-      </Drawer>
+      </SplitInspector>
       <Modal
         open={restoring}
         title={text('受控恢复', 'Controlled recovery')}
+        style={viewportModalStyle}
+        styles={operationModalStyles}
         destroyOnHidden
         mask={{ closable: false }}
         confirmLoading={restore.isPending}
@@ -420,7 +424,7 @@ export function EndpointMaintenance({ can, filters }: PaneProps) {
                     ? [
                         {
                           key: 'end',
-                          icon: <StopOutlined />,
+                          icon: <AnimatedIcon name="circle-stop" />,
                           label: text('结束', 'End'),
                           danger: true,
                           disabled: pending,
@@ -442,7 +446,7 @@ export function EndpointMaintenance({ can, filters }: PaneProps) {
         toolbar={
           <ManagementTableToolbar>
             <ManagementIconButton
-              icon={<ReloadOutlined />}
+              icon={<AnimatedIcon name="refresh-cw" />}
               aria-label={text('刷新维护例外', 'Refresh maintenance exceptions')}
               tooltip={text('刷新', 'Refresh')}
               loading={windows.isFetching}
@@ -451,7 +455,7 @@ export function EndpointMaintenance({ can, filters }: PaneProps) {
             {can('network_access.endpoint_response_events.maintenance') && (
               <Button
                 type="primary"
-                icon={<PlusOutlined />}
+                icon={<AnimatedIcon name="plus" />}
                 disabled={pending}
                 onClick={() => {
                   create.reset()
@@ -468,6 +472,8 @@ export function EndpointMaintenance({ can, filters }: PaneProps) {
       <Modal
         open={open}
         title={text('新增维护例外', 'New maintenance exception')}
+        style={viewportModalStyle}
+        styles={operationModalStyles}
         destroyOnHidden
         mask={{ closable: false }}
         confirmLoading={create.isPending}
@@ -576,6 +582,7 @@ export default function EndpointResponsePage() {
       </ManagementQueryPanel>
       <Tabs
         className="soha-resource-tabs"
+        destroyOnHidden
         items={[
           ...(canPolicies
             ? [

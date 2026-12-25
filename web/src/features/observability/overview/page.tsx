@@ -7,14 +7,6 @@ import { ReadFeedback } from '@/components/request-feedback'
 import { StatusTag } from '@/components/status-tag'
 import { readableQueryData } from '@/utils/query-feedback'
 import { formatDateTime } from '@/utils/time'
-import {
-  AlertOutlined,
-  CheckCircleOutlined,
-  EyeOutlined,
-  FireOutlined,
-  ReloadOutlined,
-  WarningOutlined,
-} from '@ant-design/icons'
 import { useQuery } from '@tanstack/react-query'
 import { Button, Card, Typography } from 'antd'
 import { useNavigate } from 'react-router-dom'
@@ -23,13 +15,15 @@ import { observabilityEventQueries } from '../events/queries'
 import '../observability-pages.css'
 import { observabilityProviderQueries } from '../provider-queries'
 import { observabilityOverviewQueries } from './queries'
+import { AnimatedIcon } from '@/components/animated-icon'
 
 const { Text } = Typography
 
 export function MonitoringPage() {
   const navigate = useNavigate()
   const summaryQuery = useQuery(observabilityOverviewQueries.summary())
-  const alertsQuery = useQuery(observabilityAlertQueries.recent(8))
+  // ReadFeedback owns retries so a denied response clears the stale region immediately.
+  const alertsQuery = useQuery({ ...observabilityAlertQueries.recent(8), retry: false })
   const providersQuery = useQuery(observabilityProviderQueries.providers())
   const eventsQuery = useQuery(observabilityEventQueries.list())
 
@@ -48,7 +42,7 @@ export function MonitoringPage() {
       label: '活跃告警',
       helper: '当前仍需处理的告警事件',
       value: summary?.firingCount ?? '不可用',
-      icon: <AlertOutlined />,
+      icon: <AnimatedIcon name="siren" />,
       tone: (summary?.firingCount ?? 0) > 0 ? 'warning' : 'default',
     },
     {
@@ -56,7 +50,7 @@ export function MonitoringPage() {
       label: '严重告警',
       helper: 'Critical 优先级信号',
       value: summary?.criticalCount ?? '不可用',
-      icon: <FireOutlined />,
+      icon: <AnimatedIcon name="flame" />,
       tone: (summary?.criticalCount ?? 0) > 0 ? 'danger' : 'default',
     },
     {
@@ -66,7 +60,7 @@ export function MonitoringPage() {
         ? 'Provider 状态暂不可用'
         : `已配置 ${configuredProviders.length} 个 Provider`,
       value: providersData ? healthyProviders.length : '不可用',
-      icon: <CheckCircleOutlined />,
+      icon: <AnimatedIcon name="check-circle" />,
       tone: healthyProviders.length > 0 ? 'success' : 'default',
     },
     {
@@ -74,7 +68,7 @@ export function MonitoringPage() {
       label: '异常 Provider',
       helper: '已配置但未通过运行态校验',
       value: providersData ? unhealthyProviders.length : '不可用',
-      icon: <WarningOutlined />,
+      icon: <AnimatedIcon name="alert-triangle" />,
       tone: unhealthyProviders.length > 0 ? 'warning' : 'default',
     },
   ] satisfies OverviewMetricItem[]
@@ -90,7 +84,7 @@ export function MonitoringPage() {
         <div className="soha-overview-bento-top">
           <OverviewHeroCard
           variant="monitoring"
-          eyebrowIcon={<AlertOutlined />}
+          eyebrowIcon={<AnimatedIcon name="siren" />}
           eyebrowLabel={overviewStats[0].label}
           value={overviewStats[0].value}
           valueSuffix="全局黄金信号与告警态势"
@@ -104,14 +98,12 @@ export function MonitoringPage() {
               aria-label="刷新观测总览"
               tooltip="刷新观测总览"
               icon={
-                <ReloadOutlined
-                  spin={
+                <AnimatedIcon name="refresh-cw" spin={
                     summaryQuery.isFetching ||
                     providersQuery.isFetching ||
                     alertsQuery.isFetching ||
                     eventsQuery.isFetching
-                  }
-                />
+                  } />
               }
               onClick={() => {
                 void summaryQuery.refetch()
@@ -364,7 +356,7 @@ export function MonitoringPage() {
           extra={
             <ManagementIconButton
               aria-label="进入告警处理"
-              icon={<EyeOutlined />}
+              icon={<AnimatedIcon name="eye" />}
               size="small"
               tooltip="进入告警处理"
               onClick={() => navigate('/monitoring-workbench/alerts')}
@@ -419,7 +411,7 @@ export function MonitoringPage() {
           extra={
             <ManagementIconButton
               aria-label="进入事件流"
-              icon={<EyeOutlined />}
+              icon={<AnimatedIcon name="eye" />}
               size="small"
               tooltip="进入事件流"
               onClick={() => navigate('/monitoring-workbench/events')}

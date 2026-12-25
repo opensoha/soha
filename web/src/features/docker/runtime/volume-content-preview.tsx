@@ -1,7 +1,6 @@
 import { ContextFeedback } from '@/components/context-feedback'
 import { useEffect, useRef } from 'react'
 import { Button, Input, Popconfirm, Space, Typography } from 'antd'
-import { DownloadOutlined } from '@ant-design/icons'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import type { DockerVolumeFileReadInput } from '@opensoha/contracts/gen/ts/sohaapi'
 import { ReadFeedback } from '@/components/request-feedback'
@@ -11,6 +10,7 @@ import { useI18n } from '@/i18n'
 import { downloadText } from '@/utils/download'
 import { DockerDLPActivity } from '../content-dlp-activity'
 import { authorizeDLP, dlpWorkflowQueries, readVolumeTransfer } from '../content-dlp-workflow-api'
+import { AnimatedIcon } from '@/components/animated-icon'
 
 // Parent keys this component by authenticated viewer and the complete file identity.
 export function VolumeContentPreview({
@@ -18,11 +18,15 @@ export function VolumeContentPreview({
   viewer,
   input,
   enabled,
+  activityOpen,
+  onActivityOpenChange,
 }: {
   projectId: string
   viewer: string
   input: DockerVolumeFileReadInput
   enabled: boolean
+  activityOpen?: boolean
+  onActivityOpenChange?: (open: boolean) => void
 }) {
   const { localeCode } = useI18n()
   const text = (zh: string, en: string) => (localeCode === 'zh_CN' ? zh : en)
@@ -106,6 +110,8 @@ export function VolumeContentPreview({
         eventId={decision?.eventId}
         onRetry={enabled && Boolean(input.path) ? act : undefined}
         busy={retry.blocked || query.isFetching}
+        open={activityOpen}
+        onOpenChange={onActivityOpenChange}
       />
       {input.path ? <ReadFeedback query={query} label={text('文件预览', 'File preview')} /> : null}
       {retry.feedback}
@@ -162,7 +168,7 @@ export function VolumeContentPreview({
         <Button
           size="small"
           disabled={!file || retry.blocked}
-          icon={<DownloadOutlined />}
+          icon={<AnimatedIcon name="download" />}
           onClick={() =>
             file && downloadText(file.path.split('/').pop() || 'volume-file.txt', file.content)
           }

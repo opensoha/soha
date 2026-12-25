@@ -18,7 +18,3 @@ export function appRouterPath(path: string, base = appBasePath) {
 export function appBrowserPath(path: string, base = appBasePath) {
   return base.replace(/\/$/, '') + (path.startsWith('/') ? path : '/' + path)
 }
-
-export function defaultBrandAsset(path: string) {
-  return path === '/logo.svg' ? appBrowserPath(path) : path
-}

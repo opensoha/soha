@@ -36,14 +36,14 @@
   flex-direction: column;
   gap: 6px;
   padding: 14px 16px;
-  border: 1px solid var(--soha-border-color);
-  border-inline-start: 3px solid var(--soha-success);
+  border: 1px solid var(--soha-line);
+  border-inline-start: 3px solid var(--soha-green);
   border-radius: var(--soha-radius-control);
-  background: var(--soha-bg-surface-muted);
+  background: var(--soha-slot);
 }
 
 .soha-settings-account-stat.is-warning {
-  border-inline-start-color: var(--soha-warning);
+  border-inline-start-color: var(--soha-amber);
 }
 
 .soha-settings-account-stat strong {
@@ -53,7 +53,7 @@
 }
 
 .soha-settings-overview-panels small {
-  color: var(--soha-text-secondary);
+  color: var(--soha-muted);
   font-size: 12px;
   font-weight: 400;
 }
@@ -71,7 +71,7 @@
 }
 
 .soha-settings-account-row + .soha-settings-account-row {
-  border-top: 1px solid var(--soha-border-color);
+  border-top: 1px solid var(--soha-line);
 }
 
 .soha-settings-account-row > div,
@@ -95,7 +95,7 @@
 }
 
 .soha-settings-activity-row + .soha-settings-activity-row {
-  border-top: 1px solid var(--soha-border-color);
+  border-top: 1px solid var(--soha-line);
 }
 
 .soha-settings-activity-icon {
@@ -106,7 +106,7 @@
   flex: 0 0 40px;
   border-radius: var(--soha-radius-control);
   color: var(--soha-primary);
-  background: var(--soha-primary-light-default);
+  background: color-mix(in srgb, var(--soha-primary) 10%, transparent);
   font-size: 18px;
 }
 
@@ -121,7 +121,7 @@
 }
 
 .soha-settings-activity-row.is-warning .soha-settings-activity-copy small {
-  color: var(--soha-warning);
+  color: var(--soha-amber);
 }
 
 @media (max-width: 1000px) {
@@ -131,6 +131,22 @@
 }
 
 @media (max-width: 480px) {
+  .soha-settings-activity-row {
+    flex-wrap: wrap;
+  }
+
+  .soha-settings-activity-row > a {
+    margin-inline-start: 54px;
+  }
+}
+
+@container soha-stage (max-width: 1000px) {
+  .soha-settings-overview-panels {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+@container soha-inspector (max-width: 480px) {
   .soha-settings-activity-row {
     flex-wrap: wrap;
   }

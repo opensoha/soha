@@ -387,7 +387,8 @@
         "ai.auth-provider",
         "observe.signal-provider",
         "identity.credential-broker",
-        "network.proxy-engine"
+        "network.proxy-engine",
+        "collaboration.provider"
       ]
     },
     "pluginBundleMode": {
@@ -471,7 +472,8 @@
             "ai.auth-provider/v1",
             "observe.signal-provider/v1",
             "identity.credential-broker/v1",
-            "network.proxy-engine/v1"
+            "network.proxy-engine/v1",
+            "collaboration.provider/v1"
           ]
         },
         "platforms": {

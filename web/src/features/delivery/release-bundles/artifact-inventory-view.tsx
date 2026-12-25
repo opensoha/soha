@@ -1,9 +1,10 @@
 import { App, Button, Input, Space, Tag, Typography } from 'antd'
-import { DownloadOutlined, SearchOutlined } from '@ant-design/icons'
+import { AnimatedIcon } from '@/components/animated-icon'
 import { useQuery } from '@tanstack/react-query'
 import { useMemo, useState } from 'react'
 import { TableRowActionMenu } from '@/components/table-row-action-menu'
 import { MetadataTag } from '@/components/status-tag'
+import { WorkbenchListToolbar } from '@/components/workbench-list-toolbar'
 import { DeliveryTable } from '../delivery-table'
 import { deliveryApi } from '../api'
 import { releaseBundleArtifactKindLabel, releaseBundleSignatureStatus } from '../delivery-status'
@@ -226,6 +227,17 @@ export function ArtifactInventoryView() {
     <>
       <DeliveryTable
         rowKey="key"
+        toolbar={
+          <WorkbenchListToolbar
+            inline
+            search={{
+              value: search,
+              onChange: setSearch,
+              placeholder: '搜索文件、制品、应用或 SHA-256',
+            }}
+          />
+        }
+        toolbarSummary={`共 ${filteredRows.length} 条`}
         refreshing={bundlesQuery.isFetching || artifactsQuery.isFetching}
         onRefresh={() => Promise.all([bundlesQuery.refetch(), artifactsQuery.refetch()])}
         isError={Boolean(traceError)}
@@ -236,27 +248,19 @@ export function ArtifactInventoryView() {
         loading={bundlesQuery.isLoading || artifactsQuery.isLoading}
         dataSource={filteredRows}
         localSorting
-        actions={
-          <Space wrap>
-            <Input
-              allowClear
-              prefix={<SearchOutlined />}
-              value={search}
-              placeholder="搜索文件、制品、应用或摘要"
-              style={{ width: 280 }}
-              onChange={(event) => setSearch(event.target.value)}
-            />
+        primaryActions={
+          <Space>
             <Input
               allowClear
               aria-label="按 SHA-256 反查溯源"
               value={traceInput}
               placeholder="输入 SHA-256 摘要"
-              style={{ width: 300 }}
+              style={{ width: 220 }}
               onChange={(event) => setTraceInput(event.target.value)}
               onPressEnter={() => openTrace(traceInput)}
             />
-            <Button icon={<SearchOutlined />} onClick={() => openTrace(traceInput)}>
-              按 SHA-256 反查溯源
+            <Button icon={<AnimatedIcon name="search" />} onClick={() => openTrace(traceInput)}>
+              反查溯源
             </Button>
           </Space>
         }
@@ -264,7 +268,9 @@ export function ArtifactInventoryView() {
           {
             title: '文件路径 / 制品名',
             key: 'identity',
+            dataIndex: 'name',
             width: 320,
+            sorter: (a: InventoryRow, b: InventoryRow) => a.name.localeCompare(b.name),
             render: (_: unknown, row: InventoryRow) => <InventoryIdentity row={row} />,
           },
           {
@@ -284,6 +290,11 @@ export function ArtifactInventoryView() {
             title: '平台 / 架构 / 版本',
             key: 'platform',
             width: 190,
+            sorter: (a: InventoryRow, b: InventoryRow) =>
+              [a.platform, a.arch, a.appVersion]
+                .filter(Boolean)
+                .join('/')
+                .localeCompare([b.platform, b.arch, b.appVersion].filter(Boolean).join('/')),
             render: (_: unknown, row: InventoryRow) =>
               [row.platform, row.arch, row.appVersion].filter(Boolean).join(' / ') || '-',
           },
@@ -324,7 +335,7 @@ export function ArtifactInventoryView() {
                   {
                     key: 'trace',
                     label: '反查溯源',
-                    icon: <SearchOutlined />,
+                    icon: <AnimatedIcon name="search" />,
                     disabled: !row.sha256,
                     onClick: () => {
                       if (!row.sha256) return
@@ -334,7 +345,7 @@ export function ArtifactInventoryView() {
                   {
                     key: 'download',
                     label: '受权下载',
-                    icon: <DownloadOutlined />,
+                    icon: <AnimatedIcon name="download" />,
                     disabled: !row.artifactId || downloadingKey === key,
                     onClick: () => void downloadArtifact(row),
                   },

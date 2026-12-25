@@ -23,7 +23,7 @@ describe('shared query feedback evidence', () => {
       readableQueryData({ data: ['protected'], error: new ApiError(status, 'denied') }),
     ).toBeUndefined()
   })
-  it.each([400, 401, 403, 404, 409, 422, 429])(
+  it.each([400, 401, 403, 404, 409, 410, 422, 429])(
     'recognizes an explicit HTTP %s rejection',
     (status) => {
       expect(writeOutcomeUnknown(new ApiError(status, 'rejected'))).toBe(false)

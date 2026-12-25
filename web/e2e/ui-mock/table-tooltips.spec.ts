@@ -1,6 +1,7 @@
 import { test, expect } from '@playwright/test'
 import { baselineResponse } from '../fixtures/baseline-data'
 import { installMocks, verifyBrowserEvidence } from '../fixtures/mock-app'
+import { switchThemeMode } from '../fixtures/shell'
 
 const longName = 'monitoring-kube-state-metrics-with-a-long-resource-name-75cf9cdc89-p8ftp'
 
@@ -77,7 +78,7 @@ for (const theme of ['light', 'dark']) {
       .filter({ hasText: longName })
       .locator('.soha-table-cell-text')
     await expect(shortText).toBeVisible()
-    if (theme === 'dark') await page.getByLabel('切换到深色模式').click()
+    if (theme === 'dark') await switchThemeMode(page, 'dark')
 
     await shortText.hover()
     await page.waitForTimeout(250)

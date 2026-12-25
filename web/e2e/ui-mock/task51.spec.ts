@@ -1,5 +1,6 @@
 import { test, expect } from '@playwright/test'
 import { installMocks, verifyBrowserEvidence } from '../fixtures/mock-app'
+import { activeInspector } from '../fixtures/shell'
 
 for (const width of [1440, 390])
   test(`task51 bounded capacity and credential references ${width}px`, async ({
@@ -156,7 +157,7 @@ for (const width of [1440, 390])
       .last()
       .getByRole('menuitem', { name: '容量与超分', exact: true })
       .click()
-    const drawer = page.getByRole('dialog')
+    const drawer = activeInspector(page)
     await expect(drawer.getByText('允许 CPU 超分', { exact: true })).toBeVisible()
     await expect(drawer.getByText('允许内存超分', { exact: true })).toBeVisible()
     await page.locator('#cpu_enabled').click()

@@ -31,8 +31,8 @@
   max-width: none;
   margin: 0;
   padding: 16px;
-  background: var(--soha-bg-surface);
-  border-bottom: 1px solid var(--soha-border-color);
+  background: var(--soha-paper);
+  border-bottom: 1px solid var(--soha-border);
 }
 
 .soha-application-service-editor .soha-step-form__content {
@@ -53,8 +53,8 @@
   max-width: none;
   margin: 0;
   padding: 8px 16px;
-  border-top: 1px solid var(--soha-border-color);
-  background: var(--soha-bg-surface);
+  border-top: 1px solid var(--soha-border);
+  background: var(--soha-paper);
 }
 
 .soha-application-service-editor .soha-step-form__actions > :first-child {
@@ -92,7 +92,7 @@
 }
 
 .soha-application-service-editor .soha-application-service-editor__advanced {
-  background: var(--soha-fill-weak);
+  background: var(--soha-slot);
   border-radius: var(--soha-radius-panel);
 }
 

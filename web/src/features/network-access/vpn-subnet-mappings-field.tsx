@@ -1,6 +1,6 @@
 import { useI18n } from '@/i18n'
 import { readableQueryData } from '@/utils/query-feedback'
-import { DeleteOutlined, PlusOutlined } from '@ant-design/icons'
+import { AnimatedIcon } from '@/components/animated-icon'
 import type { NetworkVPNSubnetMapping } from '@opensoha/contracts/gen/ts/sohaapi'
 import { useQuery } from '@tanstack/react-query'
 import { Button, Card, Flex, Form, Input, Select, Switch, Typography } from 'antd'
@@ -113,7 +113,7 @@ export function VPNSubnetMappingsField({ can }: { can: (key: string) => boolean 
                       danger
                       type="text"
                       size="small"
-                      icon={<DeleteOutlined />}
+                      icon={<AnimatedIcon name="trash-2" />}
                       aria-label={text('删除映射', 'Remove mapping')}
                       onClick={() => remove(field.name)}
                     >
@@ -129,8 +129,7 @@ export function VPNSubnetMappingsField({ can }: { can: (key: string) => boolean 
                     >
                       <Select
                         allowClear
-                        showSearch
-                        optionFilterProp="label"
+                        showSearch={{ optionFilterProp: 'label' }}
                         placeholder={text('冲突站点', 'Conflicting site')}
                         options={siteOptions}
                       />
@@ -201,7 +200,7 @@ export function VPNSubnetMappingsField({ can }: { can: (key: string) => boolean 
             <Button
               type="dashed"
               block
-              icon={<PlusOutlined />}
+              icon={<AnimatedIcon name="plus" />}
               disabled={fields.length >= 32}
               onClick={() => add({ ...EMPTY_MAPPING })}
             >

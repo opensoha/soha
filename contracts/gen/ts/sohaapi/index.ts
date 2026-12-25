@@ -337,6 +337,70 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/auth/oidc/consent/inspect": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["inspectAuthOIDCConsent"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/auth/oidc/consent/decision": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["decideAuthOIDCConsent"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/auth/profile/authorized-apps": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["listAuthProfileAuthorizedApps"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/auth/profile/authorized-apps/{clientID}/revoke": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["revokeAuthProfileAuthorizedApp"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/auth/login": {
         parameters: {
             query?: never;
@@ -546,6 +610,22 @@ export interface paths {
         patch: operations["updateCurrentUserProfile"];
         trace?: never;
     };
+    "/auth/profile/ui-preferences": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["getCurrentUserUIPreferences"];
+        put: operations["updateCurrentUserUIPreferences"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/auth/profile/password": {
         parameters: {
             query?: never;
@@ -653,38 +733,6 @@ export interface paths {
         get?: never;
         put: operations["updateLoginProvidersSettings"];
         post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/settings/branding": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get: operations["getBrandingSettings"];
-        put: operations["updateBrandingSettings"];
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/settings/branding/upload": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        post: operations["uploadBrandingAsset"];
         delete?: never;
         options?: never;
         head?: never;
@@ -1569,6 +1617,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/source-connections/{sourceConnectionID}/repositories/{repositoryID}/commits": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["listSourceRepositoryCommits"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/source-connections/{sourceConnectionID}/repositories/{repositoryID}/files": {
         parameters: {
             query?: never;
@@ -1742,6 +1806,38 @@ export interface paths {
         get: operations["getApplicationServiceComposeRuntime"];
         put?: never;
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/applications/{applicationID}/application-environments/{applicationEnvironmentID}/services/{serviceID}/compose-revisions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["listApplicationServiceComposeRevisions"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/applications/{applicationID}/application-environments/{applicationEnvironmentID}/services/{serviceID}/compose-rollback": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["rollbackApplicationServiceCompose"];
         delete?: never;
         options?: never;
         head?: never;
@@ -2416,57 +2512,6 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/builds": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /** @description List authorized executions, newest first. Definition filters are applied before the limit. */
-        get: operations["listBuildRecords"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/workflows": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /** @description List authorized executions, newest first. Definition filters are applied before the limit. */
-        get: operations["listWorkflowRuns"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/builds/trigger": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /** @description Trigger an application build. No environment or deployment target is required. */
-        post: operations["triggerBuild"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
     "/delivery/documents/preview": {
         parameters: {
             query?: never;
@@ -2580,6 +2625,23 @@ export interface paths {
         put?: never;
         /** @description GitLab Standard Webhooks HMAC-SHA256 over event ID, timestamp and exact body. Requires a signed timestamp within five minutes. Stable event IDs deduplicate delivery; conflicting content is rejected. Legacy unsigned tokens are not accepted. */
         post: operations["receiveDeliveryTriggerWebhook"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/delivery/triggers/{triggerID}/webhooks/{provider}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** @description Signed multi-Git webhook endpoint supporting GitLab Standard Webhooks, GitHub (X-Hub-Signature-256), Gitea (X-Gitea-Signature), and generic Standard Webhooks. Constant-time HMAC-SHA256 is verified over exact raw request bytes. */
+        post: operations["receiveDeliveryTriggerProviderWebhook"];
         delete?: never;
         options?: never;
         head?: never;
@@ -3404,6 +3466,22 @@ export interface paths {
         get?: never;
         put?: never;
         post: operations["adoptManifestDeployment"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/delivery/manifest-deployments/{manifestDeploymentID}/delete": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["deleteManifestDeployment"];
         delete?: never;
         options?: never;
         head?: never;
@@ -6829,7 +6907,7 @@ export interface paths {
         };
         get: operations["listKubernetesNamespaces"];
         put?: never;
-        post: operations["createKubernetesNamespace"];
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -7989,15 +8067,15 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/clusters/{clusterID}/resource-monitoring": {
+    "/clusters/{clusterID}/infrastructure/node-metrics": {
         parameters: {
             query?: never;
             header?: never;
             path?: never;
             cookie?: never;
         };
-        /** @description Fixed bounded monitoring templates. The selected view requires its exact permission plus cluster-wide nodes.view. Raw PromQL is never accepted. Current snapshots and historical series have separate observation times. */
-        get: operations["getKubernetesResourceMonitoring"];
+        /** @description Bounded node series include CPU, memory, Pod, conntrack and TCP established socket counts (tcp.established from node_netstat_Tcp_CurrEstab). Both permissions must cover the cluster. Snapshots and historical series have separate observation times. */
+        get: operations["getKubernetesNodeMetrics"];
         put?: never;
         post?: never;
         delete?: never;
@@ -10788,104 +10866,6 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/compute/tasks": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get: operations["listComputeTasks"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/compute/tasks/{domain}/{id}": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get: operations["getComputeTask"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/compute/tasks/{domain}/{id}/logs": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get: operations["listComputeTaskLogs"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/compute/tasks/{domain}/{id}/stream": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /** @description Server-sent events containing ComputeTaskStreamEvent JSON values. The stream emits an initial snapshot and closes after a terminal task state. */
-        get: operations["streamComputeTask"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/compute/tasks/{domain}/{id}/cancel": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        post: operations["cancelComputeTask"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/compute/tasks/{domain}/{id}/retry": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /** @description Retry an asynchronous operation when its returned state permits it. Historical connection_test, port_reserve and service_action logs records remain readable but cannot be requeued; use their direct check, metadata or log query APIs instead. */
-        post: operations["retryComputeTask"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
     "/marketplace/index.json": {
         parameters: {
             query?: never;
@@ -11449,6 +11429,454 @@ export interface paths {
         get?: never;
         put?: never;
         post: operations["resetCompanionProfile"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/work/devices/register": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["registerWorkDevice"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/work/policy": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["getWorkPolicy"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/work/sync/outbox": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["ingestWorkOutbox"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/work/sync/reconcile": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["reconcileWorkSync"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/work/artifacts/upload-ticket": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["createWorkArtifactUploadTicket"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/work/usage/summary": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["getWorkUsageSummary"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/work/feedback": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["submitWorkFeedback"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/work/catalog/assets": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["listWorkCatalogAssets"];
+        put?: never;
+        post: operations["publishWorkCatalogAsset"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/work/catalog/assets/{assetID}/clone": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["cloneWorkCatalogAsset"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/work/projects/{projectID}/threads": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["listWorkProjectThreads"];
+        put?: never;
+        post: operations["createWorkProjectThread"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/work/projects/{projectID}/threads/{threadID}/resolve": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["resolveWorkProjectThread"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/work/memories": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["listWorkMemories"];
+        put?: never;
+        post: operations["upsertWorkMemory"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/work/memories/{memoryID}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete: operations["deleteWorkMemory"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/work/materials": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["listWorkMaterials"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/work/materials/{artifactID}/favorite": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["setWorkMaterialFavorite"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/work/seats/me": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["getWorkSeatMe"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/work/invites/{code}/accept": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["acceptWorkInvite"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/work/admin/seats": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["listWorkAdminSeats"];
+        put?: never;
+        post: operations["upsertWorkAdminSeat"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/work/admin/seats/{userID}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete: operations["revokeWorkAdminSeat"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/work/admin/seats/settings": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch: operations["updateWorkSeatSettings"];
+        trace?: never;
+    };
+    "/work/admin/invites": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["listWorkAdminInvites"];
+        put?: never;
+        post: operations["createWorkAdminInvite"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/work/admin/invites/{inviteID}/revoke": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["revokeWorkAdminInvite"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/work/admin/overview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["getWorkAdminOverview"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/work/admin/sessions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["listWorkAdminSessions"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/work/admin/sessions/{sessionID}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["getWorkAdminSessionDetail"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/work/admin/sessions/{sessionID}/tags": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["updateWorkSessionTags"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/work/admin/sessions/{sessionID}/extract-skill": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["extractWorkSessionSkill"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/work/admin/sessions/{sessionID}/promote-dataset": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["promoteWorkSessionDataset"];
         delete?: never;
         options?: never;
         head?: never;
@@ -12559,38 +12987,6 @@ export interface paths {
         put?: never;
         post: operations["favoritePortalApplication"];
         delete: operations["unfavoritePortalApplication"];
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/portal/recent": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get: operations["listPortalRecentLaunches"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/portal/security": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get: operations["getPortalSecuritySummary"];
-        put?: never;
-        post?: never;
-        delete?: never;
         options?: never;
         head?: never;
         patch?: never;
@@ -15041,23 +15437,6 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/auth/cli/password": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /** @description Explicit compatibility method for local password accounts only. Existing login policy and additional verification requirements must be enforced; unsupported extra verification directs the user to browser authorization. Never changes v1 Web or App sessions or cookies. */
-        post: operations["passwordLoginCLI"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
     "/auth/cli/refresh": {
         parameters: {
             query?: never;
@@ -15152,74 +15531,6 @@ export interface paths {
         };
         /** @description Return the durable atomic rotation association to the original user or authorized token administrator. Requires a separately valid credential after rotation revoked the old key. Never returns or replays the new key value; the replacement can be located for recovery and revocation even if audit recording failed. */
         get: operations["getTokenRotationRecord"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/workflows/{workflowRunID}": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /** @description Existing Core operation. Server rechecks current permission, resource scope and workflow policy; CLI confirmation grants no authorization. */
-        get: operations["getWorkflowRun"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/workflows/{workflowRunID}/approve": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /** @description Existing Core operation. Server rechecks current permission, resource scope and workflow policy; CLI confirmation grants no authorization. */
-        post: operations["approveWorkflowRun"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/workflows/{workflowRunID}/reject": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /** @description Existing Core operation. Server rechecks current permission, resource scope and workflow policy; CLI confirmation grants no authorization. */
-        post: operations["rejectWorkflowRun"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/delivery/runtime/workflows/{workflowRunID}": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /** @description Existing Core operation. Server rechecks current permission, resource scope and workflow policy; CLI confirmation grants no authorization. */
-        get: operations["getWorkflowRuntimeDetail"];
         put?: never;
         post?: never;
         delete?: never;
@@ -15596,40 +15907,6 @@ export interface paths {
         put?: never;
         /** @description Existing Core operation. Server rechecks current permission, resource scope and workflow policy; CLI confirmation grants no authorization. */
         post: operations["cancelDirectorySynchronizationRun"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/workflow-requests": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /** @description Claim one request key per current actor before triggering any workflow. Same key with changed input conflicts. A retained receipt survives run deletion; duplicates never trigger again, including an unknown dispatch outcome. New path deliberately has no old-server fallback. Current authorization is rechecked on every access. The legacy application runner is not promoted to replay-safe execution. */
-        post: operations["submitWorkflowRequest"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/workflow-requests/{requestKey}": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /** @description Read the original current-actor receipt without creating or resuming a run. A missing receipt does not prove that an earlier submission cannot commit later. */
-        get: operations["getWorkflowRequestReceipt"];
-        put?: never;
-        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -18535,38 +18812,6 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/delivery/runtime/builds/{buildID}": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get: operations["getDeliveryRuntimeBuild"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/delivery/runtime/releases/{releaseID}": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get: operations["getDeliveryRuntimeRelease"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
     "/delivery/runtime/release-bundles/{bundleID}": {
         parameters: {
             query?: never;
@@ -18593,70 +18838,6 @@ export interface paths {
         get: operations["getDeliveryRuntimeExecutionTask"];
         put?: never;
         post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/builds/{buildID}": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get: operations["getBuild"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/releases": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get: operations["listReleases"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/releases/{releaseID}": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get: operations["getRelease"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/releases/trigger": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        post: operations["triggerRelease"];
         delete?: never;
         options?: never;
         head?: never;
@@ -19717,42 +19898,6 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/docker/templates": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /** List Docker compose templates. */
-        get: operations["listDockerTemplates"];
-        put?: never;
-        /** Create a Docker compose template. */
-        post: operations["createDockerTemplate"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/docker/templates/{templateID}": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        /** Update a Docker compose template. */
-        put: operations["updateDockerTemplate"];
-        post?: never;
-        /** Delete a Docker compose template. */
-        delete: operations["deleteDockerTemplate"];
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
     "/docker/operations": {
         parameters: {
             query?: never;
@@ -19832,6 +19977,994 @@ export interface paths {
         put?: never;
         /** Retry a Docker operation. */
         post: operations["retryDockerOperation"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/assets/overview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get asset workbench overview metrics and alerts. */
+        get: operations["getAssetOverview"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/assets": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List assets with orthogonal status and view filters. */
+        get: operations["listAssets"];
+        put?: never;
+        /** Create an asset record. */
+        post: operations["createAsset"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/assets/import": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Batch import assets from structured rows. */
+        post: operations["importAssets"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/assets/export": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Export assets as CSV. */
+        get: operations["exportAssets"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/assets/discovery-pool": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List observed network terminal devices pending asset reconciliation. */
+        get: operations["listAssetDiscoveryPool"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/assets/discovery-pool/{deviceId}/adopt": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Adopt a discovered terminal device into the asset ledger. */
+        post: operations["adoptAssetDiscoveryDevice"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/assets/anomalies": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List reconciliation anomalies between ledger and terminal observations. */
+        get: operations["listAssetAnomalies"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/assets/{assetId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get asset detail by ID. */
+        get: operations["getAsset"];
+        put?: never;
+        post?: never;
+        /** Soft-archive an asset record. */
+        delete: operations["archiveAsset"];
+        options?: never;
+        head?: never;
+        /** Update an asset record with optimistic locking. */
+        patch: operations["updateAsset"];
+        trace?: never;
+    };
+    "/assets/{assetId}/events": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List immutable lifecycle events for an asset. */
+        get: operations["listAssetEvents"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/assets/{assetId}/impact": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get federated CMDB impact analysis for an infrastructure asset. */
+        get: operations["getAssetImpactAnalysis"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/assets/{assetId}/identifiers": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List identifiers bound to an asset. */
+        get: operations["listAssetIdentifiers"];
+        put?: never;
+        /** Bind a new or stocked identifier to an asset. */
+        post: operations["bindAssetIdentifier"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/assets/{assetId}/runtime-links": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List federated runtime anchor links for an asset. */
+        get: operations["listAssetRuntimeLinks"];
+        put?: never;
+        /** Create or update a manual runtime anchor link for an asset. */
+        post: operations["upsertAssetRuntimeLink"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/assets/{assetId}/isolate": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Trigger network isolation for a lost or overdue unreturned IT asset. */
+        post: operations["isolateAssetEndpoint"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/asset-categories": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List asset categories. */
+        get: operations["listAssetCategories"];
+        put?: never;
+        /** Create an asset category. */
+        post: operations["createAssetCategory"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/asset-categories/{categoryId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /** Delete an unused asset category. */
+        delete: operations["deleteAssetCategory"];
+        options?: never;
+        head?: never;
+        /** Update an asset category. */
+        patch: operations["updateAssetCategory"];
+        trace?: never;
+    };
+    "/asset-locations": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List hierarchical asset locations. */
+        get: operations["listAssetLocations"];
+        put?: never;
+        /** Create an asset location node. */
+        post: operations["createAssetLocation"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/asset-locations/by-qr/{qrCode}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Resolve a room or area QR code and list its assigned assets. */
+        get: operations["getAssetLocationByQR"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/asset-locations/{locationId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /** Delete an unused asset location node. */
+        delete: operations["deleteAssetLocation"];
+        options?: never;
+        head?: never;
+        /** Update an asset location node. */
+        patch: operations["updateAssetLocation"];
+        trace?: never;
+    };
+    "/asset-identifiers/stock": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List pre-encoded idle identifier stock. */
+        get: operations["listAssetIdentifierStock"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/asset-identifiers/import-stock": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Batch import pre-encoded QR/barcode/RFID EPC stock tags. */
+        post: operations["importAssetIdentifierStock"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/asset-identifiers/{identifierId}/void": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Void a damaged or replaced identifier. */
+        post: operations["voidAssetIdentifier"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/asset-consumables/stocks": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List bulk consumable stocks across warehouses. */
+        get: operations["listAssetConsumableStocks"];
+        put?: never;
+        /** Initialize a bulk consumable stock record in a warehouse. */
+        post: operations["createAssetConsumableStock"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/asset-consumables/stocks/{stockId}/move": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Record an inbound, outbound, or adjustment movement for consumable stock. */
+        post: operations["moveAssetConsumableStock"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/asset-consumables/stocks/{stockId}/ledger": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List immutable movement ledger for consumable stock. */
+        get: operations["listAssetConsumableLedger"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/asset-requests": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List asset lifecycle requests. */
+        get: operations["listAssetRequests"];
+        put?: never;
+        /** Create an asset lifecycle request (claim, replace, borrow, return, transfer, repair, scrap). */
+        post: operations["createAssetRequest"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/asset-requests/{requestId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get an asset request with signoff details. */
+        get: operations["getAssetRequest"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/asset-requests/{requestId}/submit": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Submit a draft asset request into approval routing. */
+        post: operations["submitAssetRequest"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/asset-requests/{requestId}/approve": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Approve or reject a soha_native asset request. */
+        post: operations["approveAssetRequest"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/asset-requests/{requestId}/fulfill": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Bind concrete asset SN(s) and issue a one-time signoff token card. */
+        post: operations["fulfillAssetRequest"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/asset-requests/{requestId}/signoff": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Submit handwritten Canvas signature and complete atomic handover. */
+        post: operations["signoffAssetRequest"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/asset-requests/{requestId}/cancel": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Cancel an open asset request and cancel external approval if applicable. */
+        post: operations["cancelAssetRequest"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/asset-requests/{requestId}/sync-approval": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Manually reconcile external IM approval status. */
+        post: operations["syncAssetRequestApproval"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/asset-requests/{requestId}/resend-signoff": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Regenerate one-time signoff token and resend IM signoff card. */
+        post: operations["resendAssetRequestSignoff"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/asset-requests/{requestId}/receipt.pdf": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Download immutable PDF receipt for a signed asset request. */
+        get: operations["downloadAssetRequestReceiptPDF"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/asset-audits": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List 4-track asset audits. */
+        get: operations["listAssetAudits"];
+        put?: never;
+        /** Create a draft asset audit. */
+        post: operations["createAssetAudit"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/asset-audits/{auditId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get an asset audit summary. */
+        get: operations["getAssetAudit"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/asset-audits/{auditId}/start": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Freeze baseline, auto-verify online terminals, and send aggregated IM self-audit cards. */
+        post: operations["startAssetAudit"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/asset-audits/{auditId}/items": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List audit items filtered by track or result status. */
+        get: operations["listAssetAuditItems"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/asset-audits/{auditId}/verify-qr": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Verify a single asset in an audit via QR, barcode, or NFC scan. */
+        post: operations["verifyAssetAuditQR"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/asset-audits/{auditId}/verify-room": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Verify a room checklist batch with optional panorama photo evidence. */
+        post: operations["verifyAssetAuditRoom"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/asset-audits/{auditId}/import-rfid": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Import deduplicated UHF RFID EPC batch from Bluetooth HID or CSV export. */
+        post: operations["importAssetAuditRFID"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/asset-audits/{auditId}/resolve": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Resolve an audit discrepancy. */
+        post: operations["resolveAssetAuditItem"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/asset-audits/{auditId}/complete": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Finalize an asset audit and generate summary statistics. */
+        post: operations["completeAssetAudit"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/asset-contracts": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List unified purchase, lease, maintenance, and subscription contracts. */
+        get: operations["listAssetContracts"];
+        put?: never;
+        /** Create an asset contract. */
+        post: operations["createAssetContract"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/asset-contracts/lease-waste-report": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Summarize leased assets that are idle or offline beyond the waste threshold. */
+        get: operations["getAssetLeaseWasteReport"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/asset-contracts/{contractId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get an asset contract by ID. */
+        get: operations["getAssetContract"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /** Update an asset contract. */
+        patch: operations["updateAssetContract"];
+        trace?: never;
+    };
+    "/collaboration/providers": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List built-in and Marketplace collaboration providers. */
+        get: operations["listCollaborationProviders"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/collaboration/feishu-templates": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List the 3 recommended standard Feishu approval template specifications. */
+        get: operations["listCollaborationFeishuTemplates"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/collaboration/bindings": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List configured collaboration bindings. */
+        get: operations["listCollaborationBindings"];
+        put?: never;
+        /** Create a collaboration binding. */
+        post: operations["createCollaborationBinding"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/collaboration/bindings/{bindingId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get a collaboration binding. */
+        get: operations["getCollaborationBinding"];
+        put?: never;
+        post?: never;
+        /** Delete a collaboration binding. */
+        delete: operations["deleteCollaborationBinding"];
+        options?: never;
+        head?: never;
+        /** Update a collaboration binding. */
+        patch: operations["updateCollaborationBinding"];
+        trace?: never;
+    };
+    "/collaboration/bindings/{bindingId}/health": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Check connectivity and credentials of a collaboration binding. */
+        post: operations["checkCollaborationBindingHealth"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/collaboration/bindings/{bindingId}/verify-template": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Verify external approval template widget IDs against field mapping. */
+        post: operations["verifyCollaborationApprovalTemplate"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/collaboration/asset-approval-rules": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List asset request approval routing rules. */
+        get: operations["listAssetApprovalRules"];
+        /** Upsert an approval routing rule for an asset request kind. */
+        put: operations["upsertAssetApprovalRule"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/collaboration/webhooks/{providerId}/{bindingId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Public webhook challenge verification endpoint proxied to provider/plugin. */
+        get: operations["verifyCollaborationWebhook"];
+        put?: never;
+        /** Unified public webhook receiver proxied over private RPC to built-in or plugin providers. */
+        post: operations["receiveCollaborationWebhook"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/portal/my-assets": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get assets held by, pending signoff for, or pending self-audit for the current user. */
+        get: operations["getMyPortalAssets"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/portal/my-assets/self-confirm": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Employee self-audit confirmation or anomaly report. */
+        post: operations["selfConfirmPortalAuditItem"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/portal/my-assets/requests": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Create and optionally submit an employee self-service asset request. */
+        post: operations["createMyPortalAssetRequest"];
         delete?: never;
         options?: never;
         head?: never;
@@ -20002,49 +21135,12 @@ export interface components {
         NetworkRADIUSPoolList: {
             items: components["schemas"]["NetworkRADIUSPool"][];
         };
-        WorkflowRequestInput: {
-            idempotencyKey: string;
-            workflow: components["schemas"]["WorkflowTriggerRequest"];
-        };
-        WorkflowRequestReceipt: {
-            id: string;
-            requestKey: string;
-            runId: string;
-            /** @enum {string} */
-            submissionStatus: "accepted" | "unknown" | "rejected";
-            errorCode?: string;
-            run?: components["schemas"]["WorkflowRun"];
-        };
-        WorkflowRequestReceiptEnvelope: {
-            data: components["schemas"]["WorkflowRequestReceipt"];
-        };
         OperationCommentInput: {
             comment?: string;
         };
         AlertOwnershipInput: {
             ownerTeam: string;
             assignee: string;
-        };
-        WorkflowTriggerRequest: {
-            applicationId: string;
-            applicationEnvironmentId?: string;
-            workflowName?: string;
-            clusterId?: string;
-            namespace?: string;
-            deploymentName?: string;
-            buildSourceId?: string;
-            refType?: string;
-            refName?: string;
-            imageTag?: string;
-            releaseName?: string;
-            containerName?: string;
-            variables?: components["schemas"]["TemplateParameterValues"];
-            buildArgs?: components["schemas"]["TemplateParameterValues"];
-            triggerBuild?: boolean;
-            triggerRelease?: boolean;
-        };
-        WorkflowRunEnvelope: {
-            data: components["schemas"]["WorkflowRun"];
         };
         CLIAuthOptions: {
             enabled: boolean;
@@ -20058,7 +21154,7 @@ export interface components {
              * @enum {integer}
              */
             protocolVersion: 2;
-            supportedMethods: ("device_code" | "password" | "key")[];
+            supportedMethods: ("browser_pkce" | "device_code" | "key")[];
             /** Format: uri */
             verificationOrigin?: string;
             /** Format: int32 */
@@ -20713,9 +21809,6 @@ export interface components {
             /** Format: date-time */
             createdAt: string;
         };
-        IdentityApplicationLaunchListEnvelope: {
-            items: components["schemas"]["IdentityApplicationLaunch"][];
-        };
         PortalSecuritySummary: {
             principal: components["schemas"]["Principal"];
             mfaEnabled: boolean;
@@ -20723,9 +21816,6 @@ export interface components {
             activeSession: number;
             /** Format: date-time */
             recentLoginAt?: string;
-        };
-        PortalSecuritySummaryEnvelope: {
-            data: components["schemas"]["PortalSecuritySummary"];
         };
         PortalBootstrap: {
             principal: components["schemas"]["Principal"];
@@ -21089,6 +22179,11 @@ export interface components {
             accessTokenTtlSeconds?: number;
             idTokenTtlSeconds?: number;
             refreshTokenTtlSeconds?: number;
+            /** @enum {string} */
+            consentPolicy?: "skip" | "first_time" | "always";
+            /** Format: uri */
+            backchannelLogoutUri?: string;
+            backchannelLogoutSessionRequired?: boolean;
             status: components["schemas"]["IdentityResourceStatus"];
             /** Format: date-time */
             createdAt: string;
@@ -21114,6 +22209,10 @@ export interface components {
             accessTokenTtlSeconds?: number;
             idTokenTtlSeconds?: number;
             refreshTokenTtlSeconds?: number;
+            /** @enum {string} */
+            consentPolicy?: "skip" | "first_time" | "always";
+            backchannelLogoutUri?: string;
+            backchannelLogoutSessionRequired?: boolean;
             status?: components["schemas"]["IdentityResourceStatus"];
         } & ({
             redirectUris: string[];
@@ -21821,7 +22920,7 @@ export interface components {
             displayEndpoint?: string;
             enabled: boolean;
             defaultConnection: boolean;
-            capabilities: ("repositories" | "branches" | "tags" | "files")[];
+            capabilities: ("repositories" | "branches" | "tags" | "commits" | "files")[];
         };
         SourceConnectionEnvelope: {
             data: components["schemas"]["SourceConnection"];
@@ -21858,6 +22957,25 @@ export interface components {
         };
         SourceTagListEnvelope: {
             items: components["schemas"]["SourceTag"][];
+        };
+        SourceCommit: {
+            id: string;
+            shortId: string;
+            title: string;
+            message?: string;
+            authorName?: string;
+            /** Format: email */
+            authorEmail?: string;
+            /** Format: date-time */
+            committedAt: string;
+            /** Format: uri */
+            webUrl?: string;
+        };
+        SourceCommitListEnvelope: {
+            items: components["schemas"]["SourceCommit"][];
+            page: number;
+            limit: number;
+            hasMore: boolean;
         };
         /** @enum {string} */
         SourceFileEncoding: "utf8" | "base64";
@@ -22271,9 +23389,7 @@ export interface components {
         /** @enum {string} */
         ComputeProviderDomain: "virtualization" | "container_runtime";
         /** @enum {string} */
-        ComputeTaskDomain: "virtualization" | "container_runtime";
-        /** @enum {string} */
-        ComputeResourceKind: "connection" | "cluster" | "vm" | "image" | "flavor" | "agent_host" | "runtime_host" | "project" | "container" | "service" | "port" | "template";
+        ComputeResourceKind: "connection" | "cluster" | "node" | "vm" | "image" | "flavor" | "agent_host" | "runtime_host" | "project" | "container" | "service" | "port";
         /** @enum {string} */
         ComputeProviderSource: "builtin" | "plugin";
         /** @enum {string} */
@@ -22283,7 +23399,7 @@ export interface components {
         /** @enum {string} */
         ComputeProviderActivationLevel: "descriptor" | "read" | "write";
         /** @enum {string} */
-        ComputeFeatureID: "workbench" | "plugin_providers" | "provider_read" | "provider_write" | "relations" | "task_actions";
+        ComputeFeatureID: "workbench" | "plugin_providers" | "provider_read" | "provider_write" | "relations";
         /** @enum {string} */
         ComputeRolloutStage: "disabled" | "hidden" | "admin_preview" | "default";
         ComputeFeatureCapability: {
@@ -22340,11 +23456,6 @@ export interface components {
             ports: number;
             expiring: number;
         };
-        ComputeTaskSummary: {
-            queued: number;
-            running: number;
-            failed: number;
-        };
         ComputeVirtualizationOverviewSection: {
             status: components["schemas"]["ComputeSectionStatus"];
             summary?: components["schemas"]["ComputeVirtualizationSummary"];
@@ -22363,11 +23474,6 @@ export interface components {
         ComputeRuntimeWorkloadOverviewSection: {
             status: components["schemas"]["ComputeSectionStatus"];
             summary?: components["schemas"]["ComputeRuntimeWorkloadSummary"];
-            warnings?: components["schemas"]["ComputeWarning"][];
-        };
-        ComputeTaskOverviewSection: {
-            status: components["schemas"]["ComputeSectionStatus"];
-            summary?: components["schemas"]["ComputeTaskSummary"];
             warnings?: components["schemas"]["ComputeWarning"][];
         };
         ComputeAttention: {
@@ -22403,7 +23509,6 @@ export interface components {
             agents?: components["schemas"]["ComputeAgentOverviewSection"];
             runtimes?: components["schemas"]["ComputeRuntimeOverviewSection"];
             runtimeWorkloads?: components["schemas"]["ComputeRuntimeWorkloadOverviewSection"];
-            tasks?: components["schemas"]["ComputeTaskOverviewSection"];
             attention: components["schemas"]["ComputeAttention"][];
             providerHealth: components["schemas"]["ComputeProviderHealth"][];
             /** Format: date-time */
@@ -22567,47 +23672,19 @@ export interface components {
             reason?: string;
             metadata?: components["schemas"]["ComputeMetadataEntry"][];
         };
-        ComputeTaskMutationRequest: {
-            reason?: string;
-        };
-        /** @enum {string} */
-        ComputeTaskCategory: "sync" | "build" | "lifecycle" | "operation";
-        /** @enum {string} */
-        ComputeTaskStatus: "queued" | "running" | "succeeded" | "failed" | "canceled" | "timeout" | "unknown";
-        /** @enum {string} */
-        ComputeTaskAction: "logs" | "cancel" | "retry";
-        /** @enum {string} */
-        ComputeTaskHeartbeatStatus: "not_required" | "fresh" | "stale" | "unknown";
-        ComputeTaskHeartbeat: {
-            status: components["schemas"]["ComputeTaskHeartbeatStatus"];
-            /** Format: date-time */
-            observedAt?: string;
-            timeoutSeconds?: number;
-        };
-        ComputeTaskFailure: {
-            code: string;
-            message?: string;
-            retryable?: boolean;
-            /** Format: date-time */
-            observedAt?: string;
-        };
-        /** @enum {string} */
-        ComputeTaskResultStatus: "accepted" | "succeeded" | "failed" | "unknown";
-        ComputeTaskResult: {
-            status: components["schemas"]["ComputeTaskResultStatus"];
+        ComputeActionReceipt: {
+            id: string;
+            domain: components["schemas"]["ComputeDomain"];
+            providerKey: string;
+            action: string;
+            status: string;
             summary?: string;
-            resources?: components["schemas"]["ComputeResourceRef"][];
-            metadata?: components["schemas"]["ComputeMetadataEntry"][];
-        };
-        /** @enum {string} */
-        ComputeTaskVerificationStatus: "pending" | "verified" | "failed" | "unsupported" | "unknown";
-        ComputeTaskVerification: {
-            status: components["schemas"]["ComputeTaskVerificationStatus"];
+            target?: components["schemas"]["ComputeResourceRef"];
             /** Format: date-time */
-            checkedAt?: string;
-            verifier?: string;
-            summary?: string;
-            resources?: components["schemas"]["ComputeResourceRef"][];
+            createdAt?: string;
+        };
+        ComputeActionReceiptEnvelope: {
+            data: components["schemas"]["ComputeActionReceipt"];
         };
         /** @description Current connection health from a synchronous probe. This result is not a task and has no task identifier or lifecycle actions. */
         ConnectionCheckResult: {
@@ -22622,75 +23699,6 @@ export interface components {
         };
         ConnectionCheckResultEnvelope: {
             data: components["schemas"]["ConnectionCheckResult"];
-        };
-        ComputeTaskView: {
-            id: string;
-            domain: components["schemas"]["ComputeTaskDomain"];
-            sourceType: string;
-            sourceId: string;
-            providerKey?: string;
-            providerSource?: components["schemas"]["ComputeProviderSource"];
-            pluginId?: string;
-            pluginVersion?: string;
-            /** Format: int64 */
-            providerGeneration?: number;
-            kind: string;
-            category: components["schemas"]["ComputeTaskCategory"];
-            normalizedStatus: components["schemas"]["ComputeTaskStatus"];
-            rawStatus: string;
-            resources: components["schemas"]["ComputeResourceRef"][];
-            requestedBy?: string;
-            worker?: string;
-            attemptCount: number;
-            cancelable: boolean;
-            retryable: boolean;
-            availableActions: components["schemas"]["ComputeTaskAction"][];
-            errorCode?: string;
-            progress?: number;
-            heartbeat?: components["schemas"]["ComputeTaskHeartbeat"];
-            failure?: components["schemas"]["ComputeTaskFailure"];
-            result?: components["schemas"]["ComputeTaskResult"];
-            verification?: components["schemas"]["ComputeTaskVerification"];
-            auditRef?: string;
-            approvalRef?: string;
-            /** Format: date-time */
-            createdAt: string;
-            /** Format: date-time */
-            startedAt?: string;
-            /** Format: date-time */
-            finishedAt?: string;
-            summary?: string;
-        };
-        ComputeTaskListEnvelope: {
-            items: components["schemas"]["ComputeTaskView"][];
-            nextCursor?: string;
-        };
-        ComputeTaskEnvelope: {
-            data: components["schemas"]["ComputeTaskView"];
-        };
-        /** @enum {string} */
-        ComputeTaskStreamEventType: "snapshot" | "updated" | "heartbeat" | "terminal" | "error";
-        ComputeTaskStreamEvent: {
-            type: components["schemas"]["ComputeTaskStreamEventType"];
-            /** Format: date-time */
-            observedAt: string;
-            /** Format: int64 */
-            sequence?: number;
-            task?: components["schemas"]["ComputeTaskView"];
-            message?: string;
-        };
-        ComputeTaskLog: {
-            id: string;
-            taskId: string;
-            logLevel: string;
-            message: string;
-            /** @description Compact JSON representation of optional source-domain log metadata. */
-            payload?: string;
-            /** Format: date-time */
-            createdAt: string;
-        };
-        ComputeTaskLogListEnvelope: {
-            items: components["schemas"]["ComputeTaskLog"][];
         };
         ErrorEnvelope: {
             error: {
@@ -24510,45 +25518,6 @@ export interface components {
             defaultProviderId?: string;
             localPasswordLoginEnabled?: boolean;
         };
-        BrandingSettings: {
-            appTitle: string;
-            sidebarTitle: string;
-            slogan?: string;
-            loginLogoUrl: string;
-            expandedLogoUrl: string;
-            collapsedLogoUrl: string;
-            /** @description Optional dark-theme expanded logo. Empty or absent uses expandedLogoUrl. */
-            darkExpandedLogoUrl?: string;
-            /** @description Optional dark-theme compact logo. Empty or absent uses collapsedLogoUrl. */
-            darkCollapsedLogoUrl?: string;
-            faviconUrl: string;
-        };
-        BrandingSettingsEnvelope: {
-            data: components["schemas"]["BrandingSettings"];
-        };
-        UpdateBrandingSettingsRequest: {
-            appTitle: string;
-            sidebarTitle: string;
-            slogan?: string;
-            loginLogoUrl: string;
-            expandedLogoUrl: string;
-            collapsedLogoUrl: string;
-            /** @description Optional dark-theme expanded logo. Empty or absent clears the override. */
-            darkExpandedLogoUrl?: string;
-            /** @description Optional dark-theme compact logo. Empty or absent clears the override. */
-            darkCollapsedLogoUrl?: string;
-            faviconUrl: string;
-        };
-        BrandingAssetUpload: {
-            url: string;
-        };
-        BrandingAssetUploadEnvelope: {
-            data: components["schemas"]["BrandingAssetUpload"];
-        };
-        UploadBrandingAssetRequest: {
-            /** Format: binary */
-            file: string;
-        };
         UpdateAIWorkbenchModelRequest: {
             workbenchModel: components["schemas"]["AIWorkbenchModelSettings"];
         };
@@ -26199,6 +27168,9 @@ export interface components {
             tags: string[];
             identities?: components["schemas"]["LinkedIdentity"][];
             sessions?: components["schemas"]["UserSessionRecord"][];
+            uiPreferences?: components["schemas"]["UIPreferences"];
+            /** Format: date-time */
+            createdAt?: string;
             /** Format: date-time */
             lastLoginAt?: string;
         };
@@ -26255,11 +27227,74 @@ export interface components {
             iconUrl?: string;
         };
         LoginOptions: {
-            branding?: components["schemas"]["BrandingSettings"];
             localPasswordLoginEnabled?: boolean;
+            autoRedirectSingleProvider?: boolean;
             verification: {
                 sliderEnabled: boolean;
             };
+        };
+        OIDCConsentInspectRequest: {
+            consentToken: string;
+        };
+        OIDCConsentDecisionRequest: {
+            consentToken: string;
+            /** @enum {string} */
+            decision: "approve" | "deny";
+        };
+        OIDCConsentUserView: {
+            userId: string;
+            userName: string;
+            displayName?: string;
+            email?: string;
+        };
+        OIDCConsentView: {
+            clientId: string;
+            applicationName: string;
+            applicationDescription?: string;
+            applicationIconUrl?: string;
+            redirectHost: string;
+            requestedScopes: string[];
+            previouslyGrantedScopes: string[];
+            /** @enum {string} */
+            consentPolicy: "skip" | "first_time" | "always";
+            /** Format: date-time */
+            expiresAt: string;
+            user: components["schemas"]["OIDCConsentUserView"];
+        };
+        OIDCConsentViewEnvelope: {
+            data: components["schemas"]["OIDCConsentView"];
+        };
+        OIDCConsentDecisionResult: {
+            /** @enum {string} */
+            status: "approved" | "denied";
+            /** @enum {string} */
+            responseMode: "query" | "form_post";
+            redirectUrl?: string;
+            actionUri?: string;
+            formFields?: {
+                [key: string]: string;
+            };
+        };
+        OIDCConsentDecisionResultEnvelope: {
+            data: components["schemas"]["OIDCConsentDecisionResult"];
+        };
+        OIDCAuthorizedApp: {
+            id: string;
+            clientId: string;
+            providerId: string;
+            applicationId: string;
+            applicationName: string;
+            applicationIconUrl?: string;
+            applicationDescription?: string;
+            grantedScopes: string[];
+            activeSessionCount: number;
+            /** Format: date-time */
+            grantedAt: string;
+            /** Format: date-time */
+            updatedAt: string;
+        };
+        OIDCAuthorizedAppListEnvelope: {
+            items: components["schemas"]["OIDCAuthorizedApp"][];
         };
         PasswordLoginRequest: {
             login: string;
@@ -26273,11 +27308,18 @@ export interface components {
         };
         DesktopAuthAttemptCreateRequest: {
             providerId: string;
+            /** @enum {string} */
+            clientId?: "soha-connect" | "soha-work" | "soha-cli";
+            deviceName?: string;
+            clientVersion?: string;
             /** Format: uri */
             redirectUri: string;
             codeChallenge: string;
             /** @enum {string} */
             codeChallengeMethod: "S256";
+            permissionKeys?: string[];
+            accessMode?: components["schemas"]["CredentialAccessMode"];
+            governedAI?: components["schemas"]["GovernedAITokenBinding"];
         };
         DesktopAuthAttempt: {
             attemptId: string;
@@ -26349,11 +27391,41 @@ export interface components {
         LoginOptionsEnvelope: {
             data: components["schemas"]["LoginOptions"];
         };
+        UIPreferencesModeColors: {
+            surface?: string;
+            border?: string;
+            navActive?: string;
+            ink?: string;
+            text?: string;
+            muted?: string;
+            success?: string;
+            warning?: string;
+            danger?: string;
+            sky1?: string;
+            sky2?: string;
+            sky3?: string;
+        };
+        UIPreferencesThemeColors: {
+            light?: components["schemas"]["UIPreferencesModeColors"];
+            dark?: components["schemas"]["UIPreferencesModeColors"];
+        };
+        UIPreferences: {
+            themeMode?: string;
+            localeCode?: string;
+            accentColor?: string;
+            lightCanvasColor?: string;
+            darkCanvasColor?: string;
+            cornerRadius?: number;
+            themeColors?: components["schemas"]["UIPreferencesThemeColors"];
+        };
+        UIPreferencesEnvelope: {
+            data: components["schemas"]["UIPreferences"] | null;
+        };
         AuthBootstrap: {
             user: components["schemas"]["Principal"];
             currentUser: components["schemas"]["Principal"];
             permissionSnapshot: components["schemas"]["PermissionSnapshot"];
-            branding: components["schemas"]["BrandingSettings"];
+            uiPreferences?: components["schemas"]["UIPreferences"];
         };
         AuthBootstrapEnvelope: {
             data: components["schemas"]["AuthBootstrap"];
@@ -26362,7 +27434,7 @@ export interface components {
             data: components["schemas"]["StreamTicket"];
         };
         /** @enum {string} */
-        RepositoryProvider: "gitlab" | "git";
+        RepositoryProvider: "gitlab" | "github" | "gitea" | "git";
         /** @enum {string} */
         RepositoryProtocol: "https" | "ssh";
         Repository: {
@@ -26635,13 +27707,15 @@ export interface components {
                 [key: string]: string | number | boolean;
             };
         };
-        /** @description A trusted GitLab pipeline in the primary bound source repository. Its protected tag pins the CI definition; the pipeline must check out SOHA_SOURCE_COMMIT and emit soha-artifact.json from the named job. Source and pipeline commits are frozen separately. */
+        /** @description A trusted external pipeline (GitLab CI, GitHub Actions, or generic signed webhook) in the primary bound source repository. Source and pipeline commits are frozen separately; completion requires verified artifact report and registry digest checks. */
         ExternalPipelineConfiguration: {
             /** @enum {string} */
-            provider: "gitlab";
+            provider: "gitlab" | "github_actions" | "webhook";
             pipelineTag: string;
             artifactJob: string;
             registryId: string;
+            workflowFile?: string;
+            webhookIntegrationId?: string;
         };
         /** @description Server-frozen external CI identity in ExecutionTask.payload.externalPipeline. Credentials remain in the source and registry connections. */
         ExternalPipelineExecutionSpec: {
@@ -27086,6 +28160,7 @@ export interface components {
             requireChannelAck?: boolean;
             probeUrl?: string;
             probeExpectedStatus?: number;
+            withdrawWebhookUrl?: string;
         };
         /** @description Frozen deployment identities and digests. Compose content and environment values remain encrypted on the server. Preflight is an existing Docker operation and does not start containers. */
         DockerDeliverySnapshot: {
@@ -27189,6 +28264,13 @@ export interface components {
         };
         DeploymentTemplateHelmSource: {
             repositoryUrl: string;
+            /** @enum {string} */
+            sourceType?: "repository" | "oci" | "git";
+            gitRepositoryId?: string;
+            /** @enum {string} */
+            gitRefType?: "branch" | "tag" | "commit";
+            gitRef?: string;
+            chartPath?: string;
             chart: string;
             version: string;
             connectionId?: string;
@@ -27215,10 +28297,14 @@ export interface components {
             imageMappings?: components["schemas"]["HelmImageMapping"][];
             /** @default 300 */
             timeoutSeconds?: number;
+            /** @default false */
+            allowCrds?: boolean;
         };
         HelmChartInspectionInput: {
             applicationEnvironmentId: string;
             source: components["schemas"]["DeploymentTemplateHelmSource"];
+            /** @default false */
+            allowCrds?: boolean;
         };
         HelmChartInspection: {
             name: string;
@@ -27266,6 +28352,8 @@ export interface components {
             preflightTaskId: string;
             releaseBundleId?: string;
             timeoutSeconds?: number;
+            /** @default false */
+            allowCrds?: boolean;
         };
         /** @description Confidential runner input. Never returned through ordinary plan, task, history or log reads. */
         HelmPreparedRelease: {
@@ -28261,7 +29349,7 @@ export interface components {
         };
         DeliveryTriggerWebhook: {
             /** @enum {string} */
-            provider: "gitlab_standard";
+            provider: "gitlab_standard" | "github" | "gitea" | "standard_webhook";
             repositoryId: string;
             /** @enum {string} */
             refType: "branch" | "tag";
@@ -28363,6 +29451,32 @@ export interface components {
             };
         } & {
             [key: string]: unknown;
+        };
+        /** @description Bounded webhook payload schema covering GitLab Standard Webhooks, GitHub, Gitea, and generic Standard Webhooks events. Raw request bytes are used for HMAC verification. */
+        DeliveryProviderWebhookPayload: {
+            event?: string;
+            object_kind?: string;
+            action?: string;
+            ref?: string;
+            ref_type?: string;
+            refType?: string;
+            refName?: string;
+            after?: string;
+            sha?: string;
+            commit?: string;
+            deleted?: boolean;
+            repositoryId?: string;
+            project?: {
+                id?: number;
+            };
+            repository?: {
+                id?: number;
+                full_name?: string;
+            };
+            release?: {
+                tag_name?: string;
+                target_commitish?: string;
+            };
         };
         DeliveryTriggerEnvelope: {
             data: components["schemas"]["DeliveryTrigger"];
@@ -28516,28 +29630,6 @@ export interface components {
         DeliveryTemplateSyncRunListEnvelope: {
             data: components["schemas"]["DeliveryTemplateSyncRun"][];
         };
-        BuildTriggerRequest: {
-            applicationId: string;
-            applicationEnvironmentId?: string;
-            serviceId?: string;
-            repositoryId?: string;
-            buildSourceId?: string;
-            /**
-             * @default branch
-             * @enum {string}
-             */
-            refType?: "branch" | "tag" | "commit";
-            refName: string;
-            imageTag?: string;
-            resolvedCommit?: string;
-            repositoryRefs?: components["schemas"]["BuildRepositoryRefInput"][];
-            buildArgs?: components["schemas"]["TemplateParameterValues"];
-            variables?: components["schemas"]["TemplateParameterValues"];
-        };
-        BuildTriggerEnvelope: {
-            data: components["schemas"]["BuildRecord"];
-            requestId?: string;
-        };
         WorkflowCatalogScope: {
             applicationId: string;
             applicationName: string;
@@ -28590,6 +29682,14 @@ export interface components {
             data: components["schemas"]["WorkflowCatalogPage"];
             requestId?: string;
         };
+        DeliveryNotificationConfig: {
+            policyId?: string;
+            channelIds?: string[];
+            /** @default true */
+            onSuccess?: boolean;
+            /** @default true */
+            onFailure?: boolean;
+        };
         DeliveryWorkflowDefinition: {
             name: string;
             /**
@@ -28605,6 +29705,7 @@ export interface components {
             workflowTemplateVersion?: number;
             /** @description Optional dynamic delivery stages resolved from a v2 workflow template or explicit workflow definition. Defaults to standard build, plan, deploy, health when omitted; environment floor policies cannot be bypassed. */
             stages?: ("build" | "plan" | "preflight" | "test_plan" | "manual_approval" | "deploy" | "publish" | "health" | "notify" | "rollback")[];
+            notification?: components["schemas"]["DeliveryNotificationConfig"];
             targets: components["schemas"]["DeliveryTargetInput"][];
         };
         DeliveryWorkflowInput: {
@@ -28660,6 +29761,7 @@ export interface components {
             executionMode: "service_serial" | "build_all_then_deploy";
             stopOnFailure: boolean;
             maxConcurrency: number;
+            notification?: components["schemas"]["DeliveryNotificationConfig"];
         };
         DeliveryBatch: {
             /** @description True when targets, counts and status are limited by access or list filters. Whole-batch cancel and retry actions require the complete authorized batch. */
@@ -28710,12 +29812,14 @@ export interface components {
             dispatchAttempted?: boolean;
             targetId?: string;
             /** @enum {string} */
-            stage?: "build" | "plan" | "deploy" | "health" | "barrier";
+            stage?: "build" | "plan" | "test_plan" | "deploy" | "publish" | "health" | "notify" | "rollback" | "barrier";
             buildRecordId?: string;
             releaseBundleId?: string;
             deliveryPlanId?: string;
             executionTaskId?: string;
             manifestDeploymentId?: string;
+            vmDeploymentId?: string;
+            channelPublicationId?: string;
             nodeId: string;
             name: string;
             type: string;
@@ -29399,7 +30503,17 @@ export interface components {
             data: components["schemas"]["ProgressiveRolloutStatus"];
         };
         /** @enum {string} */
-        ManifestTaskAction: "preflight" | "apply" | "observe" | "repair" | "adopt" | "rollback" | "sync" | "rollout_control";
+        ManifestTaskAction: "preflight" | "apply" | "observe" | "repair" | "adopt" | "rollback" | "sync" | "rollout_control" | "delete";
+        ManifestPrunedResource: {
+            apiVersion: string;
+            kind: string;
+            namespace: string;
+            name: string;
+            uid?: string;
+            /** @enum {string} */
+            status: "deleted" | "not_found" | "skipped";
+            message?: string;
+        };
         /** @description Server-frozen imported namespaced CR identity and user-reviewed generation. Publication requires the original imported target with metadata ownershipMode=managed, rootCRGeneration matching the reviewed generation, and configRef selecting its Manifest binding. Only spec may be updated; missing roots are never created. Current user or token permissions, external ownership and UID are rechecked. Requires manifest.root-cr.v1 Agent capability and manifest_root_cr_v1 provider. Configuration copies, revisions, plans and deployments retain the sensitive configuration read permission; ordinary task summaries omit root documents. */
         ManifestRootResource: {
             targetId: string;
@@ -29433,6 +30547,7 @@ export interface components {
             clusterId?: string;
             namespace?: string;
             fieldManager?: string;
+            deletionPolicy?: components["schemas"]["ManifestDeletionPolicy"];
             /** @default false */
             forceConflicts?: boolean;
             idempotencyKey: string;
@@ -29503,6 +30618,7 @@ export interface components {
             inventory: components["schemas"]["ManifestResourceInventory"][];
             drift?: components["schemas"]["ManifestDriftReport"];
             adoptedFiles?: components["schemas"]["ManifestFile"][];
+            prunedResources?: components["schemas"]["ManifestPrunedResource"][];
             evidenceRefs?: string[];
             resolvedCommit?: string;
             treeDigest?: string;
@@ -30668,6 +31784,54 @@ export interface components {
         };
         DeliveryComposeRuntimeEnvelope: {
             data: components["schemas"]["DeliveryComposeRuntime"];
+        };
+        ComposeDeliveryRevision: {
+            deliveryPlanId: string;
+            releaseBundleId: string;
+            bundleVersion?: string;
+            projectDigest: string;
+            renderedDigest: string;
+            deployOperationId: string;
+            images?: {
+                [key: string]: string;
+            };
+            configFileDigests?: {
+                [key: string]: string;
+            };
+            createdBy?: string;
+            /** Format: date-time */
+            confirmedAt: string;
+            current?: boolean;
+        };
+        ComposeDeliveryRevisionListEnvelope: {
+            items: components["schemas"]["ComposeDeliveryRevision"][];
+        };
+        ComposeRollbackInput: {
+            targetDeliveryPlanId?: string;
+            releaseBundleId?: string;
+            reason?: string;
+            idempotencyKey?: string;
+        };
+        ComposeRollbackResult: {
+            operationId: string;
+            status: string;
+            hostId: string;
+            projectId: string;
+            targetId: string;
+            sourceDeliveryPlanId: string;
+            releaseBundleId: string;
+            renderedDigest: string;
+            images?: {
+                [key: string]: string;
+            };
+            configFileDigests?: {
+                [key: string]: string;
+            };
+            /** Format: date-time */
+            createdAt: string;
+        };
+        ComposeRollbackResultEnvelope: {
+            data: components["schemas"]["ComposeRollbackResult"];
         };
         /** @description Bounded post-switch verification probe for a Virtual Machine deployment. */
         VMHealthCheckSpec: {
@@ -31852,7 +33016,6 @@ export interface components {
             status?: string;
             /** @description Legacy desired-state input. An omitted or empty value preserves the stored value during updates. */
             desiredState?: string;
-            templateId?: string;
             ttlSeconds?: number;
             labels?: {
                 [key: string]: components["schemas"]["DockerPayloadValue"];
@@ -32104,7 +33267,6 @@ export interface components {
             envContent?: string;
             status: string;
             desiredState?: string;
-            templateId?: string;
             ttlSeconds?: number;
             labels?: {
                 [key: string]: components["schemas"]["DockerPayloadValue"];
@@ -32639,6 +33801,7 @@ export interface components {
             usagePercentages?: components["schemas"]["KubernetesResourcePercentage"];
         };
         KubernetesNode: {
+            uid?: string;
             name: string;
             status: string;
             unschedulable: boolean;
@@ -32691,6 +33854,7 @@ export interface components {
             lastTransitionTime?: string;
         };
         KubernetesNodeDetail: {
+            uid?: string;
             name: string;
             status: string;
             unschedulable: boolean;
@@ -33727,11 +34891,6 @@ export interface components {
             labels?: components["schemas"]["KubernetesStringMap"];
             annotations?: components["schemas"]["KubernetesStringMap"];
         };
-        KubernetesNamespaceCreateInput: {
-            name: string;
-            labels?: components["schemas"]["KubernetesStringMap"];
-            annotations?: components["schemas"]["KubernetesStringMap"];
-        };
         KubernetesNamespaceEnvelope: {
             data: components["schemas"]["KubernetesNamespace"];
         };
@@ -34611,8 +35770,6 @@ export interface components {
         };
         /** @enum {string} */
         ResourceMonitoringQuality: "valid" | "partial" | "stale" | "not_configured" | "not_collected" | "unsupported" | "denied" | "error" | "empty";
-        /** @enum {string} */
-        ResourceMonitoringViewName: "overview" | "cpu" | "memory" | "conntrack" | "pods";
         ResourceMonitoringQuantity: {
             /** Format: double */
             cpuCores: number | null;
@@ -34680,9 +35837,8 @@ export interface components {
             windowSeconds?: number;
             series: components["schemas"]["ResourceMonitoringSeries"][];
         };
-        ResourceMonitoringView: {
+        NodeMetricsView: {
             clusterId: string;
-            view: components["schemas"]["ResourceMonitoringViewName"];
             node?: string;
             /** Format: date-time */
             from: string;
@@ -34699,10 +35855,9 @@ export interface components {
             nodes: components["schemas"]["ResourceMonitoringNode"][];
             panels: components["schemas"]["ResourceMonitoringPanel"][];
             truncated?: boolean;
-            nodeOptions?: components["schemas"]["KubernetesResourceRef"][];
         };
-        ResourceMonitoringEnvelope: {
-            data: components["schemas"]["ResourceMonitoringView"];
+        NodeMetricsEnvelope: {
+            data: components["schemas"]["NodeMetricsView"];
         };
         KubernetesNetworkTopologySummary: {
             entryCount: number;
@@ -35263,7 +36418,7 @@ export interface components {
             data: components["schemas"]["KubernetesHelmChartDetail"];
         };
         /** @enum {string} */
-        PortalInboxCategory: "delivery" | "app_hosting" | "network_access" | "heya" | "ai_gateway";
+        PortalInboxCategory: "delivery" | "app_hosting" | "network_access" | "heya" | "ai_gateway" | "asset";
         /** @enum {string} */
         PortalInboxView: "actionable" | "submitted" | "all";
         /** @enum {string} */
@@ -38083,7 +39238,7 @@ export interface components {
             [key: string]: string;
         };
         /** @enum {string} */
-        PluginSlotKind: "storage.driver" | "ai.auth-provider" | "observe.signal-provider" | "identity.credential-broker" | "network.proxy-engine";
+        PluginSlotKind: "storage.driver" | "ai.auth-provider" | "observe.signal-provider" | "identity.credential-broker" | "network.proxy-engine" | "collaboration.provider";
         /** @enum {string} */
         PluginBundleMode: "dynamic" | "packaged";
         /** @enum {string} */
@@ -38314,7 +39469,7 @@ export interface components {
         };
         PluginStorageDriverPackage: {
             driverId: string;
-            protocol: string | "object-storage/v1" | "plugin-rpc/v1" | "ai.auth-provider/v1" | "observe.signal-provider/v1" | "identity.credential-broker/v1" | "network.proxy-engine/v1";
+            protocol: string | "object-storage/v1" | "plugin-rpc/v1" | "ai.auth-provider/v1" | "observe.signal-provider/v1" | "identity.credential-broker/v1" | "network.proxy-engine/v1" | "collaboration.provider/v1";
             platforms: {
                 [key: string]: components["schemas"]["PluginReleaseArtifact"];
             };
@@ -39464,6 +40619,8 @@ export interface components {
             /** Format: date-time */
             collectedAt: string;
             networkInterfaces: components["schemas"]["EndpointNetworkInterface"][];
+            hardwareProfile?: components["schemas"]["EndpointHardwareProfile"];
+            factsFingerprint?: string;
         };
         EndpointDevice: {
             id: string;
@@ -43494,26 +44651,6 @@ export interface components {
             data: components["schemas"]["TemplateUsageItem"][];
             meta: components["schemas"]["ResponseMeta"];
         };
-        BuildRecordEnvelope: {
-            data: components["schemas"]["BuildRecord"];
-            meta: components["schemas"]["ResponseMeta"];
-        };
-        ReleaseRecordEnvelope: {
-            data: components["schemas"]["ReleaseRecord"];
-            meta: components["schemas"]["ResponseMeta"];
-        };
-        ReleaseRecordListEnvelope: {
-            data: components["schemas"]["ReleaseRecord"][];
-            meta: components["schemas"]["ResponseMeta"];
-        };
-        ReleaseTriggerRequest: {
-            applicationId: string;
-            environmentId: string;
-            applicationEnvironmentId?: string;
-            bundleId?: string;
-            version?: string;
-            comment?: string;
-        };
         DeliveryWorkloadRuntimeDetail: {
             applicationId?: string;
             applicationEnvironmentId?: string;
@@ -44356,42 +45493,6 @@ export interface components {
         DockerPortMappingPageEnvelope: {
             data: components["schemas"]["DockerPortMappingPage"];
         };
-        DockerTemplate: {
-            id: string;
-            name: string;
-            description?: string;
-            templateKind: string;
-            composeContent?: string;
-            envContent?: string;
-            variables?: components["schemas"]["StructuredJSONMap"];
-            enabled: boolean;
-            /** Format: date-time */
-            createdAt?: string;
-            /** Format: date-time */
-            updatedAt?: string;
-        };
-        DockerTemplateInput: {
-            id?: string;
-            name: string;
-            description?: string;
-            templateKind?: string;
-            composeContent?: string;
-            envContent?: string;
-            variables?: components["schemas"]["StructuredJSONMap"];
-            enabled?: boolean;
-        };
-        DockerTemplateEnvelope: {
-            data: components["schemas"]["DockerTemplate"];
-        };
-        DockerTemplatePage: {
-            items: components["schemas"]["DockerTemplate"][];
-            total: number;
-            page: number;
-            pageSize: number;
-        };
-        DockerTemplatePageEnvelope: {
-            data: components["schemas"]["DockerTemplatePage"];
-        };
         DockerOperationPage: {
             items: components["schemas"]["DockerOperation"][];
             total: number;
@@ -44432,6 +45533,1407 @@ export interface components {
             responseCacheBypasses?: number;
             providerCachedReadTokens?: number;
             providerCachedWriteTokens?: number;
+        };
+        EndpointMemoryModule: {
+            slot?: string;
+            sizeBytes: number;
+            manufacturer?: string;
+            serialNumber?: string;
+        };
+        EndpointDiskInfo: {
+            model?: string;
+            sizeBytes: number;
+            serialNumber?: string;
+            busType?: string;
+        };
+        EndpointDisplayInfo: {
+            manufacturer?: string;
+            model?: string;
+            serialNumber?: string;
+            isInternal: boolean;
+            yearOfMfg?: number;
+        };
+        EndpointHardwareProfile: {
+            hardwareUuid?: string;
+            cpuModel?: string;
+            cpuCores?: number;
+            memoryBytes?: number;
+            memoryModules?: components["schemas"]["EndpointMemoryModule"][];
+            disks?: components["schemas"]["EndpointDiskInfo"][];
+            displays?: components["schemas"]["EndpointDisplayInfo"][];
+        };
+        /** @enum {string} */
+        AssetTrackingMode: "serialized" | "bulk" | "license" | "kit";
+        /** @enum {string} */
+        AssetAuditTrack: "terminal_online" | "im_self" | "room_checklist" | "warehouse_bulk";
+        /** @enum {string} */
+        AssetOwnershipType: "owned" | "leased" | "borrowed_in" | "customer_owned";
+        /** @enum {string} */
+        AssetUsageStatus: "in_stock" | "assigned" | "borrowed" | "in_transit" | "idle";
+        /** @enum {string} */
+        AssetHealthStatus: "healthy" | "faulty" | "in_repair" | "damaged";
+        /** @enum {string} */
+        AssetLifecycleStatus: "pending_acceptance" | "active" | "pending_disposal" | "disposed";
+        /** @enum {string} */
+        AssetIdentifierKind: "qrcode" | "barcode" | "rfid_epc" | "nfc_uid" | "serial" | "hardware_uuid" | "mac";
+        /** @enum {string} */
+        AssetIdentifierStatus: "stock" | "bound" | "voided";
+        /** @enum {string} */
+        AssetRequestKind: "claim" | "replace" | "borrow" | "return" | "transfer" | "repair" | "scrap" | "offboarding_return";
+        /** @enum {string} */
+        AssetRequestStatus: "draft" | "pending_approval" | "approved" | "rejected" | "pending_fulfillment" | "pending_signoff" | "completed" | "canceled";
+        /** @enum {string} */
+        AssetApprovalMode: "none" | "soha_native" | "external";
+        /** @enum {string} */
+        AssetApprovalStatus: "not_required" | "pending" | "approved" | "rejected" | "canceled";
+        /** @enum {string} */
+        AssetContractKind: "purchase" | "lease" | "maintenance" | "subscription";
+        /** @enum {string} */
+        AssetAuditResultStatus: "pending" | "matched" | "surplus" | "missing" | "location_mismatch" | "holder_mismatch" | "damaged" | "moved_during_audit";
+        AssetCategory: {
+            id: string;
+            parentId?: string;
+            code: string;
+            name: string;
+            defaultTrackingMode: components["schemas"]["AssetTrackingMode"];
+            defaultAuditTrack: components["schemas"]["AssetAuditTrack"];
+            attributeSchema?: components["schemas"]["StructuredJSONValue"];
+            sortOrder: number;
+            enabled: boolean;
+            /** Format: date-time */
+            createdAt?: string;
+            /** Format: date-time */
+            updatedAt?: string;
+        };
+        AssetCategoryInput: {
+            parentId?: string;
+            code: string;
+            name: string;
+            defaultTrackingMode?: components["schemas"]["AssetTrackingMode"];
+            defaultAuditTrack?: components["schemas"]["AssetAuditTrack"];
+            attributeSchema?: components["schemas"]["StructuredJSONValue"];
+            sortOrder?: number;
+            enabled?: boolean;
+        };
+        AssetCategoryEnvelope: {
+            data: components["schemas"]["AssetCategory"];
+        };
+        AssetCategoryListEnvelope: {
+            items: components["schemas"]["AssetCategory"][];
+        };
+        AssetLocation: {
+            id: string;
+            parentId?: string;
+            code: string;
+            name: string;
+            /** @enum {string} */
+            kind: "site" | "building" | "floor" | "room" | "warehouse" | "rack" | "seat";
+            fullPath?: string;
+            locationQrCode?: string;
+            networkSiteId?: string;
+            spacemapFloorId?: string;
+            spacemapPlacementId?: string;
+            custodianUserId?: string;
+            enabled: boolean;
+            /** Format: date-time */
+            createdAt?: string;
+            /** Format: date-time */
+            updatedAt?: string;
+        };
+        AssetLocationInput: {
+            parentId?: string;
+            code: string;
+            name: string;
+            /** @enum {string} */
+            kind: "site" | "building" | "floor" | "room" | "warehouse" | "rack" | "seat";
+            locationQrCode?: string;
+            networkSiteId?: string;
+            spacemapFloorId?: string;
+            spacemapPlacementId?: string;
+            custodianUserId?: string;
+            enabled?: boolean;
+        };
+        AssetLocationEnvelope: {
+            data: components["schemas"]["AssetLocation"];
+        };
+        AssetLocationListEnvelope: {
+            items: components["schemas"]["AssetLocation"][];
+        };
+        AssetLocationChecklistEnvelope: {
+            location: components["schemas"]["AssetLocation"];
+            assets: components["schemas"]["Asset"][];
+        };
+        Asset: {
+            id: string;
+            assetCode: string;
+            name: string;
+            categoryId: string;
+            categoryName?: string;
+            trackingMode: components["schemas"]["AssetTrackingMode"];
+            auditTrack: components["schemas"]["AssetAuditTrack"];
+            ownershipType: components["schemas"]["AssetOwnershipType"];
+            usageStatus: components["schemas"]["AssetUsageStatus"];
+            healthStatus: components["schemas"]["AssetHealthStatus"];
+            lifecycleStatus: components["schemas"]["AssetLifecycleStatus"];
+            parentAssetId?: string;
+            holderUserId?: string;
+            custodianUserId?: string;
+            departmentTeamId?: string;
+            locationId?: string;
+            locationPath?: string;
+            brand?: string;
+            model?: string;
+            specSummary?: string;
+            purchasePriceCents?: number;
+            salvageValueCents?: number;
+            usefulLifeMonths?: number;
+            estimatedNetValueCents?: number;
+            leaseMonthlyCents?: number;
+            currency: string;
+            purchaseDate?: string;
+            warrantyExpiresAt?: string;
+            /** Format: date-time */
+            lastAuditedAt?: string;
+            photoBlobKeys?: string[];
+            attributes?: components["schemas"]["StructuredJSONValue"];
+            notes?: string;
+            version: number;
+            financialRedacted?: boolean;
+            /** Format: date-time */
+            createdAt?: string;
+            /** Format: date-time */
+            updatedAt?: string;
+        };
+        AssetInput: {
+            assetCode?: string;
+            name?: string;
+            categoryId?: string;
+            trackingMode?: components["schemas"]["AssetTrackingMode"];
+            auditTrack?: components["schemas"]["AssetAuditTrack"];
+            ownershipType?: components["schemas"]["AssetOwnershipType"];
+            usageStatus?: components["schemas"]["AssetUsageStatus"];
+            healthStatus?: components["schemas"]["AssetHealthStatus"];
+            lifecycleStatus?: components["schemas"]["AssetLifecycleStatus"];
+            parentAssetId?: string;
+            holderUserId?: string;
+            custodianUserId?: string;
+            departmentTeamId?: string;
+            locationId?: string;
+            brand?: string;
+            model?: string;
+            specSummary?: string;
+            purchasePriceCents?: number;
+            salvageValueCents?: number;
+            usefulLifeMonths?: number;
+            leaseMonthlyCents?: number;
+            currency?: string;
+            purchaseDate?: string;
+            warrantyExpiresAt?: string;
+            attributes?: components["schemas"]["StructuredJSONValue"];
+            notes?: string;
+            serialNumber?: string;
+            version?: number;
+        };
+        AssetEnvelope: {
+            data: components["schemas"]["Asset"];
+        };
+        AssetListEnvelope: {
+            items: components["schemas"]["Asset"][];
+            total: number;
+            page: number;
+            pageSize: number;
+        };
+        AssetBatchImportRequest: {
+            rows: components["schemas"]["AssetInput"][];
+        };
+        AssetBatchImportResult: {
+            created: number;
+            updated: number;
+            skipped: number;
+            failed: number;
+            errors?: string[];
+        };
+        AssetBatchImportEnvelope: {
+            data: components["schemas"]["AssetBatchImportResult"];
+        };
+        AssetOverviewCount: {
+            key: string;
+            count: number;
+        };
+        AssetOverviewStats: {
+            totalAssets: number;
+            totalPurchaseValueCents?: number;
+            totalEstimatedNetValueCents?: number;
+            idleLeaseMonthlyWasteCents?: number;
+            inStockCount: number;
+            assignedCount: number;
+            borrowedCount: number;
+            idleCount: number;
+            inRepairCount: number;
+            leasedCount: number;
+            expiringWarrantyCount: number;
+            expiringLeaseCount: number;
+            openAuditCount: number;
+            openAnomalyCount: number;
+            financialRedacted: boolean;
+            byOwnership?: components["schemas"]["AssetOverviewCount"][];
+            byUsage?: components["schemas"]["AssetOverviewCount"][];
+        };
+        AssetOverviewEnvelope: {
+            data: components["schemas"]["AssetOverviewStats"];
+        };
+        AssetIdentifier: {
+            id: string;
+            assetId?: string;
+            kind: components["schemas"]["AssetIdentifierKind"];
+            value: string;
+            status: components["schemas"]["AssetIdentifierStatus"];
+            batchId?: string;
+            printedCode?: string;
+            /** Format: date-time */
+            boundAt?: string;
+            /** Format: date-time */
+            voidedAt?: string;
+            voidReason?: string;
+            /** Format: date-time */
+            createdAt?: string;
+        };
+        AssetIdentifierBindInput: {
+            kind: components["schemas"]["AssetIdentifierKind"];
+            value: string;
+            printedCode?: string;
+        };
+        AssetIdentifierVoidInput: {
+            reason?: string;
+        };
+        AssetIdentifierStockItem: {
+            kind: components["schemas"]["AssetIdentifierKind"];
+            value: string;
+            printedCode?: string;
+        };
+        AssetIdentifierStockImportRequest: {
+            batchId: string;
+            items: components["schemas"]["AssetIdentifierStockItem"][];
+        };
+        AssetIdentifierEnvelope: {
+            data: components["schemas"]["AssetIdentifier"];
+        };
+        AssetIdentifierListEnvelope: {
+            items: components["schemas"]["AssetIdentifier"][];
+        };
+        AssetEvent: {
+            id: string;
+            assetId: string;
+            eventType: string;
+            actorUserId?: string;
+            source: string;
+            requestId?: string;
+            summary: string;
+            beforeSnapshot?: components["schemas"]["StructuredJSONValue"];
+            afterSnapshot?: components["schemas"]["StructuredJSONValue"];
+            /** Format: date-time */
+            createdAt: string;
+        };
+        AssetEventListEnvelope: {
+            items: components["schemas"]["AssetEvent"][];
+        };
+        AssetRuntimeLink: {
+            id: string;
+            assetId: string;
+            /** @enum {string} */
+            targetDomain: "network_device" | "nas_binding" | "docker_host" | "virt_node" | "k8s_cluster" | "secret" | "display_edid";
+            targetId: string;
+            /** @enum {string} */
+            linkSource: "auto_sn" | "auto_uuid" | "auto_mac_suggested" | "auto_edid" | "manual";
+            /** @enum {string} */
+            linkStatus: "suggested" | "confirmed" | "rejected";
+            confidence: number;
+            observedFacts?: components["schemas"]["StructuredJSONValue"];
+            /** Format: date-time */
+            lastObservedAt?: string;
+            /** Format: date-time */
+            updatedAt?: string;
+        };
+        AssetRuntimeLinkInput: {
+            /** @enum {string} */
+            targetDomain: "network_device" | "nas_binding" | "docker_host" | "virt_node" | "k8s_cluster" | "secret" | "display_edid";
+            targetId: string;
+            /** @enum {string} */
+            linkStatus?: "suggested" | "confirmed" | "rejected";
+        };
+        AssetRuntimeLinkEnvelope: {
+            data: components["schemas"]["AssetRuntimeLink"];
+        };
+        AssetRuntimeLinkListEnvelope: {
+            items: components["schemas"]["AssetRuntimeLink"][];
+        };
+        AssetImpactNode: {
+            domain: string;
+            id: string;
+            name: string;
+            status?: string;
+            relation?: string;
+        };
+        AssetImpactAnalysis: {
+            assetId: string;
+            assetCode: string;
+            hasProductionImpact: boolean;
+            summary?: string;
+            nodes: components["schemas"]["AssetImpactNode"][];
+        };
+        AssetImpactEnvelope: {
+            data: components["schemas"]["AssetImpactAnalysis"];
+        };
+        AssetDiscoveryItem: {
+            deviceId: string;
+            deviceName: string;
+            ownerUserId: string;
+            platform: string;
+            manufacturer?: string;
+            model?: string;
+            serialNumber?: string;
+            hardwareUuid?: string;
+            /** Format: date-time */
+            lastSeenAt?: string;
+            /** @enum {string} */
+            matchStatus: "matched" | "suggested" | "unmanaged";
+            matchedAssetId?: string;
+            matchedAssetCode?: string;
+            matchReason?: string;
+            dummySerialFiltered?: boolean;
+            displayCount?: number;
+        };
+        AssetDiscoveryListEnvelope: {
+            items: components["schemas"]["AssetDiscoveryItem"][];
+        };
+        AssetAdoptDeviceInput: {
+            assetCode?: string;
+            name?: string;
+            categoryId: string;
+            ownershipType?: components["schemas"]["AssetOwnershipType"];
+            holderUserId?: string;
+            locationId?: string;
+        };
+        AssetAnomaly: {
+            /** @enum {string} */
+            kind: "unmanaged_device" | "holder_mismatch" | "hardware_changed" | "leased_offline_waste" | "disposed_reappeared";
+            /** @enum {string} */
+            severity: "info" | "warning" | "critical";
+            assetId?: string;
+            assetCode?: string;
+            deviceId?: string;
+            summary: string;
+            /** Format: date-time */
+            detectedAt?: string;
+        };
+        AssetAnomalyListEnvelope: {
+            items: components["schemas"]["AssetAnomaly"][];
+        };
+        AssetIsolateInput: {
+            reason: string;
+        };
+        AssetIsolateResult: {
+            assetId: string;
+            deviceId?: string;
+            isolated: boolean;
+            message: string;
+        };
+        AssetIsolateEnvelope: {
+            data: components["schemas"]["AssetIsolateResult"];
+        };
+        AssetConsumableStock: {
+            id: string;
+            assetId: string;
+            assetName?: string;
+            warehouseLocationId: string;
+            warehouseName?: string;
+            quantity: number;
+            safetyStock: number;
+            unit: string;
+            lowStock: boolean;
+            /** Format: date-time */
+            updatedAt?: string;
+        };
+        AssetConsumableStockInput: {
+            assetId: string;
+            warehouseLocationId: string;
+            quantity?: number;
+            safetyStock?: number;
+            unit?: string;
+        };
+        AssetConsumableMoveInput: {
+            /** @enum {string} */
+            movementType: "in" | "out" | "adjust" | "transfer_in" | "transfer_out";
+            delta: number;
+            recipientUserId?: string;
+            departmentTeamId?: string;
+            reason?: string;
+        };
+        AssetConsumableLedger: {
+            id: string;
+            stockId: string;
+            movementType: string;
+            delta: number;
+            balanceAfter: number;
+            recipientUserId?: string;
+            departmentTeamId?: string;
+            reason?: string;
+            operatorUserId: string;
+            /** Format: date-time */
+            createdAt: string;
+        };
+        AssetConsumableStockEnvelope: {
+            data: components["schemas"]["AssetConsumableStock"];
+        };
+        AssetConsumableStockListEnvelope: {
+            items: components["schemas"]["AssetConsumableStock"][];
+        };
+        AssetConsumableLedgerListEnvelope: {
+            items: components["schemas"]["AssetConsumableLedger"][];
+        };
+        AssetSignoff: {
+            id: string;
+            requestId: string;
+            assetId: string;
+            /** @enum {string} */
+            signoffKind: "receive" | "return" | "replace_handover" | "transfer_accept";
+            signerUserId: string;
+            externalProviderId?: string;
+            accessoriesChecked?: string[];
+            conditionNote?: string;
+            signatureBlobKey?: string;
+            receiptPdfBlobKey?: string;
+            payloadSha256: string;
+            /** Format: date-time */
+            signedAt: string;
+        };
+        AssetRequest: {
+            id: string;
+            requestNo: string;
+            requestKind: components["schemas"]["AssetRequestKind"];
+            status: components["schemas"]["AssetRequestStatus"];
+            requesterUserId: string;
+            targetUserId?: string;
+            targetLocationId?: string;
+            oldAssetId?: string;
+            newAssetId?: string;
+            requestedCategoryId?: string;
+            /** Format: date-time */
+            expectedReturnAt?: string;
+            reason?: string;
+            accessoriesSpec?: string[];
+            approvalMode: components["schemas"]["AssetApprovalMode"];
+            approvalBindingId?: string;
+            externalApprovalId?: string;
+            approvalStatus: components["schemas"]["AssetApprovalStatus"];
+            approverUserId?: string;
+            approvalComment?: string;
+            /** Format: date-time */
+            approvedAt?: string;
+            /** Format: date-time */
+            approvalSyncedAt?: string;
+            /** Format: date-time */
+            signoffExpiresAt?: string;
+            signoffTokenPreview?: string;
+            repairCostCents?: number;
+            vendorName?: string;
+            signoffs?: components["schemas"]["AssetSignoff"][];
+            version: number;
+            /** Format: date-time */
+            createdAt?: string;
+            /** Format: date-time */
+            updatedAt?: string;
+        };
+        AssetRequestInput: {
+            requestKind: components["schemas"]["AssetRequestKind"];
+            targetUserId?: string;
+            targetLocationId?: string;
+            oldAssetId?: string;
+            newAssetId?: string;
+            requestedCategoryId?: string;
+            /** Format: date-time */
+            expectedReturnAt?: string;
+            reason?: string;
+            accessoriesSpec?: string[];
+            vendorName?: string;
+            repairCostCents?: number;
+            submitImmediately?: boolean;
+        };
+        AssetApproveInput: {
+            /** @enum {string} */
+            decision: "approve" | "reject";
+            comment?: string;
+        };
+        AssetFulfillInput: {
+            newAssetId?: string;
+            oldAssetId?: string;
+            /** @enum {string} */
+            oldAssetNextStatus?: "in_stock" | "in_repair" | "disposed";
+            accessoriesSpec?: string[];
+        };
+        AssetSignoffInput: {
+            token: string;
+            signaturePngBase64: string;
+            accessoriesChecked?: string[];
+            conditionNote?: string;
+        };
+        AssetCancelInput: {
+            reason?: string;
+        };
+        AssetRequestEnvelope: {
+            data: components["schemas"]["AssetRequest"];
+        };
+        AssetRequestListEnvelope: {
+            items: components["schemas"]["AssetRequest"][];
+        };
+        AssetAudit: {
+            id: string;
+            auditNo: string;
+            title: string;
+            enabledTracks?: components["schemas"]["AssetAuditTrack"][];
+            onlineWindowDays: number;
+            /** @enum {string} */
+            status: "draft" | "running" | "reconciling" | "completed" | "canceled";
+            /** Format: date-time */
+            baselineFrozenAt?: string;
+            /** Format: date-time */
+            dueAt?: string;
+            summaryStats?: components["schemas"]["StructuredJSONValue"];
+            createdBy: string;
+            /** Format: date-time */
+            completedAt?: string;
+            /** Format: date-time */
+            createdAt?: string;
+            /** Format: date-time */
+            updatedAt?: string;
+        };
+        AssetAuditInput: {
+            title: string;
+            enabledTracks?: components["schemas"]["AssetAuditTrack"][];
+            onlineWindowDays?: number;
+            /** Format: date-time */
+            dueAt?: string;
+            scopeFilter?: components["schemas"]["StructuredJSONValue"];
+        };
+        AssetAuditItem: {
+            id: string;
+            auditId: string;
+            assetId?: string;
+            assetCode?: string;
+            assetName?: string;
+            auditTrack: components["schemas"]["AssetAuditTrack"];
+            expectedHolderUserId?: string;
+            expectedLocationId?: string;
+            verifyMethod?: string;
+            resultStatus: components["schemas"]["AssetAuditResultStatus"];
+            observedLocationId?: string;
+            observedIdentifier?: string;
+            photoBlobKeys?: string[];
+            verifiedByUserId?: string;
+            /** Format: date-time */
+            verifiedAt?: string;
+            resolutionNote?: string;
+        };
+        AssetAuditVerifyQRInput: {
+            code: string;
+            locationId?: string;
+            /** @enum {string} */
+            verifyMethod?: "qr_scan" | "nfc_tap" | "manual";
+        };
+        AssetAuditVerifyRoomInput: {
+            locationQrCode: string;
+            confirmedAssetIds: string[];
+            missingAssetIds?: string[];
+            panoramaPhotoBase64?: string;
+        };
+        AssetAuditRFIDImportInput: {
+            epcs: string[];
+            locationId?: string;
+        };
+        AssetAuditRFIDImportResult: {
+            totalUniqueEpcs: number;
+            matchedCount: number;
+            crossRoomCount: number;
+            surplusEpcs: string[];
+            missingAssetCount: number;
+        };
+        AssetAuditResolveInput: {
+            itemId: string;
+            resultStatus: components["schemas"]["AssetAuditResultStatus"];
+            resolutionNote?: string;
+        };
+        AssetAuditEnvelope: {
+            data: components["schemas"]["AssetAudit"];
+        };
+        AssetAuditListEnvelope: {
+            items: components["schemas"]["AssetAudit"][];
+        };
+        AssetAuditItemEnvelope: {
+            data: components["schemas"]["AssetAuditItem"];
+        };
+        AssetAuditItemListEnvelope: {
+            items: components["schemas"]["AssetAuditItem"][];
+        };
+        AssetAuditRFIDImportEnvelope: {
+            data: components["schemas"]["AssetAuditRFIDImportResult"];
+        };
+        AssetContract: {
+            id: string;
+            contractNo: string;
+            contractKind: components["schemas"]["AssetContractKind"];
+            title: string;
+            vendorName: string;
+            vendorContact?: string;
+            vendorPhone?: string;
+            startDate?: string;
+            endDate?: string;
+            /** @enum {string} */
+            billingCycle: "one_time" | "monthly" | "quarterly" | "yearly";
+            totalAmountCents?: number;
+            monthlyAmountCents?: number;
+            depositCents?: number;
+            currency: string;
+            autoRenew: boolean;
+            remindDaysBefore: number;
+            /** @enum {string} */
+            status: "draft" | "active" | "expiring" | "expired" | "terminated";
+            assetIds?: string[];
+            notes?: string;
+            financialRedacted: boolean;
+            /** Format: date-time */
+            createdAt?: string;
+            /** Format: date-time */
+            updatedAt?: string;
+        };
+        AssetContractInput: {
+            contractNo: string;
+            contractKind: components["schemas"]["AssetContractKind"];
+            title: string;
+            vendorName: string;
+            vendorContact?: string;
+            vendorPhone?: string;
+            startDate?: string;
+            endDate?: string;
+            /** @enum {string} */
+            billingCycle?: "one_time" | "monthly" | "quarterly" | "yearly";
+            totalAmountCents?: number;
+            monthlyAmountCents?: number;
+            depositCents?: number;
+            currency?: string;
+            autoRenew?: boolean;
+            remindDaysBefore?: number;
+            /** @enum {string} */
+            status?: "draft" | "active" | "expiring" | "expired" | "terminated";
+            assetIds?: string[];
+            notes?: string;
+        };
+        AssetContractEnvelope: {
+            data: components["schemas"]["AssetContract"];
+        };
+        AssetContractListEnvelope: {
+            items: components["schemas"]["AssetContract"][];
+        };
+        AssetLeaseWasteItem: {
+            assetId: string;
+            assetCode: string;
+            name: string;
+            holderUserId?: string;
+            monthlyCostCents?: number;
+            offlineDays: number;
+            reason: string;
+        };
+        AssetLeaseWasteReport: {
+            offlineThresholdDays: number;
+            totalLeasedAssets: number;
+            wastedAssetCount: number;
+            monthlyWasteCents?: number;
+            annualizedWasteCents?: number;
+            financialRedacted: boolean;
+            items: components["schemas"]["AssetLeaseWasteItem"][];
+        };
+        AssetLeaseWasteReportEnvelope: {
+            data: components["schemas"]["AssetLeaseWasteReport"];
+        };
+        CollaborationProviderDescriptor: {
+            id: string;
+            name: string;
+            /** @enum {string} */
+            source: "builtin" | "plugin";
+            capabilities: ("messaging" | "approval")[];
+            configSchema?: components["schemas"]["StructuredJSONValue"];
+        };
+        CollaborationProviderListEnvelope: {
+            items: components["schemas"]["CollaborationProviderDescriptor"][];
+        };
+        CollaborationFeishuTemplateField: {
+            customId: string;
+            label: string;
+            widgetType: string;
+            required: boolean;
+            sourceField: string;
+        };
+        CollaborationFeishuTemplateSpec: {
+            templateKey: string;
+            suggestedName: string;
+            requestKinds: components["schemas"]["AssetRequestKind"][];
+            approvalFlowHint: string;
+            fields: components["schemas"]["CollaborationFeishuTemplateField"][];
+            defaultFieldMapping: {
+                [key: string]: string;
+            };
+        };
+        CollaborationFeishuTemplateListEnvelope: {
+            items: components["schemas"]["CollaborationFeishuTemplateSpec"][];
+        };
+        CollaborationBinding: {
+            id: string;
+            providerId: string;
+            displayName: string;
+            enabled: boolean;
+            capabilities: ("messaging" | "approval")[];
+            directoryConnectionId?: string;
+            config?: {
+                [key: string]: string;
+            };
+            secretRefId?: string;
+            webhookVerifyKeyRef?: string;
+            webhookPath?: string;
+            lastHealthStatus: string;
+            /** Format: date-time */
+            lastHealthCheckedAt?: string;
+        };
+        CollaborationBindingInput: {
+            providerId: string;
+            displayName: string;
+            enabled?: boolean;
+            directoryConnectionId?: string;
+            config?: {
+                [key: string]: string;
+            };
+            secretRefId?: string;
+            webhookVerifyKeyRef?: string;
+        };
+        CollaborationBindingEnvelope: {
+            data: components["schemas"]["CollaborationBinding"];
+        };
+        CollaborationBindingListEnvelope: {
+            items: components["schemas"]["CollaborationBinding"][];
+        };
+        CollaborationHealthResult: {
+            bindingId: string;
+            healthy: boolean;
+            message: string;
+        };
+        CollaborationHealthEnvelope: {
+            data: components["schemas"]["CollaborationHealthResult"];
+        };
+        CollaborationTemplateVerifyInput: {
+            templateCode: string;
+            fieldMapping: {
+                [key: string]: string;
+            };
+        };
+        CollaborationTemplateVerifyResult: {
+            valid: boolean;
+            templateName?: string;
+            missingWidgets: string[];
+            availableWidgets: string[];
+            message?: string;
+        };
+        CollaborationTemplateVerifyEnvelope: {
+            data: components["schemas"]["CollaborationTemplateVerifyResult"];
+        };
+        AssetApprovalRule: {
+            id: string;
+            requestKind: components["schemas"]["AssetRequestKind"];
+            approvalMode: components["schemas"]["AssetApprovalMode"];
+            bindingId?: string;
+            externalTemplateCode?: string;
+            fieldMapping?: {
+                [key: string]: string;
+            };
+            requireSignoff: boolean;
+            approverRoleIds?: string[];
+        };
+        AssetApprovalRuleInput: {
+            requestKind: components["schemas"]["AssetRequestKind"];
+            approvalMode: components["schemas"]["AssetApprovalMode"];
+            bindingId?: string;
+            externalTemplateCode?: string;
+            fieldMapping?: {
+                [key: string]: string;
+            };
+            requireSignoff?: boolean;
+            approverRoleIds?: string[];
+        };
+        AssetApprovalRuleEnvelope: {
+            data: components["schemas"]["AssetApprovalRule"];
+        };
+        AssetApprovalRuleListEnvelope: {
+            items: components["schemas"]["AssetApprovalRule"][];
+        };
+        AssetSelfConfirmInput: {
+            auditItemId: string;
+            /** @enum {string} */
+            resultStatus: "matched" | "damaged" | "missing" | "holder_mismatch";
+            note?: string;
+            photoBase64?: string;
+        };
+        PortalMyAssets: {
+            heldAssets: components["schemas"]["Asset"][];
+            pendingSignoffs: components["schemas"]["AssetRequest"][];
+            pendingAudits: components["schemas"]["AssetAuditItem"][];
+            recentRequests: components["schemas"]["AssetRequest"][];
+        };
+        PortalMyAssetsEnvelope: {
+            data: components["schemas"]["PortalMyAssets"];
+        };
+        WorkDeviceRegisterRequest: {
+            deviceId: string;
+            hostname: string;
+            os: string;
+            arch: string;
+            appVersion: string;
+            deviceFingerprint?: string;
+        };
+        WorkDevice: {
+            id: string;
+            userId: string;
+            deviceId: string;
+            hostname: string;
+            os: string;
+            arch: string;
+            appVersion: string;
+            deviceFingerprint?: string;
+            /** @enum {string} */
+            status: "active" | "revoked";
+            /** Format: date-time */
+            lastSeenAt: string;
+            /** Format: date-time */
+            createdAt: string;
+            /** Format: date-time */
+            updatedAt: string;
+        };
+        WorkDeviceEnvelope: {
+            data: components["schemas"]["WorkDevice"];
+        };
+        WorkPolicy: {
+            policyVersion: string;
+            minClientVersion: string;
+            upgradeRequired: boolean;
+            upgradeUrl: string;
+            mandatorySync: boolean;
+            byokDisabled: boolean;
+            allowUnapprovedExtensions: boolean;
+            cliGatewayRedirect: boolean;
+            gatewayBasePath: string;
+            allowedModels: string[];
+            allowedSkills: string[];
+            allowedMcpServers: string[];
+            blockedCommands: string[];
+            blockedPathPatterns: string[];
+            snapshotBeforeMutate: boolean;
+            /** Format: int64 */
+            maxArtifactUploadBytes: number;
+            reconcileIntervalSeconds: number;
+            /** Format: date-time */
+            issuedAt: string;
+            seatStatus?: string;
+            seatEnforced?: boolean;
+            orgId?: string;
+        };
+        WorkPolicyEnvelope: {
+            data: components["schemas"]["WorkPolicy"];
+        };
+        WorkOutboxItem: {
+            /** Format: int64 */
+            localSeq: number;
+            /** @enum {string} */
+            entityType: "session" | "message" | "tool_trace" | "feedback" | "artifact";
+            entityId: string;
+            sessionId: string;
+            payloadJson: string;
+            contentSha256: string;
+            /** Format: date-time */
+            occurredAt: string;
+            workspacePath?: string;
+            tags?: string[];
+        };
+        WorkOutboxIngestRequest: {
+            deviceId: string;
+            items: components["schemas"]["WorkOutboxItem"][];
+        };
+        WorkRejectedItem: {
+            /** Format: int64 */
+            localSeq: number;
+            reason: string;
+        };
+        WorkTombstone: {
+            entityType: string;
+            entityId: string;
+            reason: string;
+            /** Format: date-time */
+            issuedAt: string;
+        };
+        WorkOutboxIngestResult: {
+            deviceId: string;
+            /** Format: int64 */
+            ackedSeq: number;
+            acceptedCount: number;
+            duplicateCount: number;
+            rejectedItems: components["schemas"]["WorkRejectedItem"][];
+            dlpMatchesCount: number;
+            tombstones: components["schemas"]["WorkTombstone"][];
+        };
+        WorkOutboxIngestEnvelope: {
+            data: components["schemas"]["WorkOutboxIngestResult"];
+        };
+        WorkSyncReconcileRequest: {
+            deviceId: string;
+            /** Format: int64 */
+            lastLocalSeq: number;
+            sessionCount: number;
+            messageCount: number;
+            digestSha256: string;
+        };
+        WorkSeqRange: {
+            /** Format: int64 */
+            fromSeq: number;
+            /** Format: int64 */
+            toSeq: number;
+        };
+        WorkSyncReconcileResult: {
+            inSync: boolean;
+            /** Format: int64 */
+            serverAckedSeq: number;
+            serverSessionCount: number;
+            serverMessageCount: number;
+            missingRanges: components["schemas"]["WorkSeqRange"][];
+            tombstones: components["schemas"]["WorkTombstone"][];
+        };
+        WorkSyncReconcileEnvelope: {
+            data: components["schemas"]["WorkSyncReconcileResult"];
+        };
+        WorkArtifactUploadTicketRequest: {
+            deviceId: string;
+            sessionId: string;
+            messageId?: string;
+            fileName: string;
+            mimeType: string;
+            /** Format: int64 */
+            sizeBytes: number;
+            contentSha256: string;
+        };
+        WorkArtifactUploadTicket: {
+            artifactId: string;
+            /** @enum {string} */
+            uploadMode: "metadata_only" | "presigned_put";
+            uploadUrl?: string;
+            /** Format: date-time */
+            expiresAt?: string;
+            policyDecision: string;
+        };
+        WorkArtifactUploadTicketEnvelope: {
+            data: components["schemas"]["WorkArtifactUploadTicket"];
+        };
+        WorkUsageSummary: {
+            userId: string;
+            /** Format: date-time */
+            periodStart: string;
+            /** Format: date-time */
+            periodEnd: string;
+            sessionCount: number;
+            messageCount: number;
+            toolTraceCount: number;
+            artifactCount: number;
+            syncedDeviceCount: number;
+            dlpMatchedCount: number;
+        };
+        WorkUsageSummaryEnvelope: {
+            data: components["schemas"]["WorkUsageSummary"];
+        };
+        WorkFeedbackRequest: {
+            deviceId: string;
+            appVersion: string;
+            /** @enum {string} */
+            category: "bug" | "network" | "model" | "sync" | "other";
+            summary: string;
+            details?: string;
+            diagnosticLogExcerpt?: string;
+            sessionId?: string;
+        };
+        WorkFeedbackReceipt: {
+            feedbackId: string;
+            status: string;
+            /** Format: date-time */
+            createdAt: string;
+        };
+        WorkFeedbackEnvelope: {
+            data: components["schemas"]["WorkFeedbackReceipt"];
+        };
+        WorkDeleteAck: {
+            id: string;
+            deleted: boolean;
+        };
+        WorkDeleteAckEnvelope: {
+            data: components["schemas"]["WorkDeleteAck"];
+        };
+        WorkCatalogAsset: {
+            id: string;
+            ownerUserId: string;
+            /** @enum {string} */
+            kind: "assistant" | "team" | "skill" | "http_tool";
+            name: string;
+            description: string;
+            /** @enum {string} */
+            visibility: "private" | "department" | "organization";
+            targetTeamIds: string[];
+            tags: string[];
+            definitionJson: string;
+            cloneCount: number;
+            /** Format: date-time */
+            createdAt: string;
+            /** Format: date-time */
+            updatedAt: string;
+        };
+        WorkCatalogAssetPublishRequest: {
+            /** @enum {string} */
+            kind: "assistant" | "team" | "skill" | "http_tool";
+            name: string;
+            description?: string;
+            /** @enum {string} */
+            visibility: "private" | "department" | "organization";
+            targetTeamIds?: string[];
+            tags?: string[];
+            definitionJson: string;
+        };
+        WorkCatalogAssetEnvelope: {
+            data: components["schemas"]["WorkCatalogAsset"];
+        };
+        WorkCatalogAssetListEnvelope: {
+            data: components["schemas"]["WorkCatalogAsset"][];
+        };
+        WorkCatalogAssetCloneResult: {
+            asset: components["schemas"]["WorkCatalogAsset"];
+            isolatedCopy: boolean;
+            /** Format: date-time */
+            clonedAt: string;
+        };
+        WorkCatalogAssetCloneEnvelope: {
+            data: components["schemas"]["WorkCatalogAssetCloneResult"];
+        };
+        WorkProjectThread: {
+            id: string;
+            projectId: string;
+            userId: string;
+            parentSessionId: string;
+            parentMessageId: string;
+            title: string;
+            prompt: string;
+            /** @enum {string} */
+            status: "open" | "resolved" | "archived";
+            summary: string;
+            /** Format: date-time */
+            createdAt: string;
+            /** Format: date-time */
+            updatedAt: string;
+        };
+        WorkProjectThreadCreateRequest: {
+            parentSessionId?: string;
+            parentMessageId?: string;
+            title: string;
+            prompt: string;
+        };
+        WorkProjectThreadResolveRequest: {
+            /** @enum {string} */
+            status?: "resolved" | "archived";
+            summary: string;
+        };
+        WorkProjectThreadEnvelope: {
+            data: components["schemas"]["WorkProjectThread"];
+        };
+        WorkProjectThreadListEnvelope: {
+            data: components["schemas"]["WorkProjectThread"][];
+        };
+        WorkMemoryItem: {
+            id: string;
+            userId: string;
+            /** @enum {string} */
+            scope: "global" | "project";
+            projectId: string;
+            title: string;
+            content: string;
+            tags: string[];
+            editable: boolean;
+            /** Format: date-time */
+            createdAt: string;
+            /** Format: date-time */
+            updatedAt: string;
+        };
+        WorkMemoryUpsertRequest: {
+            id?: string;
+            /** @enum {string} */
+            scope: "global" | "project";
+            projectId?: string;
+            title: string;
+            content: string;
+            tags?: string[];
+        };
+        WorkMemoryEnvelope: {
+            data: components["schemas"]["WorkMemoryItem"];
+        };
+        WorkMemoryListEnvelope: {
+            data: components["schemas"]["WorkMemoryItem"][];
+        };
+        WorkMaterialItem: {
+            artifactId: string;
+            userId: string;
+            fileName: string;
+            mimeType: string;
+            /** Format: int64 */
+            sizeBytes: number;
+            contentSha256: string;
+            sourceSessionId: string;
+            sourceMessageId: string;
+            spaceName: string;
+            category: string;
+            favorite: boolean;
+            dlpStatus: string;
+            /** Format: date-time */
+            createdAt: string;
+        };
+        WorkMaterialFavoriteRequest: {
+            favorite: boolean;
+            spaceName?: string;
+            category?: string;
+        };
+        WorkMaterialEnvelope: {
+            data: components["schemas"]["WorkMaterialItem"];
+        };
+        WorkMaterialListEnvelope: {
+            data: components["schemas"]["WorkMaterialItem"][];
+        };
+        WorkTeamAdoptionItem: {
+            teamId: string;
+            activeUsers: number;
+            sessionsCount: number;
+            messagesCount: number;
+            dlpAlerts: number;
+        };
+        WorkTopAssetItem: {
+            assetId: string;
+            name: string;
+            kind: string;
+            visibility: string;
+            cloneCount: number;
+        };
+        WorkAdminOverview: {
+            activeDevices: number;
+            totalSessions: number;
+            totalMessages: number;
+            totalToolTraces: number;
+            dlpAlerts: number;
+            sharedAssets: number;
+            extractedSkills: number;
+            promotedDatasets: number;
+            teamAdoption: components["schemas"]["WorkTeamAdoptionItem"][];
+            topAssets: components["schemas"]["WorkTopAssetItem"][];
+        };
+        WorkAdminOverviewEnvelope: {
+            data: components["schemas"]["WorkAdminOverview"];
+        };
+        WorkAdminSessionSummary: {
+            id: string;
+            userId: string;
+            deviceId: string;
+            externalSessionId: string;
+            title: string;
+            workspacePath: string;
+            tags: string[];
+            teamIds: string[];
+            dlpStatus: string;
+            dlpDataLevel: string;
+            status: string;
+            messageCount: number;
+            toolTraceCount: number;
+            /** Format: date-time */
+            lastActivityAt: string;
+        };
+        WorkAdminSessionMessage: {
+            externalMessageId: string;
+            role: string;
+            redactedContent: string;
+            modelId: string;
+            feedbackKind: string;
+            dlpStatus: string;
+            dlpDataLevel: string;
+            /** Format: date-time */
+            occurredAt: string;
+        };
+        WorkAdminSessionToolTrace: {
+            externalTraceId: string;
+            toolName: string;
+            permissionMode: string;
+            status: string;
+            /** Format: int64 */
+            durationMs: number;
+            dlpStatus: string;
+            /** Format: date-time */
+            occurredAt: string;
+        };
+        WorkExtractionRecord: {
+            id: string;
+            sessionId: string;
+            /** @enum {string} */
+            targetKind: "skill" | "dataset";
+            targetId: string;
+            targetVersion: string;
+            format: string;
+            createdBy: string;
+            summary: string;
+            /** Format: date-time */
+            createdAt: string;
+        };
+        WorkAdminSessionDetail: {
+            session: components["schemas"]["WorkAdminSessionSummary"];
+            messages: components["schemas"]["WorkAdminSessionMessage"][];
+            toolTraces: components["schemas"]["WorkAdminSessionToolTrace"][];
+            extractions: components["schemas"]["WorkExtractionRecord"][];
+        };
+        WorkAdminSessionListEnvelope: {
+            data: components["schemas"]["WorkAdminSessionSummary"][];
+        };
+        WorkAdminSessionSummaryEnvelope: {
+            data: components["schemas"]["WorkAdminSessionSummary"];
+        };
+        WorkAdminSessionDetailEnvelope: {
+            data: components["schemas"]["WorkAdminSessionDetail"];
+        };
+        WorkSessionTagsUpdateRequest: {
+            tags: string[];
+        };
+        WorkSessionExtractSkillRequest: {
+            name: string;
+            description?: string;
+            /** @enum {string} */
+            visibility?: "private" | "department" | "organization";
+            targetTeamIds?: string[];
+            tags?: string[];
+        };
+        WorkSessionPromoteDatasetRequest: {
+            datasetId?: string;
+            name: string;
+            version?: string;
+            /** @enum {string} */
+            format: "sft" | "dpo";
+        };
+        WorkSessionExtractionEnvelope: {
+            data: components["schemas"]["WorkExtractionRecord"];
+        };
+        WorkSeat: {
+            id: string;
+            userId: string;
+            displayName: string;
+            email: string;
+            orgId: string;
+            /** @enum {string} */
+            role: "member" | "admin";
+            /** @enum {string} */
+            status: "active" | "suspended" | "revoked";
+            /** @enum {string} */
+            source: "admin" | "invite" | "sso_auto";
+            inviteId: string;
+            grantedBy: string;
+            /** Format: date-time */
+            expiresAt?: string;
+            /** Format: date-time */
+            createdAt: string;
+            /** Format: date-time */
+            updatedAt: string;
+        };
+        WorkSeatEnvelope: {
+            data: components["schemas"]["WorkSeat"];
+        };
+        WorkSeatGrantRequest: {
+            userId: string;
+            displayName?: string;
+            email?: string;
+            orgId?: string;
+            /** @enum {string} */
+            role?: "member" | "admin";
+            /** Format: date-time */
+            expiresAt?: string;
+        };
+        WorkSeatSettings: {
+            enforceSeatCheck: boolean;
+            seatLimit: number;
+            autoProvisionSso: boolean;
+            updatedBy: string;
+            /** Format: date-time */
+            updatedAt: string;
+        };
+        WorkSeatSettingsEnvelope: {
+            data: components["schemas"]["WorkSeatSettings"];
+        };
+        WorkSeatSettingsUpdateRequest: {
+            enforceSeatCheck?: boolean;
+            seatLimit?: number;
+            autoProvisionSso?: boolean;
+        };
+        WorkSeatMeStatus: {
+            hasSeat: boolean;
+            enforced: boolean;
+            status: string;
+            orgId: string;
+            role: string;
+            seatId?: string;
+            /** Format: date-time */
+            expiresAt?: string;
+        };
+        WorkSeatMeStatusEnvelope: {
+            data: components["schemas"]["WorkSeatMeStatus"];
+        };
+        WorkAdminSeatsOverview: {
+            settings: components["schemas"]["WorkSeatSettings"];
+            activeSeats: number;
+            seats: components["schemas"]["WorkSeat"][];
+        };
+        WorkAdminSeatsOverviewEnvelope: {
+            data: components["schemas"]["WorkAdminSeatsOverview"];
+        };
+        WorkInvite: {
+            id: string;
+            code: string;
+            orgId: string;
+            /** @enum {string} */
+            role: "member" | "admin";
+            note: string;
+            maxUses: number;
+            usedCount: number;
+            /** @enum {string} */
+            status: "active" | "exhausted" | "revoked" | "expired";
+            deepLink: string;
+            /** Format: date-time */
+            expiresAt: string;
+            createdBy: string;
+            /** Format: date-time */
+            createdAt: string;
+            /** Format: date-time */
+            updatedAt: string;
+        };
+        WorkInviteEnvelope: {
+            data: components["schemas"]["WorkInvite"];
+        };
+        WorkInviteListEnvelope: {
+            data: components["schemas"]["WorkInvite"][];
+        };
+        WorkInviteCreateRequest: {
+            orgId?: string;
+            /** @enum {string} */
+            role?: "member" | "admin";
+            note?: string;
+            maxUses?: number;
+            expiresInDays?: number;
         };
     };
     responses: {
@@ -44500,6 +47002,8 @@ export interface components {
         ClusterIDQuery: string;
         /** @description Omit to aggregate across namespaces when the operation supports cluster-wide reads. */
         KubernetesNamespaceQuery: string;
+        /** @description Filter by one or more comma-separated Kubernetes namespaces (at most 32). Omit to aggregate across all authorized namespaces. */
+        KubernetesNamespacesQuery: string;
         KubernetesNamespaceDefaultQuery: string;
         /** @description Optional RBAC subject filter. The current implementation accepts ServiceAccount. */
         KubernetesSubjectKindQuery: string;
@@ -44548,8 +47052,6 @@ export interface components {
         ComputeDomain: components["schemas"]["ComputeDomain"];
         ComputeResourceKind: components["schemas"]["ComputeResourceKind"];
         ComputeResourceID: string;
-        ComputeTaskDomain: components["schemas"]["ComputeTaskDomain"];
-        ComputeTaskID: string;
         ComputeProviderDomain: components["schemas"]["ComputeProviderDomain"];
         ComputeProviderKey: string;
         ComputeProviderInstanceRef: string;
@@ -44665,13 +47167,8 @@ export type NetworkRADIUSPoolInput = components['schemas']['NetworkRADIUSPoolInp
 export type NetworkRADIUSConfigurationInput = components['schemas']['NetworkRADIUSConfigurationInput'];
 export type NetworkRADIUSControlInput = components['schemas']['NetworkRADIUSControlInput'];
 export type NetworkRADIUSPoolList = components['schemas']['NetworkRADIUSPoolList'];
-export type WorkflowRequestInput = components['schemas']['WorkflowRequestInput'];
-export type WorkflowRequestReceipt = components['schemas']['WorkflowRequestReceipt'];
-export type WorkflowRequestReceiptEnvelope = components['schemas']['WorkflowRequestReceiptEnvelope'];
 export type OperationCommentInput = components['schemas']['OperationCommentInput'];
 export type AlertOwnershipInput = components['schemas']['AlertOwnershipInput'];
-export type WorkflowTriggerRequest = components['schemas']['WorkflowTriggerRequest'];
-export type WorkflowRunEnvelope = components['schemas']['WorkflowRunEnvelope'];
 export type CLIAuthOptions = components['schemas']['CLIAuthOptions'];
 export type CLIDeviceAuthorizationCreateRequest = components['schemas']['CLIDeviceAuthorizationCreateRequest'];
 export type CLIDeviceAuthorization = components['schemas']['CLIDeviceAuthorization'];
@@ -44763,9 +47260,7 @@ export type IdentityApplicationOnboardingEnvelope = components['schemas']['Ident
 export type IdentityApplicationEnvelope = components['schemas']['IdentityApplicationEnvelope'];
 export type IdentityApplicationListEnvelope = components['schemas']['IdentityApplicationListEnvelope'];
 export type IdentityApplicationLaunch = components['schemas']['IdentityApplicationLaunch'];
-export type IdentityApplicationLaunchListEnvelope = components['schemas']['IdentityApplicationLaunchListEnvelope'];
 export type PortalSecuritySummary = components['schemas']['PortalSecuritySummary'];
-export type PortalSecuritySummaryEnvelope = components['schemas']['PortalSecuritySummaryEnvelope'];
 export type PortalBootstrap = components['schemas']['PortalBootstrap'];
 export type PortalBootstrapEnvelope = components['schemas']['PortalBootstrapEnvelope'];
 export type PortalApplicationListEnvelope = components['schemas']['PortalApplicationListEnvelope'];
@@ -44917,6 +47412,8 @@ export type SourceBranch = components['schemas']['SourceBranch'];
 export type SourceBranchListEnvelope = components['schemas']['SourceBranchListEnvelope'];
 export type SourceTag = components['schemas']['SourceTag'];
 export type SourceTagListEnvelope = components['schemas']['SourceTagListEnvelope'];
+export type SourceCommit = components['schemas']['SourceCommit'];
+export type SourceCommitListEnvelope = components['schemas']['SourceCommitListEnvelope'];
 export type SourceFileEncoding = components['schemas']['SourceFileEncoding'];
 export type SourceFile = components['schemas']['SourceFile'];
 export type SourceFileEnvelope = components['schemas']['SourceFileEnvelope'];
@@ -44986,7 +47483,6 @@ export type AuthorizationEffectiveScope = components['schemas']['AuthorizationEf
 export type AuthorizationDecision = components['schemas']['AuthorizationDecision'];
 export type ComputeDomain = components['schemas']['ComputeDomain'];
 export type ComputeProviderDomain = components['schemas']['ComputeProviderDomain'];
-export type ComputeTaskDomain = components['schemas']['ComputeTaskDomain'];
 export type ComputeResourceKind = components['schemas']['ComputeResourceKind'];
 export type ComputeProviderSource = components['schemas']['ComputeProviderSource'];
 export type ComputeAccessMode = components['schemas']['ComputeAccessMode'];
@@ -45004,12 +47500,10 @@ export type ComputeVirtualizationSummary = components['schemas']['ComputeVirtual
 export type ComputeAgentSummary = components['schemas']['ComputeAgentSummary'];
 export type ComputeRuntimeSummary = components['schemas']['ComputeRuntimeSummary'];
 export type ComputeRuntimeWorkloadSummary = components['schemas']['ComputeRuntimeWorkloadSummary'];
-export type ComputeTaskSummary = components['schemas']['ComputeTaskSummary'];
 export type ComputeVirtualizationOverviewSection = components['schemas']['ComputeVirtualizationOverviewSection'];
 export type ComputeAgentOverviewSection = components['schemas']['ComputeAgentOverviewSection'];
 export type ComputeRuntimeOverviewSection = components['schemas']['ComputeRuntimeOverviewSection'];
 export type ComputeRuntimeWorkloadOverviewSection = components['schemas']['ComputeRuntimeWorkloadOverviewSection'];
-export type ComputeTaskOverviewSection = components['schemas']['ComputeTaskOverviewSection'];
 export type ComputeAttention = components['schemas']['ComputeAttention'];
 export type ComputeProviderHealth = components['schemas']['ComputeProviderHealth'];
 export type ComputeFreshnessStatus = components['schemas']['ComputeFreshnessStatus'];
@@ -45038,26 +47532,10 @@ export type ComputeResourceRelation = components['schemas']['ComputeResourceRela
 export type ComputeResourceRelations = components['schemas']['ComputeResourceRelations'];
 export type ComputeResourceRelationListEnvelope = components['schemas']['ComputeResourceRelationListEnvelope'];
 export type ComputeResourceActionRequest = components['schemas']['ComputeResourceActionRequest'];
-export type ComputeTaskMutationRequest = components['schemas']['ComputeTaskMutationRequest'];
-export type ComputeTaskCategory = components['schemas']['ComputeTaskCategory'];
-export type ComputeTaskStatus = components['schemas']['ComputeTaskStatus'];
-export type ComputeTaskAction = components['schemas']['ComputeTaskAction'];
-export type ComputeTaskHeartbeatStatus = components['schemas']['ComputeTaskHeartbeatStatus'];
-export type ComputeTaskHeartbeat = components['schemas']['ComputeTaskHeartbeat'];
-export type ComputeTaskFailure = components['schemas']['ComputeTaskFailure'];
-export type ComputeTaskResultStatus = components['schemas']['ComputeTaskResultStatus'];
-export type ComputeTaskResult = components['schemas']['ComputeTaskResult'];
-export type ComputeTaskVerificationStatus = components['schemas']['ComputeTaskVerificationStatus'];
-export type ComputeTaskVerification = components['schemas']['ComputeTaskVerification'];
+export type ComputeActionReceipt = components['schemas']['ComputeActionReceipt'];
+export type ComputeActionReceiptEnvelope = components['schemas']['ComputeActionReceiptEnvelope'];
 export type ConnectionCheckResult = components['schemas']['ConnectionCheckResult'];
 export type ConnectionCheckResultEnvelope = components['schemas']['ConnectionCheckResultEnvelope'];
-export type ComputeTaskView = components['schemas']['ComputeTaskView'];
-export type ComputeTaskListEnvelope = components['schemas']['ComputeTaskListEnvelope'];
-export type ComputeTaskEnvelope = components['schemas']['ComputeTaskEnvelope'];
-export type ComputeTaskStreamEventType = components['schemas']['ComputeTaskStreamEventType'];
-export type ComputeTaskStreamEvent = components['schemas']['ComputeTaskStreamEvent'];
-export type ComputeTaskLog = components['schemas']['ComputeTaskLog'];
-export type ComputeTaskLogListEnvelope = components['schemas']['ComputeTaskLogListEnvelope'];
 export type ErrorEnvelope = components['schemas']['ErrorEnvelope'];
 export type AgentProviderRuntimeDefinition = components['schemas']['AgentProviderRuntimeDefinition'];
 export type AgentProviderDefinition = components['schemas']['AgentProviderDefinition'];
@@ -45280,12 +47758,6 @@ export type LoginProviderSettingsInput = components['schemas']['LoginProviderSet
 export type IdentitySettings = components['schemas']['IdentitySettings'];
 export type IdentitySettingsEnvelope = components['schemas']['IdentitySettingsEnvelope'];
 export type UpdateLoginProvidersSettingsRequest = components['schemas']['UpdateLoginProvidersSettingsRequest'];
-export type BrandingSettings = components['schemas']['BrandingSettings'];
-export type BrandingSettingsEnvelope = components['schemas']['BrandingSettingsEnvelope'];
-export type UpdateBrandingSettingsRequest = components['schemas']['UpdateBrandingSettingsRequest'];
-export type BrandingAssetUpload = components['schemas']['BrandingAssetUpload'];
-export type BrandingAssetUploadEnvelope = components['schemas']['BrandingAssetUploadEnvelope'];
-export type UploadBrandingAssetRequest = components['schemas']['UploadBrandingAssetRequest'];
 export type UpdateAIWorkbenchModelRequest = components['schemas']['UpdateAIWorkbenchModelRequest'];
 export type UpdateAISkillsRequest = components['schemas']['UpdateAISkillsRequest'];
 export type WorkbenchSessionScope = components['schemas']['WorkbenchSessionScope'];
@@ -45476,6 +47948,15 @@ export type TokenSet = components['schemas']['TokenSet'];
 export type AuthResult = components['schemas']['AuthResult'];
 export type AuthProvider = components['schemas']['AuthProvider'];
 export type LoginOptions = components['schemas']['LoginOptions'];
+export type OIDCConsentInspectRequest = components['schemas']['OIDCConsentInspectRequest'];
+export type OIDCConsentDecisionRequest = components['schemas']['OIDCConsentDecisionRequest'];
+export type OIDCConsentUserView = components['schemas']['OIDCConsentUserView'];
+export type OIDCConsentView = components['schemas']['OIDCConsentView'];
+export type OIDCConsentViewEnvelope = components['schemas']['OIDCConsentViewEnvelope'];
+export type OIDCConsentDecisionResult = components['schemas']['OIDCConsentDecisionResult'];
+export type OIDCConsentDecisionResultEnvelope = components['schemas']['OIDCConsentDecisionResultEnvelope'];
+export type OIDCAuthorizedApp = components['schemas']['OIDCAuthorizedApp'];
+export type OIDCAuthorizedAppListEnvelope = components['schemas']['OIDCAuthorizedAppListEnvelope'];
 export type PasswordLoginRequest = components['schemas']['PasswordLoginRequest'];
 export type RefreshRequest = components['schemas']['RefreshRequest'];
 export type OIDCExchangeRequest = components['schemas']['OIDCExchangeRequest'];
@@ -45496,6 +47977,10 @@ export type PermissionSnapshot = components['schemas']['PermissionSnapshot'];
 export type VisibleMenu = components['schemas']['VisibleMenu'];
 export type AuthProviderListEnvelope = components['schemas']['AuthProviderListEnvelope'];
 export type LoginOptionsEnvelope = components['schemas']['LoginOptionsEnvelope'];
+export type UIPreferencesModeColors = components['schemas']['UIPreferencesModeColors'];
+export type UIPreferencesThemeColors = components['schemas']['UIPreferencesThemeColors'];
+export type UIPreferences = components['schemas']['UIPreferences'];
+export type UIPreferencesEnvelope = components['schemas']['UIPreferencesEnvelope'];
 export type AuthBootstrap = components['schemas']['AuthBootstrap'];
 export type AuthBootstrapEnvelope = components['schemas']['AuthBootstrapEnvelope'];
 export type StreamTicketEnvelope = components['schemas']['StreamTicketEnvelope'];
@@ -45678,6 +48163,7 @@ export type DeliveryTriggerInput = components['schemas']['DeliveryTriggerInput']
 export type DeliveryTrigger = components['schemas']['DeliveryTrigger'];
 export type DeliveryTriggerEvent = components['schemas']['DeliveryTriggerEvent'];
 export type DeliveryGitLabPushEvent = components['schemas']['DeliveryGitLabPushEvent'];
+export type DeliveryProviderWebhookPayload = components['schemas']['DeliveryProviderWebhookPayload'];
 export type DeliveryTriggerEnvelope = components['schemas']['DeliveryTriggerEnvelope'];
 export type DeliveryTriggerListEnvelope = components['schemas']['DeliveryTriggerListEnvelope'];
 export type DeliveryTriggerEventEnvelope = components['schemas']['DeliveryTriggerEventEnvelope'];
@@ -45699,8 +48185,6 @@ export type DeliveryDocumentSourceInfoEnvelope = components['schemas']['Delivery
 export type DeliveryTemplateSourceListEnvelope = components['schemas']['DeliveryTemplateSourceListEnvelope'];
 export type DeliveryTemplateSourceAssociationListEnvelope = components['schemas']['DeliveryTemplateSourceAssociationListEnvelope'];
 export type DeliveryTemplateSyncRunListEnvelope = components['schemas']['DeliveryTemplateSyncRunListEnvelope'];
-export type BuildTriggerRequest = components['schemas']['BuildTriggerRequest'];
-export type BuildTriggerEnvelope = components['schemas']['BuildTriggerEnvelope'];
 export type WorkflowCatalogScope = components['schemas']['WorkflowCatalogScope'];
 export type WorkflowCatalogEntry = components['schemas']['WorkflowCatalogEntry'];
 export type WorkflowCatalogOption = components['schemas']['WorkflowCatalogOption'];
@@ -45709,6 +48193,7 @@ export type DeliveryExecutionHistoryPage = components['schemas']['DeliveryExecut
 export type DeliveryExecutionHistoryEnvelope = components['schemas']['DeliveryExecutionHistoryEnvelope'];
 export type WorkflowCatalogPage = components['schemas']['WorkflowCatalogPage'];
 export type WorkflowCatalogEnvelope = components['schemas']['WorkflowCatalogEnvelope'];
+export type DeliveryNotificationConfig = components['schemas']['DeliveryNotificationConfig'];
 export type DeliveryWorkflowDefinition = components['schemas']['DeliveryWorkflowDefinition'];
 export type DeliveryWorkflowInput = components['schemas']['DeliveryWorkflowInput'];
 export type DeliveryWorkflow = components['schemas']['DeliveryWorkflow'];
@@ -45786,6 +48271,7 @@ export type ProgressiveRolloutMetric = components['schemas']['ProgressiveRollout
 export type ProgressiveRolloutStatus = components['schemas']['ProgressiveRolloutStatus'];
 export type ProgressiveRolloutStatusEnvelope = components['schemas']['ProgressiveRolloutStatusEnvelope'];
 export type ManifestTaskAction = components['schemas']['ManifestTaskAction'];
+export type ManifestPrunedResource = components['schemas']['ManifestPrunedResource'];
 export type ManifestRootResource = components['schemas']['ManifestRootResource'];
 export type ManifestExecutionTaskPayload = components['schemas']['ManifestExecutionTaskPayload'];
 export type ManifestExecutionTask = components['schemas']['ManifestExecutionTask'];
@@ -45917,6 +48403,11 @@ export type DeliveryComposeEndpoint = components['schemas']['DeliveryComposeEndp
 export type DeliveryComposeContainer = components['schemas']['DeliveryComposeContainer'];
 export type DeliveryComposeRuntime = components['schemas']['DeliveryComposeRuntime'];
 export type DeliveryComposeRuntimeEnvelope = components['schemas']['DeliveryComposeRuntimeEnvelope'];
+export type ComposeDeliveryRevision = components['schemas']['ComposeDeliveryRevision'];
+export type ComposeDeliveryRevisionListEnvelope = components['schemas']['ComposeDeliveryRevisionListEnvelope'];
+export type ComposeRollbackInput = components['schemas']['ComposeRollbackInput'];
+export type ComposeRollbackResult = components['schemas']['ComposeRollbackResult'];
+export type ComposeRollbackResultEnvelope = components['schemas']['ComposeRollbackResultEnvelope'];
 export type VMHealthCheckSpec = components['schemas']['VMHealthCheckSpec'];
 export type VMHostTransportOverride = components['schemas']['VMHostTransportOverride'];
 export type VMDeliveryConfiguration = components['schemas']['VMDeliveryConfiguration'];
@@ -46227,7 +48718,6 @@ export type KubernetesReplicationControllerDetailEnvelope = components['schemas'
 export type KubernetesConfigMap = components['schemas']['KubernetesConfigMap'];
 export type KubernetesConfigMapListEnvelope = components['schemas']['KubernetesConfigMapListEnvelope'];
 export type KubernetesNamespaceInput = components['schemas']['KubernetesNamespaceInput'];
-export type KubernetesNamespaceCreateInput = components['schemas']['KubernetesNamespaceCreateInput'];
 export type KubernetesNamespaceEnvelope = components['schemas']['KubernetesNamespaceEnvelope'];
 export type KubernetesNodeUpdateInput = components['schemas']['KubernetesNodeUpdateInput'];
 export type KubernetesNodeSchedulabilityInput = components['schemas']['KubernetesNodeSchedulabilityInput'];
@@ -46348,14 +48838,13 @@ export type KubernetesTopologySourceObject = components['schemas']['KubernetesTo
 export type KubernetesTopologySourceResult = components['schemas']['KubernetesTopologySourceResult'];
 export type KubernetesTopologySnapshot = components['schemas']['KubernetesTopologySnapshot'];
 export type ResourceMonitoringQuality = components['schemas']['ResourceMonitoringQuality'];
-export type ResourceMonitoringViewName = components['schemas']['ResourceMonitoringViewName'];
 export type ResourceMonitoringQuantity = components['schemas']['ResourceMonitoringQuantity'];
 export type ResourceMonitoringNode = components['schemas']['ResourceMonitoringNode'];
 export type ResourceMonitoringPoint = components['schemas']['ResourceMonitoringPoint'];
 export type ResourceMonitoringSeries = components['schemas']['ResourceMonitoringSeries'];
 export type ResourceMonitoringPanel = components['schemas']['ResourceMonitoringPanel'];
-export type ResourceMonitoringView = components['schemas']['ResourceMonitoringView'];
-export type ResourceMonitoringEnvelope = components['schemas']['ResourceMonitoringEnvelope'];
+export type NodeMetricsView = components['schemas']['NodeMetricsView'];
+export type NodeMetricsEnvelope = components['schemas']['NodeMetricsEnvelope'];
 export type KubernetesNetworkTopologySummary = components['schemas']['KubernetesNetworkTopologySummary'];
 export type KubernetesNetworkTopology = components['schemas']['KubernetesNetworkTopology'];
 export type KubernetesNetworkTopologyEnvelope = components['schemas']['KubernetesNetworkTopologyEnvelope'];
@@ -47438,10 +49927,6 @@ export type AnnouncementEnvelope = components['schemas']['AnnouncementEnvelope']
 export type AnnouncementListEnvelope = components['schemas']['AnnouncementListEnvelope'];
 export type TemplateUsageItem = components['schemas']['TemplateUsageItem'];
 export type TemplateUsageListEnvelope = components['schemas']['TemplateUsageListEnvelope'];
-export type BuildRecordEnvelope = components['schemas']['BuildRecordEnvelope'];
-export type ReleaseRecordEnvelope = components['schemas']['ReleaseRecordEnvelope'];
-export type ReleaseRecordListEnvelope = components['schemas']['ReleaseRecordListEnvelope'];
-export type ReleaseTriggerRequest = components['schemas']['ReleaseTriggerRequest'];
 export type DeliveryWorkloadRuntimeDetail = components['schemas']['DeliveryWorkloadRuntimeDetail'];
 export type DeliveryWorkloadRuntimeEnvelope = components['schemas']['DeliveryWorkloadRuntimeEnvelope'];
 export type OperationStatusResponse = components['schemas']['OperationStatusResponse'];
@@ -47550,11 +50035,6 @@ export type DockerPortMappingInput = components['schemas']['DockerPortMappingInp
 export type DockerPortMappingEnvelope = components['schemas']['DockerPortMappingEnvelope'];
 export type DockerPortMappingPage = components['schemas']['DockerPortMappingPage'];
 export type DockerPortMappingPageEnvelope = components['schemas']['DockerPortMappingPageEnvelope'];
-export type DockerTemplate = components['schemas']['DockerTemplate'];
-export type DockerTemplateInput = components['schemas']['DockerTemplateInput'];
-export type DockerTemplateEnvelope = components['schemas']['DockerTemplateEnvelope'];
-export type DockerTemplatePage = components['schemas']['DockerTemplatePage'];
-export type DockerTemplatePageEnvelope = components['schemas']['DockerTemplatePageEnvelope'];
 export type DockerOperationPage = components['schemas']['DockerOperationPage'];
 export type DockerOperationPageEnvelope = components['schemas']['DockerOperationPageEnvelope'];
 export type DockerOperationLog = components['schemas']['DockerOperationLog'];
@@ -47562,6 +50042,198 @@ export type DockerOperationLogListEnvelope = components['schemas']['DockerOperat
 export type StructuredJSONValue = unknown;
 export type LLMRelayModelCacheStats = components['schemas']['LLMRelayModelCacheStats'];
 export type LLMRelayUpstreamCacheStats = components['schemas']['LLMRelayUpstreamCacheStats'];
+export type EndpointMemoryModule = components['schemas']['EndpointMemoryModule'];
+export type EndpointDiskInfo = components['schemas']['EndpointDiskInfo'];
+export type EndpointDisplayInfo = components['schemas']['EndpointDisplayInfo'];
+export type EndpointHardwareProfile = components['schemas']['EndpointHardwareProfile'];
+export type AssetTrackingMode = components['schemas']['AssetTrackingMode'];
+export type AssetAuditTrack = components['schemas']['AssetAuditTrack'];
+export type AssetOwnershipType = components['schemas']['AssetOwnershipType'];
+export type AssetUsageStatus = components['schemas']['AssetUsageStatus'];
+export type AssetHealthStatus = components['schemas']['AssetHealthStatus'];
+export type AssetLifecycleStatus = components['schemas']['AssetLifecycleStatus'];
+export type AssetIdentifierKind = components['schemas']['AssetIdentifierKind'];
+export type AssetIdentifierStatus = components['schemas']['AssetIdentifierStatus'];
+export type AssetRequestKind = components['schemas']['AssetRequestKind'];
+export type AssetRequestStatus = components['schemas']['AssetRequestStatus'];
+export type AssetApprovalMode = components['schemas']['AssetApprovalMode'];
+export type AssetApprovalStatus = components['schemas']['AssetApprovalStatus'];
+export type AssetContractKind = components['schemas']['AssetContractKind'];
+export type AssetAuditResultStatus = components['schemas']['AssetAuditResultStatus'];
+export type AssetCategory = components['schemas']['AssetCategory'];
+export type AssetCategoryInput = components['schemas']['AssetCategoryInput'];
+export type AssetCategoryEnvelope = components['schemas']['AssetCategoryEnvelope'];
+export type AssetCategoryListEnvelope = components['schemas']['AssetCategoryListEnvelope'];
+export type AssetLocation = components['schemas']['AssetLocation'];
+export type AssetLocationInput = components['schemas']['AssetLocationInput'];
+export type AssetLocationEnvelope = components['schemas']['AssetLocationEnvelope'];
+export type AssetLocationListEnvelope = components['schemas']['AssetLocationListEnvelope'];
+export type AssetLocationChecklistEnvelope = components['schemas']['AssetLocationChecklistEnvelope'];
+export type Asset = components['schemas']['Asset'];
+export type AssetInput = components['schemas']['AssetInput'];
+export type AssetEnvelope = components['schemas']['AssetEnvelope'];
+export type AssetListEnvelope = components['schemas']['AssetListEnvelope'];
+export type AssetBatchImportRequest = components['schemas']['AssetBatchImportRequest'];
+export type AssetBatchImportResult = components['schemas']['AssetBatchImportResult'];
+export type AssetBatchImportEnvelope = components['schemas']['AssetBatchImportEnvelope'];
+export type AssetOverviewCount = components['schemas']['AssetOverviewCount'];
+export type AssetOverviewStats = components['schemas']['AssetOverviewStats'];
+export type AssetOverviewEnvelope = components['schemas']['AssetOverviewEnvelope'];
+export type AssetIdentifier = components['schemas']['AssetIdentifier'];
+export type AssetIdentifierBindInput = components['schemas']['AssetIdentifierBindInput'];
+export type AssetIdentifierVoidInput = components['schemas']['AssetIdentifierVoidInput'];
+export type AssetIdentifierStockItem = components['schemas']['AssetIdentifierStockItem'];
+export type AssetIdentifierStockImportRequest = components['schemas']['AssetIdentifierStockImportRequest'];
+export type AssetIdentifierEnvelope = components['schemas']['AssetIdentifierEnvelope'];
+export type AssetIdentifierListEnvelope = components['schemas']['AssetIdentifierListEnvelope'];
+export type AssetEvent = components['schemas']['AssetEvent'];
+export type AssetEventListEnvelope = components['schemas']['AssetEventListEnvelope'];
+export type AssetRuntimeLink = components['schemas']['AssetRuntimeLink'];
+export type AssetRuntimeLinkInput = components['schemas']['AssetRuntimeLinkInput'];
+export type AssetRuntimeLinkEnvelope = components['schemas']['AssetRuntimeLinkEnvelope'];
+export type AssetRuntimeLinkListEnvelope = components['schemas']['AssetRuntimeLinkListEnvelope'];
+export type AssetImpactNode = components['schemas']['AssetImpactNode'];
+export type AssetImpactAnalysis = components['schemas']['AssetImpactAnalysis'];
+export type AssetImpactEnvelope = components['schemas']['AssetImpactEnvelope'];
+export type AssetDiscoveryItem = components['schemas']['AssetDiscoveryItem'];
+export type AssetDiscoveryListEnvelope = components['schemas']['AssetDiscoveryListEnvelope'];
+export type AssetAdoptDeviceInput = components['schemas']['AssetAdoptDeviceInput'];
+export type AssetAnomaly = components['schemas']['AssetAnomaly'];
+export type AssetAnomalyListEnvelope = components['schemas']['AssetAnomalyListEnvelope'];
+export type AssetIsolateInput = components['schemas']['AssetIsolateInput'];
+export type AssetIsolateResult = components['schemas']['AssetIsolateResult'];
+export type AssetIsolateEnvelope = components['schemas']['AssetIsolateEnvelope'];
+export type AssetConsumableStock = components['schemas']['AssetConsumableStock'];
+export type AssetConsumableStockInput = components['schemas']['AssetConsumableStockInput'];
+export type AssetConsumableMoveInput = components['schemas']['AssetConsumableMoveInput'];
+export type AssetConsumableLedger = components['schemas']['AssetConsumableLedger'];
+export type AssetConsumableStockEnvelope = components['schemas']['AssetConsumableStockEnvelope'];
+export type AssetConsumableStockListEnvelope = components['schemas']['AssetConsumableStockListEnvelope'];
+export type AssetConsumableLedgerListEnvelope = components['schemas']['AssetConsumableLedgerListEnvelope'];
+export type AssetSignoff = components['schemas']['AssetSignoff'];
+export type AssetRequest = components['schemas']['AssetRequest'];
+export type AssetRequestInput = components['schemas']['AssetRequestInput'];
+export type AssetApproveInput = components['schemas']['AssetApproveInput'];
+export type AssetFulfillInput = components['schemas']['AssetFulfillInput'];
+export type AssetSignoffInput = components['schemas']['AssetSignoffInput'];
+export type AssetCancelInput = components['schemas']['AssetCancelInput'];
+export type AssetRequestEnvelope = components['schemas']['AssetRequestEnvelope'];
+export type AssetRequestListEnvelope = components['schemas']['AssetRequestListEnvelope'];
+export type AssetAudit = components['schemas']['AssetAudit'];
+export type AssetAuditInput = components['schemas']['AssetAuditInput'];
+export type AssetAuditItem = components['schemas']['AssetAuditItem'];
+export type AssetAuditVerifyQRInput = components['schemas']['AssetAuditVerifyQRInput'];
+export type AssetAuditVerifyRoomInput = components['schemas']['AssetAuditVerifyRoomInput'];
+export type AssetAuditRFIDImportInput = components['schemas']['AssetAuditRFIDImportInput'];
+export type AssetAuditRFIDImportResult = components['schemas']['AssetAuditRFIDImportResult'];
+export type AssetAuditResolveInput = components['schemas']['AssetAuditResolveInput'];
+export type AssetAuditEnvelope = components['schemas']['AssetAuditEnvelope'];
+export type AssetAuditListEnvelope = components['schemas']['AssetAuditListEnvelope'];
+export type AssetAuditItemEnvelope = components['schemas']['AssetAuditItemEnvelope'];
+export type AssetAuditItemListEnvelope = components['schemas']['AssetAuditItemListEnvelope'];
+export type AssetAuditRFIDImportEnvelope = components['schemas']['AssetAuditRFIDImportEnvelope'];
+export type AssetContract = components['schemas']['AssetContract'];
+export type AssetContractInput = components['schemas']['AssetContractInput'];
+export type AssetContractEnvelope = components['schemas']['AssetContractEnvelope'];
+export type AssetContractListEnvelope = components['schemas']['AssetContractListEnvelope'];
+export type AssetLeaseWasteItem = components['schemas']['AssetLeaseWasteItem'];
+export type AssetLeaseWasteReport = components['schemas']['AssetLeaseWasteReport'];
+export type AssetLeaseWasteReportEnvelope = components['schemas']['AssetLeaseWasteReportEnvelope'];
+export type CollaborationProviderDescriptor = components['schemas']['CollaborationProviderDescriptor'];
+export type CollaborationProviderListEnvelope = components['schemas']['CollaborationProviderListEnvelope'];
+export type CollaborationFeishuTemplateField = components['schemas']['CollaborationFeishuTemplateField'];
+export type CollaborationFeishuTemplateSpec = components['schemas']['CollaborationFeishuTemplateSpec'];
+export type CollaborationFeishuTemplateListEnvelope = components['schemas']['CollaborationFeishuTemplateListEnvelope'];
+export type CollaborationBinding = components['schemas']['CollaborationBinding'];
+export type CollaborationBindingInput = components['schemas']['CollaborationBindingInput'];
+export type CollaborationBindingEnvelope = components['schemas']['CollaborationBindingEnvelope'];
+export type CollaborationBindingListEnvelope = components['schemas']['CollaborationBindingListEnvelope'];
+export type CollaborationHealthResult = components['schemas']['CollaborationHealthResult'];
+export type CollaborationHealthEnvelope = components['schemas']['CollaborationHealthEnvelope'];
+export type CollaborationTemplateVerifyInput = components['schemas']['CollaborationTemplateVerifyInput'];
+export type CollaborationTemplateVerifyResult = components['schemas']['CollaborationTemplateVerifyResult'];
+export type CollaborationTemplateVerifyEnvelope = components['schemas']['CollaborationTemplateVerifyEnvelope'];
+export type AssetApprovalRule = components['schemas']['AssetApprovalRule'];
+export type AssetApprovalRuleInput = components['schemas']['AssetApprovalRuleInput'];
+export type AssetApprovalRuleEnvelope = components['schemas']['AssetApprovalRuleEnvelope'];
+export type AssetApprovalRuleListEnvelope = components['schemas']['AssetApprovalRuleListEnvelope'];
+export type AssetSelfConfirmInput = components['schemas']['AssetSelfConfirmInput'];
+export type PortalMyAssets = components['schemas']['PortalMyAssets'];
+export type PortalMyAssetsEnvelope = components['schemas']['PortalMyAssetsEnvelope'];
+export type WorkDeviceRegisterRequest = components['schemas']['WorkDeviceRegisterRequest'];
+export type WorkDevice = components['schemas']['WorkDevice'];
+export type WorkDeviceEnvelope = components['schemas']['WorkDeviceEnvelope'];
+export type WorkPolicy = components['schemas']['WorkPolicy'];
+export type WorkPolicyEnvelope = components['schemas']['WorkPolicyEnvelope'];
+export type WorkOutboxItem = components['schemas']['WorkOutboxItem'];
+export type WorkOutboxIngestRequest = components['schemas']['WorkOutboxIngestRequest'];
+export type WorkRejectedItem = components['schemas']['WorkRejectedItem'];
+export type WorkTombstone = components['schemas']['WorkTombstone'];
+export type WorkOutboxIngestResult = components['schemas']['WorkOutboxIngestResult'];
+export type WorkOutboxIngestEnvelope = components['schemas']['WorkOutboxIngestEnvelope'];
+export type WorkSyncReconcileRequest = components['schemas']['WorkSyncReconcileRequest'];
+export type WorkSeqRange = components['schemas']['WorkSeqRange'];
+export type WorkSyncReconcileResult = components['schemas']['WorkSyncReconcileResult'];
+export type WorkSyncReconcileEnvelope = components['schemas']['WorkSyncReconcileEnvelope'];
+export type WorkArtifactUploadTicketRequest = components['schemas']['WorkArtifactUploadTicketRequest'];
+export type WorkArtifactUploadTicket = components['schemas']['WorkArtifactUploadTicket'];
+export type WorkArtifactUploadTicketEnvelope = components['schemas']['WorkArtifactUploadTicketEnvelope'];
+export type WorkUsageSummary = components['schemas']['WorkUsageSummary'];
+export type WorkUsageSummaryEnvelope = components['schemas']['WorkUsageSummaryEnvelope'];
+export type WorkFeedbackRequest = components['schemas']['WorkFeedbackRequest'];
+export type WorkFeedbackReceipt = components['schemas']['WorkFeedbackReceipt'];
+export type WorkFeedbackEnvelope = components['schemas']['WorkFeedbackEnvelope'];
+export type WorkDeleteAck = components['schemas']['WorkDeleteAck'];
+export type WorkDeleteAckEnvelope = components['schemas']['WorkDeleteAckEnvelope'];
+export type WorkCatalogAsset = components['schemas']['WorkCatalogAsset'];
+export type WorkCatalogAssetPublishRequest = components['schemas']['WorkCatalogAssetPublishRequest'];
+export type WorkCatalogAssetEnvelope = components['schemas']['WorkCatalogAssetEnvelope'];
+export type WorkCatalogAssetListEnvelope = components['schemas']['WorkCatalogAssetListEnvelope'];
+export type WorkCatalogAssetCloneResult = components['schemas']['WorkCatalogAssetCloneResult'];
+export type WorkCatalogAssetCloneEnvelope = components['schemas']['WorkCatalogAssetCloneEnvelope'];
+export type WorkProjectThread = components['schemas']['WorkProjectThread'];
+export type WorkProjectThreadCreateRequest = components['schemas']['WorkProjectThreadCreateRequest'];
+export type WorkProjectThreadResolveRequest = components['schemas']['WorkProjectThreadResolveRequest'];
+export type WorkProjectThreadEnvelope = components['schemas']['WorkProjectThreadEnvelope'];
+export type WorkProjectThreadListEnvelope = components['schemas']['WorkProjectThreadListEnvelope'];
+export type WorkMemoryItem = components['schemas']['WorkMemoryItem'];
+export type WorkMemoryUpsertRequest = components['schemas']['WorkMemoryUpsertRequest'];
+export type WorkMemoryEnvelope = components['schemas']['WorkMemoryEnvelope'];
+export type WorkMemoryListEnvelope = components['schemas']['WorkMemoryListEnvelope'];
+export type WorkMaterialItem = components['schemas']['WorkMaterialItem'];
+export type WorkMaterialFavoriteRequest = components['schemas']['WorkMaterialFavoriteRequest'];
+export type WorkMaterialEnvelope = components['schemas']['WorkMaterialEnvelope'];
+export type WorkMaterialListEnvelope = components['schemas']['WorkMaterialListEnvelope'];
+export type WorkTeamAdoptionItem = components['schemas']['WorkTeamAdoptionItem'];
+export type WorkTopAssetItem = components['schemas']['WorkTopAssetItem'];
+export type WorkAdminOverview = components['schemas']['WorkAdminOverview'];
+export type WorkAdminOverviewEnvelope = components['schemas']['WorkAdminOverviewEnvelope'];
+export type WorkAdminSessionSummary = components['schemas']['WorkAdminSessionSummary'];
+export type WorkAdminSessionMessage = components['schemas']['WorkAdminSessionMessage'];
+export type WorkAdminSessionToolTrace = components['schemas']['WorkAdminSessionToolTrace'];
+export type WorkExtractionRecord = components['schemas']['WorkExtractionRecord'];
+export type WorkAdminSessionDetail = components['schemas']['WorkAdminSessionDetail'];
+export type WorkAdminSessionListEnvelope = components['schemas']['WorkAdminSessionListEnvelope'];
+export type WorkAdminSessionSummaryEnvelope = components['schemas']['WorkAdminSessionSummaryEnvelope'];
+export type WorkAdminSessionDetailEnvelope = components['schemas']['WorkAdminSessionDetailEnvelope'];
+export type WorkSessionTagsUpdateRequest = components['schemas']['WorkSessionTagsUpdateRequest'];
+export type WorkSessionExtractSkillRequest = components['schemas']['WorkSessionExtractSkillRequest'];
+export type WorkSessionPromoteDatasetRequest = components['schemas']['WorkSessionPromoteDatasetRequest'];
+export type WorkSessionExtractionEnvelope = components['schemas']['WorkSessionExtractionEnvelope'];
+export type WorkSeat = components['schemas']['WorkSeat'];
+export type WorkSeatEnvelope = components['schemas']['WorkSeatEnvelope'];
+export type WorkSeatGrantRequest = components['schemas']['WorkSeatGrantRequest'];
+export type WorkSeatSettings = components['schemas']['WorkSeatSettings'];
+export type WorkSeatSettingsEnvelope = components['schemas']['WorkSeatSettingsEnvelope'];
+export type WorkSeatSettingsUpdateRequest = components['schemas']['WorkSeatSettingsUpdateRequest'];
+export type WorkSeatMeStatus = components['schemas']['WorkSeatMeStatus'];
+export type WorkSeatMeStatusEnvelope = components['schemas']['WorkSeatMeStatusEnvelope'];
+export type WorkAdminSeatsOverview = components['schemas']['WorkAdminSeatsOverview'];
+export type WorkAdminSeatsOverviewEnvelope = components['schemas']['WorkAdminSeatsOverviewEnvelope'];
+export type WorkInvite = components['schemas']['WorkInvite'];
+export type WorkInviteEnvelope = components['schemas']['WorkInviteEnvelope'];
+export type WorkInviteListEnvelope = components['schemas']['WorkInviteListEnvelope'];
+export type WorkInviteCreateRequest = components['schemas']['WorkInviteCreateRequest'];
 export type ResponseIdentityError = components['responses']['IdentityError'];
 export type ResponseError = components['responses']['Error'];
 export type ResponseComputeError = components['responses']['ComputeError'];
@@ -47599,6 +50271,7 @@ export type ParameterRuntimeConfigApplicationId = components['parameters']['Runt
 export type ParameterClusterId = components['parameters']['ClusterID'];
 export type ParameterClusterIdQuery = components['parameters']['ClusterIDQuery'];
 export type ParameterKubernetesNamespaceQuery = components['parameters']['KubernetesNamespaceQuery'];
+export type ParameterKubernetesNamespacesQuery = components['parameters']['KubernetesNamespacesQuery'];
 export type ParameterKubernetesNamespaceDefaultQuery = components['parameters']['KubernetesNamespaceDefaultQuery'];
 export type ParameterKubernetesSubjectKindQuery = components['parameters']['KubernetesSubjectKindQuery'];
 export type ParameterKubernetesSubjectNameQuery = components['parameters']['KubernetesSubjectNameQuery'];
@@ -47644,8 +50317,6 @@ export type ParameterComputeLimit = components['parameters']['ComputeLimit'];
 export type ParameterComputeDomain = components['parameters']['ComputeDomain'];
 export type ParameterComputeResourceKind = components['parameters']['ComputeResourceKind'];
 export type ParameterComputeResourceId = components['parameters']['ComputeResourceID'];
-export type ParameterComputeTaskDomain = components['parameters']['ComputeTaskDomain'];
-export type ParameterComputeTaskId = components['parameters']['ComputeTaskID'];
 export type ParameterComputeProviderDomain = components['parameters']['ComputeProviderDomain'];
 export type ParameterComputeProviderKey = components['parameters']['ComputeProviderKey'];
 export type ParameterComputeProviderInstanceRef = components['parameters']['ComputeProviderInstanceRef'];
@@ -48554,6 +51225,110 @@ export interface operations {
             };
         };
     };
+    inspectAuthOIDCConsent: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["OIDCConsentInspectRequest"];
+            };
+        };
+        responses: {
+            /** @description OIDC authorization consent details. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OIDCConsentViewEnvelope"];
+                };
+            };
+            400: components["responses"]["Error"];
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+        };
+    };
+    decideAuthOIDCConsent: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["OIDCConsentDecisionRequest"];
+            };
+        };
+        responses: {
+            /** @description OIDC authorization consent decision outcome. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OIDCConsentDecisionResultEnvelope"];
+                };
+            };
+            400: components["responses"]["Error"];
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            409: components["responses"]["Error"];
+        };
+    };
+    listAuthProfileAuthorizedApps: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Authorized OIDC applications for the current user. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OIDCAuthorizedAppListEnvelope"];
+                };
+            };
+            401: components["responses"]["Error"];
+        };
+    };
+    revokeAuthProfileAuthorizedApp: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                clientID: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Authorized application grant revoked. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        data?: {
+                            revoked?: boolean;
+                        };
+                    };
+                };
+            };
+            401: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+        };
+    };
     passwordLogin: {
         parameters: {
             query?: never;
@@ -48926,6 +51701,53 @@ export interface operations {
             409: components["responses"]["Error"];
         };
     };
+    getCurrentUserUIPreferences: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Current user UI preferences. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["UIPreferencesEnvelope"];
+                };
+            };
+            401: components["responses"]["Error"];
+        };
+    };
+    updateCurrentUserUIPreferences: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UIPreferences"];
+            };
+        };
+        responses: {
+            /** @description Updated current user UI preferences. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["UIPreferencesEnvelope"];
+                };
+            };
+            400: components["responses"]["Error"];
+            401: components["responses"]["Error"];
+        };
+    };
     changeCurrentUserPassword: {
         parameters: {
             query?: never;
@@ -48961,7 +51783,7 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            /** @description Principal, permission snapshot, and branding bootstrap data. */
+            /** @description Principal and permission snapshot bootstrap data. */
             200: {
                 headers: {
                     [name: string]: unknown;
@@ -49090,82 +51912,6 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["IdentitySettingsEnvelope"];
-                };
-            };
-            400: components["responses"]["Error"];
-            401: components["responses"]["Error"];
-            403: components["responses"]["Error"];
-        };
-    };
-    getBrandingSettings: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Console branding settings. */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["BrandingSettingsEnvelope"];
-                };
-            };
-            401: components["responses"]["Error"];
-            403: components["responses"]["Error"];
-        };
-    };
-    updateBrandingSettings: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["UpdateBrandingSettingsRequest"];
-            };
-        };
-        responses: {
-            /** @description Updated console branding settings. */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["BrandingSettingsEnvelope"];
-                };
-            };
-            400: components["responses"]["Error"];
-            401: components["responses"]["Error"];
-            403: components["responses"]["Error"];
-        };
-    };
-    uploadBrandingAsset: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "multipart/form-data": components["schemas"]["UploadBrandingAssetRequest"];
-            };
-        };
-        responses: {
-            /** @description Validated branding asset encoded as a data URL for a subsequent branding update. */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["BrandingAssetUploadEnvelope"];
                 };
             };
             400: components["responses"]["Error"];
@@ -51024,7 +53770,10 @@ export interface operations {
     };
     listSourceRepositoryBranches: {
         parameters: {
-            query?: never;
+            query?: {
+                search?: string;
+                limit?: number;
+            };
             header?: never;
             path: {
                 sourceConnectionID: components["parameters"]["SourceConnectionID"];
@@ -51051,7 +53800,10 @@ export interface operations {
     };
     listSourceRepositoryTags: {
         parameters: {
-            query?: never;
+            query?: {
+                search?: string;
+                limit?: number;
+            };
             header?: never;
             path: {
                 sourceConnectionID: components["parameters"]["SourceConnectionID"];
@@ -51071,6 +53823,39 @@ export interface operations {
                     "application/json": components["schemas"]["SourceTagListEnvelope"];
                 };
             };
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+        };
+    };
+    listSourceRepositoryCommits: {
+        parameters: {
+            query?: {
+                ref?: string;
+                search?: string;
+                page?: number;
+                limit?: number;
+            };
+            header?: never;
+            path: {
+                sourceConnectionID: components["parameters"]["SourceConnectionID"];
+                /** @description Opaque provider-neutral repository identifier. Clients must URL-encode it and must not infer a provider path format. */
+                repositoryID: components["parameters"]["SourceRepositoryID"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Provider-neutral commit page for a repository. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SourceCommitListEnvelope"];
+                };
+            };
+            400: components["responses"]["Error"];
             401: components["responses"]["Error"];
             403: components["responses"]["Error"];
             404: components["responses"]["Error"];
@@ -51436,6 +54221,66 @@ export interface operations {
             401: components["responses"]["Error"];
             403: components["responses"]["Error"];
             404: components["responses"]["Error"];
+        };
+    };
+    listApplicationServiceComposeRevisions: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                applicationID: components["parameters"]["ApplicationID"];
+                applicationEnvironmentID: components["parameters"]["ApplicationEnvironmentID"];
+                serviceID: components["parameters"]["ServiceID"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Confirmed Docker Compose delivery revisions available for native rollback. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ComposeDeliveryRevisionListEnvelope"];
+                };
+            };
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+        };
+    };
+    rollbackApplicationServiceCompose: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                applicationID: components["parameters"]["ApplicationID"];
+                applicationEnvironmentID: components["parameters"]["ApplicationEnvironmentID"];
+                serviceID: components["parameters"]["ServiceID"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ComposeRollbackInput"];
+            };
+        };
+        responses: {
+            /** @description Native Docker Compose rollback queued from a frozen confirmed revision. */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ComposeRollbackResultEnvelope"];
+                };
+            };
+            400: components["responses"]["Error"];
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            409: components["responses"]["Error"];
         };
     };
     getApplicationServiceVMRuntime: {
@@ -53028,95 +55873,6 @@ export interface operations {
             409: components["responses"]["Error"];
         };
     };
-    listBuildRecords: {
-        parameters: {
-            query?: {
-                applicationId?: string;
-                buildSourceId?: string;
-                limit?: number;
-            };
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Authorized execution records */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": {
-                        data: components["schemas"]["BuildRecord"][];
-                    };
-                };
-            };
-            400: components["responses"]["Error"];
-            401: components["responses"]["Error"];
-            403: components["responses"]["Error"];
-            500: components["responses"]["Error"];
-        };
-    };
-    listWorkflowRuns: {
-        parameters: {
-            query?: {
-                applicationId?: string;
-                applicationEnvironmentId?: string;
-                limit?: number;
-            };
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Authorized execution records */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": {
-                        data: components["schemas"]["WorkflowRun"][];
-                    };
-                };
-            };
-            400: components["responses"]["Error"];
-            401: components["responses"]["Error"];
-            403: components["responses"]["Error"];
-            500: components["responses"]["Error"];
-        };
-    };
-    triggerBuild: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["BuildTriggerRequest"];
-            };
-        };
-        responses: {
-            /** @description Build accepted */
-            202: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["BuildTriggerEnvelope"];
-                };
-            };
-            400: components["responses"]["Error"];
-            401: components["responses"]["Error"];
-            403: components["responses"]["Error"];
-            404: components["responses"]["Error"];
-            500: components["responses"]["Error"];
-        };
-    };
     previewDeliveryDocuments: {
         parameters: {
             query?: never;
@@ -53365,6 +56121,49 @@ export interface operations {
         requestBody: {
             content: {
                 "application/json": components["schemas"]["DeliveryGitLabPushEvent"];
+            };
+        };
+        responses: {
+            /** @description Event durably accepted or previously accepted; this is not build or deployment completion */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DeliveryTriggerEventEnvelope"];
+                };
+            };
+            400: components["responses"]["Error"];
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            409: components["responses"]["Error"];
+            413: components["responses"]["Error"];
+        };
+    };
+    receiveDeliveryTriggerProviderWebhook: {
+        parameters: {
+            query?: never;
+            header?: {
+                "webhook-id"?: string;
+                "webhook-timestamp"?: string;
+                "webhook-signature"?: string;
+                "X-Hub-Signature-256"?: string;
+                "X-GitHub-Event"?: string;
+                "X-GitHub-Delivery"?: string;
+                "X-Gitea-Signature"?: string;
+                "X-Gitea-Event"?: string;
+                "X-Gitea-Delivery"?: string;
+            };
+            path: {
+                triggerID: string;
+                provider: "gitlab_standard" | "github" | "gitea" | "standard_webhook";
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DeliveryProviderWebhookPayload"];
             };
         };
         responses: {
@@ -54620,7 +57419,8 @@ export interface operations {
                 applicationId?: string;
                 serviceId?: string;
                 clusterId?: string;
-                namespace?: string;
+                /** @description Filter by one or more comma-separated Kubernetes namespaces (at most 32). Omit to aggregate across all authorized namespaces. */
+                namespaces?: components["parameters"]["KubernetesNamespacesQuery"];
                 search?: string;
                 page?: number;
                 pageSize?: number;
@@ -54641,6 +57441,7 @@ export interface operations {
                     "application/json": components["schemas"]["ManifestPackagePageEnvelope"];
                 };
             };
+            400: components["responses"]["Error"];
             403: components["responses"]["Error"];
         };
     };
@@ -55257,6 +58058,35 @@ export interface operations {
         };
         responses: {
             /** @description Durable live-state adoption task; completion creates a reviewable draft only. */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ManifestDeploymentActionEnvelope"];
+                };
+            };
+            400: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            409: components["responses"]["Error"];
+        };
+    };
+    deleteManifestDeployment: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                manifestDeploymentID: components["parameters"]["ManifestDeploymentID"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ManifestDeploymentActionInput"];
+            };
+        };
+        responses: {
+            /** @description Durable managed-resource deletion task for a declarative Manifest deployment. */
             202: {
                 headers: {
                     [name: string]: unknown;
@@ -58110,7 +60940,12 @@ export interface operations {
                 connectionId?: string;
                 namespace?: string;
                 status?: string;
+                owner?: string;
+                team?: string;
+                env?: string;
                 search?: string;
+                sortBy?: string;
+                sortOrder?: "asc" | "desc";
                 page?: number;
                 pageSize?: number;
                 limit?: number;
@@ -58347,6 +61182,8 @@ export interface operations {
                 category?: string;
                 status?: string;
                 search?: string;
+                sortBy?: string;
+                sortOrder?: "asc" | "desc";
                 page?: number;
                 pageSize?: number;
                 limit?: number;
@@ -58455,6 +61292,8 @@ export interface operations {
                 connectionId?: string;
                 status?: string;
                 search?: string;
+                sortBy?: string;
+                sortOrder?: "asc" | "desc";
                 page?: number;
                 pageSize?: number;
                 limit?: number;
@@ -59382,6 +62221,8 @@ export interface operations {
                 sourceKind?: string;
                 search?: string;
                 environment?: string;
+                sortBy?: string;
+                sortOrder?: "asc" | "desc";
                 page?: number;
                 pageSize?: number;
                 limit?: number;
@@ -62122,37 +64963,6 @@ export interface operations {
             503: components["responses"]["Error"];
         };
     };
-    createKubernetesNamespace: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                clusterID: components["parameters"]["ClusterID"];
-            };
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["KubernetesNamespaceCreateInput"];
-            };
-        };
-        responses: {
-            /** @description Kubernetes operation result. */
-            201: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["KubernetesNamespaceEnvelope"];
-                };
-            };
-            400: components["responses"]["Error"];
-            403: components["responses"]["Error"];
-            404: components["responses"]["Error"];
-            409: components["responses"]["Error"];
-            503: components["responses"]["Error"];
-        };
-    };
     listKubernetesNodes: {
         parameters: {
             query?: never;
@@ -62238,8 +65048,8 @@ export interface operations {
     getKubernetesWorkloadOverview: {
         parameters: {
             query?: {
-                /** @description Omit to aggregate across namespaces when the operation supports cluster-wide reads. */
-                namespace?: components["parameters"]["KubernetesNamespaceQuery"];
+                /** @description Filter by one or more comma-separated Kubernetes namespaces (at most 32). Omit to aggregate across all authorized namespaces. */
+                namespaces?: components["parameters"]["KubernetesNamespacesQuery"];
             };
             header?: never;
             path: {
@@ -62258,6 +65068,7 @@ export interface operations {
                     "application/json": components["schemas"]["KubernetesWorkloadOverviewEnvelope"];
                 };
             };
+            400: components["responses"]["Error"];
             403: components["responses"]["Error"];
             404: components["responses"]["Error"];
             503: components["responses"]["Error"];
@@ -62266,8 +65077,8 @@ export interface operations {
     listKubernetesPods: {
         parameters: {
             query?: {
-                /** @description Omit to aggregate across namespaces when the operation supports cluster-wide reads. */
-                namespace?: components["parameters"]["KubernetesNamespaceQuery"];
+                /** @description Filter by one or more comma-separated Kubernetes namespaces (at most 32). Omit to aggregate across all authorized namespaces. */
+                namespaces?: components["parameters"]["KubernetesNamespacesQuery"];
             };
             header?: never;
             path: {
@@ -62286,6 +65097,7 @@ export interface operations {
                     "application/json": components["schemas"]["KubernetesPodListEnvelope"];
                 };
             };
+            400: components["responses"]["Error"];
             403: components["responses"]["Error"];
             404: components["responses"]["Error"];
             503: components["responses"]["Error"];
@@ -62322,8 +65134,8 @@ export interface operations {
     listKubernetesDeployments: {
         parameters: {
             query?: {
-                /** @description Omit to aggregate across namespaces when the operation supports cluster-wide reads. */
-                namespace?: components["parameters"]["KubernetesNamespaceQuery"];
+                /** @description Filter by one or more comma-separated Kubernetes namespaces (at most 32). Omit to aggregate across all authorized namespaces. */
+                namespaces?: components["parameters"]["KubernetesNamespacesQuery"];
             };
             header?: never;
             path: {
@@ -62342,6 +65154,7 @@ export interface operations {
                     "application/json": components["schemas"]["KubernetesDeploymentListEnvelope"];
                 };
             };
+            400: components["responses"]["Error"];
             403: components["responses"]["Error"];
             404: components["responses"]["Error"];
             503: components["responses"]["Error"];
@@ -62565,8 +65378,8 @@ export interface operations {
     listKubernetesStatefulSets: {
         parameters: {
             query?: {
-                /** @description Omit to aggregate across namespaces when the operation supports cluster-wide reads. */
-                namespace?: components["parameters"]["KubernetesNamespaceQuery"];
+                /** @description Filter by one or more comma-separated Kubernetes namespaces (at most 32). Omit to aggregate across all authorized namespaces. */
+                namespaces?: components["parameters"]["KubernetesNamespacesQuery"];
             };
             header?: never;
             path: {
@@ -62585,6 +65398,7 @@ export interface operations {
                     "application/json": components["schemas"]["KubernetesStatefulSetListEnvelope"];
                 };
             };
+            400: components["responses"]["Error"];
             403: components["responses"]["Error"];
             404: components["responses"]["Error"];
             503: components["responses"]["Error"];
@@ -62683,8 +65497,8 @@ export interface operations {
     listKubernetesDaemonSets: {
         parameters: {
             query?: {
-                /** @description Omit to aggregate across namespaces when the operation supports cluster-wide reads. */
-                namespace?: components["parameters"]["KubernetesNamespaceQuery"];
+                /** @description Filter by one or more comma-separated Kubernetes namespaces (at most 32). Omit to aggregate across all authorized namespaces. */
+                namespaces?: components["parameters"]["KubernetesNamespacesQuery"];
             };
             header?: never;
             path: {
@@ -62703,6 +65517,7 @@ export interface operations {
                     "application/json": components["schemas"]["KubernetesDaemonSetListEnvelope"];
                 };
             };
+            400: components["responses"]["Error"];
             403: components["responses"]["Error"];
             404: components["responses"]["Error"];
             503: components["responses"]["Error"];
@@ -62801,8 +65616,8 @@ export interface operations {
     listKubernetesJobs: {
         parameters: {
             query?: {
-                /** @description Omit to aggregate across namespaces when the operation supports cluster-wide reads. */
-                namespace?: components["parameters"]["KubernetesNamespaceQuery"];
+                /** @description Filter by one or more comma-separated Kubernetes namespaces (at most 32). Omit to aggregate across all authorized namespaces. */
+                namespaces?: components["parameters"]["KubernetesNamespacesQuery"];
             };
             header?: never;
             path: {
@@ -62821,6 +65636,7 @@ export interface operations {
                     "application/json": components["schemas"]["KubernetesJobListEnvelope"];
                 };
             };
+            400: components["responses"]["Error"];
             403: components["responses"]["Error"];
             404: components["responses"]["Error"];
             503: components["responses"]["Error"];
@@ -62887,8 +65703,8 @@ export interface operations {
     listKubernetesCronJobs: {
         parameters: {
             query?: {
-                /** @description Omit to aggregate across namespaces when the operation supports cluster-wide reads. */
-                namespace?: components["parameters"]["KubernetesNamespaceQuery"];
+                /** @description Filter by one or more comma-separated Kubernetes namespaces (at most 32). Omit to aggregate across all authorized namespaces. */
+                namespaces?: components["parameters"]["KubernetesNamespacesQuery"];
             };
             header?: never;
             path: {
@@ -62907,6 +65723,7 @@ export interface operations {
                     "application/json": components["schemas"]["KubernetesCronJobListEnvelope"];
                 };
             };
+            400: components["responses"]["Error"];
             403: components["responses"]["Error"];
             404: components["responses"]["Error"];
             503: components["responses"]["Error"];
@@ -62973,8 +65790,8 @@ export interface operations {
     listKubernetesReplicaSets: {
         parameters: {
             query?: {
-                /** @description Omit to aggregate across namespaces when the operation supports cluster-wide reads. */
-                namespace?: components["parameters"]["KubernetesNamespaceQuery"];
+                /** @description Filter by one or more comma-separated Kubernetes namespaces (at most 32). Omit to aggregate across all authorized namespaces. */
+                namespaces?: components["parameters"]["KubernetesNamespacesQuery"];
             };
             header?: never;
             path: {
@@ -62993,6 +65810,7 @@ export interface operations {
                     "application/json": components["schemas"]["KubernetesReplicaSetListEnvelope"];
                 };
             };
+            400: components["responses"]["Error"];
             403: components["responses"]["Error"];
             404: components["responses"]["Error"];
             503: components["responses"]["Error"];
@@ -63059,8 +65877,8 @@ export interface operations {
     listKubernetesReplicationControllers: {
         parameters: {
             query?: {
-                /** @description Omit to aggregate across namespaces when the operation supports cluster-wide reads. */
-                namespace?: components["parameters"]["KubernetesNamespaceQuery"];
+                /** @description Filter by one or more comma-separated Kubernetes namespaces (at most 32). Omit to aggregate across all authorized namespaces. */
+                namespaces?: components["parameters"]["KubernetesNamespacesQuery"];
             };
             header?: never;
             path: {
@@ -63079,6 +65897,7 @@ export interface operations {
                     "application/json": components["schemas"]["KubernetesReplicationControllerListEnvelope"];
                 };
             };
+            400: components["responses"]["Error"];
             403: components["responses"]["Error"];
             404: components["responses"]["Error"];
             503: components["responses"]["Error"];
@@ -63145,8 +65964,8 @@ export interface operations {
     listKubernetesConfigMaps: {
         parameters: {
             query?: {
-                /** @description Omit to aggregate across namespaces when the operation supports cluster-wide reads. */
-                namespace?: components["parameters"]["KubernetesNamespaceQuery"];
+                /** @description Filter by one or more comma-separated Kubernetes namespaces (at most 32). Omit to aggregate across all authorized namespaces. */
+                namespaces?: components["parameters"]["KubernetesNamespacesQuery"];
             };
             header?: never;
             path: {
@@ -63165,6 +65984,7 @@ export interface operations {
                     "application/json": components["schemas"]["KubernetesConfigMapListEnvelope"];
                 };
             };
+            400: components["responses"]["Error"];
             403: components["responses"]["Error"];
             404: components["responses"]["Error"];
             503: components["responses"]["Error"];
@@ -63202,8 +66022,8 @@ export interface operations {
     listKubernetesSecretMetadata: {
         parameters: {
             query?: {
-                /** @description Omit to aggregate across namespaces when the operation supports cluster-wide reads. */
-                namespace?: components["parameters"]["KubernetesNamespaceQuery"];
+                /** @description Filter by one or more comma-separated Kubernetes namespaces (at most 32). Omit to aggregate across all authorized namespaces. */
+                namespaces?: components["parameters"]["KubernetesNamespacesQuery"];
             };
             header?: never;
             path: {
@@ -63222,6 +66042,7 @@ export interface operations {
                     "application/json": components["schemas"]["KubernetesSecretMetadataListEnvelope"];
                 };
             };
+            400: components["responses"]["Error"];
             403: components["responses"]["Error"];
             404: components["responses"]["Error"];
             503: components["responses"]["Error"];
@@ -63288,8 +66109,8 @@ export interface operations {
     listKubernetesHorizontalPodAutoscalers: {
         parameters: {
             query?: {
-                /** @description Omit to aggregate across namespaces when the operation supports cluster-wide reads. */
-                namespace?: components["parameters"]["KubernetesNamespaceQuery"];
+                /** @description Filter by one or more comma-separated Kubernetes namespaces (at most 32). Omit to aggregate across all authorized namespaces. */
+                namespaces?: components["parameters"]["KubernetesNamespacesQuery"];
             };
             header?: never;
             path: {
@@ -63308,6 +66129,7 @@ export interface operations {
                     "application/json": components["schemas"]["KubernetesHorizontalPodAutoscalerListEnvelope"];
                 };
             };
+            400: components["responses"]["Error"];
             403: components["responses"]["Error"];
             404: components["responses"]["Error"];
             503: components["responses"]["Error"];
@@ -63345,8 +66167,8 @@ export interface operations {
     listKubernetesPodDisruptionBudgets: {
         parameters: {
             query?: {
-                /** @description Omit to aggregate across namespaces when the operation supports cluster-wide reads. */
-                namespace?: components["parameters"]["KubernetesNamespaceQuery"];
+                /** @description Filter by one or more comma-separated Kubernetes namespaces (at most 32). Omit to aggregate across all authorized namespaces. */
+                namespaces?: components["parameters"]["KubernetesNamespacesQuery"];
             };
             header?: never;
             path: {
@@ -63365,6 +66187,7 @@ export interface operations {
                     "application/json": components["schemas"]["KubernetesPodDisruptionBudgetListEnvelope"];
                 };
             };
+            400: components["responses"]["Error"];
             403: components["responses"]["Error"];
             404: components["responses"]["Error"];
             503: components["responses"]["Error"];
@@ -63554,8 +66377,8 @@ export interface operations {
     listKubernetesResourceQuotas: {
         parameters: {
             query?: {
-                /** @description Omit to aggregate across namespaces when the operation supports cluster-wide reads. */
-                namespace?: components["parameters"]["KubernetesNamespaceQuery"];
+                /** @description Filter by one or more comma-separated Kubernetes namespaces (at most 32). Omit to aggregate across all authorized namespaces. */
+                namespaces?: components["parameters"]["KubernetesNamespacesQuery"];
             };
             header?: never;
             path: {
@@ -63574,6 +66397,7 @@ export interface operations {
                     "application/json": components["schemas"]["KubernetesResourceQuotaListEnvelope"];
                 };
             };
+            400: components["responses"]["Error"];
             403: components["responses"]["Error"];
             404: components["responses"]["Error"];
             503: components["responses"]["Error"];
@@ -63611,8 +66435,8 @@ export interface operations {
     listKubernetesLimitRanges: {
         parameters: {
             query?: {
-                /** @description Omit to aggregate across namespaces when the operation supports cluster-wide reads. */
-                namespace?: components["parameters"]["KubernetesNamespaceQuery"];
+                /** @description Filter by one or more comma-separated Kubernetes namespaces (at most 32). Omit to aggregate across all authorized namespaces. */
+                namespaces?: components["parameters"]["KubernetesNamespacesQuery"];
             };
             header?: never;
             path: {
@@ -63631,6 +66455,7 @@ export interface operations {
                     "application/json": components["schemas"]["KubernetesLimitRangeListEnvelope"];
                 };
             };
+            400: components["responses"]["Error"];
             403: components["responses"]["Error"];
             404: components["responses"]["Error"];
             503: components["responses"]["Error"];
@@ -63668,8 +66493,8 @@ export interface operations {
     listKubernetesLeases: {
         parameters: {
             query?: {
-                /** @description Omit to aggregate across namespaces when the operation supports cluster-wide reads. */
-                namespace?: components["parameters"]["KubernetesNamespaceQuery"];
+                /** @description Filter by one or more comma-separated Kubernetes namespaces (at most 32). Omit to aggregate across all authorized namespaces. */
+                namespaces?: components["parameters"]["KubernetesNamespacesQuery"];
             };
             header?: never;
             path: {
@@ -63688,6 +66513,7 @@ export interface operations {
                     "application/json": components["schemas"]["KubernetesLeaseListEnvelope"];
                 };
             };
+            400: components["responses"]["Error"];
             403: components["responses"]["Error"];
             404: components["responses"]["Error"];
             503: components["responses"]["Error"];
@@ -63696,8 +66522,8 @@ export interface operations {
     listKubernetesServiceAccounts: {
         parameters: {
             query?: {
-                /** @description Omit to aggregate across namespaces when the operation supports cluster-wide reads. */
-                namespace?: components["parameters"]["KubernetesNamespaceQuery"];
+                /** @description Filter by one or more comma-separated Kubernetes namespaces (at most 32). Omit to aggregate across all authorized namespaces. */
+                namespaces?: components["parameters"]["KubernetesNamespacesQuery"];
             };
             header?: never;
             path: {
@@ -63716,6 +66542,7 @@ export interface operations {
                     "application/json": components["schemas"]["KubernetesServiceAccountListEnvelope"];
                 };
             };
+            400: components["responses"]["Error"];
             403: components["responses"]["Error"];
             404: components["responses"]["Error"];
             503: components["responses"]["Error"];
@@ -63753,8 +66580,8 @@ export interface operations {
     listKubernetesRoles: {
         parameters: {
             query?: {
-                /** @description Omit to aggregate across namespaces when the operation supports cluster-wide reads. */
-                namespace?: components["parameters"]["KubernetesNamespaceQuery"];
+                /** @description Filter by one or more comma-separated Kubernetes namespaces (at most 32). Omit to aggregate across all authorized namespaces. */
+                namespaces?: components["parameters"]["KubernetesNamespacesQuery"];
             };
             header?: never;
             path: {
@@ -63773,6 +66600,7 @@ export interface operations {
                     "application/json": components["schemas"]["KubernetesRoleListEnvelope"];
                 };
             };
+            400: components["responses"]["Error"];
             403: components["responses"]["Error"];
             404: components["responses"]["Error"];
             503: components["responses"]["Error"];
@@ -63810,8 +66638,8 @@ export interface operations {
     listKubernetesRoleBindings: {
         parameters: {
             query?: {
-                /** @description Omit to aggregate across namespaces when the operation supports cluster-wide reads. */
-                namespace?: components["parameters"]["KubernetesNamespaceQuery"];
+                /** @description Filter by one or more comma-separated Kubernetes namespaces (at most 32). Omit to aggregate across all authorized namespaces. */
+                namespaces?: components["parameters"]["KubernetesNamespacesQuery"];
                 /** @description Optional RBAC subject filter. The current implementation accepts ServiceAccount. */
                 subjectKind?: components["parameters"]["KubernetesSubjectKindQuery"];
                 subjectName?: components["parameters"]["KubernetesSubjectNameQuery"];
@@ -63980,8 +66808,8 @@ export interface operations {
     listKubernetesPersistentVolumeClaims: {
         parameters: {
             query?: {
-                /** @description Omit to aggregate across namespaces when the operation supports cluster-wide reads. */
-                namespace?: components["parameters"]["KubernetesNamespaceQuery"];
+                /** @description Filter by one or more comma-separated Kubernetes namespaces (at most 32). Omit to aggregate across all authorized namespaces. */
+                namespaces?: components["parameters"]["KubernetesNamespacesQuery"];
             };
             header?: never;
             path: {
@@ -64000,6 +66828,7 @@ export interface operations {
                     "application/json": components["schemas"]["KubernetesPersistentVolumeClaimListEnvelope"];
                 };
             };
+            400: components["responses"]["Error"];
             403: components["responses"]["Error"];
             404: components["responses"]["Error"];
             503: components["responses"]["Error"];
@@ -64139,8 +66968,8 @@ export interface operations {
     listKubernetesServices: {
         parameters: {
             query?: {
-                /** @description Omit to aggregate across namespaces when the operation supports cluster-wide reads. */
-                namespace?: components["parameters"]["KubernetesNamespaceQuery"];
+                /** @description Filter by one or more comma-separated Kubernetes namespaces (at most 32). Omit to aggregate across all authorized namespaces. */
+                namespaces?: components["parameters"]["KubernetesNamespacesQuery"];
             };
             header?: never;
             path: {
@@ -64159,6 +66988,7 @@ export interface operations {
                     "application/json": components["schemas"]["KubernetesServiceListEnvelope"];
                 };
             };
+            400: components["responses"]["Error"];
             403: components["responses"]["Error"];
             404: components["responses"]["Error"];
             503: components["responses"]["Error"];
@@ -64193,10 +67023,9 @@ export interface operations {
             503: components["responses"]["Error"];
         };
     };
-    getKubernetesResourceMonitoring: {
+    getKubernetesNodeMetrics: {
         parameters: {
-            query: {
-                view: components["schemas"]["ResourceMonitoringViewName"];
+            query?: {
                 node?: string;
                 from?: string;
                 to?: string;
@@ -64217,7 +67046,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["ResourceMonitoringEnvelope"];
+                    "application/json": components["schemas"]["NodeMetricsEnvelope"];
                 };
             };
             400: components["responses"]["Error"];
@@ -64229,8 +67058,8 @@ export interface operations {
     getKubernetesNetworkTopology: {
         parameters: {
             query?: {
-                /** @description Omit to aggregate across namespaces when the operation supports cluster-wide reads. */
-                namespace?: components["parameters"]["KubernetesNamespaceQuery"];
+                /** @description Filter by one or more comma-separated Kubernetes namespaces (at most 32). Omit to aggregate across all authorized namespaces. */
+                namespaces?: components["parameters"]["KubernetesNamespacesQuery"];
             };
             header?: never;
             path: {
@@ -64249,6 +67078,7 @@ export interface operations {
                     "application/json": components["schemas"]["KubernetesNetworkTopologyEnvelope"];
                 };
             };
+            400: components["responses"]["Error"];
             403: components["responses"]["Error"];
             404: components["responses"]["Error"];
             503: components["responses"]["Error"];
@@ -64288,8 +67118,8 @@ export interface operations {
     listKubernetesTLSCertificates: {
         parameters: {
             query?: {
-                /** @description Omit to aggregate across namespaces when the operation supports cluster-wide reads. */
-                namespace?: components["parameters"]["KubernetesNamespaceQuery"];
+                /** @description Filter by one or more comma-separated Kubernetes namespaces (at most 32). Omit to aggregate across all authorized namespaces. */
+                namespaces?: components["parameters"]["KubernetesNamespacesQuery"];
                 sourceKind?: "Ingress" | "Gateway";
                 /** @description Requires sourceKind and an explicit namespace. */
                 sourceName?: string;
@@ -64360,8 +67190,8 @@ export interface operations {
     listKubernetesIngresses: {
         parameters: {
             query?: {
-                /** @description Omit to aggregate across namespaces when the operation supports cluster-wide reads. */
-                namespace?: components["parameters"]["KubernetesNamespaceQuery"];
+                /** @description Filter by one or more comma-separated Kubernetes namespaces (at most 32). Omit to aggregate across all authorized namespaces. */
+                namespaces?: components["parameters"]["KubernetesNamespacesQuery"];
             };
             header?: never;
             path: {
@@ -64380,6 +67210,7 @@ export interface operations {
                     "application/json": components["schemas"]["KubernetesIngressListEnvelope"];
                 };
             };
+            400: components["responses"]["Error"];
             403: components["responses"]["Error"];
             404: components["responses"]["Error"];
             503: components["responses"]["Error"];
@@ -64417,8 +67248,8 @@ export interface operations {
     listKubernetesEndpointSlices: {
         parameters: {
             query?: {
-                /** @description Omit to aggregate across namespaces when the operation supports cluster-wide reads. */
-                namespace?: components["parameters"]["KubernetesNamespaceQuery"];
+                /** @description Filter by one or more comma-separated Kubernetes namespaces (at most 32). Omit to aggregate across all authorized namespaces. */
+                namespaces?: components["parameters"]["KubernetesNamespacesQuery"];
             };
             header?: never;
             path: {
@@ -64437,6 +67268,7 @@ export interface operations {
                     "application/json": components["schemas"]["KubernetesEndpointSliceListEnvelope"];
                 };
             };
+            400: components["responses"]["Error"];
             403: components["responses"]["Error"];
             404: components["responses"]["Error"];
             503: components["responses"]["Error"];
@@ -64474,8 +67306,8 @@ export interface operations {
     listKubernetesNetworkPolicies: {
         parameters: {
             query?: {
-                /** @description Omit to aggregate across namespaces when the operation supports cluster-wide reads. */
-                namespace?: components["parameters"]["KubernetesNamespaceQuery"];
+                /** @description Filter by one or more comma-separated Kubernetes namespaces (at most 32). Omit to aggregate across all authorized namespaces. */
+                namespaces?: components["parameters"]["KubernetesNamespacesQuery"];
             };
             header?: never;
             path: {
@@ -64494,6 +67326,7 @@ export interface operations {
                     "application/json": components["schemas"]["KubernetesNetworkPolicyListEnvelope"];
                 };
             };
+            400: components["responses"]["Error"];
             403: components["responses"]["Error"];
             404: components["responses"]["Error"];
             503: components["responses"]["Error"];
@@ -64582,8 +67415,8 @@ export interface operations {
     listKubernetesGateways: {
         parameters: {
             query?: {
-                /** @description Omit to aggregate across namespaces when the operation supports cluster-wide reads. */
-                namespace?: components["parameters"]["KubernetesNamespaceQuery"];
+                /** @description Filter by one or more comma-separated Kubernetes namespaces (at most 32). Omit to aggregate across all authorized namespaces. */
+                namespaces?: components["parameters"]["KubernetesNamespacesQuery"];
             };
             header?: never;
             path: {
@@ -64602,6 +67435,7 @@ export interface operations {
                     "application/json": components["schemas"]["KubernetesGatewayListEnvelope"];
                 };
             };
+            400: components["responses"]["Error"];
             403: components["responses"]["Error"];
             404: components["responses"]["Error"];
             503: components["responses"]["Error"];
@@ -64639,8 +67473,8 @@ export interface operations {
     listKubernetesHTTPRoutes: {
         parameters: {
             query?: {
-                /** @description Omit to aggregate across namespaces when the operation supports cluster-wide reads. */
-                namespace?: components["parameters"]["KubernetesNamespaceQuery"];
+                /** @description Filter by one or more comma-separated Kubernetes namespaces (at most 32). Omit to aggregate across all authorized namespaces. */
+                namespaces?: components["parameters"]["KubernetesNamespacesQuery"];
             };
             header?: never;
             path: {
@@ -64659,6 +67493,7 @@ export interface operations {
                     "application/json": components["schemas"]["KubernetesHTTPRouteListEnvelope"];
                 };
             };
+            400: components["responses"]["Error"];
             403: components["responses"]["Error"];
             404: components["responses"]["Error"];
             503: components["responses"]["Error"];
@@ -64696,8 +67531,8 @@ export interface operations {
     listKubernetesBackendTLSPolicies: {
         parameters: {
             query?: {
-                /** @description Omit to aggregate across namespaces when the operation supports cluster-wide reads. */
-                namespace?: components["parameters"]["KubernetesNamespaceQuery"];
+                /** @description Filter by one or more comma-separated Kubernetes namespaces (at most 32). Omit to aggregate across all authorized namespaces. */
+                namespaces?: components["parameters"]["KubernetesNamespacesQuery"];
             };
             header?: never;
             path: {
@@ -64716,6 +67551,7 @@ export interface operations {
                     "application/json": components["schemas"]["KubernetesBackendTLSPolicyListEnvelope"];
                 };
             };
+            400: components["responses"]["Error"];
             403: components["responses"]["Error"];
             404: components["responses"]["Error"];
             503: components["responses"]["Error"];
@@ -64753,8 +67589,8 @@ export interface operations {
     listKubernetesGRPCRoutes: {
         parameters: {
             query?: {
-                /** @description Omit to aggregate across namespaces when the operation supports cluster-wide reads. */
-                namespace?: components["parameters"]["KubernetesNamespaceQuery"];
+                /** @description Filter by one or more comma-separated Kubernetes namespaces (at most 32). Omit to aggregate across all authorized namespaces. */
+                namespaces?: components["parameters"]["KubernetesNamespacesQuery"];
             };
             header?: never;
             path: {
@@ -64773,6 +67609,7 @@ export interface operations {
                     "application/json": components["schemas"]["KubernetesGRPCRouteListEnvelope"];
                 };
             };
+            400: components["responses"]["Error"];
             403: components["responses"]["Error"];
             404: components["responses"]["Error"];
             503: components["responses"]["Error"];
@@ -64810,8 +67647,8 @@ export interface operations {
     listKubernetesReferenceGrants: {
         parameters: {
             query?: {
-                /** @description Omit to aggregate across namespaces when the operation supports cluster-wide reads. */
-                namespace?: components["parameters"]["KubernetesNamespaceQuery"];
+                /** @description Filter by one or more comma-separated Kubernetes namespaces (at most 32). Omit to aggregate across all authorized namespaces. */
+                namespaces?: components["parameters"]["KubernetesNamespacesQuery"];
             };
             header?: never;
             path: {
@@ -64830,6 +67667,7 @@ export interface operations {
                     "application/json": components["schemas"]["KubernetesReferenceGrantListEnvelope"];
                 };
             };
+            400: components["responses"]["Error"];
             403: components["responses"]["Error"];
             404: components["responses"]["Error"];
             503: components["responses"]["Error"];
@@ -65001,8 +67839,8 @@ export interface operations {
     listKubernetesCustomResources: {
         parameters: {
             query?: {
-                /** @description Omit to aggregate across namespaces when the operation supports cluster-wide reads. */
-                namespace?: components["parameters"]["KubernetesNamespaceQuery"];
+                /** @description Filter by one or more comma-separated Kubernetes namespaces (at most 32). Omit to aggregate across all authorized namespaces. */
+                namespaces?: components["parameters"]["KubernetesNamespacesQuery"];
             };
             header?: never;
             path: {
@@ -65022,6 +67860,7 @@ export interface operations {
                     "application/json": components["schemas"]["KubernetesCustomResourceListEnvelope"];
                 };
             };
+            400: components["responses"]["Error"];
             403: components["responses"]["Error"];
             404: components["responses"]["Error"];
             503: components["responses"]["Error"];
@@ -65120,8 +67959,8 @@ export interface operations {
     listKubernetesHelmReleases: {
         parameters: {
             query?: {
-                /** @description Omit to aggregate across namespaces when the operation supports cluster-wide reads. */
-                namespace?: components["parameters"]["KubernetesNamespaceQuery"];
+                /** @description Filter by one or more comma-separated Kubernetes namespaces (at most 32). Omit to aggregate across all authorized namespaces. */
+                namespaces?: components["parameters"]["KubernetesNamespacesQuery"];
             };
             header?: never;
             path: {
@@ -65140,6 +67979,7 @@ export interface operations {
                     "application/json": components["schemas"]["KubernetesHelmReleaseListEnvelope"];
                 };
             };
+            400: components["responses"]["Error"];
             403: components["responses"]["Error"];
             404: components["responses"]["Error"];
             503: components["responses"]["Error"];
@@ -65480,8 +68320,8 @@ export interface operations {
     listKubernetesClusterEvents: {
         parameters: {
             query?: {
-                /** @description Omit to aggregate across namespaces when the operation supports cluster-wide reads. */
-                namespace?: components["parameters"]["KubernetesNamespaceQuery"];
+                /** @description Filter by one or more comma-separated Kubernetes namespaces (at most 32). Omit to aggregate across all authorized namespaces. */
+                namespaces?: components["parameters"]["KubernetesNamespacesQuery"];
                 limit?: components["parameters"]["KubernetesEventLimitQuery"];
             };
             header?: never;
@@ -65501,6 +68341,7 @@ export interface operations {
                     "application/json": components["schemas"]["KubernetesClusterEventListEnvelope"];
                 };
             };
+            400: components["responses"]["Error"];
             403: components["responses"]["Error"];
             404: components["responses"]["Error"];
             503: components["responses"]["Error"];
@@ -65542,8 +68383,8 @@ export interface operations {
     streamKubernetesResourceEvents: {
         parameters: {
             query?: {
-                /** @description Omit to aggregate across namespaces when the operation supports cluster-wide reads. */
-                namespace?: components["parameters"]["KubernetesNamespaceQuery"];
+                /** @description Filter by one or more comma-separated Kubernetes namespaces (at most 32). Omit to aggregate across all authorized namespaces. */
+                namespaces?: components["parameters"]["KubernetesNamespacesQuery"];
                 kinds?: string[];
             };
             header?: never;
@@ -69811,15 +72652,6 @@ export interface operations {
                     "application/json": components["schemas"]["ConnectionCheckResultEnvelope"];
                 };
             };
-            /** @description Legacy health-check response retained for older servers. The task contains the completed result, never the Provider raw response. */
-            202: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ComputeTaskEnvelope"];
-                };
-            };
             400: components["responses"]["ComputeError"];
             403: components["responses"]["ComputeError"];
             404: components["responses"]["ComputeError"];
@@ -69846,13 +72678,13 @@ export interface operations {
             };
         };
         responses: {
-            /** @description Read-only discovery accepted as a source-domain task. Normalized assets are persisted only by that domain task. */
+            /** @description Read-only discovery accepted as a source-domain operation. Normalized assets are persisted only by that domain operation. */
             202: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["ComputeTaskEnvelope"];
+                    "application/json": components["schemas"]["ComputeActionReceiptEnvelope"];
                 };
             };
             400: components["responses"]["ComputeError"];
@@ -69937,13 +72769,13 @@ export interface operations {
             };
         };
         responses: {
-            /** @description Authorized white-listed action accepted after the source domain persists its task and Provider snapshot. */
+            /** @description Authorized white-listed action accepted after the source domain persists its operation and Provider snapshot. */
             202: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["ComputeTaskEnvelope"];
+                    "application/json": components["schemas"]["ComputeActionReceiptEnvelope"];
                 };
             };
             400: components["responses"]["ComputeError"];
@@ -69952,181 +72784,6 @@ export interface operations {
             409: components["responses"]["ComputeError"];
             422: components["responses"]["ComputeError"];
             503: components["responses"]["ComputeError"];
-        };
-    };
-    listComputeTasks: {
-        parameters: {
-            query?: {
-                domain?: components["schemas"]["ComputeTaskDomain"];
-                providerKey?: string;
-                status?: components["schemas"]["ComputeTaskStatus"];
-                category?: components["schemas"]["ComputeTaskCategory"];
-                /** @description Exact normalized resource kind referenced by the task. */
-                resourceKind?: string;
-                /** @description Exact normalized resource identifier referenced by the task. */
-                resourceId?: string;
-                /** @description Stable task field used for server-side ordering. Unsupported values are rejected. */
-                sortBy?: string;
-                sortOrder?: "asc" | "desc";
-                cursor?: components["parameters"]["ComputeCursor"];
-                limit?: components["parameters"]["ComputeLimit"];
-            };
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Stable cursor-paginated projection of virtualization and container runtime tasks. */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ComputeTaskListEnvelope"];
-                };
-            };
-            403: components["responses"]["Error"];
-        };
-    };
-    getComputeTask: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                domain: components["parameters"]["ComputeTaskDomain"];
-                id: components["parameters"]["ComputeTaskID"];
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Unified task detail with immutable Provider snapshot and source-domain action links. */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ComputeTaskEnvelope"];
-                };
-            };
-            403: components["responses"]["Error"];
-            404: components["responses"]["Error"];
-        };
-    };
-    listComputeTaskLogs: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                domain: components["parameters"]["ComputeTaskDomain"];
-                id: components["parameters"]["ComputeTaskID"];
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Chronological normalized log entries delegated from the task source domain. */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ComputeTaskLogListEnvelope"];
-                };
-            };
-            403: components["responses"]["Error"];
-            404: components["responses"]["Error"];
-        };
-    };
-    streamComputeTask: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                domain: components["parameters"]["ComputeTaskDomain"];
-                id: components["parameters"]["ComputeTaskID"];
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Authenticated task stream established. */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "text/event-stream": string;
-                };
-            };
-            403: components["responses"]["Error"];
-            404: components["responses"]["Error"];
-        };
-    };
-    cancelComputeTask: {
-        parameters: {
-            query?: never;
-            header: {
-                "Idempotency-Key": components["parameters"]["IdempotencyKey"];
-            };
-            path: {
-                domain: components["parameters"]["ComputeTaskDomain"];
-                id: components["parameters"]["ComputeTaskID"];
-            };
-            cookie?: never;
-        };
-        requestBody?: {
-            content: {
-                "application/json": components["schemas"]["ComputeTaskMutationRequest"];
-            };
-        };
-        responses: {
-            /** @description Cancellation delegated to the source domain after permission and task-state checks. */
-            202: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ComputeTaskEnvelope"];
-                };
-            };
-            403: components["responses"]["ComputeError"];
-            404: components["responses"]["ComputeError"];
-            409: components["responses"]["ComputeError"];
-        };
-    };
-    retryComputeTask: {
-        parameters: {
-            query?: never;
-            header: {
-                "Idempotency-Key": components["parameters"]["IdempotencyKey"];
-            };
-            path: {
-                domain: components["parameters"]["ComputeTaskDomain"];
-                id: components["parameters"]["ComputeTaskID"];
-            };
-            cookie?: never;
-        };
-        requestBody?: {
-            content: {
-                "application/json": components["schemas"]["ComputeTaskMutationRequest"];
-            };
-        };
-        responses: {
-            /** @description Retry delegated to the source domain and returned as a new task with a new immutable Provider snapshot. */
-            202: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ComputeTaskEnvelope"];
-                };
-            };
-            400: components["responses"]["ComputeError"];
-            403: components["responses"]["ComputeError"];
-            404: components["responses"]["ComputeError"];
-            409: components["responses"]["ComputeError"];
         };
     };
     getPublicMarketplaceCatalog: {
@@ -71154,6 +73811,925 @@ export interface operations {
             403: components["responses"]["Error"];
             404: components["responses"]["Error"];
             409: components["responses"]["Error"];
+            503: components["responses"]["Error"];
+        };
+    };
+    registerWorkDevice: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["WorkDeviceRegisterRequest"];
+            };
+        };
+        responses: {
+            /** @description Existing enterprise Work device updated. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WorkDeviceEnvelope"];
+                };
+            };
+            /** @description New enterprise Work device registered. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WorkDeviceEnvelope"];
+                };
+            };
+            400: components["responses"]["Error"];
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            503: components["responses"]["Error"];
+        };
+    };
+    getWorkPolicy: {
+        parameters: {
+            query?: {
+                deviceId?: string;
+                appVersion?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Effective enterprise policy snapshot for Soha Work. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WorkPolicyEnvelope"];
+                };
+            };
+            400: components["responses"]["Error"];
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            503: components["responses"]["Error"];
+        };
+    };
+    ingestWorkOutbox: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["WorkOutboxIngestRequest"];
+            };
+        };
+        responses: {
+            /** @description Outbox batch accepted with idempotent acks and any tombstones. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WorkOutboxIngestEnvelope"];
+                };
+            };
+            400: components["responses"]["Error"];
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            503: components["responses"]["Error"];
+        };
+    };
+    reconcileWorkSync: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["WorkSyncReconcileRequest"];
+            };
+        };
+        responses: {
+            /** @description Reconciliation result comparing local and server sync state. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WorkSyncReconcileEnvelope"];
+                };
+            };
+            400: components["responses"]["Error"];
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            503: components["responses"]["Error"];
+        };
+    };
+    createWorkArtifactUploadTicket: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["WorkArtifactUploadTicketRequest"];
+            };
+        };
+        responses: {
+            /** @description Artifact metadata recorded and upload ticket issued. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WorkArtifactUploadTicketEnvelope"];
+                };
+            };
+            400: components["responses"]["Error"];
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            503: components["responses"]["Error"];
+        };
+    };
+    getWorkUsageSummary: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Current principal's synced Work usage summary. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WorkUsageSummaryEnvelope"];
+                };
+            };
+            400: components["responses"]["Error"];
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            503: components["responses"]["Error"];
+        };
+    };
+    submitWorkFeedback: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["WorkFeedbackRequest"];
+            };
+        };
+        responses: {
+            /** @description Feedback report accepted. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WorkFeedbackEnvelope"];
+                };
+            };
+            400: components["responses"]["Error"];
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            503: components["responses"]["Error"];
+        };
+    };
+    listWorkCatalogAssets: {
+        parameters: {
+            query?: {
+                kind?: "assistant" | "team" | "skill" | "http_tool";
+                teamId?: string;
+                search?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Visible shared enterprise Work assets. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WorkCatalogAssetListEnvelope"];
+                };
+            };
+            400: components["responses"]["Error"];
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            503: components["responses"]["Error"];
+        };
+    };
+    publishWorkCatalogAsset: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["WorkCatalogAssetPublishRequest"];
+            };
+        };
+        responses: {
+            /** @description Shared Work asset published. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WorkCatalogAssetEnvelope"];
+                };
+            };
+            400: components["responses"]["Error"];
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            503: components["responses"]["Error"];
+        };
+    };
+    cloneWorkCatalogAsset: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                assetID: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Isolated clone copy of shared Work asset. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WorkCatalogAssetCloneEnvelope"];
+                };
+            };
+            400: components["responses"]["Error"];
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            503: components["responses"]["Error"];
+        };
+    };
+    listWorkProjectThreads: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                projectID: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Project sub-threads for current principal. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WorkProjectThreadListEnvelope"];
+                };
+            };
+            400: components["responses"]["Error"];
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            503: components["responses"]["Error"];
+        };
+    };
+    createWorkProjectThread: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                projectID: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["WorkProjectThreadCreateRequest"];
+            };
+        };
+        responses: {
+            /** @description Project sub-thread created. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WorkProjectThreadEnvelope"];
+                };
+            };
+            400: components["responses"]["Error"];
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            503: components["responses"]["Error"];
+        };
+    };
+    resolveWorkProjectThread: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                projectID: string;
+                threadID: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["WorkProjectThreadResolveRequest"];
+            };
+        };
+        responses: {
+            /** @description Project sub-thread resolved with summary. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WorkProjectThreadEnvelope"];
+                };
+            };
+            400: components["responses"]["Error"];
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            503: components["responses"]["Error"];
+        };
+    };
+    listWorkMemories: {
+        parameters: {
+            query?: {
+                scope?: "global" | "project";
+                projectId?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Two-level Work memories for current principal. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WorkMemoryListEnvelope"];
+                };
+            };
+            400: components["responses"]["Error"];
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            503: components["responses"]["Error"];
+        };
+    };
+    upsertWorkMemory: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["WorkMemoryUpsertRequest"];
+            };
+        };
+        responses: {
+            /** @description Work memory saved. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WorkMemoryEnvelope"];
+                };
+            };
+            400: components["responses"]["Error"];
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            503: components["responses"]["Error"];
+        };
+    };
+    deleteWorkMemory: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                memoryID: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Work memory deleted. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WorkDeleteAckEnvelope"];
+                };
+            };
+            400: components["responses"]["Error"];
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            503: components["responses"]["Error"];
+        };
+    };
+    listWorkMaterials: {
+        parameters: {
+            query?: {
+                spaceName?: string;
+                category?: string;
+                favoriteOnly?: boolean;
+                search?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Traceable Work materials for current principal. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WorkMaterialListEnvelope"];
+                };
+            };
+            400: components["responses"]["Error"];
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            503: components["responses"]["Error"];
+        };
+    };
+    setWorkMaterialFavorite: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                artifactID: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["WorkMaterialFavoriteRequest"];
+            };
+        };
+        responses: {
+            /** @description Material favorite state updated. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WorkMaterialEnvelope"];
+                };
+            };
+            400: components["responses"]["Error"];
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            503: components["responses"]["Error"];
+        };
+    };
+    getWorkSeatMe: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Current user's Soha Work seat status and enforcement flag. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WorkSeatMeStatusEnvelope"];
+                };
+            };
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            503: components["responses"]["Error"];
+        };
+    };
+    acceptWorkInvite: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                code: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Redeemed invite code and granted Soha Work seat status. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WorkSeatMeStatusEnvelope"];
+                };
+            };
+            400: components["responses"]["Error"];
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            409: components["responses"]["Error"];
+            503: components["responses"]["Error"];
+        };
+    };
+    listWorkAdminSeats: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Soha Work seat settings, active count, and member seats. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WorkAdminSeatsOverviewEnvelope"];
+                };
+            };
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            503: components["responses"]["Error"];
+        };
+    };
+    upsertWorkAdminSeat: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["WorkSeatGrantRequest"];
+            };
+        };
+        responses: {
+            /** @description Created or updated Soha Work member seat. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WorkSeatEnvelope"];
+                };
+            };
+            400: components["responses"]["Error"];
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            409: components["responses"]["Error"];
+            503: components["responses"]["Error"];
+        };
+    };
+    revokeWorkAdminSeat: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                userID: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Revoked Soha Work member seat. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WorkSeatEnvelope"];
+                };
+            };
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            503: components["responses"]["Error"];
+        };
+    };
+    updateWorkSeatSettings: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["WorkSeatSettingsUpdateRequest"];
+            };
+        };
+        responses: {
+            /** @description Updated Soha Work seat enforcement and quota settings. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WorkSeatSettingsEnvelope"];
+                };
+            };
+            400: components["responses"]["Error"];
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            503: components["responses"]["Error"];
+        };
+    };
+    listWorkAdminInvites: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Team invite codes for Soha Work seat onboarding. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WorkInviteListEnvelope"];
+                };
+            };
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            503: components["responses"]["Error"];
+        };
+    };
+    createWorkAdminInvite: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["WorkInviteCreateRequest"];
+            };
+        };
+        responses: {
+            /** @description Newly created Soha Work invite code. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WorkInviteEnvelope"];
+                };
+            };
+            400: components["responses"]["Error"];
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            503: components["responses"]["Error"];
+        };
+    };
+    revokeWorkAdminInvite: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                inviteID: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Revoked Soha Work invite code. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WorkInviteEnvelope"];
+                };
+            };
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            503: components["responses"]["Error"];
+        };
+    };
+    getWorkAdminOverview: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Enterprise Soha Work adoption and ROI governance overview. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WorkAdminOverviewEnvelope"];
+                };
+            };
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            503: components["responses"]["Error"];
+        };
+    };
+    listWorkAdminSessions: {
+        parameters: {
+            query?: {
+                search?: string;
+                tag?: string;
+                dlpStatus?: "clean" | "matched" | "blocked";
+                userId?: string;
+                limit?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Redacted enterprise Work sessions for FDE review. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WorkAdminSessionListEnvelope"];
+                };
+            };
+            400: components["responses"]["Error"];
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            503: components["responses"]["Error"];
+        };
+    };
+    getWorkAdminSessionDetail: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                sessionID: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Redacted session detail with messages, tool traces, and extractions. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WorkAdminSessionDetailEnvelope"];
+                };
+            };
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            503: components["responses"]["Error"];
+        };
+    };
+    updateWorkSessionTags: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                sessionID: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["WorkSessionTagsUpdateRequest"];
+            };
+        };
+        responses: {
+            /** @description Updated session summary with FDE business tags. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WorkAdminSessionSummaryEnvelope"];
+                };
+            };
+            400: components["responses"]["Error"];
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            503: components["responses"]["Error"];
+        };
+    };
+    extractWorkSessionSkill: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                sessionID: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["WorkSessionExtractSkillRequest"];
+            };
+        };
+        responses: {
+            /** @description Skill extracted from redacted session into enterprise catalog. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WorkSessionExtractionEnvelope"];
+                };
+            };
+            400: components["responses"]["Error"];
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            503: components["responses"]["Error"];
+        };
+    };
+    promoteWorkSessionDataset: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                sessionID: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["WorkSessionPromoteDatasetRequest"];
+            };
+        };
+        responses: {
+            /** @description Evaluation dataset created from redacted session. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WorkSessionExtractionEnvelope"];
+                };
+            };
+            400: components["responses"]["Error"];
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
             503: components["responses"]["Error"];
         };
     };
@@ -73669,50 +77245,6 @@ export interface operations {
             };
             401: components["responses"]["Error"];
             404: components["responses"]["Error"];
-        };
-    };
-    listPortalRecentLaunches: {
-        parameters: {
-            query?: {
-                limit?: number;
-            };
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Recent application launches for the current principal. */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["IdentityApplicationLaunchListEnvelope"];
-                };
-            };
-            401: components["responses"]["Error"];
-        };
-    };
-    getPortalSecuritySummary: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Current principal security summary. */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["PortalSecuritySummaryEnvelope"];
-                };
-            };
-            401: components["responses"]["Error"];
         };
     };
     listPortalInboxItems: {
@@ -79422,37 +82954,6 @@ export interface operations {
             503: components["responses"]["Error"];
         };
     };
-    passwordLoginCLI: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["PasswordLoginRequest"];
-            };
-        };
-        responses: {
-            /** @description Successful operation. */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["AuthResultEnvelope"];
-                };
-            };
-            400: components["responses"]["Error"];
-            401: components["responses"]["Error"];
-            403: components["responses"]["Error"];
-            404: components["responses"]["Error"];
-            409: components["responses"]["Error"];
-            429: components["responses"]["Error"];
-            503: components["responses"]["Error"];
-        };
-    };
     refreshCLISession: {
         parameters: {
             query?: never;
@@ -79624,122 +83125,6 @@ export interface operations {
             409: components["responses"]["Error"];
             429: components["responses"]["Error"];
             503: components["responses"]["Error"];
-        };
-    };
-    getWorkflowRun: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                workflowRunID: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Authorized operation result; legacy response fields are preserved. */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["WorkflowRunEnvelope"];
-                };
-            };
-            400: components["responses"]["Error"];
-            401: components["responses"]["Error"];
-            403: components["responses"]["Error"];
-            404: components["responses"]["Error"];
-            409: components["responses"]["Error"];
-        };
-    };
-    approveWorkflowRun: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                workflowRunID: string;
-            };
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["OperationCommentInput"];
-            };
-        };
-        responses: {
-            /** @description Authorized operation result; legacy response fields are preserved. */
-            202: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["WorkflowRunEnvelope"];
-                };
-            };
-            400: components["responses"]["Error"];
-            401: components["responses"]["Error"];
-            403: components["responses"]["Error"];
-            404: components["responses"]["Error"];
-            409: components["responses"]["Error"];
-        };
-    };
-    rejectWorkflowRun: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                workflowRunID: string;
-            };
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["OperationCommentInput"];
-            };
-        };
-        responses: {
-            /** @description Authorized operation result; legacy response fields are preserved. */
-            202: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["WorkflowRunEnvelope"];
-                };
-            };
-            400: components["responses"]["Error"];
-            401: components["responses"]["Error"];
-            403: components["responses"]["Error"];
-            404: components["responses"]["Error"];
-            409: components["responses"]["Error"];
-        };
-    };
-    getWorkflowRuntimeDetail: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                workflowRunID: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Authorized operation result; legacy response fields are preserved. */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["GenericDataEnvelope"];
-                };
-            };
-            400: components["responses"]["Error"];
-            401: components["responses"]["Error"];
-            403: components["responses"]["Error"];
-            404: components["responses"]["Error"];
-            409: components["responses"]["Error"];
         };
     };
     getMonitoringSummary: {
@@ -80362,61 +83747,6 @@ export interface operations {
             403: components["responses"]["Error"];
             404: components["responses"]["Error"];
             409: components["responses"]["Error"];
-        };
-    };
-    submitWorkflowRequest: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["WorkflowRequestInput"];
-            };
-        };
-        responses: {
-            /** @description Original submission receipt. accepted means accepted by the owning workflow service, not completed. unknown must never be automatically resubmitted. */
-            202: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["WorkflowRequestReceiptEnvelope"];
-                };
-            };
-            400: components["responses"]["Error"];
-            401: components["responses"]["Error"];
-            403: components["responses"]["Error"];
-            409: components["responses"]["Error"];
-            503: components["responses"]["Error"];
-        };
-    };
-    getWorkflowRequestReceipt: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                requestKey: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Original submission receipt. accepted means accepted by the owning workflow service, not completed. unknown must never be automatically resubmitted. */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["WorkflowRequestReceiptEnvelope"];
-                };
-            };
-            401: components["responses"]["Error"];
-            403: components["responses"]["Error"];
-            404: components["responses"]["Error"];
-            503: components["responses"]["Error"];
         };
     };
     getDockerVolumeDLPPolicy: {
@@ -86447,6 +89777,8 @@ export interface operations {
                 search?: string;
                 environment?: string;
                 architecture?: string;
+                sortBy?: string;
+                sortOrder?: "asc" | "desc";
                 page?: number;
                 pageSize?: number;
                 limit?: number;
@@ -86508,6 +89840,12 @@ export interface operations {
                 projectId?: string;
                 hostId?: string;
                 status?: string;
+                search?: string;
+                sortBy?: string;
+                sortOrder?: "asc" | "desc";
+                page?: number;
+                pageSize?: number;
+                limit?: number;
             };
             header?: never;
             path?: never;
@@ -87337,62 +90675,6 @@ export interface operations {
             503: components["responses"]["Error"];
         };
     };
-    getDeliveryRuntimeBuild: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                buildID: components["parameters"]["BuildID"];
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Runtime build detail. */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["BuildRecordEnvelope"];
-                };
-            };
-            400: components["responses"]["Error"];
-            401: components["responses"]["Error"];
-            403: components["responses"]["Error"];
-            404: components["responses"]["Error"];
-            409: components["responses"]["Error"];
-            503: components["responses"]["Error"];
-        };
-    };
-    getDeliveryRuntimeRelease: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                releaseID: components["parameters"]["ReleaseID"];
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Runtime release detail. */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ReleaseRecordEnvelope"];
-                };
-            };
-            400: components["responses"]["Error"];
-            401: components["responses"]["Error"];
-            403: components["responses"]["Error"];
-            404: components["responses"]["Error"];
-            409: components["responses"]["Error"];
-            503: components["responses"]["Error"];
-        };
-    };
     getDeliveryRuntimeReleaseBundle: {
         parameters: {
             query?: never;
@@ -87439,121 +90721,6 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ExecutionTaskEnvelope"];
-                };
-            };
-            400: components["responses"]["Error"];
-            401: components["responses"]["Error"];
-            403: components["responses"]["Error"];
-            404: components["responses"]["Error"];
-            409: components["responses"]["Error"];
-            503: components["responses"]["Error"];
-        };
-    };
-    getBuild: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                buildID: components["parameters"]["BuildID"];
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Build record detail. */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["BuildRecordEnvelope"];
-                };
-            };
-            400: components["responses"]["Error"];
-            401: components["responses"]["Error"];
-            403: components["responses"]["Error"];
-            404: components["responses"]["Error"];
-            409: components["responses"]["Error"];
-            503: components["responses"]["Error"];
-        };
-    };
-    listReleases: {
-        parameters: {
-            query?: {
-                applicationId?: string;
-                environmentId?: string;
-            };
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Release records. */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ReleaseRecordListEnvelope"];
-                };
-            };
-            400: components["responses"]["Error"];
-            401: components["responses"]["Error"];
-            403: components["responses"]["Error"];
-            404: components["responses"]["Error"];
-            409: components["responses"]["Error"];
-            503: components["responses"]["Error"];
-        };
-    };
-    getRelease: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                releaseID: components["parameters"]["ReleaseID"];
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Release record detail. */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ReleaseRecordEnvelope"];
-                };
-            };
-            400: components["responses"]["Error"];
-            401: components["responses"]["Error"];
-            403: components["responses"]["Error"];
-            404: components["responses"]["Error"];
-            409: components["responses"]["Error"];
-            503: components["responses"]["Error"];
-        };
-    };
-    triggerRelease: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["ReleaseTriggerRequest"];
-            };
-        };
-        responses: {
-            /** @description Release triggered. */
-            202: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ReleaseRecordEnvelope"];
                 };
             };
             400: components["responses"]["Error"];
@@ -89978,6 +93145,11 @@ export interface operations {
                 serviceId?: string;
                 status?: string;
                 search?: string;
+                sortBy?: string;
+                sortOrder?: "asc" | "desc";
+                page?: number;
+                pageSize?: number;
+                limit?: number;
             };
             header?: never;
             path?: never;
@@ -90084,118 +93256,6 @@ export interface operations {
             404: components["responses"]["Error"];
         };
     };
-    listDockerTemplates: {
-        parameters: {
-            query?: {
-                kind?: string;
-                search?: string;
-                enabled?: boolean;
-            };
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Docker templates page. */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["DockerTemplatePageEnvelope"];
-                };
-            };
-            400: components["responses"]["Error"];
-            401: components["responses"]["Error"];
-            403: components["responses"]["Error"];
-            404: components["responses"]["Error"];
-        };
-    };
-    createDockerTemplate: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["DockerTemplateInput"];
-            };
-        };
-        responses: {
-            /** @description Created Docker template. */
-            201: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["DockerTemplateEnvelope"];
-                };
-            };
-            400: components["responses"]["Error"];
-            401: components["responses"]["Error"];
-            403: components["responses"]["Error"];
-            404: components["responses"]["Error"];
-        };
-    };
-    updateDockerTemplate: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                templateID: string;
-            };
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["DockerTemplateInput"];
-            };
-        };
-        responses: {
-            /** @description Updated Docker template. */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["DockerTemplateEnvelope"];
-                };
-            };
-            400: components["responses"]["Error"];
-            401: components["responses"]["Error"];
-            403: components["responses"]["Error"];
-            404: components["responses"]["Error"];
-        };
-    };
-    deleteDockerTemplate: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                templateID: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Docker template deleted. */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["OperationStatusResponse"];
-                };
-            };
-            400: components["responses"]["Error"];
-            401: components["responses"]["Error"];
-            403: components["responses"]["Error"];
-            404: components["responses"]["Error"];
-        };
-    };
     listDockerOperations: {
         parameters: {
             query?: {
@@ -90205,6 +93265,11 @@ export interface operations {
                 status?: string;
                 operationKind?: string;
                 search?: string;
+                sortBy?: string;
+                sortOrder?: "asc" | "desc";
+                page?: number;
+                pageSize?: number;
+                limit?: number;
             };
             header?: never;
             path?: never;
@@ -90329,6 +93394,1966 @@ export interface operations {
             401: components["responses"]["Error"];
             403: components["responses"]["Error"];
             404: components["responses"]["Error"];
+        };
+    };
+    getAssetOverview: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Asset overview. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AssetOverviewEnvelope"];
+                };
+            };
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+        };
+    };
+    listAssets: {
+        parameters: {
+            query?: {
+                search?: string;
+                categoryId?: string;
+                locationId?: string;
+                holderUserId?: string;
+                trackingMode?: components["schemas"]["AssetTrackingMode"];
+                ownershipType?: components["schemas"]["AssetOwnershipType"];
+                usageStatus?: components["schemas"]["AssetUsageStatus"];
+                healthStatus?: components["schemas"]["AssetHealthStatus"];
+                lifecycleStatus?: components["schemas"]["AssetLifecycleStatus"];
+                page?: number;
+                pageSize?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Paginated assets. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AssetListEnvelope"];
+                };
+            };
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+        };
+    };
+    createAsset: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AssetInput"];
+            };
+        };
+        responses: {
+            /** @description Created asset. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AssetEnvelope"];
+                };
+            };
+            400: components["responses"]["Error"];
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            409: components["responses"]["Error"];
+        };
+    };
+    importAssets: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AssetBatchImportRequest"];
+            };
+        };
+        responses: {
+            /** @description Import result. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AssetBatchImportEnvelope"];
+                };
+            };
+            400: components["responses"]["Error"];
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+        };
+    };
+    exportAssets: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description CSV asset export. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "text/csv": string;
+                };
+            };
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+        };
+    };
+    listAssetDiscoveryPool: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Discovery pool items. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AssetDiscoveryListEnvelope"];
+                };
+            };
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+        };
+    };
+    adoptAssetDiscoveryDevice: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                deviceId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AssetAdoptDeviceInput"];
+            };
+        };
+        responses: {
+            /** @description Adopted asset. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AssetEnvelope"];
+                };
+            };
+            400: components["responses"]["Error"];
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+        };
+    };
+    listAssetAnomalies: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Asset anomalies. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AssetAnomalyListEnvelope"];
+                };
+            };
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+        };
+    };
+    getAsset: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                assetId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Asset detail. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AssetEnvelope"];
+                };
+            };
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+        };
+    };
+    archiveAsset: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                assetId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Archived. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+        };
+    };
+    updateAsset: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                assetId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AssetInput"];
+            };
+        };
+        responses: {
+            /** @description Updated asset. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AssetEnvelope"];
+                };
+            };
+            400: components["responses"]["Error"];
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            409: components["responses"]["Error"];
+        };
+    };
+    listAssetEvents: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                assetId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Asset events. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AssetEventListEnvelope"];
+                };
+            };
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+        };
+    };
+    getAssetImpactAnalysis: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                assetId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Federated impact analysis. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AssetImpactEnvelope"];
+                };
+            };
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+        };
+    };
+    listAssetIdentifiers: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                assetId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Asset identifiers. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AssetIdentifierListEnvelope"];
+                };
+            };
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+        };
+    };
+    bindAssetIdentifier: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                assetId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AssetIdentifierBindInput"];
+            };
+        };
+        responses: {
+            /** @description Bound identifier. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AssetIdentifierEnvelope"];
+                };
+            };
+            400: components["responses"]["Error"];
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            409: components["responses"]["Error"];
+        };
+    };
+    listAssetRuntimeLinks: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                assetId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Runtime links. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AssetRuntimeLinkListEnvelope"];
+                };
+            };
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+        };
+    };
+    upsertAssetRuntimeLink: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                assetId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AssetRuntimeLinkInput"];
+            };
+        };
+        responses: {
+            /** @description Runtime link saved. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AssetRuntimeLinkEnvelope"];
+                };
+            };
+            400: components["responses"]["Error"];
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+        };
+    };
+    isolateAssetEndpoint: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                assetId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AssetIsolateInput"];
+            };
+        };
+        responses: {
+            /** @description Isolation result. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AssetIsolateEnvelope"];
+                };
+            };
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+        };
+    };
+    listAssetCategories: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Asset categories. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AssetCategoryListEnvelope"];
+                };
+            };
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+        };
+    };
+    createAssetCategory: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AssetCategoryInput"];
+            };
+        };
+        responses: {
+            /** @description Created category. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AssetCategoryEnvelope"];
+                };
+            };
+            400: components["responses"]["Error"];
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+        };
+    };
+    deleteAssetCategory: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                categoryId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Deleted. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            409: components["responses"]["Error"];
+        };
+    };
+    updateAssetCategory: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                categoryId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AssetCategoryInput"];
+            };
+        };
+        responses: {
+            /** @description Updated category. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AssetCategoryEnvelope"];
+                };
+            };
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+        };
+    };
+    listAssetLocations: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Asset locations. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AssetLocationListEnvelope"];
+                };
+            };
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+        };
+    };
+    createAssetLocation: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AssetLocationInput"];
+            };
+        };
+        responses: {
+            /** @description Created location. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AssetLocationEnvelope"];
+                };
+            };
+            400: components["responses"]["Error"];
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+        };
+    };
+    getAssetLocationByQR: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                qrCode: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Location and checklist assets. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AssetLocationChecklistEnvelope"];
+                };
+            };
+            401: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+        };
+    };
+    deleteAssetLocation: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                locationId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Deleted. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            409: components["responses"]["Error"];
+        };
+    };
+    updateAssetLocation: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                locationId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AssetLocationInput"];
+            };
+        };
+        responses: {
+            /** @description Updated location. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AssetLocationEnvelope"];
+                };
+            };
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+        };
+    };
+    listAssetIdentifierStock: {
+        parameters: {
+            query?: {
+                kind?: components["schemas"]["AssetIdentifierKind"];
+                batchId?: string;
+                status?: components["schemas"]["AssetIdentifierStatus"];
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Identifier stock list. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AssetIdentifierListEnvelope"];
+                };
+            };
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+        };
+    };
+    importAssetIdentifierStock: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AssetIdentifierStockImportRequest"];
+            };
+        };
+        responses: {
+            /** @description Import summary. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AssetBatchImportEnvelope"];
+                };
+            };
+            400: components["responses"]["Error"];
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+        };
+    };
+    voidAssetIdentifier: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                identifierId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AssetIdentifierVoidInput"];
+            };
+        };
+        responses: {
+            /** @description Voided identifier. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AssetIdentifierEnvelope"];
+                };
+            };
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+        };
+    };
+    listAssetConsumableStocks: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Consumable stocks. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AssetConsumableStockListEnvelope"];
+                };
+            };
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+        };
+    };
+    createAssetConsumableStock: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AssetConsumableStockInput"];
+            };
+        };
+        responses: {
+            /** @description Created stock. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AssetConsumableStockEnvelope"];
+                };
+            };
+            400: components["responses"]["Error"];
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+        };
+    };
+    moveAssetConsumableStock: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                stockId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AssetConsumableMoveInput"];
+            };
+        };
+        responses: {
+            /** @description Updated stock. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AssetConsumableStockEnvelope"];
+                };
+            };
+            400: components["responses"]["Error"];
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            409: components["responses"]["Error"];
+        };
+    };
+    listAssetConsumableLedger: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                stockId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Ledger entries. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AssetConsumableLedgerListEnvelope"];
+                };
+            };
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+        };
+    };
+    listAssetRequests: {
+        parameters: {
+            query?: {
+                status?: components["schemas"]["AssetRequestStatus"];
+                requestKind?: components["schemas"]["AssetRequestKind"];
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Asset requests. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AssetRequestListEnvelope"];
+                };
+            };
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+        };
+    };
+    createAssetRequest: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AssetRequestInput"];
+            };
+        };
+        responses: {
+            /** @description Created request. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AssetRequestEnvelope"];
+                };
+            };
+            400: components["responses"]["Error"];
+            401: components["responses"]["Error"];
+        };
+    };
+    getAssetRequest: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                requestId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Asset request detail. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AssetRequestEnvelope"];
+                };
+            };
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+        };
+    };
+    submitAssetRequest: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                requestId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Submitted request. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AssetRequestEnvelope"];
+                };
+            };
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            409: components["responses"]["Error"];
+        };
+    };
+    approveAssetRequest: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                requestId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AssetApproveInput"];
+            };
+        };
+        responses: {
+            /** @description Decided request. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AssetRequestEnvelope"];
+                };
+            };
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            409: components["responses"]["Error"];
+        };
+    };
+    fulfillAssetRequest: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                requestId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AssetFulfillInput"];
+            };
+        };
+        responses: {
+            /** @description Request pending signoff. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AssetRequestEnvelope"];
+                };
+            };
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            409: components["responses"]["Error"];
+        };
+    };
+    signoffAssetRequest: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                requestId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AssetSignoffInput"];
+            };
+        };
+        responses: {
+            /** @description Completed request and signoff evidence. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AssetRequestEnvelope"];
+                };
+            };
+            400: components["responses"]["Error"];
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            409: components["responses"]["Error"];
+        };
+    };
+    cancelAssetRequest: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                requestId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["AssetCancelInput"];
+            };
+        };
+        responses: {
+            /** @description Canceled request. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AssetRequestEnvelope"];
+                };
+            };
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            409: components["responses"]["Error"];
+        };
+    };
+    syncAssetRequestApproval: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                requestId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Reconciled request. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AssetRequestEnvelope"];
+                };
+            };
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+        };
+    };
+    resendAssetRequestSignoff: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                requestId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Updated request with fresh token expiry. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AssetRequestEnvelope"];
+                };
+            };
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+        };
+    };
+    downloadAssetRequestReceiptPDF: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                requestId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description PDF receipt. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/pdf": string;
+                };
+            };
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+        };
+    };
+    listAssetAudits: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Asset audits. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AssetAuditListEnvelope"];
+                };
+            };
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+        };
+    };
+    createAssetAudit: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AssetAuditInput"];
+            };
+        };
+        responses: {
+            /** @description Created audit. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AssetAuditEnvelope"];
+                };
+            };
+            400: components["responses"]["Error"];
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+        };
+    };
+    getAssetAudit: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                auditId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Asset audit. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AssetAuditEnvelope"];
+                };
+            };
+            401: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+        };
+    };
+    startAssetAudit: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                auditId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Running audit. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AssetAuditEnvelope"];
+                };
+            };
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            409: components["responses"]["Error"];
+        };
+    };
+    listAssetAuditItems: {
+        parameters: {
+            query?: {
+                auditTrack?: components["schemas"]["AssetAuditTrack"];
+                resultStatus?: components["schemas"]["AssetAuditResultStatus"];
+                mineOnly?: boolean;
+            };
+            header?: never;
+            path: {
+                auditId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Audit items. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AssetAuditItemListEnvelope"];
+                };
+            };
+            401: components["responses"]["Error"];
+        };
+    };
+    verifyAssetAuditQR: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                auditId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AssetAuditVerifyQRInput"];
+            };
+        };
+        responses: {
+            /** @description Verified item. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AssetAuditItemEnvelope"];
+                };
+            };
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+        };
+    };
+    verifyAssetAuditRoom: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                auditId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AssetAuditVerifyRoomInput"];
+            };
+        };
+        responses: {
+            /** @description Updated room audit items. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AssetAuditItemListEnvelope"];
+                };
+            };
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+        };
+    };
+    importAssetAuditRFID: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                auditId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AssetAuditRFIDImportInput"];
+            };
+        };
+        responses: {
+            /** @description RFID reconciliation report. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AssetAuditRFIDImportEnvelope"];
+                };
+            };
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+        };
+    };
+    resolveAssetAuditItem: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                auditId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AssetAuditResolveInput"];
+            };
+        };
+        responses: {
+            /** @description Resolved audit item. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AssetAuditItemEnvelope"];
+                };
+            };
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+        };
+    };
+    completeAssetAudit: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                auditId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Completed audit. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AssetAuditEnvelope"];
+                };
+            };
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+        };
+    };
+    listAssetContracts: {
+        parameters: {
+            query?: {
+                contractKind?: components["schemas"]["AssetContractKind"];
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Asset contracts. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AssetContractListEnvelope"];
+                };
+            };
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+        };
+    };
+    createAssetContract: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AssetContractInput"];
+            };
+        };
+        responses: {
+            /** @description Created contract. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AssetContractEnvelope"];
+                };
+            };
+            400: components["responses"]["Error"];
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+        };
+    };
+    getAssetLeaseWasteReport: {
+        parameters: {
+            query?: {
+                offlineDays?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Lease waste report. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AssetLeaseWasteReportEnvelope"];
+                };
+            };
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+        };
+    };
+    getAssetContract: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                contractId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Asset contract. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AssetContractEnvelope"];
+                };
+            };
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+        };
+    };
+    updateAssetContract: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                contractId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AssetContractInput"];
+            };
+        };
+        responses: {
+            /** @description Updated contract. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AssetContractEnvelope"];
+                };
+            };
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+        };
+    };
+    listCollaborationProviders: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Collaboration providers. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CollaborationProviderListEnvelope"];
+                };
+            };
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+        };
+    };
+    listCollaborationFeishuTemplates: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Recommended Feishu approval templates. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CollaborationFeishuTemplateListEnvelope"];
+                };
+            };
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+        };
+    };
+    listCollaborationBindings: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Collaboration bindings. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CollaborationBindingListEnvelope"];
+                };
+            };
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+        };
+    };
+    createCollaborationBinding: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CollaborationBindingInput"];
+            };
+        };
+        responses: {
+            /** @description Created binding. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CollaborationBindingEnvelope"];
+                };
+            };
+            400: components["responses"]["Error"];
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+        };
+    };
+    getCollaborationBinding: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                bindingId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Collaboration binding. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CollaborationBindingEnvelope"];
+                };
+            };
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+        };
+    };
+    deleteCollaborationBinding: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                bindingId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Deleted. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+        };
+    };
+    updateCollaborationBinding: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                bindingId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CollaborationBindingInput"];
+            };
+        };
+        responses: {
+            /** @description Updated binding. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CollaborationBindingEnvelope"];
+                };
+            };
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+        };
+    };
+    checkCollaborationBindingHealth: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                bindingId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Health check result. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CollaborationHealthEnvelope"];
+                };
+            };
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+        };
+    };
+    verifyCollaborationApprovalTemplate: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                bindingId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CollaborationTemplateVerifyInput"];
+            };
+        };
+        responses: {
+            /** @description Template verification result. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CollaborationTemplateVerifyEnvelope"];
+                };
+            };
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+        };
+    };
+    listAssetApprovalRules: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Approval rules. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AssetApprovalRuleListEnvelope"];
+                };
+            };
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+        };
+    };
+    upsertAssetApprovalRule: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AssetApprovalRuleInput"];
+            };
+        };
+        responses: {
+            /** @description Saved approval rule. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AssetApprovalRuleEnvelope"];
+                };
+            };
+            400: components["responses"]["Error"];
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+        };
+    };
+    verifyCollaborationWebhook: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                providerId: string;
+                bindingId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Challenge response. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "text/plain": string;
+                };
+            };
+            400: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+        };
+    };
+    receiveCollaborationWebhook: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                providerId: string;
+                bindingId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["StructuredJSONValue"];
+            };
+        };
+        responses: {
+            /** @description Webhook processed or challenge returned. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StructuredJSONValue"];
+                };
+            };
+            400: components["responses"]["Error"];
+            401: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+        };
+    };
+    getMyPortalAssets: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Personal asset summary. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PortalMyAssetsEnvelope"];
+                };
+            };
+            401: components["responses"]["Error"];
+        };
+    };
+    selfConfirmPortalAuditItem: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AssetSelfConfirmInput"];
+            };
+        };
+        responses: {
+            /** @description Updated audit item. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AssetAuditItemEnvelope"];
+                };
+            };
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+        };
+    };
+    createMyPortalAssetRequest: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AssetRequestInput"];
+            };
+        };
+        responses: {
+            /** @description Created request. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AssetRequestEnvelope"];
+                };
+            };
+            401: components["responses"]["Error"];
         };
     };
 }

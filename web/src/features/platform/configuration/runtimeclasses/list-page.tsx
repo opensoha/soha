@@ -6,7 +6,7 @@ import { tableColumnPresets } from '@/utils/table-columns'
 import type { TableColumnsType } from 'antd'
 import { useNavigate } from 'react-router-dom'
 import { ConfigurationNameLink, ConfigurationResourceListPage } from '../shared/list-page'
-import { RUNTIME_CLASS_TEMPLATE, type RuntimeClassResource } from './types'
+import { type RuntimeClassResource } from './types'
 export function ConfigurationRuntimeClassesPage() {
   const { localeCode } = useI18n(),
     zh = localeCode === 'zh_CN'
@@ -43,8 +43,6 @@ export function ConfigurationRuntimeClassesPage() {
       columns={columns}
       autoRefresh
       permissionKey="platform.configuration.runtime-classes"
-      defaultTemplate={RUNTIME_CLASS_TEMPLATE}
-      singularLabel="RuntimeClass"
       emptyDescription={{
         zh_CN: '当前集群没有 RuntimeClass',
         en_US: 'No runtime classes in this cluster',

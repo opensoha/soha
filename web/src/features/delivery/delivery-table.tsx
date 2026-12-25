@@ -18,9 +18,13 @@ type DeliveryTableProps = Omit<
   | 'paginationSummary'
   | 'shellClassName'
   | 'tableSize'
+  | 'toolbarActions'
   | 'toolbarExtra'
 > & {
   actions?: ReactNode
+  primaryActions?: ReactNode
+  toolbar?: ReactNode
+  toolbarSummary?: ReactNode
   enableDensity?: boolean
   errorDescription?: ReactNode
   isError?: boolean
@@ -47,11 +51,15 @@ function classNames(...items: Array<string | false | null | undefined>) {
 
 export function DeliveryTable({
   actions,
+  primaryActions,
+  toolbar,
+  toolbarSummary,
   enableColumnSelection,
   enableDensity = true,
   errorDescription,
   isError = false,
   error,
+  localSorting = true,
   onRetry,
   pagination,
   paginationSummary,
@@ -65,10 +73,11 @@ export function DeliveryTable({
 }: DeliveryTableProps) {
   const [tableSize, setTableSize] = useState<AdminTableProps['tableSize']>('small')
   const resolvedShowRefresh = showRefresh ?? Boolean(onRefresh)
-  const hasUtilities = Boolean(actions || enableDensity || resolvedShowRefresh)
+  const resolvedPrimaryActions = primaryActions ?? actions
+  const hasUtilities = Boolean(toolbarSummary || enableDensity || resolvedShowRefresh)
   const utilityToolbar = hasUtilities ? (
     <ManagementTableToolbar>
-      {actions}
+      {toolbarSummary ? <span className="soha-delivery-toolbar__summary">{toolbarSummary}</span> : null}
       {enableDensity ? (
         <ManagementDensityButton
           aria-label="切换表格密度"
@@ -91,7 +100,9 @@ export function DeliveryTable({
     <AdminTable
       {...tableProps}
       columnSettingIconOnly
-      columnSettingPlacement={showColumnSettings ? 'header' : 'hidden'}
+      columnSettingPlacement={
+        showColumnSettings ? (tableProps.title ? 'header' : 'toolbar') : 'hidden'
+      }
       enableColumnSelection={showColumnSettings && enableColumnSelection !== false}
       error={
         error ??
@@ -101,9 +112,9 @@ export function DeliveryTable({
             )
           : null)
       }
+      localSorting={localSorting}
       onRetry={onRetry}
       empty={tableProps.empty}
-      headerExtra={utilityToolbar}
       pagination={pagination}
       paginationSummary={
         pagination === false ? undefined : (paginationSummary ?? DEFAULT_PAGINATION_SUMMARY)
@@ -115,6 +126,9 @@ export function DeliveryTable({
         shellClassName,
       )}
       tableSize={tableSize}
+      toolbar={toolbar}
+      toolbarActions={resolvedPrimaryActions}
+      toolbarExtra={utilityToolbar}
     />
   )
 }

@@ -1,4 +1,5 @@
 import { ContextFeedback } from '@/components/context-feedback'
+import { operationModalStyles, viewportModalStyle } from '@/components/modal-styles'
 import { hasPermission, usePermissionSnapshot } from '@/features/auth'
 import {
   platformResourceTarget,
@@ -65,6 +66,8 @@ export function DeleteCRDDefinitionModal({
       open
       title={zh ? '删除 CRD 定义' : 'Delete CRD definition'}
       width={560}
+      style={viewportModalStyle}
+      styles={operationModalStyles}
       onCancel={() => {
         if (!platformWriteBlocked) onClose?.()
       }}

@@ -1,0 +1,18 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" role="img" aria-label="Jira">
+  <defs>
+    <linearGradient id="jira-b1" x1="1" y1="0" x2="0.4" y2="1">
+      <stop offset="18%" stop-color="#0052cc"/>
+      <stop offset="100%" stop-color="#2684ff"/>
+    </linearGradient>
+    <linearGradient id="jira-b2" x1="0" y1="1" x2="0.6" y2="0">
+      <stop offset="18%" stop-color="#0052cc"/>
+      <stop offset="100%" stop-color="#2684ff"/>
+    </linearGradient>
+  </defs>
+  <rect width="64" height="64" fill="#eff6ff"/>
+  <g transform="translate(13 13)">
+    <path d="M36.3 17.8L20.1 1.6 18.5 0 6.3 12.2 0.7 17.8a1.7 1.7 0 0 0 0 2.4l11.2 11.2L18.5 38l12.2-12.2.2-.2 5.4-5.4a1.7 1.7 0 0 0 0-2.4ZM18.5 24.6 12.9 19l5.6-5.6 5.6 5.6-5.6 5.6Z" fill="#2684ff"/>
+    <path d="M18.5 13.4a9.4 9.4 0 0 1 0-13.3L6.2 12.3l6.6 6.6 5.7-5.5Z" fill="url(#jira-b1)"/>
+    <path d="M24.1 19l-5.6 5.6a9.4 9.4 0 0 1 0 13.4l12.3-12.3-6.7-6.7Z" fill="url(#jira-b2)"/>
+  </g>
+</svg>

@@ -1,9 +1,9 @@
 import { memo } from 'react'
-import { ArrowRightOutlined } from '@ant-design/icons'
 import { MetadataTag } from '@/components/status-tag'
 import type { MetadataTagTone } from '@/components/status-tag'
 import type { ServicePortMapping } from './types'
 import './styles.css'
+import { AnimatedIcon } from '@/components/animated-icon'
 
 function serviceTypeTone(type: string): MetadataTagTone {
   switch (type) {
@@ -25,7 +25,7 @@ export const ServiceTypeTag = memo(function ServiceTypeTag({ type }: { type: str
 })
 
 function PortArrow() {
-  return <ArrowRightOutlined aria-hidden className="soha-service-port-arrow" />
+  return <AnimatedIcon name="arrow-right" className="soha-service-port-arrow" />
 }
 
 function protocolTone(protocol: string): MetadataTagTone {

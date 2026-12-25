@@ -118,7 +118,7 @@ describe('AnnouncementsPage receipt drawer', () => {
             {
               id: 'announcement-1',
               title: 'Maintenance',
-              content: 'Tonight',
+              content: '### :wrench: Tonight\n\nDowntime **~5 mins**',
               level: 'info',
               status: 'published',
               audience: 'all',
@@ -210,5 +210,28 @@ describe('AnnouncementsPage receipt drawer', () => {
     expect(testState.get).toHaveBeenCalledWith(
       '/announcements/announcement-1/receipts?state=all&page=1&pageSize=15',
     )
+  })
+
+  it('renders markdown in the preview inspector and plain text in the list row', async () => {
+    const rowContent = container.querySelector('.soha-system-announcement-content')?.textContent
+    expect(rowContent).toContain('🔧 Tonight')
+    expect(rowContent).not.toContain('###')
+    expect(rowContent).not.toContain('**')
+
+    const moreButton = await find('button[aria-label="更多操作：Maintenance"]')
+    await act(async () => moreButton.click())
+    await settle()
+    const previewItem = Array.from(
+      document.body.querySelectorAll<HTMLElement>(
+        '.ant-dropdown:not(.ant-dropdown-hidden) [role="menuitem"]',
+      ),
+    ).find((item) => item.textContent?.trim() === '预览')
+    expect(previewItem).toBeDefined()
+    await act(async () => previewItem?.click())
+    await settle()
+
+    const previewCard = document.body.querySelector('.soha-system-announcement-preview-content')
+    expect(previewCard?.querySelector('.soha-markdown h5')?.textContent).toBe('🔧 Tonight')
+    expect(previewCard?.querySelector('.soha-markdown strong')?.textContent).toBe('~5 mins')
   })
 })

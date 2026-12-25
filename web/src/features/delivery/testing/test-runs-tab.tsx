@@ -1,12 +1,11 @@
-import { useEffect, useState } from 'react'
-import { CheckCircleOutlined, ExportOutlined, WarningOutlined } from '@ant-design/icons'
+import { useEffect, useMemo, useState } from 'react'
+import { AnimatedIcon } from '@/components/animated-icon'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import {
   App,
   Button,
   Checkbox,
   Descriptions,
-  Drawer,
   Input,
   Select,
   Space,
@@ -16,7 +15,9 @@ import {
 } from 'antd'
 import { ContextFeedback } from '@/components/context-feedback'
 import { ReadFeedback } from '@/components/request-feedback'
+import { SplitInspector } from '@/components/split-card-drawer'
 import { StatusTag } from '@/components/status-tag'
+import { WorkbenchListToolbar } from '@/components/workbench-list-toolbar'
 import { formatDateTime } from '@/utils/time'
 import { DeliveryTable } from '../delivery-table'
 import {
@@ -34,14 +35,14 @@ const { Text } = Typography
 export function TestRunVerdictTag({ run }: { run: Pick<DeliveryTestRun, 'status' | 'verdictScope'> }) {
   if (run.status === 'passed' && run.verdictScope === 'promotion_eligible') {
     return (
-      <Tag color="success" icon={<CheckCircleOutlined />}>
+      <Tag color="success" icon={<AnimatedIcon name="check-circle" />}>
         可晋级通过（已证实实测版本）
       </Tag>
     )
   }
   if (run.status === 'passed') {
     return (
-      <Tag color="warning" icon={<WarningOutlined />}>
+      <Tag color="warning" icon={<AnimatedIcon name="alert-triangle" />}>
         调试通过（仅排障）
       </Tag>
     )
@@ -68,7 +69,7 @@ export function TestRunsTab({
 }) {
   const { message } = App.useApp()
   const queryClient = useQueryClient()
-  const [verdictFilter, setVerdictFilter] = useState<string>('all')
+  const [search, setSearch] = useState('')
   const [activeRunId, setActiveRunId] = useState<string | undefined>(initialTestRunId)
   const [reportFormat, setReportFormat] = useState<string>('junit_xml')
   const [reportContent, setReportContent] = useState<string>('')
@@ -86,10 +87,25 @@ export function TestRunsTab({
       applicationEnvironmentId: applicationEnvironmentId || undefined,
       serviceId: serviceId || undefined,
       releaseBundleId: releaseBundleId || undefined,
-      verdictScope: verdictFilter === 'all' ? undefined : verdictFilter,
       limit: 50,
     }),
   )
+  const filteredRuns = useMemo(() => {
+    const rows = runsQuery.data ?? []
+    const normalized = search.trim().toLowerCase()
+    if (!normalized) return rows
+    return rows.filter((run) =>
+      [
+        run.id,
+        run.status,
+        run.verdictScope,
+        run.bundleArtifactDigest,
+        run.releaseBundleId,
+        run.observedTargetProof?.observedDigest,
+        run.triggerSource,
+      ].some((value) => value?.toLowerCase().includes(normalized)),
+    )
+  }, [runsQuery.data, search])
   const detailQuery = useQuery(deliveryTestQueries.run(activeRunId ?? '', Boolean(activeRunId)))
   const activeRun =
     detailQuery.data ?? (runsQuery.data ?? []).find((item) => item.id === activeRunId)
@@ -156,11 +172,17 @@ export function TestRunsTab({
       title: '测试判定',
       key: 'verdict',
       width: 220,
+      sorter: (a, b) =>
+        `${a.status}:${a.verdictScope ?? ''}`.localeCompare(`${b.status}:${b.verdictScope ?? ''}`),
       render: (_: unknown, record) => <TestRunVerdictTag run={record} />,
     },
     {
       title: '候选摘要 / 实测版本',
       key: 'proof',
+      sorter: (a, b) =>
+        (a.bundleArtifactDigest || a.releaseBundleId || '').localeCompare(
+          b.bundleArtifactDigest || b.releaseBundleId || '',
+        ),
       render: (_: unknown, record) => (
         <Space orientation="vertical" size={2}>
           <Text type="secondary" ellipsis={{ tooltip: true }}>
@@ -176,6 +198,7 @@ export function TestRunsTab({
       title: '用例统计',
       key: 'cases',
       width: 170,
+      sorter: (a, b) => a.passedCases - b.passedCases,
       render: (_: unknown, record) => (
         <Text>
           {record.passedCases}/{record.totalCases} 通过
@@ -198,34 +221,34 @@ export function TestRunsTab({
 
   return (
     <Space orientation="vertical" size={16} style={{ width: '100%' }}>
-      <Space wrap>
-        <Select
-          aria-label="按晋级适用范围筛选"
-          value={verdictFilter}
-          style={{ width: 220 }}
-          onChange={setVerdictFilter}
-          options={[
-            { value: 'all', label: '全部适用范围' },
-            { value: 'promotion_eligible', label: '仅看可晋级通过' },
-            { value: 'diagnostic_only', label: '仅看调试/排障记录' },
-          ]}
-        />
-      </Space>
-
       <ReadFeedback query={runsQuery} label="测试执行记录" />
       <DeliveryTable
         rowKey="id"
+        toolbar={
+          <WorkbenchListToolbar
+            inline
+            search={{
+              value: search,
+              onChange: setSearch,
+              placeholder: '搜索运行 ID、判定、摘要或来源',
+            }}
+          />
+        }
+        toolbarSummary={`共 ${filteredRuns.length} 条`}
+        refreshing={runsQuery.isFetching}
+        onRefresh={() => void runsQuery.refetch()}
         loading={runsQuery.isLoading}
         columns={columns}
-        dataSource={runsQuery.data ?? []}
+        dataSource={filteredRuns}
       />
 
-      <Drawer
+      <SplitInspector
+        width={440}
+        destroyOnHidden
         open={Boolean(activeRunId)}
         title={activeRun ? `测试执行详情 · ${activeRun.id}` : '测试执行详情'}
-        size="large"
-        destroyOnHidden
         onClose={closeRun}
+        dataTestId="delivery-test-run-inspector"
       >
         {activeRun ? (
           <Space orientation="vertical" size={16} style={{ width: '100%' }}>
@@ -234,7 +257,7 @@ export function TestRunsTab({
               {activeRun.reportArtifactId ? (
                 <Button
                   size="small"
-                  icon={<ExportOutlined />}
+                  icon={<AnimatedIcon name="external-link" />}
                   href={deliveryTestApi.reportPreviewUrl(activeRun.id)}
                   target="_blank"
                   rel="noopener noreferrer"
@@ -378,7 +401,7 @@ export function TestRunsTab({
             ) : null}
           </Space>
         ) : null}
-      </Drawer>
+      </SplitInspector>
     </Space>
   )
 }

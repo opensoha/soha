@@ -233,6 +233,40 @@ type DeviceReportedFacts struct {
 	AgentVersion      string                   `json:"agentVersion"`
 	CollectedAt       time.Time                `json:"collectedAt"`
 	NetworkInterfaces []DeviceNetworkInterface `json:"networkInterfaces"`
+	HardwareProfile   *DeviceHardwareProfile   `json:"hardwareProfile,omitempty"`
+	FactsFingerprint  string                   `json:"factsFingerprint,omitempty"`
+}
+
+type DeviceHardwareProfile struct {
+	HardwareUUID  string               `json:"hardwareUuid,omitempty"`
+	CPUModel      string               `json:"cpuModel,omitempty"`
+	CPUCores      int                  `json:"cpuCores,omitempty"`
+	MemoryBytes   int64                `json:"memoryBytes,omitempty"`
+	MemoryModules []DeviceMemoryModule `json:"memoryModules,omitempty"`
+	Disks         []DeviceDiskInfo     `json:"disks,omitempty"`
+	Displays      []DeviceDisplayInfo  `json:"displays,omitempty"`
+}
+
+type DeviceMemoryModule struct {
+	Slot         string `json:"slot,omitempty"`
+	SizeBytes    int64  `json:"sizeBytes"`
+	Manufacturer string `json:"manufacturer,omitempty"`
+	SerialNumber string `json:"serialNumber,omitempty"`
+}
+
+type DeviceDiskInfo struct {
+	Model        string `json:"model,omitempty"`
+	SizeBytes    int64  `json:"sizeBytes"`
+	SerialNumber string `json:"serialNumber,omitempty"`
+	BusType      string `json:"busType,omitempty"`
+}
+
+type DeviceDisplayInfo struct {
+	Manufacturer string `json:"manufacturer,omitempty"`
+	Model        string `json:"model,omitempty"`
+	SerialNumber string `json:"serialNumber,omitempty"`
+	IsInternal   bool   `json:"isInternal"`
+	YearOfMfg    int    `json:"yearOfMfg,omitempty"`
 }
 
 type DeviceNetworkInterface struct {

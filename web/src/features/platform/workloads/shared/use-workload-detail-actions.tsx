@@ -16,6 +16,7 @@ import {
 import { Button, InputNumber, Modal, Tooltip } from 'antd'
 import { useEffect, useRef, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
+import { operationModalStyles, viewportModalStyle } from '@/components/modal-styles'
 type Target = { readonly scope: ScopeKey; readonly name: string; readonly uid?: string }
 type Mutation<T> = (client: QueryClient) => MutationObserverOptions<void, Error, T>
 export interface WorkloadDetailActionOptions {
@@ -308,6 +309,8 @@ export function useWorkloadDetailActions({
             setSubmitting(false)
           }
         }}
+        style={viewportModalStyle}
+        styles={operationModalStyles}
       >
         <p>{[scope.clusterId, scope.namespace, detail?.name].filter(Boolean).join(' / ')}</p>
         {dialog?.action === 'scale' && (

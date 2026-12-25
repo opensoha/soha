@@ -2,22 +2,22 @@ import { ResourceNameLink } from '@/features/platform/shared/resource-table-cell
 import { useI18n } from '@/i18n'
 import { formatAgeSeconds } from '@/utils/time'
 import { tableColumnPresets } from '@/utils/table-columns'
-import type { TableColumnsType } from 'antd'
+import { type TableColumnsType } from 'antd'
 import { AccessControlResourceListPage } from '../shared/list-page'
 import { useNavigate } from 'react-router-dom'
 import { usePlatformScopeStore } from '@/stores/platform-scope-store'
-import { CLUSTER_ROLE_DEFAULT_TEMPLATE } from '../shared/templates'
 import type { ClusterRoleResource } from './types'
 
 export function PlatformAccessControlClusterRolesPage() {
   const { localeCode } = useI18n()
+  const zh = localeCode === 'zh_CN'
   const navigate = useNavigate()
   const { clusterId } = usePlatformScopeStore()
   const path = (record: ClusterRoleResource, edit = false) =>
     `/platform-access-control/clusterroles/${encodeURIComponent(record.name)}?${new URLSearchParams({ clusterId: clusterId || '', ...(edit ? { tab: 'yaml', edit: 'true' } : {}) })}`
   const columns: TableColumnsType<ClusterRoleResource> = [
     {
-      title: localeCode === 'zh_CN' ? '名称' : 'Name',
+      title: zh ? '名称' : 'Name',
       dataIndex: 'name',
       width: 280,
       sorter: (a, b) => a.name.localeCompare(b.name),
@@ -40,7 +40,6 @@ export function PlatformAccessControlClusterRolesPage() {
       permissionKey="platform.access-control.cluster-roles"
       onEdit={(record) => navigate(path(record, true))}
       columns={columns}
-      defaultTemplate={CLUSTER_ROLE_DEFAULT_TEMPLATE}
       emptyDescription={{
         zh_CN: '当前集群没有 ClusterRole',
         en_US: 'No cluster roles in this cluster',

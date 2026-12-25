@@ -1,5 +1,5 @@
 import type {
-  ConnectionCheckResultEnvelope,
+  ComputeActionReceiptEnvelope,
   ComputeDomain,
   ComputeOverviewEnvelope,
   ComputeProviderDiscoverRequest,
@@ -10,27 +10,9 @@ import type {
   ComputeResourceActionRequest,
   ComputeResourceKind,
   ComputeResourceRelationListEnvelope,
-  ComputeTaskCategory,
-  ComputeTaskDomain,
-  ComputeTaskEnvelope,
-  ComputeTaskLogListEnvelope,
-  ComputeTaskListEnvelope,
-  ComputeTaskStatus,
+  ConnectionCheckResultEnvelope,
 } from '@opensoha/contracts/gen/ts/sohaapi'
 import { api } from '@/services/api-client'
-
-interface ComputeTaskFilters {
-  domain?: ComputeTaskDomain
-  providerKey?: string
-  status?: ComputeTaskStatus
-  category?: ComputeTaskCategory
-  resourceKind?: string
-  resourceId?: string
-  sortBy?: 'createdAt' | 'kind' | 'domain' | 'status'
-  sortOrder?: 'asc' | 'desc'
-  cursor?: string
-  limit?: number
-}
 
 interface ComputeProviderInstanceFilters {
   domain?: ComputeProviderDomain
@@ -80,7 +62,7 @@ export const computeApi = {
     instanceRef: string,
     input: ComputeProviderDiscoverRequest,
   ) =>
-    postIdempotent<ComputeTaskEnvelope>(
+    postIdempotent<ComputeActionReceiptEnvelope>(
       `${providerInstancePath(domain, providerKey, instanceRef)}/discoveries`,
       input,
       'provider-discovery',
@@ -101,21 +83,11 @@ export const computeApi = {
     action: string,
     input: ComputeResourceActionRequest = {},
   ) =>
-    postIdempotent<ComputeTaskEnvelope>(
+    postIdempotent<ComputeActionReceiptEnvelope>(
       `${resourcePath(domain, kind, id)}/actions/${encodeURIComponent(action)}`,
       input,
       'resource-action',
     ),
-  tasks: (filters: ComputeTaskFilters = {}) =>
-    api.getEnvelope<ComputeTaskListEnvelope>(`/compute/tasks${queryString(filters)}`),
-  task: (domain: ComputeTaskDomain, taskId: string) =>
-    api.getEnvelope<ComputeTaskEnvelope>(taskPath(domain, taskId)),
-  taskLogs: (domain: ComputeTaskDomain, taskId: string) =>
-    api.getEnvelope<ComputeTaskLogListEnvelope>(`${taskPath(domain, taskId)}/logs`),
-  cancelTask: (domain: ComputeTaskDomain, taskId: string) =>
-    postIdempotent<ComputeTaskEnvelope>(`${taskPath(domain, taskId)}/cancel`, {}, 'cancel'),
-  retryTask: (domain: ComputeTaskDomain, taskId: string) =>
-    postIdempotent<ComputeTaskEnvelope>(`${taskPath(domain, taskId)}/retry`, {}, 'retry'),
 }
 
 function postIdempotent<T>(path: string, body: unknown, action: string) {
@@ -137,9 +109,4 @@ function resourcePath(domain: ComputeDomain, kind: ComputeResourceKind, id: stri
   return `/compute/resources/${encodeURIComponent(domain)}/${encodeURIComponent(kind)}/${encodeURIComponent(id)}`
 }
 
-function taskPath(domain: ComputeTaskDomain, taskId: string) {
-  return `/compute/tasks/${encodeURIComponent(domain)}/${encodeURIComponent(taskId)}`
-}
-
-export { taskPath }
-export type { ComputeProviderInstanceFilters, ComputeTaskFilters }
+export type { ComputeProviderInstanceFilters }

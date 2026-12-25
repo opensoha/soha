@@ -1,4 +1,5 @@
 export { getResourceFormDefinition, resourceFormDefinitions } from './definitions'
+export { getTemplateForm } from './template-form'
 export { ServiceEditorForm } from './service-editor-form'
 export type {
   KeyValueEntry,

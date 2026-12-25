@@ -1,16 +1,21 @@
 import { ContextFeedback } from '@/components/context-feedback'
-import { useMemo } from 'react'
-import { App, Button, Space, Tag, Typography } from 'antd'
-import { ArrowRightOutlined, ReloadOutlined, StopOutlined } from '@ant-design/icons'
+import { useMemo, useState } from 'react'
+import { App, Space, Tag, Typography } from 'antd'
+import { AnimatedIcon } from '@/components/animated-icon'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useNavigate, useSearchParams } from 'react-router-dom'
 import { TableRowActionMenu } from '@/components/table-row-action-menu'
 import { MutationFeedback } from '@/components/request-feedback'
+import { WorkbenchListToolbar } from '@/components/workbench-list-toolbar'
 import { readableQueryData, writeOutcomeUnknown } from '@/utils/query-feedback'
 import { OverviewMetricCard, type OverviewMetricItem } from '@/components/overview-visuals'
 import { StatusTag } from '@/components/status-tag'
 import { hasPermission, usePermissionSnapshot } from '@/features/auth'
 import { DeliveryTable } from '@/features/delivery/delivery-table'
+import {
+  DeliverySplitLink,
+  useDeliverySplitSelection,
+} from '@/features/delivery/shared/delivery-split-link'
 import {
   canCancelExecutionTask,
   canRetryExecutionTask,
@@ -40,8 +45,26 @@ export function ExecutionTasksPage() {
   const tasksQuery = useQuery(deliveryQueries.executionTasks.list({ refetchInterval: 5000 }))
   const cancelMutation = useMutation(deliveryMutations.executionTasks.cancel(queryClient))
   const retryMutation = useMutation(deliveryMutations.executionTasks.retry(queryClient))
+  const [search, setSearch] = useState('')
+  const { isResourceSelected } = useDeliverySplitSelection('/delivery/execution-tasks')
   const taskData = readableQueryData(tasksQuery)
   const executionTasks = taskData ?? []
+  const filteredTasks = useMemo(() => {
+    const normalized = search.trim().toLowerCase()
+    if (!normalized) return executionTasks
+    return executionTasks.filter((task) =>
+      [
+        task.id,
+        task.taskKind,
+        task.providerKind,
+        task.targetKind,
+        task.applicationId,
+        task.applicationEnvironmentId,
+        task.releaseBundleId,
+        task.status,
+      ].some((value) => value?.toLowerCase().includes(normalized)),
+    )
+  }, [executionTasks, search])
   const requestLocked =
     cancelMutation.isPending ||
     retryMutation.isPending ||
@@ -132,6 +155,17 @@ export function ExecutionTasksPage() {
       </div>
       <DeliveryTable
         rowKey="id"
+        toolbar={
+          <WorkbenchListToolbar
+            inline
+            search={{
+              value: search,
+              onChange: setSearch,
+              placeholder: '搜索任务、应用、版本包或状态',
+            }}
+          />
+        }
+        toolbarSummary={`共 ${filteredTasks.length} 条`}
         refreshing={tasksQuery.isFetching}
         onRefresh={() => tasksQuery.refetch()}
         isError={tasksQuery.isError}
@@ -141,7 +175,10 @@ export function ExecutionTasksPage() {
         onRetry={() => tasksQuery.refetch()}
         localSorting
         loading={tasksQuery.isLoading}
-        dataSource={executionTasks}
+        dataSource={filteredTasks}
+        rowClassName={(record: ExecutionTask) =>
+          isResourceSelected(record.id) ? 'soha-table-row-inspected' : ''
+        }
         columns={[
           {
             title: '任务',
@@ -149,13 +186,10 @@ export function ExecutionTasksPage() {
             render: (value: string, record: ExecutionTask) => (
               <Space orientation="vertical" size={0}>
                 <Space size={6} wrap>
-                  <Button
-                    type="link"
-                    style={{ padding: 0, height: 'auto', fontWeight: 600 }}
-                    onClick={() => navigate(`/delivery/execution-tasks/${record.id}`)}
-                  >
-                    {value}
-                  </Button>
+                  <DeliverySplitLink
+                    to={`/delivery/execution-tasks/${record.id}`}
+                    label={value}
+                  />
                   {record.id === focusedExecutionTaskId ? <Tag color="blue">已定位</Tag> : null}
                 </Space>
                 <Text ellipsis={{ tooltip: true }} type="secondary">
@@ -183,14 +217,11 @@ export function ExecutionTasksPage() {
             dataIndex: 'releaseBundleId',
             render: (value: string) =>
               value ? (
-                <Button
-                  type="link"
-                  size="small"
-                  aria-label={`查看版本包 ${value}`}
-                  onClick={() => navigate(`/delivery/release-bundles/${value}`)}
-                >
-                  {value}
-                </Button>
+                <DeliverySplitLink
+                  to={`/delivery/release-bundles/${value}`}
+                  ariaLabel={`查看版本包 ${value}`}
+                  label={value}
+                />
               ) : (
                 '-'
               ),
@@ -198,6 +229,8 @@ export function ExecutionTasksPage() {
           {
             title: '交付物',
             dataIndex: 'artifacts',
+            sorter: (a: ExecutionTask, b: ExecutionTask) =>
+              (a.artifacts?.length ?? 0) - (b.artifacts?.length ?? 0),
             render: (value?: ExecutionArtifact[]) => summarizeExecutionTaskArtifacts(value),
           },
           {
@@ -208,6 +241,8 @@ export function ExecutionTasksPage() {
           {
             title: '治理证据',
             dataIndex: 'releaseBundleId',
+            sorter: (a: ExecutionTask, b: ExecutionTask) =>
+              (a.releaseBundleId ?? '').localeCompare(b.releaseBundleId ?? ''),
             render: (value: string, record: ExecutionTask) => {
               if (!value) return '-'
               const bundle = {
@@ -232,6 +267,7 @@ export function ExecutionTasksPage() {
           {
             title: '重试',
             dataIndex: 'attemptCount',
+            sorter: (a: ExecutionTask, b: ExecutionTask) => a.attemptCount - b.attemptCount,
             render: (value: number, record: ExecutionTask) => `${value}/${record.maxRetries}`,
           },
           { title: '超时（秒）', dataIndex: 'timeoutSeconds' },
@@ -258,14 +294,14 @@ export function ExecutionTasksPage() {
                   {
                     key: 'detail',
                     label: '查看执行详情',
-                    icon: <ArrowRightOutlined />,
+                    icon: <AnimatedIcon name="arrow-right" />,
                     onClick: () => navigate(`/delivery/execution-tasks/${record.id}`),
                   },
                   canRetry && canRetryExecutionTask(record)
                     ? {
                         key: 'retry',
                         label: '重试执行任务',
-                        icon: <ReloadOutlined />,
+                        icon: <AnimatedIcon name="refresh-cw" />,
                         disabled: requestLocked,
                         onClick: () => handleRetry(record),
                       }
@@ -275,7 +311,7 @@ export function ExecutionTasksPage() {
                     ? {
                         key: 'cancel',
                         label: '取消执行任务',
-                        icon: <StopOutlined />,
+                        icon: <AnimatedIcon name="circle-stop" />,
                         danger: true,
                         disabled: requestLocked,
                         onClick: () => {

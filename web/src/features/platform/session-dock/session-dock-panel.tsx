@@ -1,26 +1,4 @@
-import {
-  lazy,
-  Suspense,
-  useEffect,
-  useCallback,
-  useMemo,
-  useRef,
-  useState,
-  type CSSProperties,
-  type KeyboardEvent as ReactKeyboardEvent,
-  type PointerEvent as ReactPointerEvent,
-} from 'react'
-import {
-  AppstoreOutlined,
-  CloseOutlined,
-  CodeOutlined,
-  CompressOutlined,
-  DownOutlined,
-  ExpandOutlined,
-  FileTextOutlined,
-  PlusOutlined,
-  ReloadOutlined,
-} from '@ant-design/icons'
+import { lazy, Suspense, useEffect, useCallback, useMemo, useState, type ReactNode } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { Button, Select, Spin, Tabs, Tooltip, Typography } from 'antd'
 import { ManagementState } from '@/components/management-list'
@@ -30,8 +8,11 @@ import { useClusterCapabilityForCluster } from '../cluster-capabilities'
 import { useI18n } from '@/i18n'
 import { podContainerTerminated } from '../workloads/pods/container-status'
 import { podQueries } from '../workloads/pods/queries'
+import { DockLayout } from './dock-layout'
+import { DockActions } from './dock-actions'
 import type { RealtimeSession, RealtimeSessionInput } from './types'
 import './session-dock.css'
+import { AnimatedIcon } from '@/components/animated-icon'
 
 const { Text } = Typography
 
@@ -50,6 +31,10 @@ interface RealtimeSessionDockPanelProps {
   groupByCluster: boolean
   activeClusterId: string | null
   activeSessionKeys: Record<string, string>
+  creation?: ReactNode
+  creating?: boolean
+  workspaceWidth: number
+  maxDockWidth: number
   maximized: boolean
   onActiveSessionChange: (clusterId: string, sessionId: string) => void
   onCloseSession: (sessionId: string) => void
@@ -57,7 +42,7 @@ interface RealtimeSessionDockPanelProps {
   onMinimize: () => void
   onReplaceSession: (sessionId: string, input: RealtimeSessionInput) => void
   sessions: RealtimeSession[]
-  visible: boolean
+  sessionsVisible: boolean
   validateReference?: (session: RealtimeSession, localeCode: string) => Promise<void>
 }
 
@@ -85,41 +70,6 @@ function buildDefaultWorkspaceTags(groupByCluster: boolean): SessionWorkspaceTag
     { id: 'tag-triple', name: '构建·灰度·迁移三窗', cardCount: 3, sessionIds: [] },
     { id: 'tag-single', name: '单窗专注', cardCount: 1, sessionIds: [] },
   ]
-}
-
-interface DockResizeState {
-  pointerId: number
-  startHeight: number
-  startY: number
-}
-
-const DOCK_MIN_HEIGHT = 240
-const DOCK_TOP_GAP = 64
-const DOCK_KEYBOARD_STEP = 32
-const DOCK_DESKTOP_MIN_HEIGHT = 300
-const DOCK_DESKTOP_MAX_HEIGHT = 520
-
-function dockHeightBounds() {
-  const max = Math.max(120, window.innerHeight - DOCK_TOP_GAP)
-  return { min: Math.min(DOCK_MIN_HEIGHT, max), max }
-}
-
-function clampDockHeight(height: number) {
-  const { min, max } = dockHeightBounds()
-  return Math.min(Math.max(height, min), max)
-}
-
-function defaultDockHeight() {
-  const isPilotMock = import.meta.env.VITE_UI_PILOT_MOCK === '1'
-  const preferred = window.innerHeight * (window.innerWidth <= 768 ? 0.56 : isPilotMock ? 0.56 : 0.44)
-  return clampDockHeight(
-    window.innerWidth <= 768
-      ? preferred
-      : Math.min(
-          Math.max(preferred, isPilotMock ? 440 : DOCK_DESKTOP_MIN_HEIGHT),
-          isPilotMock ? 640 : DOCK_DESKTOP_MAX_HEIGHT,
-        ),
-  )
 }
 
 function TerminalSessionContent({
@@ -164,9 +114,7 @@ function TerminalSessionContent({
       toolbarContent={
         <>
           <div className="soha-terminal-control-group">
-            <Text strong>
-              {localeCode === 'zh_CN' ? '容器:' : 'Container:'}
-            </Text>
+            <Text strong>{localeCode === 'zh_CN' ? '容器:' : 'Container:'}</Text>
             <Select
               allowClear
               aria-label={localeCode === 'zh_CN' ? '选择容器' : 'Select container'}
@@ -183,13 +131,11 @@ function TerminalSessionContent({
             />
             {podDetailQuery.isError ? (
               <>
-                <Text type="danger">
-                  {containerLoadError}
-                </Text>
+                <Text type="danger">{containerLoadError}</Text>
                 <Button
                   aria-label={reloadContainersLabel}
                   danger
-                  icon={<ReloadOutlined />}
+                  icon={<AnimatedIcon name="refresh-cw" />}
                   loading={podDetailQuery.isFetching}
                   size="small"
                   type="text"
@@ -199,9 +145,7 @@ function TerminalSessionContent({
             ) : null}
           </div>
           <div className="soha-terminal-control-group">
-            <Text strong>
-              Shell:
-            </Text>
+            <Text strong>Shell:</Text>
             <Select
               aria-label={localeCode === 'zh_CN' ? '选择 Shell' : 'Select shell'}
               options={[
@@ -499,7 +443,7 @@ function SessionContent({
         <Button
           aria-label={localeCode === 'zh_CN' ? '重新连接' : 'Reconnect'}
           type="primary"
-          icon={<ReloadOutlined />}
+          icon={<AnimatedIcon name="refresh-cw" />}
           onClick={() => setStarted(true)}
         >
           {localeCode === 'zh_CN' ? '重新连接' : 'Reconnect'}
@@ -514,6 +458,10 @@ export function RealtimeSessionDockPanel({
   groupByCluster,
   activeClusterId,
   activeSessionKeys,
+  creation,
+  creating = false,
+  workspaceWidth,
+  maxDockWidth,
   maximized,
   onActiveSessionChange,
   onCloseSession,
@@ -521,13 +469,10 @@ export function RealtimeSessionDockPanel({
   onMinimize,
   onReplaceSession,
   sessions,
-  visible,
+  sessionsVisible,
   validateReference,
 }: RealtimeSessionDockPanelProps) {
   const { localeCode } = useI18n()
-  const dockRef = useRef<HTMLElement>(null)
-  const resizeRef = useRef<DockResizeState | null>(null)
-  const [dockHeight, setDockHeight] = useState<number>()
   const [workspaceTags, setWorkspaceTags] = useState<SessionWorkspaceTag[]>(() =>
     buildDefaultWorkspaceTags(groupByCluster),
   )
@@ -595,131 +540,48 @@ export function RealtimeSessionDockPanel({
     return Array.from(groups.entries())
   }, [groupByCluster, sessions])
   const activeClusterSessions = useMemo(
-    () =>
-      sessions.filter((session) => !groupByCluster || session.clusterId === activeClusterId),
+    () => sessions.filter((session) => !groupByCluster || session.clusterId === activeClusterId),
     [activeClusterId, groupByCluster, sessions],
   )
   const activeClusterHasSessions = activeClusterSessions.length > 0
   const title = localeCode === 'zh_CN' ? '实时会话' : 'Live sessions'
-  const resizeLabel = localeCode === 'zh_CN' ? '调整实时会话高度' : 'Resize live sessions'
-
-  const currentDockHeight = () => {
-    const measuredHeight = dockRef.current?.getBoundingClientRect().height
-    return dockHeight ?? (measuredHeight ? measuredHeight : defaultDockHeight())
-  }
-
-  const handleResizePointerDown = (event: ReactPointerEvent<HTMLDivElement>) => {
-    if (maximized || event.button !== 0) return
-    event.preventDefault()
-    event.currentTarget.setPointerCapture(event.pointerId)
-    resizeRef.current = {
-      pointerId: event.pointerId,
-      startHeight: currentDockHeight(),
-      startY: event.clientY,
-    }
-  }
-
-  const handleResizePointerEnd = (event: ReactPointerEvent<HTMLDivElement>) => {
-    if (resizeRef.current?.pointerId === event.pointerId) resizeRef.current = null
-  }
-
-  const handleResizeKeyDown = (event: ReactKeyboardEvent<HTMLDivElement>) => {
-    const { min, max } = dockHeightBounds()
-    const nextHeight =
-      event.key === 'ArrowUp'
-        ? currentDockHeight() + DOCK_KEYBOARD_STEP
-        : event.key === 'ArrowDown'
-          ? currentDockHeight() - DOCK_KEYBOARD_STEP
-          : event.key === 'Home'
-            ? min
-            : event.key === 'End'
-              ? max
-              : null
-    if (nextHeight === null) return
-    event.preventDefault()
-    setDockHeight(clampDockHeight(nextHeight))
-  }
-
   useEffect(() => {
-    if (!visible) return undefined
+    if (!sessionsVisible) return undefined
     const handleKeyDown = (event: KeyboardEvent) => {
-      if (event.key !== 'Escape') return
+      if (event.key !== 'Escape' || event.defaultPrevented) return
+      if (
+        creating &&
+        (!(event.target instanceof Element) || !event.target.closest('.soha-dock-sessions'))
+      )
+        return
       if (maximized) onMaximize()
       else onMinimize()
     }
     window.addEventListener('keydown', handleKeyDown)
     return () => window.removeEventListener('keydown', handleKeyDown)
-  }, [maximized, onMaximize, onMinimize, visible])
-
-  useEffect(() => {
-    if (!visible || maximized) return undefined
-    const handlePointerMove = (event: PointerEvent) => {
-      const resize = resizeRef.current
-      if (!resize || resize.pointerId !== event.pointerId) return
-      event.preventDefault()
-      setDockHeight(clampDockHeight(resize.startHeight + resize.startY - event.clientY))
-    }
-    const handlePointerEnd = (event: PointerEvent) => {
-      if (resizeRef.current?.pointerId === event.pointerId) resizeRef.current = null
-    }
-    window.addEventListener('pointermove', handlePointerMove, { passive: false })
-    window.addEventListener('pointerup', handlePointerEnd)
-    window.addEventListener('pointercancel', handlePointerEnd)
-    return () => {
-      resizeRef.current = null
-      window.removeEventListener('pointermove', handlePointerMove)
-      window.removeEventListener('pointerup', handlePointerEnd)
-      window.removeEventListener('pointercancel', handlePointerEnd)
-    }
-  }, [maximized, visible])
-
-  useEffect(() => {
-    window.dispatchEvent(new Event('soha:session-dock-layout'))
-  }, [dockHeight, maximized, visible])
+  }, [creating, maximized, onMaximize, onMinimize, sessionsVisible])
 
   return (
-    <section
-      ref={dockRef}
-      aria-label={title}
-      className={`soha-realtime-session-dock${maximized ? ' is-maximized' : ''}`}
-      hidden={!visible}
-      style={
-        dockHeight === undefined
-          ? undefined
-          : ({ '--soha-realtime-session-height': `${dockHeight}px` } as CSSProperties)
-      }
+    <DockLayout
+      creation={creation}
+      creating={creating}
+      sessionsVisible={sessionsVisible}
+      maximized={maximized}
+      workspaceWidth={workspaceWidth}
+      maxDockWidth={maxDockWidth}
+      platform={groupByCluster}
+      title={title}
     >
-      {!maximized ? (
-        <div
-          aria-label={resizeLabel}
-          aria-orientation="horizontal"
-          aria-valuemax={dockHeightBounds().max}
-          aria-valuemin={dockHeightBounds().min}
-          aria-valuenow={Math.round(currentDockHeight())}
-          className="soha-realtime-session-dock__resize-handle"
-          role="separator"
-          tabIndex={0}
-          onKeyDown={handleResizeKeyDown}
-          onLostPointerCapture={handleResizePointerEnd}
-          onPointerDown={handleResizePointerDown}
-        />
-      ) : null}
       <div className="soha-realtime-session-dock__header">
         <div className="soha-realtime-session-dock__identity">
-          <CodeOutlined />
           <strong>{title}</strong>
-          {groupByCluster && activeClusterId ? (
-            <Text ellipsis title={activeClusterId} style={{ maxWidth: '28vw' }}>
-              {activeClusterId}
-            </Text>
-          ) : null}
           {activeClusterSessions.length >= 2 ? (
             <div
               className="soha-session-grid-switcher"
               role="group"
               aria-label={localeCode === 'zh_CN' ? '多卡片分屏数量' : 'Multi-card split count'}
             >
-              <AppstoreOutlined className="soha-session-grid-switcher__icon" />
+              <AnimatedIcon name="layout-grid" className="soha-session-grid-switcher__icon" />
               {([1, 2, 3, 4] as MultiCardCount[]).map((count) => {
                 const disabled = count > activeClusterSessions.length && count > 1
                 const active = !soloSessionId && requestedCardCount === count
@@ -738,30 +600,7 @@ export function RealtimeSessionDockPanel({
             </div>
           ) : null}
         </div>
-        <div className="soha-realtime-session-dock__actions">
-          <Button
-            aria-label={
-              maximized
-                ? localeCode === 'zh_CN'
-                  ? '还原实时会话'
-                  : 'Restore live sessions'
-                : localeCode === 'zh_CN'
-                  ? '最大化实时会话'
-                  : 'Maximize live sessions'
-            }
-            icon={maximized ? <CompressOutlined /> : <ExpandOutlined />}
-            size="small"
-            type="text"
-            onClick={onMaximize}
-          />
-          <Button
-            aria-label={localeCode === 'zh_CN' ? '收起实时会话' : 'Minimize live sessions'}
-            icon={<DownOutlined />}
-            size="small"
-            type="text"
-            onClick={onMinimize}
-          />
-        </div>
+        <DockActions onCollapse={onMinimize} />
       </div>
       <div className="soha-realtime-session-dock__body">
         {clusterGroups.map(([clusterId, clusterSessions]) => {
@@ -833,7 +672,7 @@ export function RealtimeSessionDockPanel({
                         className="soha-session-workspace-tag is-add"
                         onClick={() => handleCreateWorkspaceTag(clusterSessions)}
                       >
-                        <PlusOutlined />
+                        <AnimatedIcon name="plus" />
                         <span>{localeCode === 'zh_CN' ? '新建组' : 'New group'}</span>
                       </button>
                     </Tooltip>
@@ -855,7 +694,11 @@ export function RealtimeSessionDockPanel({
                           className={`soha-session-mount-chip${mounted ? ' is-mounted' : ''}`}
                           onClick={() => handleToggleSessionInTag(session.id, clusterSessions)}
                         >
-                          {session.kind === 'logs' ? <FileTextOutlined /> : <CodeOutlined />}
+                          {session.kind === 'logs' ? (
+                            <AnimatedIcon name="results" />
+                          ) : (
+                            <AnimatedIcon name="code" />
+                          )}
                           <span>{shortPod}</span>
                         </button>
                       )
@@ -867,9 +710,11 @@ export function RealtimeSessionDockPanel({
                 activeKey={activeKey}
                 animated={false}
                 classNames={{
+                  header: 'soha-realtime-session-tab-strip',
                   body: 'soha-realtime-session-tabs-body',
                   content: 'soha-realtime-session-tab-content',
                 }}
+                styles={{ item: { padding: '3px 6px' } }}
                 destroyOnHidden={false}
                 hideAdd
                 items={clusterSessions.map((session) => {
@@ -896,8 +741,7 @@ export function RealtimeSessionDockPanel({
                     key: session.id,
                     label: (
                       <span className="soha-realtime-session-tab-label" title={fullLabel}>
-                        {session.kind === 'logs' ? <FileTextOutlined /> : <CodeOutlined />}
-                        <span>{kindLabel}</span>
+                        <span className="soha-realtime-session-tab-label__kind">{kindLabel}</span>
                         <span className="soha-realtime-session-tab-label__pod">
                           {session.podName}
                         </span>
@@ -916,10 +760,12 @@ export function RealtimeSessionDockPanel({
                         {effectiveCount > 1 || isSolo ? (
                           <div className="soha-session-window-card__head">
                             <div className="soha-session-window-card__meta">
-                              <span
-                                className={`soha-session-kind-pill is-${session.kind}`}
-                              >
-                                {session.kind === 'logs' ? <FileTextOutlined /> : <CodeOutlined />}
+                              <span className={`soha-session-kind-pill is-${session.kind}`}>
+                                {session.kind === 'logs' ? (
+                                  <AnimatedIcon name="results" />
+                                ) : (
+                                  <AnimatedIcon name="code" />
+                                )}
                                 {kindLabel}
                               </span>
                               <strong
@@ -960,7 +806,11 @@ export function RealtimeSessionDockPanel({
                                     )
                                   }}
                                 >
-                                  {isSolo ? <CompressOutlined /> : <ExpandOutlined />}
+                                  {isSolo ? (
+                                    <AnimatedIcon name="minimize-2" />
+                                  ) : (
+                                    <AnimatedIcon name="maximize-2" />
+                                  )}
                                 </button>
                               </Tooltip>
                               <Tooltip title={localeCode === 'zh_CN' ? '关闭此窗口' : 'Close'}>
@@ -969,7 +819,7 @@ export function RealtimeSessionDockPanel({
                                   className="soha-session-card-tool-btn is-close"
                                   onClick={() => onCloseSession(session.id)}
                                 >
-                                  <CloseOutlined />
+                                  <AnimatedIcon name="x" />
                                 </button>
                               </Tooltip>
                             </div>
@@ -1004,7 +854,7 @@ export function RealtimeSessionDockPanel({
         })}
         {!activeClusterHasSessions ? (
           <div className="soha-realtime-session-empty" role="status">
-            <CodeOutlined />
+            <AnimatedIcon name="code" />
             <span>
               {!groupByCluster
                 ? localeCode === 'zh_CN'
@@ -1021,6 +871,6 @@ export function RealtimeSessionDockPanel({
           </div>
         ) : null}
       </div>
-    </section>
+    </DockLayout>
   )
 }

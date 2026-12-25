@@ -10,10 +10,9 @@ import {
   WorkloadOverviewMetadata,
 } from '../workloads/shared/workload-overview'
 import { WorkloadPodsTable } from '../workloads/shared/workload-pods-table'
-import { nodeReady, conditionHealthy, nodeUsage } from './node-list-model'
+import { nodeReady, conditionHealthy, nodeUsage, type NodeMetrics } from './node-list-model'
 import { NodeTaints, NodeUsageCell } from './node-cells'
 import type { ClusterNodeDetail, ClusterScope, NodeCondition } from './types'
-import type { MonitoringView } from '../resource-monitoring/types'
 import { StatusTag } from '@/components/status-tag'
 import { AdminTable } from '@/components/admin-table'
 import { formatDateTime } from '@/utils/time'
@@ -104,18 +103,20 @@ export function NodeDetailOverview({
   scope,
   pods,
   canReadPods,
-  monitoring,
+  metrics,
   canReadMetrics,
   metricsFailed,
+  metricsLoading,
   onTabChange,
 }: {
   node: ClusterNodeDetail
   scope: ClusterScope
   pods: Pod[]
   canReadPods: boolean
-  monitoring?: MonitoringView
+  metrics: NodeMetrics
   canReadMetrics: boolean
   metricsFailed: boolean
+  metricsLoading: boolean
   onTabChange: (key: string) => void
 }) {
   const { localeCode } = useI18n()
@@ -200,9 +201,10 @@ export function NodeDetailOverview({
               <div>{kind === 'cpu' ? 'CPU' : zh ? '内存' : 'Memory'}</div>
               <NodeUsageCell
                 kind={kind}
-                usage={nodeUsage(monitoring, scope.clusterId, node.name, kind)}
+                usage={nodeUsage(metrics, node, kind)}
                 canRead={canReadMetrics}
                 failed={metricsFailed}
+                loading={metricsLoading}
               />
             </div>
           ))}

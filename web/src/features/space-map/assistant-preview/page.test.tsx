@@ -33,15 +33,18 @@ vi.mock('@/features/auth', () => ({
 }))
 
 vi.mock('@/stores/auth-store', () => ({
-  useAuthStore: (select: (state: {
-    user: { userId: string; roles: string[] }
-    accessToken: string
-    sessionGeneration: number
-  }) => unknown) => select({
-    user: { userId: mock.userId, roles: ['member'] },
-    accessToken: 'session',
-    sessionGeneration: mock.sessionGeneration,
-  }),
+  useAuthStore: (
+    select: (state: {
+      user: { userId: string; roles: string[] }
+      accessToken: string
+      sessionGeneration: number
+    }) => unknown,
+  ) =>
+    select({
+      user: { userId: mock.userId, roles: ['member'] },
+      accessToken: 'session',
+      sessionGeneration: mock.sessionGeneration,
+    }),
 }))
 
 vi.mock('@/services/api-client', () => ({
@@ -49,16 +52,33 @@ vi.mock('@/services/api-client', () => ({
 }))
 
 vi.mock('./canvas', () => ({
-  AssistantCanvas: ({ onSelect, name, graph }: {
+  AssistantCanvas: ({
+    onSelect,
+    name,
+    graph,
+  }: {
     onSelect?: (id: string) => void
     name: (id: string) => string
     graph: { nodes: Array<{ id: string }> }
-  }) => <div data-testid="visit-graph">{graph.nodes.map(({ id }) => onSelect
-    ? <button type="button" key={id} onClick={() => onSelect(id)}>{name(id)}</button>
-    : <span key={id}>{name(id)}</span>)}</div>,
+  }) => (
+    <div data-testid="visit-graph">
+      {graph.nodes.map(({ id }) =>
+        onSelect ? (
+          <button type="button" key={id} onClick={() => onSelect(id)}>
+            {name(id)}
+          </button>
+        ) : (
+          <span key={id}>{name(id)}</span>
+        ),
+      )}
+    </div>
+  ),
 }))
 
-function data(scope: 'self' | 'organization', values: Partial<SpaceMapAssistantVisitPage> = {}): SpaceMapAssistantVisitPage {
+function data(
+  scope: 'self' | 'organization',
+  values: Partial<SpaceMapAssistantVisitPage> = {},
+): SpaceMapAssistantVisitPage {
   return {
     scope,
     viewerUserId: mock.userId,
@@ -70,13 +90,15 @@ function data(scope: 'self' | 'organization', values: Partial<SpaceMapAssistantV
       { userId: other, displayName: '周远' },
     ],
     directions: [{ visitorUserId: mock.userId, recipientUserId: other, count: 2 }],
-    records: [{
-      id: 'latest',
-      kind: 'inquiry',
-      visitorUserId: mock.userId,
-      recipientUserId: other,
-      visitedAt: '2026-12-01T06:20:00Z',
-    }],
+    records: [
+      {
+        id: 'latest',
+        kind: 'inquiry',
+        visitorUserId: mock.userId,
+        recipientUserId: other,
+        visitedAt: '2026-12-01T06:20:00Z',
+      },
+    ],
     graphTruncated: false,
     ...values,
   }
@@ -88,11 +110,12 @@ let client: QueryClient
 
 beforeAll(() => {
   vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true)
-  window.matchMedia ??= () => ({
-    matches: false,
-    addListener: () => undefined,
-    removeListener: () => undefined,
-  }) as unknown as MediaQueryList
+  window.matchMedia ??= () =>
+    ({
+      matches: false,
+      addListener: () => undefined,
+      removeListener: () => undefined,
+    }) as unknown as MediaQueryList
 })
 
 beforeEach(() => {
@@ -113,19 +136,34 @@ afterEach(async () => {
 
 async function settle(condition: () => boolean) {
   await vi.waitFor(async () => {
-    await act(async () => { await new Promise((resolve) => setTimeout(resolve, 0)) })
+    await act(async () => {
+      await new Promise((resolve) => setTimeout(resolve, 0))
+    })
     expect(condition()).toBe(true)
   })
 }
 
 async function render() {
-  await act(async () => root.render(
-    <QueryClientProvider client={client}><SpaceAssistantPreviewPage /></QueryClientProvider>,
-  ))
+  await act(async () =>
+    root.render(
+      <QueryClientProvider client={client}>
+        <SpaceAssistantPreviewPage />
+      </QueryClientProvider>,
+    ),
+  )
 }
 
 function button(label: string, node: ParentNode = container) {
-  return Array.from(node.querySelectorAll('button')).find((element) => element.textContent?.trim() === label)
+  return Array.from(node.querySelectorAll('button')).find(
+    (element) =>
+      element.getAttribute('aria-label') === label || element.textContent?.trim() === label,
+  )
+}
+
+function scopeOption(label: string, node: ParentNode = container) {
+  return Array.from(node.querySelectorAll<HTMLElement>('.ant-segmented-item')).find(
+    (element) => element.textContent?.trim() === label,
+  )
 }
 
 async function click(label: string, node: ParentNode = container) {
@@ -146,7 +184,7 @@ describe('Assistant visit workspace', () => {
     await render()
     await settle(() => container.textContent?.includes('周远的助手') === true)
     expect(params(mock.get.mock.calls[0][0]).toString()).toBe('scope=self')
-    expect(button('查看组织访问')).toBeUndefined()
+    expect(scopeOption('组织访问')).toBeUndefined()
     expect(container.querySelectorAll('[data-testid="visit-graph"] button')).toHaveLength(0)
     expect(container.querySelector('time[datetime="2026-12-01T06:20:00Z"]')).not.toBeNull()
     expect(container.querySelector('.soha-assistant-recipients')?.textContent).toContain('2 次')
@@ -155,21 +193,25 @@ describe('Assistant visit workspace', () => {
   it('freezes server window bounds for the next cursor and keeps the original direction count', async () => {
     mock.get.mockImplementation(async (path: string) => {
       if (!params(path).has('cursor')) return { data: data('self', { nextCursor: 'opaque+page=' }) }
-      return { data: data('self', {
-        directions: [{ visitorUserId: mock.userId, recipientUserId: other, count: 99 }],
-        records: [{
-          id: 'previous',
-          kind: 'delegation',
-          visitorUserId: mock.userId,
-          recipientUserId: other,
-          visitedAt: '2026-11-30T01:35:00Z',
-        }],
-      }) }
+      return {
+        data: data('self', {
+          directions: [{ visitorUserId: mock.userId, recipientUserId: other, count: 99 }],
+          records: [
+            {
+              id: 'previous',
+              kind: 'delegation',
+              visitorUserId: mock.userId,
+              recipientUserId: other,
+              visitedAt: '2026-11-30T01:35:00Z',
+            },
+          ],
+        }),
+      }
     })
     await render()
     await settle(() => Boolean(button('下一页')))
     await click('下一页')
-    await settle(() => container.textContent?.includes('第 2 页') === true)
+    await settle(() => container.querySelector('[aria-current="page"]')?.textContent === '2')
     const next = params(mock.get.mock.calls[1][0])
     expect(next.get('cursor')).toBe('opaque+page=')
     expect(next.get('from')).toBe(from)
@@ -184,28 +226,37 @@ describe('Assistant visit workspace', () => {
       const query = params(path)
       if (query.get('scope') !== 'organization') return { data: data('self') }
       const reverse = { visitorUserId: other, recipientUserId: mock.userId, count: 1 }
-      return { data: data('organization', {
-        directions: query.has('visitorUserId') ? [reverse] : [...data('self').directions, reverse],
-        records: [],
-      }) }
+      return {
+        data: data('organization', {
+          directions: query.has('visitorUserId')
+            ? [reverse]
+            : [...data('self').directions, reverse],
+          records: [],
+        }),
+      }
     })
     await render()
-    await settle(() => Boolean(button('查看组织访问')))
+    await settle(() => Boolean(scopeOption('组织访问')))
     expect(mock.get).toHaveBeenCalledTimes(1)
-    await click('查看组织访问')
+    await act(async () => scopeOption('组织访问')?.click())
     await settle(() => Boolean(container.querySelector('[data-scope="organization"]')))
     const graph = container.querySelector('[data-testid="visit-graph"]')
     expect(graph).not.toBeNull()
     await click('周远的助手', graph!)
-    await settle(() => container.querySelector('.soha-assistant-ledger-intro h3')?.textContent === '周远的助手')
+    await settle(
+      () =>
+        container.querySelector('.soha-assistant-ledger-intro h3')?.textContent === '周远的助手',
+    )
     expect(params(mock.get.mock.calls[2][0]).get('visitorUserId')).toBe(other)
-    expect(container.querySelector('.soha-assistant-recipients')?.textContent).toContain('林晓的助手')
+    expect(container.querySelector('.soha-assistant-recipients')?.textContent).toContain(
+      '林晓的助手',
+    )
 
     mock.permissions = [portal, personal]
     await render()
     expect(container.querySelector('[data-scope="organization"]')).toBeNull()
     await settle(() => Boolean(container.querySelector('[data-scope="self"]')))
-    expect(button('查看组织访问')).toBeUndefined()
+    expect(scopeOption('组织访问')).toBeUndefined()
     expect(params(mock.get.mock.calls.at(-1)?.[0]).toString()).toBe('scope=self')
   })
 
@@ -215,5 +266,22 @@ describe('Assistant visit workspace', () => {
     await settle(() => Boolean(container.querySelector('[role="alert"]')))
     expect(container.textContent).not.toContain('private diagnostic text')
     expect(container.querySelector('[data-testid="visit-graph"]')).toBeNull()
+  })
+
+  it('folds controls into floating card headers without a detached toolbar', async () => {
+    mock.get.mockImplementation(async (path: string) => ({
+      data: data(params(path).get('scope') === 'organization' ? 'organization' : 'self'),
+    }))
+    await render()
+    await settle(() => Boolean(scopeOption('组织访问')))
+    expect(container.querySelector('.soha-assistant-toolbar')).toBeNull()
+    expect(
+      container.querySelector('.soha-assistant-graph__head button[aria-label="刷新访问记录"]'),
+    ).not.toBeNull()
+    await act(async () => scopeOption('组织访问')?.click())
+    await settle(() => Boolean(container.querySelector('[data-scope="organization"]')))
+    expect(
+      container.querySelector('.soha-assistant-visitors__head .soha-assistant-search'),
+    ).not.toBeNull()
   })
 })

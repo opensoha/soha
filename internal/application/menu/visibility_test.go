@@ -7,16 +7,13 @@ import (
 	domainmenu "github.com/opensoha/soha/internal/domain/menu"
 )
 
-func TestResourceMonitoringMenusRequireWorkbenchNodeAndExactView(t *testing.T) {
-	for _, view := range []string{"overview", "cpu", "memory", "conntrack", "pods"} {
-		item := domainmenu.Record{ID: "resource-monitoring-" + view, Path: "/resource-monitoring/" + view}
-		permission := "platform.resource-monitoring." + view + ".view"
-		if isVisibleByPermissions(item, []string{appaccess.PermWorkbenchPlatformView, permission}) || isVisibleByPermissions(item, []string{appaccess.PermPlatformNodesView, permission}) {
-			t.Fatal("monitoring menu omitted a prerequisite")
-		}
-		if !isVisibleByPermissions(item, []string{appaccess.PermWorkbenchPlatformView, appaccess.PermPlatformNodesView, permission}) {
-			t.Fatal("authorized monitoring menu hidden")
-		}
+func TestNodeMenuRequiresNodeBrowsePermission(t *testing.T) {
+	item := domainmenu.Record{ID: "cluster-resources-nodes", Path: "/cluster-resources/nodes"}
+	if isVisibleByPermissions(item, []string{appaccess.PermWorkbenchPlatformView, appaccess.PermPlatformNodesMetricsView}) {
+		t.Fatal("metrics permission granted node browsing")
+	}
+	if !isVisibleByPermissions(item, []string{appaccess.PermWorkbenchPlatformView, appaccess.PermPlatformNodesView}) {
+		t.Fatal("node browse access unexpectedly requires metrics permission")
 	}
 }
 
@@ -37,9 +34,8 @@ func TestApplicationLoginRecordsRequireAuditAndInternalWorkbenchPermissions(t *t
 
 func TestApplicationMenusRequireDeliveryWorkbenchEntry(t *testing.T) {
 	for _, item := range []domainmenu.Record{
-		{ID: "builds", Path: "/applications"},
-		{ID: "release-board", Path: "/release-board"},
-		{ID: "delivery-manifest-library", Path: "/delivery/manifests"},
+		{ID: "delivery-applications", Path: "/applications"},
+		{ID: "delivery-blueprints", Path: "/delivery/blueprints"},
 	} {
 		if isVisibleByPermissions(item, []string{appaccess.PermDeliveryApplicationsView}) {
 			t.Fatalf("%s should require %s", item.ID, appaccess.PermWorkbenchDeliveryView)
@@ -66,7 +62,7 @@ func TestDeliveryBatchMenusRequireWorkflowAndWorkbenchPermissions(t *testing.T) 
 }
 
 func TestDeliveryEnvironmentDirectoryRequiresDeliveryWorkbench(t *testing.T) {
-	item := domainmenu.Record{ID: "delivery-environment-directory", Path: "/delivery/environments", Enabled: true}
+	item := domainmenu.Record{ID: "delivery-environments", Path: "/delivery/environments", Enabled: true}
 	if isVisibleByPermissions(item, []string{appaccess.PermDeliveryApplicationEnvView}) ||
 		!isVisibleByPermissions(item, []string{appaccess.PermDeliveryApplicationEnvView, appaccess.PermWorkbenchDeliveryView}) {
 		t.Fatal("environment directory must require both the view and Delivery workbench permissions")
@@ -75,42 +71,65 @@ func TestDeliveryEnvironmentDirectoryRequiresDeliveryWorkbench(t *testing.T) {
 
 func TestDeliveryWorkbenchTaskMenusUseAnyEvidencePermission(t *testing.T) {
 	overviewMenu := domainmenu.Record{ID: "delivery-overview", Path: "/delivery/overview"}
-	testingMenu := domainmenu.Record{ID: "delivery-testing", Path: "/delivery/testing"}
+	testPlansMenu := domainmenu.Record{ID: "delivery-test-plans", Path: "/delivery/test-plans"}
+	testRunsMenu := domainmenu.Record{ID: "delivery-test-runs", Path: "/delivery/test-runs"}
+	qualityGatesMenu := domainmenu.Record{ID: "delivery-quality-gates", Path: "/delivery/quality-gates"}
 	analysisMenu := domainmenu.Record{ID: "delivery-analysis", Path: "/delivery/analysis"}
+	runnersMenu := domainmenu.Record{ID: "delivery-runners", Path: "/delivery/runners"}
+	signingKeysMenu := domainmenu.Record{ID: "delivery-signing-keys", Path: "/delivery/signing-keys"}
 
-	if isVisibleByPermissions(testingMenu, []string{appaccess.PermDeliveryReleaseBundlesView}) {
-		t.Fatalf("delivery testing menu should require %s", appaccess.PermWorkbenchDeliveryView)
+	if isVisibleByPermissions(testPlansMenu, []string{appaccess.PermDeliveryReleaseBundlesView}) {
+		t.Fatalf("delivery test plans menu should require %s", appaccess.PermWorkbenchDeliveryView)
 	}
 	if !isVisibleByPermissions(overviewMenu, []string{appaccess.PermWorkbenchDeliveryView, appaccess.PermDeliveryApplicationEnvView}) {
 		t.Fatal("delivery overview menu should accept any delivery summary permission")
 	}
-	if !isVisibleByPermissions(testingMenu, []string{appaccess.PermWorkbenchDeliveryView, appaccess.PermDeliveryReleaseBundlesView}) {
-		t.Fatalf("delivery testing menu should be visible with release bundle evidence permission")
+	if !isVisibleByPermissions(testPlansMenu, []string{appaccess.PermWorkbenchDeliveryView, appaccess.PermDeliveryReleaseBundlesView}) {
+		t.Fatalf("delivery test plans menu should be visible with release bundle evidence permission")
 	}
-	if !isVisibleByPermissions(testingMenu, []string{appaccess.PermWorkbenchDeliveryView, appaccess.PermDeliveryExecutionTasksView}) {
-		t.Fatalf("delivery testing menu should be visible with execution task evidence permission")
+	if !isVisibleByPermissions(testRunsMenu, []string{appaccess.PermWorkbenchDeliveryView, appaccess.PermDeliveryExecutionTasksView}) {
+		t.Fatalf("delivery test runs menu should be visible with execution task evidence permission")
+	}
+	if !isVisibleByPermissions(qualityGatesMenu, []string{appaccess.PermWorkbenchDeliveryView, appaccess.PermDeliveryWorkflowsView}) {
+		t.Fatalf("delivery quality gates menu should be visible with workflow permission")
 	}
 	if !isVisibleByPermissions(analysisMenu, []string{appaccess.PermWorkbenchDeliveryView, appaccess.PermDeliveryReleaseBoardView}) {
 		t.Fatalf("delivery analysis menu should be visible with release board evidence permission")
 	}
+	if !isVisibleByPermissions(runnersMenu, []string{appaccess.PermWorkbenchDeliveryView, appaccess.PermSettingsSystemIntegrationsView}) {
+		t.Fatalf("delivery runners menu should be visible with system integrations view permission")
+	}
+	if !isVisibleByPermissions(signingKeysMenu, []string{appaccess.PermWorkbenchDeliveryView, appaccess.PermSettingsSystemIntegrationsView}) {
+		t.Fatalf("delivery signing keys menu should be visible with system integrations view permission")
+	}
 
-	templatesHub := domainmenu.Record{ID: "delivery-templates", Path: "/delivery/templates"}
-	infraHub := domainmenu.Record{ID: "delivery-infrastructure", Path: "/delivery/infrastructure"}
-	recordsHub := domainmenu.Record{ID: "execution-history", Path: "/execution-history"}
-	if isVisibleByPermissions(templatesHub, []string{appaccess.PermDeliveryBuildTemplatesView}) {
-		t.Fatalf("delivery templates hub should require %s", appaccess.PermWorkbenchDeliveryView)
+	buildTpl := domainmenu.Record{ID: "delivery-build-templates", Path: "/delivery/build-templates"}
+	deployTpl := domainmenu.Record{ID: "delivery-deployment-templates", Path: "/delivery/deployment-templates"}
+	wfTpl := domainmenu.Record{ID: "delivery-workflow-templates", Path: "/delivery/workflow-templates"}
+	registries := domainmenu.Record{ID: "delivery-registries", Path: "/delivery/registries"}
+	artifacts := domainmenu.Record{ID: "delivery-artifacts", Path: "/delivery/artifacts"}
+	channels := domainmenu.Record{ID: "delivery-channels", Path: "/delivery/channels"}
+
+	if isVisibleByPermissions(buildTpl, []string{appaccess.PermDeliveryBuildTemplatesView}) {
+		t.Fatalf("build templates menu should require %s", appaccess.PermWorkbenchDeliveryView)
 	}
-	if !isVisibleByPermissions(templatesHub, []string{appaccess.PermWorkbenchDeliveryView, appaccess.PermDeliveryWorkflowTemplatesView}) {
-		t.Fatal("delivery templates hub should accept any template tab permission")
+	if !isVisibleByPermissions(buildTpl, []string{appaccess.PermWorkbenchDeliveryView, appaccess.PermDeliveryBuildTemplatesView}) {
+		t.Fatal("build templates menu should be visible with build template view permission")
 	}
-	if isVisibleByPermissions(infraHub, []string{appaccess.PermDeliveryRegistriesView}) {
-		t.Fatalf("delivery infrastructure hub should require %s", appaccess.PermWorkbenchDeliveryView)
+	if !isVisibleByPermissions(deployTpl, []string{appaccess.PermWorkbenchDeliveryView, appaccess.PermDeliveryDeploymentTemplatesView}) {
+		t.Fatal("deployment templates menu should be visible with deployment template view permission")
 	}
-	if !isVisibleByPermissions(infraHub, []string{appaccess.PermWorkbenchDeliveryView, appaccess.PermDeliveryRegistriesView}) {
-		t.Fatal("delivery infrastructure hub should accept registry or environment view permission")
+	if !isVisibleByPermissions(wfTpl, []string{appaccess.PermWorkbenchDeliveryView, appaccess.PermDeliveryWorkflowTemplatesView}) {
+		t.Fatal("workflow templates menu should be visible with workflow template view permission")
 	}
-	if !isVisibleByPermissions(recordsHub, []string{appaccess.PermWorkbenchDeliveryView, appaccess.PermDeliveryReleasesView}) {
-		t.Fatal("delivery records hub should accept release records view permission")
+	if !isVisibleByPermissions(registries, []string{appaccess.PermWorkbenchDeliveryView, appaccess.PermDeliveryRegistriesView}) {
+		t.Fatal("registries menu should be visible with registries view permission")
+	}
+	if !isVisibleByPermissions(artifacts, []string{appaccess.PermWorkbenchDeliveryView, appaccess.PermDeliveryReleaseBundlesView}) {
+		t.Fatal("artifacts menu should be visible with release bundle view permission")
+	}
+	if !isVisibleByPermissions(channels, []string{appaccess.PermWorkbenchDeliveryView, appaccess.PermDeliveryReleaseBundlesView}) {
+		t.Fatal("channels menu should be visible with release bundle view permission")
 	}
 }
 
@@ -214,13 +233,11 @@ func TestCanonicalRouteMenusUseTheirRoutePermissions(t *testing.T) {
 	}{
 		{id: "platform-manifests", path: "/manifests", permission: appaccess.PermDeliveryApplicationsView},
 		{id: "resource-comparison", path: "/resource-comparison", permission: appaccess.PlatformActionPermission("workloads", "Deployment", "view")},
-		{id: "delivery-manifest-library", path: "/delivery/manifests", permission: appaccess.PermDeliveryApplicationsView},
-		{id: "release-board", path: "/release-board", permission: appaccess.PermDeliveryWorkflowsView},
+		{id: "delivery-workflows", path: "/delivery/workflows", permission: appaccess.PermDeliveryWorkflowsView},
 		{id: "monitoring-workbench-integrations", path: "/monitoring-workbench/integrations", permission: appaccess.PermObserveAlertIntegrationsView},
 		{id: "monitoring-workbench-oncall-settings", path: "/monitoring-workbench/oncall/settings", permission: appaccess.PermObserveOncallView},
 		{id: "docker-workbench-hosts", path: "/compute/runtimes/hosts", permission: appaccess.PermDockerHostsView},
 		{id: "docker-workbench-projects", path: "/compute/runtimes/projects", permission: appaccess.PermDockerProjectsView},
-		{id: "docker-workbench-templates", path: "/compute/runtimes/templates", permission: appaccess.PermDockerTemplatesView},
 		{id: "access-directory-sync", path: "/access/directory-sync", permission: appaccess.PermAccessDirectoryView},
 	}
 
@@ -238,26 +255,19 @@ func TestCanonicalRouteMenusUseTheirRoutePermissions(t *testing.T) {
 	}
 }
 
-func TestComputeTaskMenusUseCategoryPermissions(t *testing.T) {
-	tests := []struct {
-		id         string
-		permission string
+func TestRetiredComputeTaskAndTemplateMenusHaveNoVisibilityRules(t *testing.T) {
+	for _, tc := range []struct {
+		id   string
+		path string
 	}{
-		{id: "compute-workbench-tasks-operations", permission: appaccess.PermVirtualizationOperationsView},
-	}
-
-	for _, test := range tests {
-		t.Run(test.id, func(t *testing.T) {
-			item := domainmenu.Record{ID: test.id, Path: "/compute/tasks"}
-			if !isVisibleByPermissions(item, []string{appaccess.PermWorkbenchComputeView, test.permission}) {
-				t.Fatalf("%s should be visible with %s", test.id, test.permission)
-			}
-		})
-	}
-	for _, id := range []string{"compute-workbench-tasks-sync", "compute-workbench-tasks-build"} {
-		item := domainmenu.Record{ID: id, Path: "/compute/tasks"}
-		if isVisibleByPermissions(item, []string{appaccess.PermWorkbenchComputeView, appaccess.PermVirtualizationSyncManage, appaccess.PermDockerOperationsView}) {
-			t.Fatalf("legacy task menu %s must not have a visibility rule", id)
+		{id: "compute-workbench-tasks-operations", path: "/compute/tasks"},
+		{id: "compute-workbench-tasks-sync", path: "/compute/tasks"},
+		{id: "compute-workbench-tasks-build", path: "/compute/tasks"},
+		{id: "docker-workbench-templates", path: "/compute/runtimes/templates"},
+	} {
+		item := domainmenu.Record{ID: tc.id, Path: tc.path}
+		if isVisibleByPermissions(item, []string{appaccess.PermWorkbenchComputeView, appaccess.PermVirtualizationOperationsView, appaccess.PermVirtualizationSyncManage, appaccess.PermDockerOperationsView, appaccess.PermDockerProjectsView}) {
+			t.Fatalf("retired compute menu %s must not have a visibility rule", tc.id)
 		}
 	}
 }

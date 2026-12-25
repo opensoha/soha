@@ -34,7 +34,6 @@ import type {
   KubernetesServiceImportInput,
   HelmReleaseImportInput,
   RegistryInput,
-  WorkflowDecisionInput,
   DeliveryReleaseBundlePromoteRequest,
   DeliveryReleaseBundleSignatureRequest,
   DeliveryChannelPublishRequest,
@@ -111,9 +110,6 @@ export function invalidateRuntimeQueries(queryClient: QueryClient) {
     deliveryKeys.batches.all,
     deliveryKeys.plans.all,
     deliveryKeys.applications.all,
-    deliveryKeys.builds.all,
-    deliveryKeys.workflows.all,
-    deliveryKeys.releases.all,
     deliveryKeys.releaseBoard.all,
     deliveryKeys.releaseBundles.all,
     deliveryKeys.executionTasks.all,
@@ -449,20 +445,6 @@ export const deliveryMutations = {
         mutationFn: deliveryApi.blueprints.renderSpec,
       }),
   },
-  workflows: {
-    approve: (queryClient: QueryClient) =>
-      mutationOptions({
-        mutationKey: deliveryMutationKeys.workflows('approve'),
-        mutationFn: (payload: WorkflowDecisionInput) => deliveryApi.workflows.approve(payload),
-        onSuccess: () => invalidateRuntimeQueries(queryClient),
-      }),
-    reject: (queryClient: QueryClient) =>
-      mutationOptions({
-        mutationKey: deliveryMutationKeys.workflows('reject'),
-        mutationFn: (payload: WorkflowDecisionInput) => deliveryApi.workflows.reject(payload),
-        onSuccess: () => invalidateRuntimeQueries(queryClient),
-      }),
-  },
   registries: {
     create: (queryClient: QueryClient) =>
       mutationOptions({
@@ -706,6 +688,40 @@ export const deliveryMutations = {
           invalidateDeliveryKeys(queryClient, [
             deliveryKeys.workloads.all,
             deliveryKeys.applications.all,
+          ]),
+      }),
+    composeRollback: (queryClient: QueryClient) =>
+      mutationOptions({
+        mutationKey: deliveryMutationKeys.workloads('compose-rollback'),
+        mutationFn: ({
+          applicationId,
+          applicationEnvironmentId,
+          serviceId,
+          input,
+        }: {
+          applicationId: string
+          applicationEnvironmentId: string
+          serviceId: string
+          input: { targetDeliveryPlanId?: string; releaseBundleId?: string; reason?: string }
+        }) =>
+          deliveryApi.workloads.composeRollback(
+            applicationId,
+            applicationEnvironmentId,
+            serviceId,
+            input,
+          ),
+        onSuccess: (_result, variables) =>
+          invalidateDeliveryKeys(queryClient, [
+            deliveryKeys.workloads.composeRuntime(
+              variables.applicationId,
+              variables.applicationEnvironmentId,
+              variables.serviceId,
+            ),
+            deliveryKeys.workloads.composeRevisions(
+              variables.applicationId,
+              variables.applicationEnvironmentId,
+              variables.serviceId,
+            ),
           ]),
       }),
   },

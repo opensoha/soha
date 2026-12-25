@@ -14,8 +14,8 @@ export function podResourceMinimumWidth(resource: 'cpu' | 'memory', pods: readon
     (longest, pod) => Math.max(longest, formatPodResourceValue(resource, pod[resource]).length),
     6,
   )
-  // Value lives inside the bar; reserve full text width plus inner and cell padding.
-  return characters * 8 + 40
+  // Keep an 80px bar after the table applies 12px cell padding on each side.
+  return Math.max(104, characters * 8 + 40)
 }
 
 function formatPodResourceValue(resource: 'cpu' | 'memory', value?: string) {

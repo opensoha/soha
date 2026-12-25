@@ -1,12 +1,12 @@
 import { ContextFeedback } from '@/components/context-feedback'
-import { operationModalStyles } from '@/components/modal-styles'
+import { operationModalStyles, viewportModalStyle } from '@/components/modal-styles'
 import { ReadFeedback } from '@/components/request-feedback'
 import { TableRowActionMenu } from '@/components/table-row-action-menu'
 import { useOperationMutation } from '@/components/use-operation-mutation'
 import { useI18n } from '@/i18n'
 import { queryAccessDenied, readableQueryData } from '@/utils/query-feedback'
 import { tableColumnPresets } from '@/utils/table-columns'
-import { DeleteOutlined, EditOutlined, PlusOutlined } from '@ant-design/icons'
+import { AnimatedIcon } from '@/components/animated-icon'
 import type {
   EndpointDevicePostureStatus,
   EndpointDeviceManagementState,
@@ -300,7 +300,7 @@ export function NetworkPolicyPane({ canCreate, canDelete, canUpdate }: NetworkPo
                     ? [
                         {
                           key: 'edit',
-                          icon: <EditOutlined />,
+                          icon: <AnimatedIcon name="pencil" />,
                           label: t('networkAccess.policy.edit', '编辑策略'),
                           disabled: operationBlocked,
                           onClick: () => openEditor(policy),
@@ -312,7 +312,7 @@ export function NetworkPolicyPane({ canCreate, canDelete, canUpdate }: NetworkPo
                     ? [
                         {
                           key: 'delete',
-                          icon: <DeleteOutlined />,
+                          icon: <AnimatedIcon name="trash-2" />,
                           label: t('networkAccess.policy.delete', '删除策略'),
                           danger: true,
                           disabled: operationBlocked,
@@ -419,7 +419,7 @@ export function NetworkPolicyPane({ canCreate, canDelete, canUpdate }: NetworkPo
               canCreate ? (
                 <Button
                   type="primary"
-                  icon={<PlusOutlined />}
+                  icon={<AnimatedIcon name="plus" />}
                   onClick={() => openEditor()}
                   disabled={operationBlocked}
                 >
@@ -656,7 +656,7 @@ export function NetworkPolicyPane({ canCreate, canDelete, canUpdate }: NetworkPo
       <Tabs items={tabs} />
       <Modal
         styles={operationModalStyles}
-        style={{ top: 32 }}
+        style={viewportModalStyle}
         centered
         destroyOnHidden
         mask={{ closable: false }}

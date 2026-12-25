@@ -233,3 +233,28 @@ func requireSnapshotTestNoError(t *testing.T, err error) {
 		t.Fatal(err)
 	}
 }
+
+func TestApplyDeliveryRollbackReanchorsGeneration(t *testing.T) {
+	service, repo, _, target := newSnapshotTestService()
+	snapshot, err := service.CreateDeliverySnapshot(context.Background(), testPrincipal(), "payments", "payments-dev", target, 1, "plan-old", domainmanifest.DeliveryArtifacts{})
+	requireSnapshotTestNoError(t, err)
+	approveSnapshotPreflight(repo, snapshot)
+
+	// Simulate newer deploys advancing the live deployment generation past snapshot.ExpectedGeneration.
+	repo.deployment = domainmanifest.Deployment{ID: "dep-1", PackageID: repo.base.item.ID, BindingID: repo.binding.ID, Generation: 5}
+	if _, _, err := service.ApplyDeliverySnapshot(context.Background(), testPrincipal(), snapshot); !errors.Is(err, apperrors.ErrConflict) {
+		t.Fatalf("expected stale forward apply to conflict, got %v", err)
+	}
+
+	deployment, task, err := service.ApplyDeliveryRollback(context.Background(), testPrincipal(), snapshot)
+	requireSnapshotTestNoError(t, err)
+	if deployment.Generation != 6 || task.ID == "" {
+		t.Fatalf("expected rollback to advance generation from 5 to 6, got gen=%d task=%q", deployment.Generation, task.ID)
+	}
+	// Idempotent retry must not bump generation a second time.
+	deploymentRetry, taskRetry, err := service.ApplyDeliveryRollback(context.Background(), testPrincipal(), snapshot)
+	requireSnapshotTestNoError(t, err)
+	if deploymentRetry.Generation != 6 || taskRetry.ID != task.ID {
+		t.Fatalf("expected idempotent retry gen=6 task=%s, got gen=%d task=%s", task.ID, deploymentRetry.Generation, taskRetry.ID)
+	}
+}

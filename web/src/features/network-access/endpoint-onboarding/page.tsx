@@ -14,15 +14,7 @@ import { tableColumnPresets } from '@/utils/table-columns'
 import type { LocaleCode } from '@/i18n'
 import { queryAccessDenied, readableQueryData } from '@/utils/query-feedback'
 import { formatDateTime } from '@/utils/time'
-import {
-  CheckOutlined,
-  CloseOutlined,
-  CopyOutlined,
-  DeleteOutlined,
-  DownloadOutlined,
-  StopOutlined,
-  UndoOutlined,
-} from '@ant-design/icons'
+import { AnimatedIcon } from '@/components/animated-icon'
 import type {
   EndpointOnboardingPolicy,
   EndpointOnboardingRequest,
@@ -35,6 +27,7 @@ import {
   Collapse,
   Flex,
   Form,
+  Input,
   InputNumber,
   Select,
   Space,
@@ -42,7 +35,7 @@ import {
   Typography,
 } from 'antd'
 import type { TableColumnsType } from 'antd'
-import { useEffect, type ReactNode } from 'react'
+import { useEffect, useMemo, useState, type ReactNode } from 'react'
 import { endpointOnboardingMutations, endpointOnboardingQueries } from './queries'
 import { windowsInstallerCommand } from './installer-command'
 import { authorizedSoftwareCatalogQuery, buildSoftwareDownloads } from './software-releases'
@@ -310,14 +303,14 @@ function AdminRequests({
                 ? confirm(
                     'approve',
                     t('networkAccess.onboarding.approve', '批准'),
-                    <CheckOutlined />,
+                    <AnimatedIcon name="check" />,
                   )
                 : null,
               (row.status === 'pending' || row.status === 'approved') && canRevoke
                 ? confirm(
                     'reject',
                     t('networkAccess.onboarding.reject', '拒绝'),
-                    <CloseOutlined />,
+                    <AnimatedIcon name="x" />,
                     true,
                   )
                 : null,
@@ -325,7 +318,7 @@ function AdminRequests({
                 ? confirm(
                     'revoke',
                     t('networkAccess.onboarding.revoke', '撤销'),
-                    <StopOutlined />,
+                    <AnimatedIcon name="circle-stop" />,
                     true,
                   )
                 : null,
@@ -333,7 +326,7 @@ function AdminRequests({
                 ? confirm(
                     'unblock',
                     t('networkAccess.onboarding.unblock', '解除阻断'),
-                    <UndoOutlined />,
+                    <AnimatedIcon name="undo-2" />,
                   )
                 : null,
             ]}
@@ -371,10 +364,11 @@ function AdminRequests({
   )
 }
 
-function OwnDevices() {
+export function OwnEndpointDevicesSection() {
   const { localeCode, t } = useI18n()
   const { modal } = App.useApp()
   const client = useQueryClient()
+  const [keyword, setKeyword] = useState('')
   const devices = useQuery(endpointOnboardingQueries.ownDevices())
   const remove = useOperationMutation(endpointOnboardingMutations.removeOwn(client), {
     label: ['移除本人终端', 'Remove own endpoint'],
@@ -384,6 +378,22 @@ function OwnDevices() {
       evidence: statusLabel(data.status, localeCode),
     }),
   })
+  const rows = useMemo(() => {
+    const source = readableQueryData(devices) ?? []
+    const q = keyword.trim().toLowerCase()
+    if (!q) return source
+    return source.filter((row) =>
+      [
+        row.deviceId,
+        row.status,
+        statusLabel(row.status, localeCode),
+        row.blocked ? '阻断 blocked' : '正常 ok',
+      ]
+        .join(' ')
+        .toLowerCase()
+        .includes(q),
+    )
+  }, [devices, keyword, localeCode])
   const denied = queryAccessDenied(devices)
   if (denied) return <ManagementState kind="no-permission" />
   const blocked = remove.blocked || devices.isFetching
@@ -392,25 +402,31 @@ function OwnDevices() {
       title: t('networkAccess.onboarding.deviceId', '设备 ID'),
       dataIndex: 'deviceId',
       ellipsis: true,
+      sorter: (a, b) => a.deviceId.localeCompare(b.deviceId),
     },
     {
       title: t('networkAccess.onboarding.status', '状态'),
       dataIndex: 'status',
+      sorter: (a, b) =>
+        statusLabel(a.status, localeCode).localeCompare(statusLabel(b.status, localeCode)),
       render: (value) => <OnboardingStatus value={value} />,
     },
     {
       title: t('networkAccess.onboarding.blocked', '阻断'),
       dataIndex: 'blocked',
+      sorter: (a, b) => Number(a.blocked) - Number(b.blocked),
       render: (value: boolean) => <BooleanTag value={value} />,
     },
     {
       title: t('networkAccess.onboarding.createdAt', '申请时间'),
       dataIndex: 'createdAt',
+      sorter: (a, b) => a.createdAt.localeCompare(b.createdAt),
       render: (value: string) => formatDateTime(value),
     },
     {
       title: t('networkAccess.onboarding.expiresAt', '有效期至'),
       dataIndex: 'expiresAt',
+      sorter: (a, b) => (a.expiresAt ?? '').localeCompare(b.expiresAt ?? ''),
       render: (value: string) => formatDateTime(value),
     },
     {
@@ -424,7 +440,7 @@ function OwnDevices() {
             items={[
               {
                 key: 'remove',
-                icon: <DeleteOutlined />,
+                icon: <AnimatedIcon name="trash-2" />,
                 danger: true,
                 label: t('networkAccess.onboarding.remove', '移除'),
                 disabled: blocked,
@@ -452,12 +468,25 @@ function OwnDevices() {
       <AdminTable
         rowKey="id"
         columns={columns}
-        dataSource={readableQueryData(devices) ?? []}
+        dataSource={rows}
+        enableDensity
         loading={devices.isLoading}
         refreshing={devices.isFetching}
         error={devices.error}
         hasReadData={readableQueryData(devices) !== undefined}
+        shellClassName="soha-management-table-shell"
         onRefresh={() => devices.refetch()}
+        toolbar={
+          <Input
+            allowClear
+            aria-label={t('networkAccess.onboarding.own.search', '搜索设备')}
+            className="soha-workbench-toolbar__search"
+            placeholder={t('networkAccess.onboarding.own.searchPlaceholder', '搜索设备 ID 或状态')}
+            prefix={<AnimatedIcon name="search" />}
+            value={keyword}
+            onChange={(event) => setKeyword(event.target.value)}
+          />
+        }
         empty={
           <ManagementState
             kind="empty"
@@ -472,6 +501,10 @@ function OwnDevices() {
       />
     </section>
   )
+}
+
+function OwnDevices() {
+  return <OwnEndpointDevicesSection />
 }
 
 function BulkInstallCommand({ command }: { command: string | null }) {
@@ -504,7 +537,7 @@ function BulkInstallCommand({ command }: { command: string | null }) {
               <Text code style={{ overflowWrap: 'anywhere' }}>
                 {command}
               </Text>
-              <Button size="small" icon={<CopyOutlined />} onClick={() => void copy()}>
+              <Button size="small" icon={<AnimatedIcon name="copy" />} onClick={() => void copy()}>
                 {t('networkAccess.onboarding.software.copy', '复制命令')}
               </Button>
             </Space>
@@ -597,7 +630,7 @@ function SoftwareDownloads({ canRead }: { canRead: boolean }) {
                   <Button
                     type="link"
                     size="small"
-                    icon={<DownloadOutlined />}
+                    icon={<AnimatedIcon name="download" />}
                     disabled={download.isPending || !data?.complete}
                     onClick={() => download.mutate(entry.package)}
                   >

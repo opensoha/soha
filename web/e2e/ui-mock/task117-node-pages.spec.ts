@@ -31,22 +31,28 @@ async function expectNodeFrame(page: Page) {
   await page.setViewportSize({ width: 1440, height: 1000 })
 }
 const root = '/api/v1/clusters/cluster-a'
+const metricsPath = root + '/infrastructure/node-metrics'
 const collection = '/cluster-resources/nodes'
 const detail = collection + '/worker-000?clusterId=cluster-a'
 async function setup(
   context: BrowserContext,
   page: Page,
-  { readonly = false, noMetrics = false, count = 80 } = {},
+  { readonly = false, noMetrics = false, count = 80, cpuSampleGap = false } = {},
 ) {
   const now = new Date().toISOString()
+  const earlier = new Date(Date.parse(now) - 120_000).toISOString()
+  const middle = new Date(Date.parse(now) - 60_000).toISOString()
+  const nodeRef = { clusterId: 'cluster-a', kind: 'Node', name: 'worker-000', uid: 'uid-0' }
   const state = {
     reads: [] as string[],
     writes: [] as string[],
     failNodes: false,
     failMetrics: false,
     connQuality: 'valid',
+    samples: { earlier, middle, now },
     rows: Array.from({ length: count }, (_, i) => ({
       name: `worker-${String(i).padStart(3, '0')}`,
+      uid: `uid-${i}`,
       status: i === 1 ? 'NotReady' : 'Ready',
       unschedulable: i === 0,
       roles: ['worker'],
@@ -104,11 +110,14 @@ async function setup(
     if (path === '/api/v1/access/permission-snapshot') {
       const body = baselineResponse(path)!
       if (!body.data || !('permissionKeys' in body.data)) throw new Error('Missing fixture')
-      body.data.permissionKeys!.push(
+      body.data.permissionKeys = (body.data.permissionKeys ?? []).filter(
+        (key) => key !== 'platform.nodes.metrics.view',
+      )
+      body.data.permissionKeys.push(
         'platform.nodes.view',
         'platform.pods.view',
         'platform.workloads.overview.view',
-        ...(noMetrics ? [] : ['platform.resource-monitoring.overview.view']),
+        ...(noMetrics ? [] : ['platform.nodes.metrics.view']),
         ...(readonly
           ? []
           : ['platform.nodes.update', 'platform.nodes.drain', 'platform.nodes.delete']),
@@ -178,7 +187,7 @@ async function setup(
           ],
         },
       }
-    if (path === root + '/resource-monitoring') {
+    if (path === metricsPath) {
       if (state.failMetrics)
         return {
           status: 503,
@@ -188,6 +197,7 @@ async function setup(
         'host.cpu.used': [0, 'cores'],
         'host.memory.used': [1024 ** 3, 'bytes'],
         'host.memory.total': [16 * 1024 ** 3, 'bytes'],
+        'tcp.established': [58, 'count'],
         'conntrack.entries': [15, 'count'],
         'conntrack.limit': [1024, 'count'],
         'pods.bound': [1, 'count'],
@@ -196,8 +206,7 @@ async function setup(
         body: {
           data: {
             clusterId: 'cluster-a',
-            view: 'overview',
-            from: now,
+            from: earlier,
             to: now,
             generatedAt: now,
             stepSeconds: 60,
@@ -205,7 +214,7 @@ async function setup(
             unscheduledPendingPods: 0,
             nodes: [
               {
-                nodeRef: { clusterId: 'cluster-a', name: 'worker-000' },
+                nodeRef,
                 quality: 'valid',
                 ready: 'True',
                 cordoned: true,
@@ -231,15 +240,25 @@ async function setup(
               quality: 'valid',
               series: [
                 {
-                  nodeRef: { clusterId: 'cluster-a', name: 'worker-000' },
+                  nodeRef,
                   metricKey: key,
-                  quality: key === 'conntrack.limit' ? state.connQuality : 'valid',
+                  quality:
+                    key === 'conntrack.limit'
+                      ? state.connQuality
+                      : cpuSampleGap && key === 'host.cpu.used'
+                        ? 'partial'
+                        : 'valid',
+                  reasonCode: cpuSampleGap && key === 'host.cpu.used' ? 'sample_gaps' : undefined,
                   unit,
                   source: 'prometheus',
                   sampledAt: now,
                   latest: value,
                   points: [
-                    { timestamp: new Date(Date.now() - 60000).toISOString(), value },
+                    { timestamp: earlier, value: key === 'tcp.established' ? 42 : value },
+                    {
+                      timestamp: middle,
+                      value: cpuSampleGap && key === 'host.cpu.used' ? null : value,
+                    },
                     { timestamp: now, value },
                   ],
                 },
@@ -267,23 +286,75 @@ test('Node continuous list filters actual labels and preserves anchor through re
   await expect(page.locator('.ant-table-tbody-virtual-holder')).toBeVisible()
   expect(await rows(page).count()).toBeLessThan(80)
   await expect(rows(page).first()).toContainText('0 mCPU')
+  await expect
+    .poll(async () => (await page.getByRole('columnheader').allTextContents()).slice(0, 4))
+    .toEqual(['名称', '状态', '角色', 'Pods'])
+  await expect(rows(page).first().locator('.ant-table-cell').first()).toHaveCSS(
+    'min-height',
+    '40px',
+  )
+  await expect(rows(page).first().locator('.soha-node-trend')).toHaveCount(3)
+  await expect
+    .poll(() =>
+      rows(page)
+        .first()
+        .locator('.soha-node-trend')
+        .evaluateAll((charts) => charts.map((chart) => chart.getBoundingClientRect().width >= 75)),
+    )
+    .toEqual([true, true, true])
+  await page.screenshot({ path: test.info().outputPath('node-list-trends.png') })
+  await expect(
+    rows(page)
+      .first()
+      .getByRole('slider', { name: /TCP 已建立连接数/ }),
+  ).toBeVisible()
+  await expect(rows(page).first().locator('[data-metric="tcp"]')).toContainText('58')
   await expect(rows(page).nth(1)).toContainText('—')
-  await expect(rows(page).nth(1).getByRole('progressbar')).toHaveCount(0)
+  await expect(rows(page).nth(1).locator('.soha-node-trend')).toHaveCount(0)
   const search = page.getByPlaceholder('搜索名称 / IP / 标签 / 污点')
   await search.fill('POOL=GPU')
   await expect(rows(page)).toHaveCount(1)
   await expect(rows(page).first()).toContainText('禁止调度')
-  await page.getByRole('button', { name: '重置', exact: true }).click()
+  await search.clear()
+  await expect(page.getByRole('status').filter({ hasText: '80 个 Nodes' })).toBeVisible()
   const holder = page.locator('.ant-table-tbody-virtual-holder')
-  await holder.evaluate((el) => (el.scrollTop = 1000))
+  await holder.hover()
+  await page.mouse.wheel(0, 1000)
   await expect.poll(() => holder.evaluate((el) => el.scrollTop)).toBeGreaterThan(900)
   await page.getByRole('button', { name: '刷新节点', exact: true }).click()
   await expect.poll(() => holder.evaluate((el) => el.scrollTop)).toBeGreaterThan(900)
-  expect(
-    state.reads
-      .filter((p) => p.includes('/resource-monitoring'))
-      .every((p) => !p.includes('node=')),
-  ).toBe(true)
+  const metricReads = state.reads.filter((p) => p.startsWith(metricsPath))
+  expect(metricReads.length).toBeGreaterThan(0)
+  expect(metricReads.every((p) => !p.includes('node=') && !p.includes('view='))).toBe(true)
+  verifyBrowserEvidence(evidence)
+})
+
+test('Node trends inspect the exact sample by pointer and keyboard, including missing and zero', async ({
+  context,
+  page,
+}) => {
+  const { state, evidence } = await setup(context, page, { count: 2, cpuSampleGap: true })
+  await page.setViewportSize({ width: 1720, height: 900 })
+  await page.goto(collection)
+  const cpu = rows(page).first().getByRole('slider', { name: /CPU/ })
+  const chart = cpu.locator('.soha-node-trend')
+  const tooltip = page.getByRole('tooltip')
+  await expect(chart).toBeVisible()
+  const bounds = await chart.boundingBox()
+  expect(bounds).not.toBeNull()
+  await chart.hover({ position: { x: bounds!.width / 2, y: bounds!.height / 2 } })
+  await expect(tooltip).toContainText('无采样')
+  await expect(tooltip.locator('time')).toHaveAttribute('datetime', state.samples.middle)
+  await expect(chart.locator('.soha-node-trend-cursor')).toHaveCount(1)
+  await expect(chart.locator('.soha-node-trend-point')).toHaveCount(0)
+  await cpu.press('Home')
+  await expect(tooltip).toContainText('0 mCPU')
+  await expect(tooltip.locator('time')).toHaveAttribute('datetime', state.samples.earlier)
+  await expect(cpu).toHaveAttribute('aria-valuetext', /0 mCPU/)
+  await cpu.press('ArrowRight')
+  await expect(tooltip).toContainText('无采样')
+  await cpu.press('Escape')
+  await expect(tooltip).toBeHidden()
   verifyBrowserEvidence(evidence)
 })
 
@@ -326,15 +397,16 @@ test('Node detail shares the header and tabs, condition semantics and filtered e
   verifyBrowserEvidence(evidence)
 })
 
-test('Node metrics render six honest cards, zero host usage and no unknown-node fabrication', async ({
+test('Node metrics show TCP trends, true zero host usage, and incomplete source data', async ({
   context,
   page,
 }) => {
   const { state, evidence } = await setup(context, page, { count: 2 })
   await page.goto(detail + '&tab=metrics')
-  await expect(page.locator('.soha-node-metrics-grid > .ant-card')).toHaveCount(6)
+  await expect(page.locator('.soha-node-metrics-grid > .ant-card')).toHaveCount(7)
   await expect(page.locator('.soha-node-metrics-grid')).toContainText('0 mCPU')
   await expect(page.locator('.soha-node-metrics-grid')).toContainText('CPU 分配')
+  await expect(page.getByRole('img', { name: /TCP 已建立连接数: worker-000/ })).toBeVisible()
   await page.getByText('1 小时', { exact: true }).click()
   await expect.poll(() => state.reads.some((p) => p.includes('rangeMinutes=60'))).toBe(true)
   state.connQuality = 'partial'
@@ -364,12 +436,19 @@ test('Read-only nodes hide writes and monitoring permission absence sends no met
   await page.goto(detail)
   await expect(page.getByRole('button', { name: '编辑节点', exact: true })).toHaveCount(0)
   await expect(page.getByRole('button', { name: '删除', exact: true })).toHaveCount(0)
-  expect(state.reads.some((p) => p.includes('resource-monitoring'))).toBe(false)
+  expect(state.reads.some((p) => p.startsWith(metricsPath))).toBe(false)
   await page.getByRole('tab', { name: 'YAML', exact: true }).click()
-  await expect(page.getByRole('textbox', { name: 'YAML 草稿编辑器', exact: true })).toBeVisible()
+  await expect(page.locator('.soha-k8s-yaml-editor .editor.modified .view-lines')).toBeVisible()
+  const draftInput = page.getByRole('textbox', { name: 'YAML 草稿编辑器', exact: true })
+  await draftInput.focus()
+  await expect(draftInput).toBeFocused()
   await expect(page.getByRole('button', { name: /^应\s*用$|^Apply$/ })).toBeDisabled()
   const editor = page.getByRole('textbox', { name: 'YAML 草稿编辑器', exact: true })
-  const lines = page.locator('.soha-k8s-yaml-editor .view-lines:visible').first()
+  const lines = page
+    .locator(
+      '.soha-k8s-yaml-editor .monaco-editor:not(.original-in-monaco-diff-editor) .view-lines:visible',
+    )
+    .first()
   await editor.press('ControlOrMeta+Home')
   await editor.pressSequentially('# retained-node-draft')
   await editor.press('Enter')

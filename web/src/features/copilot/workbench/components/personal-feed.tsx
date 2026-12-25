@@ -1,16 +1,10 @@
+import { operationModalStyles, viewportModalStyle } from '@/components/modal-styles'
 import { ContextFeedback } from '@/components/context-feedback'
 import { ReadFeedback } from '@/components/request-feedback'
 import { useOperationMutation } from '@/components/use-operation-mutation'
 import { localeText, useI18n } from '@/i18n'
 import { queryAccessDenied, readableQueryData } from '@/utils/query-feedback'
-import {
-  CommentOutlined,
-  HeartFilled,
-  HeartOutlined,
-  MoreOutlined,
-  ReloadOutlined,
-  SettingOutlined,
-} from '@ant-design/icons'
+import { AnimatedIcon } from '@/components/animated-icon'
 import type { PersonalFeedItem, PersonalFeedSettings } from '@opensoha/contracts/gen/ts/sohaapi'
 import { useInfiniteQuery, useQueryClient } from '@tanstack/react-query'
 import {
@@ -108,7 +102,7 @@ export function PersonalFeed({
         </div>
         <Space>
           <Button
-            icon={<SettingOutlined />}
+            icon={<AnimatedIcon name="settings" />}
             aria-label="动态偏好"
             disabled={!page || blocked || denied}
             onClick={() => {
@@ -119,7 +113,7 @@ export function PersonalFeed({
             偏好
           </Button>
           <Button
-            icon={<ReloadOutlined />}
+            icon={<AnimatedIcon name="refresh-cw" />}
             loading={running || refresh.isPending}
             disabled={!available || blocked || denied}
             onClick={() => refresh.mutate()}
@@ -207,7 +201,7 @@ export function PersonalFeed({
                 <Button
                   type="text"
                   aria-label={`动态选项：${item.title}`}
-                  icon={<MoreOutlined />}
+                  icon={<AnimatedIcon name="more-vertical" />}
                 />
               </Dropdown>
             </div>
@@ -230,11 +224,11 @@ export function PersonalFeed({
                 type="text"
                 aria-label={item.liked ? '取消喜欢' : '喜欢'}
                 aria-pressed={item.liked}
-                icon={item.liked ? <HeartFilled /> : <HeartOutlined />}
+                icon={item.liked ? <AnimatedIcon name="heart-filled" /> : <AnimatedIcon name="heart" />}
                 disabled={blocked || denied}
                 onClick={() => feedback.mutate({ id: item.id, input: { liked: !item.liked } })}
               />
-              <Button type="text" icon={<CommentOutlined />} onClick={() => onDiscuss(item)}>
+              <Button type="text" icon={<AnimatedIcon name="chat" />} onClick={() => onDiscuss(item)}>
                 讨论
               </Button>
             </Space>
@@ -249,6 +243,9 @@ export function PersonalFeed({
       <Modal
         title="动态偏好"
         open={settingsOpen && !denied}
+        destroyOnHidden
+        style={viewportModalStyle}
+        styles={operationModalStyles}
         onCancel={() => {
           if (!settings.blocked) {
             form.resetFields()

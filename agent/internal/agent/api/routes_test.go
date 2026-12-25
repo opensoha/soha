@@ -122,8 +122,8 @@ func TestNewRegistersRouteFamilies(t *testing.T) {
 		signatures = append(signatures, signature)
 	}
 	sort.Strings(signatures)
-	const expectedRouteCount = 211
-	const expectedRouteDigest = "8e402e8ad2a7b5e2781d81632bba27b5cc8f5213092c26d7410bbfeb3096204e"
+	const expectedRouteCount = 210
+	const expectedRouteDigest = "85cfb0e3ead0508edb8bb44e58fdab7a8e39b16ea32870a3e0b5a0f0199e04b7"
 	routeDigest := fmt.Sprintf("%x", sha256.Sum256([]byte(strings.Join(signatures, "\n"))))
 	if len(signatures) != expectedRouteCount || routeDigest != expectedRouteDigest {
 		t.Fatalf("route surface has %d routes and digest %s, want %d and %s", len(signatures), routeDigest, expectedRouteCount, expectedRouteDigest)
@@ -149,7 +149,6 @@ func TestNewRegistersRouteFamilies(t *testing.T) {
 		http.MethodPost + " /api/v1/platform/metrics/prometheus/query",
 		http.MethodGet + " /api/v1/platform/ownership-v2/configuration/secrets/:name/detail",
 		http.MethodPut + " /api/v1/platform/ownership-v2/configuration/configmaps/:name/data",
-		http.MethodPost + " /api/v1/platform/ownership-v2/namespaces",
 		http.MethodPost + " /api/v1/platform/ownership-v2/infrastructure/nodes/:name/drain",
 		http.MethodPost + " /api/v1/platform/ownership-v2/workloads/cronjobs/:name/suspend",
 		http.MethodGet + " /api/v1/platform/ownership-v2/workloads/deployments/:name/rollout-status",
@@ -210,6 +209,7 @@ func TestNewRegistersRouteFamilies(t *testing.T) {
 		http.MethodPut + " /api/v1/platform/extensions/custom-resources/yaml",
 		http.MethodDelete + " /api/v1/platform/extensions/custom-resources",
 		http.MethodPost + " /api/v1/platform/extensions/custom-resources/delete-observed",
+		http.MethodPost + " /api/v1/platform/ownership-v2/namespaces",
 		http.MethodDelete + " /api/v1/platform/ownership-v2/extensions/custom-resources",
 		http.MethodGet + " /api/v1/platform/ownership-v2/resources/yaml",
 		http.MethodGet + " /api/v1/platform/ownership-v2/workloads/pods",

@@ -1,11 +1,15 @@
+import '@opensoha/chat-ui/styles.css'
+import { AnimatedIcon } from '@/components/animated-icon'
 import {
-  CloseOutlined,
-  ExpandAltOutlined,
-  FileSearchOutlined,
-  RobotOutlined,
-} from '@ant-design/icons'
-import type { ThoughtChainItemType } from '@ant-design/x'
-import { Bubble, Sender, Sources, Suggestion, ThoughtChain, XProvider } from '@ant-design/x'
+  ChatComposer,
+  ChatHostProvider,
+  ChatMarkdown,
+  ExecutionTimeline,
+  parseSafeHttpUrl,
+  useSmartScroll,
+  type ChatHostAdapter,
+  type ChatSlashCommand,
+} from '@opensoha/chat-ui'
 import type { WorkbenchSource } from '@opensoha/contracts/gen/ts/sohaapi'
 import { Button, Empty, Space, Tag, Typography } from 'antd'
 import { useMemo, type ReactNode } from 'react'
@@ -35,22 +39,14 @@ interface AIFloatingAssistantPanelProps {
   toolCalls: WorkbenchStreamToolCall[]
 }
 
-function toolStatus(status?: string): ThoughtChainItemType['status'] {
-  switch ((status || '').toLowerCase()) {
-    case 'success':
-    case 'succeeded':
-    case 'completed':
-      return 'success'
-    case 'error':
-    case 'failed':
-      return 'error'
-    case 'skipped':
-    case 'cancelled':
-    case 'canceled':
-      return 'abort'
-    default:
-      return 'loading'
-  }
+const floatingHostAdapter: ChatHostAdapter = {
+  locale: 'zh_CN',
+  openExternalUrl(url: string) {
+    const safeUrl = parseSafeHttpUrl(url)
+    if (safeUrl) {
+      window.open(safeUrl, '_blank', 'noopener,noreferrer')
+    }
+  },
 }
 
 function outputPreview(item: WorkbenchStreamToolCall) {
@@ -92,56 +88,47 @@ export function AIFloatingAssistantPanel({
   toolCalls,
 }: AIFloatingAssistantPanelProps) {
   const promptSuggestions = useMemo(() => defaultPromptSuggestions(context), [context])
-  const sourceItems = useMemo(
+  const slashCommands = useMemo<ChatSlashCommand[]>(
     () =>
-      sources.map((item) => ({
-        key: item.id,
-        title: item.title,
-        url: item.url,
-        description: item.summary || item.kind,
+      promptSuggestions.map((prompt, idx) => ({
+        id: `quick-${idx}`,
+        command: `/${idx + 1}`,
+        label: prompt,
+        prompt,
       })),
-    [sources],
+    [promptSuggestions],
   )
-  const chainItems = useMemo<ThoughtChainItemType[]>(() => {
-    if (!toolCalls.length && !thinkingSummary) {
-      return []
-    }
-    const thinkingItem: ThoughtChainItemType[] = thinkingSummary
-      ? [
-          {
-            key: 'thinking',
-            title: '分析思路',
-            description: thinkingSummary,
-            status: running ? 'loading' : 'success',
-          },
-        ]
-      : []
-    return thinkingItem.concat(
-      toolCalls.map((item) => {
-        const preview = outputPreview(item)
-        return {
-          key: item.id,
-          title: item.toolName,
-          description: item.summary || item.adapterId,
-          status: toolStatus(item.status),
-          blink: item.status === 'running',
-          content: preview ? (
-            <pre className="soha-ai-panel__tool-output">{preview}</pre>
-          ) : undefined,
-          collapsible: Boolean(preview),
-        }
-      }),
-    )
-  }, [running, thinkingSummary, toolCalls])
+  const toolExecutions = useMemo(
+    () =>
+      toolCalls.map((item) => ({
+        id: item.id,
+        toolName: item.toolName,
+        adapterId: item.adapterId,
+        summary: item.summary,
+        status: item.status,
+        output: outputPreview(item),
+      })),
+    [toolCalls],
+  )
+  const smartScroll = useSmartScroll({
+    sessionId: 'global-assistant',
+    messageCount: messages.length,
+    liveText: messages.at(-1)?.content ?? '',
+    disabled: !open,
+  })
 
   if (!open) return null
 
   return (
-    <XProvider>
-      <section className="soha-ai-panel" data-testid="soha-ai-panel" aria-label="Soha AI 助手">
+    <ChatHostProvider adapter={floatingHostAdapter}>
+      <section
+        className="soha-chat-root soha-ai-panel"
+        data-testid="soha-ai-panel"
+        aria-label="Soha AI 助手"
+      >
         <header className="soha-ai-panel__header">
           <div className="soha-ai-panel__title">
-            <RobotOutlined />
+            <AnimatedIcon name="bot" />
             <div>
               <Text strong>全局 AI 助手</Text>
               <div className="soha-ai-panel__subtitle">{contextDisplayName(context)}</div>
@@ -150,14 +137,14 @@ export function AIFloatingAssistantPanel({
           <Space size={4}>
             <Button
               aria-label="打开完整 AI Workbench"
-              icon={<ExpandAltOutlined />}
+              icon={<AnimatedIcon name="maximize-2" />}
               size="small"
               type="text"
               onClick={onOpenWorkbench}
             />
             <Button
               aria-label="关闭 AI 助手"
-              icon={<CloseOutlined />}
+              icon={<AnimatedIcon name="x" />}
               size="small"
               type="text"
               onClick={onClose}
@@ -184,7 +171,7 @@ export function AIFloatingAssistantPanel({
                     key={prompt}
                     block
                     disabled={disabled}
-                    icon={<FileSearchOutlined />}
+                    icon={<AnimatedIcon name="file-search" />}
                     size="small"
                     onClick={() => onQuickPrompt(prompt)}
                   >
@@ -194,69 +181,113 @@ export function AIFloatingAssistantPanel({
               </div>
             </div>
           ) : (
-            <Bubble.List
-              autoScroll
-              items={messages.map((item) => ({
-                key: item.id,
-                role: item.role === 'assistant' ? 'ai' : item.role,
-                content: item.content || (item.status === 'loading' ? '正在分析...' : ''),
-                loading: item.status === 'loading' && !item.content,
-              }))}
-              role={{
-                ai: { placement: 'start', avatar: <RobotOutlined />, variant: 'borderless' },
-                user: { placement: 'end', variant: 'filled' },
-                system: { placement: 'start', variant: 'outlined' },
-              }}
-              style={{ height: '100%', overflow: 'auto', paddingRight: 8 }}
-            />
+            <div className="soha-chat-stream-wrap soha-ai-panel__stream">
+              <div
+                aria-live="polite"
+                className="soha-chat-messages"
+                onScroll={smartScroll.handleScroll}
+                ref={smartScroll.scrollContainerRef}
+              >
+                {messages.map((item) => {
+                  const normalizedRole = item.role === 'assistant' ? 'assistant' : item.role
+                  const loading = item.status === 'loading' && !item.content
+                  return (
+                    <article
+                      className={`soha-chat-message is-${normalizedRole}`}
+                      data-message-id={item.id}
+                      key={item.id}
+                    >
+                      {normalizedRole === 'assistant' ? (
+                        <div className="soha-chat-message-author">
+                          <span className="soha-chat-message-author-label">
+                            <AnimatedIcon name="bot" />
+                            <span>AI 助手</span>
+                          </span>
+                        </div>
+                      ) : null}
+                      <div className="soha-chat-message-content">
+                        {normalizedRole === 'user' ? (
+                          <div className="soha-chat-user-text">{item.content}</div>
+                        ) : loading ? (
+                          <div className="soha-chat-streaming-row">正在分析...</div>
+                        ) : (
+                          <ChatMarkdown content={item.content || ''} headingBaseLevel={2} />
+                        )}
+                      </div>
+                    </article>
+                  )
+                })}
+                <div ref={smartScroll.bottomSentinelRef} />
+              </div>
+            </div>
           )}
         </div>
 
-        {chainItems.length > 0 ? (
+        {toolExecutions.length > 0 || thinkingSummary ? (
           <div className="soha-ai-panel__chain">
-            <ThoughtChain items={chainItems} />
+            <ExecutionTimeline
+              defaultExpanded
+              showStepOutputs
+              thinkingSummary={thinkingSummary}
+              toolExecutions={toolExecutions}
+            />
           </div>
         ) : null}
 
-        {sourceItems.length > 0 ? (
+        {sources.length > 0 ? (
           <div className="soha-ai-panel__sources">
-            <Sources
-              title="证据来源"
-              items={sourceItems}
-              onClick={(item) => {
-                if (item.url) window.open(item.url, '_blank', 'noopener,noreferrer')
-              }}
-            />
+            <div className="soha-chat-sources">
+              <div className="soha-chat-sources-title">证据来源</div>
+              <div className="soha-chat-sources-list">
+                {sources.map((item) => {
+                  const safeUrl = item.url ? parseSafeHttpUrl(item.url) : undefined
+                  return (
+                    <button
+                      className="soha-chat-source-item"
+                      disabled={!safeUrl}
+                      key={item.id}
+                      onClick={() => {
+                        if (safeUrl) {
+                          window.open(safeUrl, '_blank', 'noopener,noreferrer')
+                        }
+                      }}
+                      title={item.summary || item.kind}
+                      type="button"
+                    >
+                      <span>{item.title}</span>
+                      {item.summary || item.kind ? (
+                        <small>{item.summary || item.kind}</small>
+                      ) : null}
+                    </button>
+                  )
+                })}
+              </div>
+            </div>
           </div>
         ) : null}
 
         {feedback}
         <div className="soha-ai-panel__sender">
-          <Suggestion
-            items={promptSuggestions.map((prompt) => ({ label: prompt, value: prompt }))}
-            onSelect={(value) => onInputChange(value)}
-          >
-            {({ onKeyDown, onTrigger }) => (
-              <Sender
-                autoSize={{ minRows: 1, maxRows: 4 }}
-                disabled={disabled}
-                loading={running}
-                placeholder={
-                  disabled ? '当前暂不能发送，请查看状态提示' : '输入问题或使用 / 选择建议'
-                }
-                value={inputValue}
-                onCancel={onCancel}
-                onChange={(value) => {
-                  onInputChange(value)
-                  onTrigger(value.trim() === '/' ? {} : false)
-                }}
-                onKeyDown={onKeyDown}
-                onSubmit={onSubmit}
-              />
-            )}
-          </Suggestion>
+          <ChatComposer
+            disabled={disabled}
+            draft={inputValue}
+            mode="chat"
+            onDraftChange={onInputChange}
+            onExecuteSlash={(cmd) => {
+              if (cmd.prompt) onInputChange(cmd.prompt)
+            }}
+            onStop={onCancel}
+            onSubmit={onSubmit}
+            pending={running}
+            placeholder={disabled ? '当前暂不能发送，请查看状态提示' : '输入问题或使用 / 选择建议'}
+            showModelPicker={false}
+            showStop={running}
+            slashCommands={slashCommands}
+            slashMatcher={(draftText) => (draftText.trim() === '/' ? '' : null)}
+            stopAriaLabel="停止回复"
+          />
         </div>
       </section>
-    </XProvider>
+    </ChatHostProvider>
   )
 }

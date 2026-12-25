@@ -1,34 +1,28 @@
 import { Card, Progress, Typography } from 'antd'
 import { useI18n } from '@/i18n'
 import { formatMetricValue } from '@/components/resource-metrics-format'
-import { MonitoringChart } from '../resource-monitoring/chart'
-import {
-  qualityLabels,
-  monitoringRatio,
-  alignedMetricDenominator,
-} from '../resource-monitoring/model'
-import type { MonitoringView } from '../resource-monitoring/types'
-import { nodeMetric, nodeUsage } from './node-list-model'
-import '../resource-monitoring/styles.css'
+import { MonitoringChart } from '../node-metrics/chart'
+import { qualityLabels, monitoringRatio } from '../node-metrics/model'
+import { nodeMetric, nodeMetricTotal, nodeUsage, type NodeMetrics } from './node-list-model'
+import type { ClusterNode } from './types'
+import '../node-metrics/styles.css'
 
 export default function NodeDetailMetrics({
-  data,
-  clusterId,
-  nodeName,
+  metrics,
+  identity,
   canRead,
   failed,
+  loading,
 }: {
-  data?: MonitoringView
-  clusterId: string
-  nodeName: string
+  metrics: NodeMetrics
+  identity: Pick<ClusterNode, 'name' | 'uid'>
   canRead: boolean
   failed: boolean
+  loading: boolean
 }) {
   const { localeCode, t } = useI18n()
   const zh = localeCode === 'zh_CN'
-  const node = data?.nodes.find(
-    (n) => n.nodeRef.name === nodeName && n.nodeRef.clusterId === clusterId,
-  )
+  const node = metrics.snapshot(identity)
   const available = Boolean(canRead && !failed && node?.quality === 'valid')
   const empty = !canRead
     ? zh
@@ -38,24 +32,29 @@ export default function NodeDetailMetrics({
       ? zh
         ? '监控读取失败，请重试刷新'
         : 'Monitoring read failed; retry refresh'
-      : zh
-        ? '未采集到有效数据'
-        : 'No valid samples'
-  const chart = (key: string) => {
-    const metric = nodeMetric(data, clusterId, nodeName, key)
-    const panel = data?.panels.find((p) => p.key === key)
-    const series = panel?.series.find(
-      (s) => s.nodeRef.name === nodeName && s.nodeRef.clusterId === clusterId,
-    )
+      : loading
+        ? zh
+          ? '正在读取节点指标'
+          : 'Loading node metrics'
+        : zh
+          ? '未采集到有效数据'
+          : 'No valid samples'
+  const chart = (key: string, label?: string) => {
+    const metric = nodeMetric(metrics, identity, key)
+    const panel = metrics.panel(key)
+    const series = metrics.series(identity, key)
     return panel &&
       series?.points.some((p) => p.value !== null) &&
       ['valid', 'partial'].includes(series.quality) ? (
       <>
-        <MonitoringChart panel={{ ...panel, series: [series] }} names={[nodeName]} />
+        <MonitoringChart
+          panel={{ ...panel, label: label ?? panel.label, series: [series] }}
+          names={[identity.name]}
+        />
         {series.quality !== 'valid' && (
           <Typography.Text type="warning">
             {t(
-              `resourceMonitoring.quality.${series.quality}`,
+              `nodeMetrics.quality.${series.quality}`,
               qualityLabels[series.quality] || series.quality,
             )}
           </Typography.Text>
@@ -63,10 +62,10 @@ export default function NodeDetailMetrics({
       </>
     ) : (
       <div className="soha-node-metric-empty">
-        {metric.quality === 'empty'
+        {metric.quality === 'empty' || metric.quality === 'valid'
           ? empty
           : t(
-              `resourceMonitoring.quality.${metric.quality}`,
+              `nodeMetrics.quality.${metric.quality}`,
               qualityLabels[metric.quality] || metric.quality,
             )}
       </div>
@@ -98,16 +97,14 @@ export default function NodeDetailMetrics({
       </div>
     )
   }
-  const conn = nodeMetric(data, clusterId, nodeName, 'conntrack.entries')
-  const connLimit = nodeMetric(data, clusterId, nodeName, 'conntrack.limit')
-  const connTotal =
-    connLimit.value === null
-      ? null
-      : alignedMetricDenominator(data, 'conntrack.entries', 'conntrack.limit', nodeName)
+  const conn = nodeMetric(metrics, identity, 'conntrack.entries')
+  const connTotal = nodeMetricTotal(conn, nodeMetric(metrics, identity, 'conntrack.limit'))
+  const tcp = nodeMetric(metrics, identity, 'tcp.established')
+  const tcpLabel = zh ? 'TCP 已建立连接数' : 'Established TCP connections'
   return (
     <div className="soha-node-metrics-grid">
       {(['cpu', 'memory'] as const).map((kind) => {
-        const usage = nodeUsage(data, clusterId, nodeName, kind)
+        const usage = nodeUsage(metrics, identity, kind)
         return (
           <Card
             className="soha-detail-card"
@@ -154,6 +151,12 @@ export default function NodeDetailMetrics({
           <Typography.Text type="secondary"> / {value(connTotal, 'count')}</Typography.Text>
         </div>
         {chart('conntrack.entries')}
+      </Card>
+      <Card className="soha-detail-card" title={tcpLabel}>
+        <div className="soha-node-metric-summary">
+          <strong>{value(tcp.value, 'count')}</strong>
+        </div>
+        {chart('tcp.established', tcpLabel)}
       </Card>
     </div>
   )

@@ -1692,7 +1692,13 @@ func (r *Runner) prepareComposeWorkspace(operation DockerOperation) (string, []s
 	} else if err := os.Remove(envPath); err != nil && !errors.Is(err, os.ErrNotExist) {
 		return dir, nil, fmt.Errorf("remove stale .env: %w", err)
 	}
-	return dir, []string{fmt.Sprintf("compose workspace prepared at %s", dir)}, nil
+	logs := []string{fmt.Sprintf("compose workspace prepared at %s", dir)}
+	configLogs, err := materializeDeliveryConfigFiles(dir, operation.Payload)
+	logs = append(logs, configLogs...)
+	if err != nil {
+		return dir, logs, err
+	}
+	return dir, logs, nil
 }
 
 func composeArgsForAction(action string) []string {
@@ -3139,6 +3145,9 @@ func dockerRuntimePayload(ctx context.Context, cfg cfgpkg.ControlPlaneConfig, ex
 		"architecture":       firstNonEmpty(dockerArch, hostArch),
 		"dockerVersion":      commandVersion(ctx, "docker", "--version"),
 		"composeVersion":     dockerComposeVersion(ctx),
+	}
+	if fp := collectHardwareFingerprint(); len(fp) > 0 {
+		payload["hardwareFingerprint"] = fp
 	}
 	for key, value := range extra {
 		payload[key] = value

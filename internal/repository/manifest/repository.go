@@ -6,11 +6,11 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
-	"github.com/opensoha/soha/internal/platform/dbtx"
 	"strings"
 
 	domainmanifest "github.com/opensoha/soha/internal/domain/manifest"
 	"github.com/opensoha/soha/internal/platform/apperrors"
+	"github.com/opensoha/soha/internal/platform/dbtx"
 	"gorm.io/gorm"
 )
 
@@ -67,18 +67,27 @@ func manifestWhere(filter domainmanifest.Filter) (string, []any, bool) {
 		args = append(args, value)
 	}
 	clusterID := strings.TrimSpace(filter.ClusterID)
-	namespace := strings.TrimSpace(filter.Namespace)
-	if clusterID != "" || namespace != "" {
+	if len(filter.Namespaces) > 1 {
+		if clusterID != "" {
+			query += ` AND EXISTS (SELECT 1 FROM jsonb_array_elements(bindings) AS binding WHERE binding->>'clusterId' = ? AND binding->>'namespace' IN ?)`
+			args = append(args, clusterID, filter.Namespaces)
+		} else {
+			query += ` AND EXISTS (SELECT 1 FROM jsonb_array_elements(bindings) AS binding WHERE binding->>'namespace' IN ?)`
+			args = append(args, filter.Namespaces)
+		}
+	} else {
 		binding := make(map[string]string, 2)
 		if clusterID != "" {
 			binding["clusterId"] = clusterID
 		}
-		if namespace != "" {
-			binding["namespace"] = namespace
+		if len(filter.Namespaces) == 1 {
+			binding["namespace"] = filter.Namespaces[0]
 		}
-		query += ` AND bindings @> ?::jsonb`
-		payload, _ := json.Marshal([]map[string]string{binding})
-		args = append(args, string(payload))
+		if len(binding) > 0 {
+			query += ` AND bindings @> ?::jsonb`
+			payload, _ := json.Marshal([]map[string]string{binding})
+			args = append(args, string(payload))
+		}
 	}
 	if value := strings.TrimSpace(filter.Search); value != "" {
 		query += ` AND (LOWER(name) LIKE LOWER(?) OR LOWER(application_id) LIKE LOWER(?))`

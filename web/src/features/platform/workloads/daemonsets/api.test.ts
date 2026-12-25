@@ -40,7 +40,7 @@ describe('daemonset api', () => {
     await expect(getDaemonSetMetrics(target)).resolves.toMatchObject({ resourceKind: 'DaemonSet' })
 
     expect(apiMocks.get.mock.calls[0][0]).toBe(
-      '/clusters/cluster-a/workloads/daemonsets?namespace=team%2Fa',
+      '/clusters/cluster-a/workloads/daemonsets?namespaces=team%2Fa',
     )
     expect(apiMocks.get.mock.calls[1][0]).toContain('/daemonsets/node%2Fagent/detail?')
     expect(apiMocks.get.mock.calls[2][0]).toContain('/daemonsets/node%2Fagent/metrics?')
@@ -57,7 +57,7 @@ describe('daemonset api', () => {
     await expect(listDaemonSetEvents(target)).resolves.toEqual([
       { involvedKind: 'DaemonSet', involvedName: 'node/agent' },
     ])
-    expect(apiMocks.get.mock.calls[0][0]).toContain('/events?namespace=team%2Fa&limit=100')
+    expect(apiMocks.get.mock.calls[0][0]).toContain('/events?namespaces=team%2Fa&limit=100')
     expect(apiMocks.get).toHaveBeenCalledTimes(1)
   })
 

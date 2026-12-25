@@ -16,6 +16,7 @@ import { WorkloadDetailEvents } from '../shared/detail-events'
 import { workloadKeys } from '../shared/keys'
 import { WorkloadPodsTable } from '../shared/workload-pods-table'
 import { usePodObservations } from '../shared/use-pod-observations'
+import { useWorkloadPodSessions, WorkloadPodSessionButtons } from '../shared/pod-session-actions'
 import { useWorkloadDetailActions } from '../shared/use-workload-detail-actions'
 import { WorkloadRevisionHistory } from '../shared/workload-revision-history'
 import { statefulSetQueries } from './queries'
@@ -117,10 +118,16 @@ export function StatefulSetDetailPage() {
     refetchInterval: refresh.interval,
     refetchIntervalInBackground: false,
   })
+  const canReadPods = canRead && hasPermission(permissionData, 'platform.pods.view')
+  const sessions = useWorkloadPodSessions(canReadPods ? scope.clusterId : null)
   const observed = usePodObservations(
     scope,
     detail?.pods || [],
-    Boolean(detail?.pods?.length && active === 'pods'),
+    Boolean(
+      detail?.pods?.length &&
+      canReadPods &&
+      (active === 'pods' || sessions.canLogs || sessions.canExec),
+    ),
   )
   const actions = useWorkloadDetailActions({
     detail,
@@ -211,10 +218,8 @@ export function StatefulSetDetailPage() {
         detailRefetchOnMount={false}
         hideMetadataOverview
         hideRelationshipsTab
-        yamlLast
         header={
           <WorkloadDetailHeader
-            clusterId={scope.clusterId}
             kind="StatefulSet"
             name={name}
             namespace={detail.namespace}
@@ -264,6 +269,9 @@ export function StatefulSetDetailPage() {
             }
             actions={
               <>
+                {canReadPods && (
+                  <WorkloadPodSessionButtons actions={sessions} pods={observed.sessionPods} />
+                )}
                 <WorkloadRefresh
                   resourceLabel="StatefulSet"
                   settings={refresh}
@@ -391,6 +399,18 @@ export function StatefulSetDetailPage() {
                 <Suspense fallback={<Spin />}>
                   <Metrics
                     mode="workload"
+                    finOps={
+                      scope.clusterId && detail.namespace
+                        ? {
+                            kind: 'statefulsets',
+                            target: {
+                              clusterId: scope.clusterId,
+                              namespace: detail.namespace,
+                              name: detail.name,
+                            },
+                          }
+                        : undefined
+                    }
                     scopeDescription={
                       zh
                         ? `StatefulSet 所属 Pods 聚合 · ${detail.namespace} / ${detail.name}`

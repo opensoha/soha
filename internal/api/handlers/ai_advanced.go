@@ -49,6 +49,7 @@ type AIAdvancedHandler struct {
 	auth           EvaluationAuthorizer
 	features       map[string]bool
 	strictFeatures bool
+	featureCheck   func(string) bool
 }
 
 func NewAIAdvancedHandler(evaluation *appaieval.AdvancedService, runs *appaieval.Service, memory *appmemory.Service, graph *appknowledgegraph.Service, multiAgent *appmultiagent.Service, retriever appagenticrag.Retriever, auth EvaluationAuthorizer, featureSets ...map[string]bool) *AIAdvancedHandler {
@@ -80,56 +81,87 @@ func (h *AIAdvancedHandler) WithChatFeedback(reader ChatFeedbackReader) *AIAdvan
 	return h
 }
 
+func (h *AIAdvancedHandler) WithFeatureChecker(checker func(string) bool) *AIAdvancedHandler {
+	h.featureCheck = checker
+	return h
+}
+
 func (h *AIAdvancedHandler) featureEnabled(key string) bool {
-	return h != nil && (!h.strictFeatures || h.features[key])
+	if h == nil {
+		return false
+	}
+	if h.featureCheck != nil {
+		return h.featureCheck(key)
+	}
+	return !h.strictFeatures || h.features[key]
+}
+
+func (h *AIAdvancedHandler) requireFeature(key string) gin.HandlerFunc {
+	return func(c *gin.Context) {
+		if !h.featureEnabled(key) {
+			apiresponse.Error(c, http.StatusNotFound, "not_found", "feature is disabled")
+			c.Abort()
+			return
+		}
+		c.Next()
+	}
+}
+
+func registerFeatureRoutes(group gin.IRoutes, h *AIAdvancedHandler, feature string, register func(gin.IRoutes)) {
+	if h != nil && h.featureCheck != nil {
+		if router, ok := group.(gin.IRouter); ok {
+			register(router.Group("", h.requireFeature(feature)))
+			return
+		}
+	}
+	if h.featureEnabled(feature) {
+		register(group)
+	}
 }
 
 func RegisterAIAdvancedRoutes(group gin.IRoutes, h *AIAdvancedHandler) {
-	if h.featureEnabled("evaluation.candidate_executor") {
-		group.GET("/ai/evaluations/executor-profiles", h.listExecutorProfiles)
-		group.POST("/ai/evaluations/executor-profiles", h.putExecutorProfile)
-		group.POST("/ai/evaluations/runs/:runID/execute", h.executeRun)
-		group.GET("/ai/evaluations/runs/:runID/attempts", h.listAttempts)
-	}
-	if h.featureEnabled("evaluation.isolated_replay") {
-		group.GET("/ai/evaluations/replays", h.listReplays)
-		group.POST("/ai/evaluations/replays", h.putReplay)
-	}
-	if h.featureEnabled("evaluation.release_gate") {
-		group.GET("/ai/evaluations/gate-policies", h.listGatePolicies)
-		group.POST("/ai/evaluations/gate-policies", h.putGatePolicy)
-		group.GET("/ai/evaluations/gate-decisions", h.listGateDecisions)
-		group.POST("/ai/evaluations/gates/evaluate", h.evaluateGate)
-	}
-	if h.featureEnabled("evaluation.feedback_sampling") {
-		group.GET("/ai/evaluations/feedback", h.listFeedback)
-		group.POST("/ai/evaluations/feedback", h.putFeedback)
-	}
-
-	if h.featureEnabled("memory.long_term") {
-		group.GET("/ai/memory/policies", h.listMemoryPolicies)
-		group.POST("/ai/memory/policies", h.putMemoryPolicy)
-		group.GET("/ai/memory", h.listMemory)
-		group.POST("/ai/memory", h.putMemory)
-		group.DELETE("/ai/memory/:memoryID", h.deleteMemory)
-	}
-
-	if h.featureEnabled("retrieval.graphrag") {
-		group.GET("/ai/knowledge-bases/:baseID/graph-revisions", h.listGraphRevisions)
-		group.POST("/ai/knowledge-bases/:baseID/graph-revisions", h.putGraphRevision)
-		group.POST("/ai/knowledge-bases/:baseID/graph-revisions/:revisionID/publish", h.publishGraphRevision)
-		group.POST("/ai/knowledge-bases/:baseID/graph-revisions/:revisionID/query", h.queryGraphRevision)
-	}
-	if h.featureEnabled("retrieval.agentic") {
-		group.POST("/ai/knowledge/agentic-search", h.agenticSearch)
-	}
-
-	if h.featureEnabled("agent.multi_agent") {
-		group.GET("/ai/agent-runs/multi-agent", h.listMultiAgent)
-		group.POST("/ai/agent-runs/multi-agent", h.createMultiAgent)
-		group.POST("/ai/agent-runs/multi-agent/:planID/subtasks/:subtaskID/complete", h.completeMultiAgentSubtask)
-		group.POST("/ai/agent-runs/multi-agent/:planID/cancel", h.cancelMultiAgent)
-	}
+	registerFeatureRoutes(group, h, "evaluation.candidate_executor", func(r gin.IRoutes) {
+		r.GET("/ai/evaluations/executor-profiles", h.listExecutorProfiles)
+		r.POST("/ai/evaluations/executor-profiles", h.putExecutorProfile)
+		r.POST("/ai/evaluations/runs/:runID/execute", h.executeRun)
+		r.GET("/ai/evaluations/runs/:runID/attempts", h.listAttempts)
+	})
+	registerFeatureRoutes(group, h, "evaluation.isolated_replay", func(r gin.IRoutes) {
+		r.GET("/ai/evaluations/replays", h.listReplays)
+		r.POST("/ai/evaluations/replays", h.putReplay)
+	})
+	registerFeatureRoutes(group, h, "evaluation.release_gate", func(r gin.IRoutes) {
+		r.GET("/ai/evaluations/gate-policies", h.listGatePolicies)
+		r.POST("/ai/evaluations/gate-policies", h.putGatePolicy)
+		r.GET("/ai/evaluations/gate-decisions", h.listGateDecisions)
+		r.POST("/ai/evaluations/gates/evaluate", h.evaluateGate)
+	})
+	registerFeatureRoutes(group, h, "evaluation.feedback_sampling", func(r gin.IRoutes) {
+		r.GET("/ai/evaluations/feedback", h.listFeedback)
+		r.POST("/ai/evaluations/feedback", h.putFeedback)
+	})
+	registerFeatureRoutes(group, h, "memory.long_term", func(r gin.IRoutes) {
+		r.GET("/ai/memory/policies", h.listMemoryPolicies)
+		r.POST("/ai/memory/policies", h.putMemoryPolicy)
+		r.GET("/ai/memory", h.listMemory)
+		r.POST("/ai/memory", h.putMemory)
+		r.DELETE("/ai/memory/:memoryID", h.deleteMemory)
+	})
+	registerFeatureRoutes(group, h, "retrieval.graphrag", func(r gin.IRoutes) {
+		r.GET("/ai/knowledge-bases/:baseID/graph-revisions", h.listGraphRevisions)
+		r.POST("/ai/knowledge-bases/:baseID/graph-revisions", h.putGraphRevision)
+		r.POST("/ai/knowledge-bases/:baseID/graph-revisions/:revisionID/publish", h.publishGraphRevision)
+		r.POST("/ai/knowledge-bases/:baseID/graph-revisions/:revisionID/query", h.queryGraphRevision)
+	})
+	registerFeatureRoutes(group, h, "retrieval.agentic", func(r gin.IRoutes) {
+		r.POST("/ai/knowledge/agentic-search", h.agenticSearch)
+	})
+	registerFeatureRoutes(group, h, "agent.multi_agent", func(r gin.IRoutes) {
+		r.GET("/ai/agent-runs/multi-agent", h.listMultiAgent)
+		r.POST("/ai/agent-runs/multi-agent", h.createMultiAgent)
+		r.POST("/ai/agent-runs/multi-agent/:planID/subtasks/:subtaskID/complete", h.completeMultiAgentSubtask)
+		r.POST("/ai/agent-runs/multi-agent/:planID/cancel", h.cancelMultiAgent)
+	})
 }
 
 func (h *AIAdvancedHandler) allowed(c *gin.Context, permissions ...string) bool {

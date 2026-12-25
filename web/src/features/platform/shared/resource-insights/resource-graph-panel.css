@@ -12,14 +12,14 @@
   min-height: 360px;
   width: 100%;
   overflow: hidden;
-  border: 1px solid var(--soha-border-color);
+  border: 1px solid var(--soha-border);
   border-radius: var(--soha-radius-panel);
-  background: color-mix(in srgb, var(--soha-primary) 4%, var(--soha-bg-layout));
+  background: color-mix(in srgb, var(--soha-primary) 4%, var(--soha-bg-wash));
   --xy-background-color: transparent;
-  --xy-controls-button-background-color: var(--soha-bg-surface);
-  --xy-controls-button-background-color-hover: var(--soha-bg-surface-muted);
-  --xy-controls-button-color: var(--soha-text-primary);
-  --xy-controls-button-border-color: var(--soha-border-color);
+  --xy-controls-button-background-color: var(--soha-paper);
+  --xy-controls-button-background-color-hover: var(--soha-slot);
+  --xy-controls-button-color: var(--soha-text);
+  --xy-controls-button-border-color: var(--soha-border);
 }
 
 .soha-resource-graph-details {
@@ -28,9 +28,9 @@
   max-height: clamp(460px, calc(100dvh - 230px), 720px);
   overflow: auto;
   padding: 16px;
-  border: 1px solid var(--soha-border-color);
+  border: 1px solid var(--soha-border);
   border-radius: var(--soha-radius-panel);
-  background: var(--soha-bg-surface);
+  background: var(--soha-paper);
 }
 
 .soha-resource-graph-details-heading {
@@ -50,11 +50,11 @@
   gap: 16px;
   margin-block: 20px;
   padding-block: 20px;
-  border-block: 1px solid var(--soha-border-color);
+  border-block: 1px solid var(--soha-border);
 }
 
 .soha-resource-graph-facts dt {
-  color: var(--soha-text-secondary);
+  color: var(--soha-muted);
 }
 
 .soha-resource-graph-facts dd {
@@ -112,31 +112,46 @@
   }
 }
 
+@container soha-stage (max-width: 810px) {
+  .soha-resource-graph-workspace {
+    flex-direction: column;
+  }
+
+  .soha-resource-graph-canvas {
+    flex: auto;
+  }
+
+  .soha-resource-graph-details {
+    flex-basis: auto;
+    max-height: none;
+  }
+}
+
 .soha-resource-graph-canvas .soha-resource-graph-node {
   padding: 12px;
-  border: 1px solid color-mix(in srgb, var(--soha-primary) 40%, var(--soha-border-color));
+  border: 1px solid color-mix(in srgb, var(--soha-primary) 40%, var(--soha-border));
   border-inline-start: 3px solid
-    color-mix(in srgb, var(--soha-primary) 40%, var(--soha-border-color));
+    color-mix(in srgb, var(--soha-primary) 40%, var(--soha-border));
   border-radius: var(--soha-radius-control);
-  background: var(--soha-bg-surface);
-  color: var(--soha-text-primary);
+  background: var(--soha-paper);
+  color: var(--soha-text);
   font-size: 14px;
   line-height: 1.45;
   overflow-wrap: anywhere;
   white-space: pre-line;
   cursor: pointer;
-  box-shadow: 0 2px 6px color-mix(in srgb, var(--soha-text-primary) 8%, transparent);
+  box-shadow: 0 2px 6px color-mix(in srgb, var(--soha-text) 8%, transparent);
 }
 
 .soha-resource-graph-canvas .soha-resource-graph-node.is-root {
   border-color: var(--soha-primary);
-  background: color-mix(in srgb, var(--soha-primary) 10%, var(--soha-bg-surface));
+  background: color-mix(in srgb, var(--soha-primary) 10%, var(--soha-paper));
   font-weight: 600;
 }
 
 .soha-resource-graph-canvas .soha-resource-graph-node.selected {
   border-color: var(--soha-primary);
-  background: color-mix(in srgb, var(--soha-primary) 8%, var(--soha-bg-surface));
+  background: color-mix(in srgb, var(--soha-primary) 8%, var(--soha-paper));
 }
 
 .soha-resource-graph-canvas .soha-resource-graph-node:is(:hover, :focus-visible, .selected) {
@@ -145,7 +160,7 @@
 }
 
 .soha-resource-graph-canvas .react-flow__handle {
-  border-color: var(--soha-bg-surface);
+  border-color: var(--soha-paper);
   background: var(--soha-primary);
 }
 
@@ -169,5 +184,5 @@
 }
 
 .soha-resource-graph-state {
-  color: var(--soha-text-secondary);
+  color: var(--soha-muted);
 }

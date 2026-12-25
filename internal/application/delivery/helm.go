@@ -26,6 +26,14 @@ type HelmChartLoader interface {
 	LoadChart(context.Context, sohaapi.DeploymentTemplateHelmSource, map[string]string) (sohaapi.HelmChartInspection, []byte, error)
 }
 
+type helmChartLoaderWithOptions interface {
+	LoadChartWithOptions(context.Context, sohaapi.DeploymentTemplateHelmSource, map[string]string, helmrelease.ChartValidationOptions) (sohaapi.HelmChartInspection, []byte, error)
+}
+
+type HelmConnectionResolver interface {
+	ResolveHelmCredentials(context.Context, domainidentity.Principal, string, string) (map[string]string, error)
+}
+
 type HelmDeliveryRuntime interface {
 	PrepareHelmDelivery(context.Context, domainidentity.Principal, sohaapi.HelmExecutionTaskPayload) (sohaapi.HelmExecutionTaskPayload, error)
 	ExecuteHelmDelivery(context.Context, domainidentity.Principal, sohaapi.HelmExecutionTaskPayload) (sohaapi.HelmExecutionTaskResult, error)
@@ -38,10 +46,11 @@ type HelmSecretResolver interface {
 }
 
 type HelmDeliveryDependencies struct {
-	Charts  HelmChartLoader
-	Runtime HelmDeliveryRuntime
-	Secrets HelmSecretResolver
-	Keys    keyring.Ring
+	Charts      HelmChartLoader
+	Runtime     HelmDeliveryRuntime
+	Secrets     HelmSecretResolver
+	Connections HelmConnectionResolver
+	Keys        keyring.Ring
 }
 
 type helmPreparation struct {
@@ -64,29 +73,55 @@ func (s *Service) InspectApplicationHelmChart(ctx context.Context, principal dom
 	if s.helm.Runtime == nil {
 		return sohaapi.HelmChartInspection{}, fmt.Errorf("%w: Helm delivery is unavailable", apperrors.ErrClusterUnready)
 	}
-	if _, err := s.helm.Runtime.AuthorizeHelmDelivery(ctx, principal, sohaapi.HelmDeliverySnapshot{ClusterID: binding.ClusterID, Namespace: binding.Namespace}, false); err != nil {
+	if _, err := s.helm.Runtime.AuthorizeHelmDelivery(ctx, principal, sohaapi.HelmDeliverySnapshot{ClusterID: binding.ClusterID, Namespace: binding.Namespace, AllowCrds: input.AllowCrds}, false); err != nil {
 		return sohaapi.HelmChartInspection{}, err
 	}
-	inspection, _, _, err := s.loadHelmDeliveryChart(ctx, principal, applicationID, input.Source)
+	inspection, _, _, err := s.loadHelmDeliveryChartWithOptions(ctx, principal, applicationID, input.Source, helmrelease.ChartValidationOptions{AllowCRDs: input.AllowCrds})
 	return inspection, err
 }
 
 func (s *Service) loadHelmDeliveryChart(ctx context.Context, principal domainidentity.Principal, applicationID string, source sohaapi.DeploymentTemplateHelmSource) (sohaapi.HelmChartInspection, []byte, []domainsecret.Reference, error) {
+	return s.loadHelmDeliveryChartWithOptions(ctx, principal, applicationID, source, helmrelease.ChartValidationOptions{})
+}
+
+func (s *Service) loadHelmDeliveryChartWithOptions(ctx context.Context, principal domainidentity.Principal, applicationID string, source sohaapi.DeploymentTemplateHelmSource, opts helmrelease.ChartValidationOptions) (sohaapi.HelmChartInspection, []byte, []domainsecret.Reference, error) {
 	if s.helm.Charts == nil {
 		return sohaapi.HelmChartInspection{}, nil, nil, fmt.Errorf("%w: Helm chart loader is unavailable", apperrors.ErrClusterUnready)
 	}
 	if err := helmrelease.ValidateSource(source); err != nil {
 		return sohaapi.HelmChartInspection{}, nil, nil, fmt.Errorf("%w: %v", apperrors.ErrInvalidArgument, err)
 	}
+	credentials := map[string]string{}
+	if strings.TrimSpace(source.ConnectionID) != "" {
+		if s.helm.Connections == nil {
+			return sohaapi.HelmChartInspection{}, nil, nil, fmt.Errorf("%w: Helm connection resolver is unavailable", apperrors.ErrClusterUnready)
+		}
+		resolved, err := s.helm.Connections.ResolveHelmCredentials(ctx, principal, source.ConnectionID, source.RepositoryURL)
+		if err != nil {
+			return sohaapi.HelmChartInspection{}, nil, nil, err
+		}
+		for k, v := range resolved {
+			credentials[k] = v
+		}
+	}
 	refs := map[string]string{}
 	if source.SecretRefs != nil {
 		refs = *source.SecretRefs
 	}
-	pinned, credentials, err := s.resolveHelmReferences(ctx, principal, applicationID, refs)
+	pinned, secretCreds, err := s.resolveHelmReferences(ctx, principal, applicationID, refs)
 	if err != nil {
 		return sohaapi.HelmChartInspection{}, nil, nil, err
 	}
-	inspection, archive, err := s.helm.Charts.LoadChart(ctx, source, credentials)
+	for k, v := range secretCreds {
+		credentials[k] = v
+	}
+	var inspection sohaapi.HelmChartInspection
+	var archive []byte
+	if optLoader, ok := s.helm.Charts.(helmChartLoaderWithOptions); ok {
+		inspection, archive, err = optLoader.LoadChartWithOptions(ctx, source, credentials, opts)
+	} else {
+		inspection, archive, err = s.helm.Charts.LoadChart(ctx, source, credentials)
+	}
 	return inspection, archive, pinned, err
 }
 
@@ -152,7 +187,8 @@ func (s *Service) prepareHelmTarget(ctx context.Context, principal domainidentit
 	}
 	snapshot := sohaapi.HelmDeliverySnapshot{ApplicationID: binding.ApplicationID, ApplicationEnvironmentID: binding.ID, ServiceID: service.ID, ServiceVersion: service.Version,
 		DeliveryPlanID: input.ID, TargetID: target.ID, ClusterID: target.ClusterID, Namespace: target.Namespace, ReleaseName: target.Helm.ReleaseName,
-		ConfigurationDigest: digest, RollbackRevision: input.HelmRevision, ReleaseBundleID: input.ReleaseBundleID, TimeoutSeconds: target.Helm.TimeoutSeconds}
+		ConfigurationDigest: digest, RollbackRevision: input.HelmRevision, ReleaseBundleID: input.ReleaseBundleID, TimeoutSeconds: target.Helm.TimeoutSeconds,
+		AllowCrds: target.Helm.AllowCrds}
 	if snapshot.TimeoutSeconds == 0 {
 		snapshot.TimeoutSeconds = 300
 	}
@@ -172,7 +208,7 @@ func (s *Service) prepareHelmTarget(ctx context.Context, principal domainidentit
 			return result, err
 		}
 	} else {
-		inspection, archive, refs, err := s.loadHelmDeliveryChart(ctx, principal, binding.ApplicationID, target.Helm.Source)
+		inspection, archive, refs, err := s.loadHelmDeliveryChartWithOptions(ctx, principal, binding.ApplicationID, target.Helm.Source, helmrelease.ChartValidationOptions{AllowCRDs: target.Helm.AllowCrds})
 		if err != nil {
 			return result, err
 		}

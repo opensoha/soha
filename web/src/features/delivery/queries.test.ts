@@ -27,25 +27,6 @@ describe('deliveryQueries', () => {
     expect(deliveryApi.applications.detail).toHaveBeenCalledWith('app-1')
   })
 
-  it('uses the same normalized list filters in keys and API calls', async () => {
-    const workflows = vi.spyOn(deliveryApi.workflows, 'list').mockResolvedValue([])
-    const options = deliveryQueries.workflows.list(
-      { applicationId: ' app-1 ', limit: 200 },
-      { refetchInterval: 5000 },
-    )
-
-    expect(options.queryKey).toEqual(
-      deliveryKeys.workflows.list({ applicationId: 'app-1', limit: 200 }),
-    )
-    const interval = options.refetchInterval
-    if (typeof interval !== 'function') throw new Error('Expected state-aware polling')
-    expect(interval({ state: { status: 'success' } } as never)).toBe(5000)
-    expect(interval({ state: { status: 'error' } } as never)).toBe(false)
-    expect(options.refetchIntervalInBackground).toBe(false)
-    await executeQuery(options)
-    expect(workflows).toHaveBeenCalledWith({ applicationId: 'app-1', limit: 200 }, undefined)
-  })
-
   it('exposes a distinct platform environment catalog query', async () => {
     const environments = [{ id: 'env-prod' }]
     const list = vi
@@ -76,13 +57,13 @@ describe('deliveryQueries', () => {
   })
 
   it('provides the canonical runtime detail query factory', async () => {
-    const detail = { id: 'runtime-1', object: { id: 'run-1' } }
+    const detail = { id: 'runtime-1', object: { id: 'task-1' } }
     const runtime = vi.spyOn(deliveryApi.runtime, 'detail').mockResolvedValue(detail as never)
-    const options = runtimeDetailQueries.detail('workflow', ' run-1 ')
+    const options = runtimeDetailQueries.detail('execution_task', ' task-1 ')
 
-    expect(options.queryKey).toEqual(deliveryKeys.runtime.detail('workflow', 'run-1'))
+    expect(options.queryKey).toEqual(deliveryKeys.runtime.detail('execution_task', 'task-1'))
     await expect(executeQuery(options)).resolves.toBe(detail)
-    expect(runtime).toHaveBeenCalledWith('workflow', 'run-1')
+    expect(runtime).toHaveBeenCalledWith('execution_task', 'task-1')
   })
   it('stops batch, plan and native rollout polling after a failed read', () => {
     for (const options of [

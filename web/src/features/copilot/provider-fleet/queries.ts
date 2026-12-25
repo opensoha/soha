@@ -7,11 +7,13 @@ export const providerFleetQueries = {
       queryKey: providerFleetKeys.rollouts(),
       queryFn: providerFleetApi.rollouts.list,
       refetchInterval: 10_000,
+      refetchIntervalInBackground: false,
     }),
   conformance: () =>
     queryOptions({
       queryKey: providerFleetKeys.conformance(),
       queryFn: providerFleetApi.conformance.list,
       refetchInterval: 10_000,
+      refetchIntervalInBackground: false,
     }),
 }

@@ -24,7 +24,7 @@
 .soha-policy-rule + .soha-policy-rule {
   margin-top: 20px;
   padding-top: 16px;
-  border-top: 1px solid var(--soha-border-color);
+  border-top: 1px solid var(--soha-border);
 }
 .soha-policy-rule-grid {
   display: grid;
@@ -34,7 +34,7 @@
 .soha-policy-rule-grid h4 {
   margin: 12px 0;
   font-size: var(--soha-font-size-supporting);
-  color: var(--soha-text-secondary);
+  color: var(--soha-muted);
 }
 .soha-policy-peer {
   padding-block: 8px;
@@ -47,6 +47,12 @@
   overflow-wrap: anywhere;
 }
 @media (max-width: 760px) {
+  .soha-policy-rule-grid {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 8px;
+  }
+}
+@container soha-stage (max-width: 650px) {
   .soha-policy-rule-grid {
     grid-template-columns: minmax(0, 1fr);
     gap: 8px;

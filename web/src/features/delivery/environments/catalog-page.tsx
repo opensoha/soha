@@ -1,10 +1,11 @@
-import { useMemo } from 'react'
+import { useMemo, useState } from 'react'
 import { Space, Typography } from 'antd'
 import type { TableColumnsType } from 'antd'
 import { useQuery } from '@tanstack/react-query'
 import { ReadFeedback } from '@/components/request-feedback'
 import { readableQueryData } from '@/utils/query-feedback'
 import { MetadataTag, StatusTag } from '@/components/status-tag'
+import { WorkbenchListToolbar } from '@/components/workbench-list-toolbar'
 import { formatDateTime } from '@/utils/time'
 import { tableColumnPresets } from '@/utils/table-columns'
 import { DeliveryTable } from '../delivery-table'
@@ -15,6 +16,7 @@ import { EnvironmentFloorPolicyTags } from './floor-policy'
 const { Text } = Typography
 
 export function EnvironmentCatalogPage() {
+  const [search, setSearch] = useState('')
   const environmentsQuery = useQuery(deliveryQueries.environmentCatalog.list())
   const bindingsQuery = useQuery(deliveryQueries.environments.list())
   const applicationsQuery = useQuery(deliveryQueries.applications.list())
@@ -33,6 +35,18 @@ export function EnvironmentCatalogPage() {
     }
     return usage
   }, [applicationsQuery.data, applicationsQuery.error, bindingsQuery.data, bindingsQuery.error])
+
+  const filteredEnvironments = useMemo(() => {
+    const rows = environmentsQuery.data ?? []
+    const normalized = search.trim().toLowerCase()
+    if (!normalized) return rows
+    return rows.filter((item) => {
+      const appNames = [...(usageByEnvironment.get(item.id) ?? [])]
+      return [item.name, item.key, item.tier || `L${item.stageLevel}`, ...appNames].some((value) =>
+        value?.toLowerCase().includes(normalized),
+      )
+    })
+  }, [environmentsQuery.data, search, usageByEnvironment])
 
   const columns: TableColumnsType<DeliveryEnvironment> = [
     {
@@ -72,6 +86,9 @@ export function EnvironmentCatalogPage() {
     {
       title: '安全下限',
       dataIndex: 'floorPolicy',
+      sorter: (a, b) =>
+        Number(Boolean(a.floorPolicy?.requireApproval || a.requiresApproval)) -
+        Number(Boolean(b.floorPolicy?.requireApproval || b.requiresApproval)),
       render: (_: DeliveryEnvironment['floorPolicy'], item) => (
         <EnvironmentFloorPolicyTags policy={item.floorPolicy} environment={item} />
       ),
@@ -79,6 +96,8 @@ export function EnvironmentCatalogPage() {
     {
       title: '应用使用',
       dataIndex: 'id',
+      sorter: (a, b) =>
+        (usageByEnvironment.get(a.id)?.size ?? 0) - (usageByEnvironment.get(b.id)?.size ?? 0),
       render: (id: string) => {
         if (bindingsQuery.isLoading || applicationsQuery.isLoading)
           return <Text type="secondary">读取使用关系…</Text>
@@ -113,9 +132,20 @@ export function EnvironmentCatalogPage() {
       <ReadFeedback query={bindingsQuery} label="环境绑定关系" />
       <ReadFeedback query={applicationsQuery} label="应用名称" />
       <DeliveryTable
+        toolbar={
+          <WorkbenchListToolbar
+            inline
+            search={{
+              value: search,
+              onChange: setSearch,
+              placeholder: '搜索环境名称、标识、阶段或应用',
+            }}
+          />
+        }
+        toolbarSummary={`共 ${filteredEnvironments.length} 个`}
         pagination={false}
         columns={columns}
-        dataSource={environmentsQuery.data ?? []}
+        dataSource={filteredEnvironments}
         rowKey="id"
         loading={environmentsQuery.isLoading}
         isError={environmentsQuery.isError}

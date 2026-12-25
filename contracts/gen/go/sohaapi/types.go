@@ -1194,6 +1194,921 @@ func (e ArtifactPublishConfigurationChannelKind) Valid() bool {
 	}
 }
 
+// Defines values for AssetAnomalyKind.
+const (
+	AssetAnomalyKindDisposedReappeared AssetAnomalyKind = "disposed_reappeared"
+	AssetAnomalyKindHardwareChanged    AssetAnomalyKind = "hardware_changed"
+	AssetAnomalyKindHolderMismatch     AssetAnomalyKind = "holder_mismatch"
+	AssetAnomalyKindLeasedOfflineWaste AssetAnomalyKind = "leased_offline_waste"
+	AssetAnomalyKindUnmanagedDevice    AssetAnomalyKind = "unmanaged_device"
+)
+
+// Valid indicates whether the value is a known member of the AssetAnomalyKind enum.
+func (e AssetAnomalyKind) Valid() bool {
+	switch e {
+	case AssetAnomalyKindDisposedReappeared:
+		return true
+	case AssetAnomalyKindHardwareChanged:
+		return true
+	case AssetAnomalyKindHolderMismatch:
+		return true
+	case AssetAnomalyKindLeasedOfflineWaste:
+		return true
+	case AssetAnomalyKindUnmanagedDevice:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for AssetAnomalySeverity.
+const (
+	AssetAnomalySeverityCritical AssetAnomalySeverity = "critical"
+	AssetAnomalySeverityInfo     AssetAnomalySeverity = "info"
+	AssetAnomalySeverityWarning  AssetAnomalySeverity = "warning"
+)
+
+// Valid indicates whether the value is a known member of the AssetAnomalySeverity enum.
+func (e AssetAnomalySeverity) Valid() bool {
+	switch e {
+	case AssetAnomalySeverityCritical:
+		return true
+	case AssetAnomalySeverityInfo:
+		return true
+	case AssetAnomalySeverityWarning:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for AssetApprovalMode.
+const (
+	AssetApprovalModeExternal   AssetApprovalMode = "external"
+	AssetApprovalModeNone       AssetApprovalMode = "none"
+	AssetApprovalModeSohaNative AssetApprovalMode = "soha_native"
+)
+
+// Valid indicates whether the value is a known member of the AssetApprovalMode enum.
+func (e AssetApprovalMode) Valid() bool {
+	switch e {
+	case AssetApprovalModeExternal:
+		return true
+	case AssetApprovalModeNone:
+		return true
+	case AssetApprovalModeSohaNative:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for AssetApprovalStatus.
+const (
+	AssetApprovalStatusApproved    AssetApprovalStatus = "approved"
+	AssetApprovalStatusCanceled    AssetApprovalStatus = "canceled"
+	AssetApprovalStatusNotRequired AssetApprovalStatus = "not_required"
+	AssetApprovalStatusPending     AssetApprovalStatus = "pending"
+	AssetApprovalStatusRejected    AssetApprovalStatus = "rejected"
+)
+
+// Valid indicates whether the value is a known member of the AssetApprovalStatus enum.
+func (e AssetApprovalStatus) Valid() bool {
+	switch e {
+	case AssetApprovalStatusApproved:
+		return true
+	case AssetApprovalStatusCanceled:
+		return true
+	case AssetApprovalStatusNotRequired:
+		return true
+	case AssetApprovalStatusPending:
+		return true
+	case AssetApprovalStatusRejected:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for AssetApproveInputDecision.
+const (
+	AssetApproveInputDecisionApprove AssetApproveInputDecision = "approve"
+	AssetApproveInputDecisionReject  AssetApproveInputDecision = "reject"
+)
+
+// Valid indicates whether the value is a known member of the AssetApproveInputDecision enum.
+func (e AssetApproveInputDecision) Valid() bool {
+	switch e {
+	case AssetApproveInputDecisionApprove:
+		return true
+	case AssetApproveInputDecisionReject:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for AssetAuditStatus.
+const (
+	AssetAuditStatusCanceled    AssetAuditStatus = "canceled"
+	AssetAuditStatusCompleted   AssetAuditStatus = "completed"
+	AssetAuditStatusDraft       AssetAuditStatus = "draft"
+	AssetAuditStatusReconciling AssetAuditStatus = "reconciling"
+	AssetAuditStatusRunning     AssetAuditStatus = "running"
+)
+
+// Valid indicates whether the value is a known member of the AssetAuditStatus enum.
+func (e AssetAuditStatus) Valid() bool {
+	switch e {
+	case AssetAuditStatusCanceled:
+		return true
+	case AssetAuditStatusCompleted:
+		return true
+	case AssetAuditStatusDraft:
+		return true
+	case AssetAuditStatusReconciling:
+		return true
+	case AssetAuditStatusRunning:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for AssetAuditResultStatus.
+const (
+	AssetAuditResultStatusDamaged          AssetAuditResultStatus = "damaged"
+	AssetAuditResultStatusHolderMismatch   AssetAuditResultStatus = "holder_mismatch"
+	AssetAuditResultStatusLocationMismatch AssetAuditResultStatus = "location_mismatch"
+	AssetAuditResultStatusMatched          AssetAuditResultStatus = "matched"
+	AssetAuditResultStatusMissing          AssetAuditResultStatus = "missing"
+	AssetAuditResultStatusMovedDuringAudit AssetAuditResultStatus = "moved_during_audit"
+	AssetAuditResultStatusPending          AssetAuditResultStatus = "pending"
+	AssetAuditResultStatusSurplus          AssetAuditResultStatus = "surplus"
+)
+
+// Valid indicates whether the value is a known member of the AssetAuditResultStatus enum.
+func (e AssetAuditResultStatus) Valid() bool {
+	switch e {
+	case AssetAuditResultStatusDamaged:
+		return true
+	case AssetAuditResultStatusHolderMismatch:
+		return true
+	case AssetAuditResultStatusLocationMismatch:
+		return true
+	case AssetAuditResultStatusMatched:
+		return true
+	case AssetAuditResultStatusMissing:
+		return true
+	case AssetAuditResultStatusMovedDuringAudit:
+		return true
+	case AssetAuditResultStatusPending:
+		return true
+	case AssetAuditResultStatusSurplus:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for AssetAuditTrack.
+const (
+	ImSelf         AssetAuditTrack = "im_self"
+	RoomChecklist  AssetAuditTrack = "room_checklist"
+	TerminalOnline AssetAuditTrack = "terminal_online"
+	WarehouseBulk  AssetAuditTrack = "warehouse_bulk"
+)
+
+// Valid indicates whether the value is a known member of the AssetAuditTrack enum.
+func (e AssetAuditTrack) Valid() bool {
+	switch e {
+	case ImSelf:
+		return true
+	case RoomChecklist:
+		return true
+	case TerminalOnline:
+		return true
+	case WarehouseBulk:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for AssetAuditVerifyQRInputVerifyMethod.
+const (
+	AssetAuditVerifyQRInputVerifyMethodManual AssetAuditVerifyQRInputVerifyMethod = "manual"
+	AssetAuditVerifyQRInputVerifyMethodNfcTap AssetAuditVerifyQRInputVerifyMethod = "nfc_tap"
+	AssetAuditVerifyQRInputVerifyMethodQrScan AssetAuditVerifyQRInputVerifyMethod = "qr_scan"
+)
+
+// Valid indicates whether the value is a known member of the AssetAuditVerifyQRInputVerifyMethod enum.
+func (e AssetAuditVerifyQRInputVerifyMethod) Valid() bool {
+	switch e {
+	case AssetAuditVerifyQRInputVerifyMethodManual:
+		return true
+	case AssetAuditVerifyQRInputVerifyMethodNfcTap:
+		return true
+	case AssetAuditVerifyQRInputVerifyMethodQrScan:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for AssetConsumableMoveInputMovementType.
+const (
+	Adjust      AssetConsumableMoveInputMovementType = "adjust"
+	In          AssetConsumableMoveInputMovementType = "in"
+	Out         AssetConsumableMoveInputMovementType = "out"
+	TransferIn  AssetConsumableMoveInputMovementType = "transfer_in"
+	TransferOut AssetConsumableMoveInputMovementType = "transfer_out"
+)
+
+// Valid indicates whether the value is a known member of the AssetConsumableMoveInputMovementType enum.
+func (e AssetConsumableMoveInputMovementType) Valid() bool {
+	switch e {
+	case Adjust:
+		return true
+	case In:
+		return true
+	case Out:
+		return true
+	case TransferIn:
+		return true
+	case TransferOut:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for AssetContractBillingCycle.
+const (
+	AssetContractBillingCycleMonthly   AssetContractBillingCycle = "monthly"
+	AssetContractBillingCycleOneTime   AssetContractBillingCycle = "one_time"
+	AssetContractBillingCycleQuarterly AssetContractBillingCycle = "quarterly"
+	AssetContractBillingCycleYearly    AssetContractBillingCycle = "yearly"
+)
+
+// Valid indicates whether the value is a known member of the AssetContractBillingCycle enum.
+func (e AssetContractBillingCycle) Valid() bool {
+	switch e {
+	case AssetContractBillingCycleMonthly:
+		return true
+	case AssetContractBillingCycleOneTime:
+		return true
+	case AssetContractBillingCycleQuarterly:
+		return true
+	case AssetContractBillingCycleYearly:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for AssetContractStatus.
+const (
+	AssetContractStatusActive     AssetContractStatus = "active"
+	AssetContractStatusDraft      AssetContractStatus = "draft"
+	AssetContractStatusExpired    AssetContractStatus = "expired"
+	AssetContractStatusExpiring   AssetContractStatus = "expiring"
+	AssetContractStatusTerminated AssetContractStatus = "terminated"
+)
+
+// Valid indicates whether the value is a known member of the AssetContractStatus enum.
+func (e AssetContractStatus) Valid() bool {
+	switch e {
+	case AssetContractStatusActive:
+		return true
+	case AssetContractStatusDraft:
+		return true
+	case AssetContractStatusExpired:
+		return true
+	case AssetContractStatusExpiring:
+		return true
+	case AssetContractStatusTerminated:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for AssetContractInputBillingCycle.
+const (
+	AssetContractInputBillingCycleMonthly   AssetContractInputBillingCycle = "monthly"
+	AssetContractInputBillingCycleOneTime   AssetContractInputBillingCycle = "one_time"
+	AssetContractInputBillingCycleQuarterly AssetContractInputBillingCycle = "quarterly"
+	AssetContractInputBillingCycleYearly    AssetContractInputBillingCycle = "yearly"
+)
+
+// Valid indicates whether the value is a known member of the AssetContractInputBillingCycle enum.
+func (e AssetContractInputBillingCycle) Valid() bool {
+	switch e {
+	case AssetContractInputBillingCycleMonthly:
+		return true
+	case AssetContractInputBillingCycleOneTime:
+		return true
+	case AssetContractInputBillingCycleQuarterly:
+		return true
+	case AssetContractInputBillingCycleYearly:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for AssetContractInputStatus.
+const (
+	AssetContractInputStatusActive     AssetContractInputStatus = "active"
+	AssetContractInputStatusDraft      AssetContractInputStatus = "draft"
+	AssetContractInputStatusExpired    AssetContractInputStatus = "expired"
+	AssetContractInputStatusExpiring   AssetContractInputStatus = "expiring"
+	AssetContractInputStatusTerminated AssetContractInputStatus = "terminated"
+)
+
+// Valid indicates whether the value is a known member of the AssetContractInputStatus enum.
+func (e AssetContractInputStatus) Valid() bool {
+	switch e {
+	case AssetContractInputStatusActive:
+		return true
+	case AssetContractInputStatusDraft:
+		return true
+	case AssetContractInputStatusExpired:
+		return true
+	case AssetContractInputStatusExpiring:
+		return true
+	case AssetContractInputStatusTerminated:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for AssetContractKind.
+const (
+	AssetContractKindLease        AssetContractKind = "lease"
+	AssetContractKindMaintenance  AssetContractKind = "maintenance"
+	AssetContractKindPurchase     AssetContractKind = "purchase"
+	AssetContractKindSubscription AssetContractKind = "subscription"
+)
+
+// Valid indicates whether the value is a known member of the AssetContractKind enum.
+func (e AssetContractKind) Valid() bool {
+	switch e {
+	case AssetContractKindLease:
+		return true
+	case AssetContractKindMaintenance:
+		return true
+	case AssetContractKindPurchase:
+		return true
+	case AssetContractKindSubscription:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for AssetDiscoveryItemMatchStatus.
+const (
+	AssetDiscoveryItemMatchStatusMatched   AssetDiscoveryItemMatchStatus = "matched"
+	AssetDiscoveryItemMatchStatusSuggested AssetDiscoveryItemMatchStatus = "suggested"
+	AssetDiscoveryItemMatchStatusUnmanaged AssetDiscoveryItemMatchStatus = "unmanaged"
+)
+
+// Valid indicates whether the value is a known member of the AssetDiscoveryItemMatchStatus enum.
+func (e AssetDiscoveryItemMatchStatus) Valid() bool {
+	switch e {
+	case AssetDiscoveryItemMatchStatusMatched:
+		return true
+	case AssetDiscoveryItemMatchStatusSuggested:
+		return true
+	case AssetDiscoveryItemMatchStatusUnmanaged:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for AssetFulfillInputOldAssetNextStatus.
+const (
+	AssetFulfillInputOldAssetNextStatusDisposed AssetFulfillInputOldAssetNextStatus = "disposed"
+	AssetFulfillInputOldAssetNextStatusInRepair AssetFulfillInputOldAssetNextStatus = "in_repair"
+	AssetFulfillInputOldAssetNextStatusInStock  AssetFulfillInputOldAssetNextStatus = "in_stock"
+)
+
+// Valid indicates whether the value is a known member of the AssetFulfillInputOldAssetNextStatus enum.
+func (e AssetFulfillInputOldAssetNextStatus) Valid() bool {
+	switch e {
+	case AssetFulfillInputOldAssetNextStatusDisposed:
+		return true
+	case AssetFulfillInputOldAssetNextStatusInRepair:
+		return true
+	case AssetFulfillInputOldAssetNextStatusInStock:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for AssetHealthStatus.
+const (
+	AssetHealthStatusDamaged  AssetHealthStatus = "damaged"
+	AssetHealthStatusFaulty   AssetHealthStatus = "faulty"
+	AssetHealthStatusHealthy  AssetHealthStatus = "healthy"
+	AssetHealthStatusInRepair AssetHealthStatus = "in_repair"
+)
+
+// Valid indicates whether the value is a known member of the AssetHealthStatus enum.
+func (e AssetHealthStatus) Valid() bool {
+	switch e {
+	case AssetHealthStatusDamaged:
+		return true
+	case AssetHealthStatusFaulty:
+		return true
+	case AssetHealthStatusHealthy:
+		return true
+	case AssetHealthStatusInRepair:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for AssetIdentifierKind.
+const (
+	Barcode      AssetIdentifierKind = "barcode"
+	HardwareUUID AssetIdentifierKind = "hardware_uuid"
+	Mac          AssetIdentifierKind = "mac"
+	NfcUID       AssetIdentifierKind = "nfc_uid"
+	Qrcode       AssetIdentifierKind = "qrcode"
+	RfidEpc      AssetIdentifierKind = "rfid_epc"
+	Serial       AssetIdentifierKind = "serial"
+)
+
+// Valid indicates whether the value is a known member of the AssetIdentifierKind enum.
+func (e AssetIdentifierKind) Valid() bool {
+	switch e {
+	case Barcode:
+		return true
+	case HardwareUUID:
+		return true
+	case Mac:
+		return true
+	case NfcUID:
+		return true
+	case Qrcode:
+		return true
+	case RfidEpc:
+		return true
+	case Serial:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for AssetIdentifierStatus.
+const (
+	Bound  AssetIdentifierStatus = "bound"
+	Stock  AssetIdentifierStatus = "stock"
+	Voided AssetIdentifierStatus = "voided"
+)
+
+// Valid indicates whether the value is a known member of the AssetIdentifierStatus enum.
+func (e AssetIdentifierStatus) Valid() bool {
+	switch e {
+	case Bound:
+		return true
+	case Stock:
+		return true
+	case Voided:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for AssetLifecycleStatus.
+const (
+	AssetLifecycleStatusActive            AssetLifecycleStatus = "active"
+	AssetLifecycleStatusDisposed          AssetLifecycleStatus = "disposed"
+	AssetLifecycleStatusPendingAcceptance AssetLifecycleStatus = "pending_acceptance"
+	AssetLifecycleStatusPendingDisposal   AssetLifecycleStatus = "pending_disposal"
+)
+
+// Valid indicates whether the value is a known member of the AssetLifecycleStatus enum.
+func (e AssetLifecycleStatus) Valid() bool {
+	switch e {
+	case AssetLifecycleStatusActive:
+		return true
+	case AssetLifecycleStatusDisposed:
+		return true
+	case AssetLifecycleStatusPendingAcceptance:
+		return true
+	case AssetLifecycleStatusPendingDisposal:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for AssetLocationKind.
+const (
+	AssetLocationKindBuilding  AssetLocationKind = "building"
+	AssetLocationKindFloor     AssetLocationKind = "floor"
+	AssetLocationKindRack      AssetLocationKind = "rack"
+	AssetLocationKindRoom      AssetLocationKind = "room"
+	AssetLocationKindSeat      AssetLocationKind = "seat"
+	AssetLocationKindSite      AssetLocationKind = "site"
+	AssetLocationKindWarehouse AssetLocationKind = "warehouse"
+)
+
+// Valid indicates whether the value is a known member of the AssetLocationKind enum.
+func (e AssetLocationKind) Valid() bool {
+	switch e {
+	case AssetLocationKindBuilding:
+		return true
+	case AssetLocationKindFloor:
+		return true
+	case AssetLocationKindRack:
+		return true
+	case AssetLocationKindRoom:
+		return true
+	case AssetLocationKindSeat:
+		return true
+	case AssetLocationKindSite:
+		return true
+	case AssetLocationKindWarehouse:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for AssetLocationInputKind.
+const (
+	AssetLocationInputKindBuilding  AssetLocationInputKind = "building"
+	AssetLocationInputKindFloor     AssetLocationInputKind = "floor"
+	AssetLocationInputKindRack      AssetLocationInputKind = "rack"
+	AssetLocationInputKindRoom      AssetLocationInputKind = "room"
+	AssetLocationInputKindSeat      AssetLocationInputKind = "seat"
+	AssetLocationInputKindSite      AssetLocationInputKind = "site"
+	AssetLocationInputKindWarehouse AssetLocationInputKind = "warehouse"
+)
+
+// Valid indicates whether the value is a known member of the AssetLocationInputKind enum.
+func (e AssetLocationInputKind) Valid() bool {
+	switch e {
+	case AssetLocationInputKindBuilding:
+		return true
+	case AssetLocationInputKindFloor:
+		return true
+	case AssetLocationInputKindRack:
+		return true
+	case AssetLocationInputKindRoom:
+		return true
+	case AssetLocationInputKindSeat:
+		return true
+	case AssetLocationInputKindSite:
+		return true
+	case AssetLocationInputKindWarehouse:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for AssetOwnershipType.
+const (
+	AssetOwnershipTypeBorrowedIn    AssetOwnershipType = "borrowed_in"
+	AssetOwnershipTypeCustomerOwned AssetOwnershipType = "customer_owned"
+	AssetOwnershipTypeLeased        AssetOwnershipType = "leased"
+	AssetOwnershipTypeOwned         AssetOwnershipType = "owned"
+)
+
+// Valid indicates whether the value is a known member of the AssetOwnershipType enum.
+func (e AssetOwnershipType) Valid() bool {
+	switch e {
+	case AssetOwnershipTypeBorrowedIn:
+		return true
+	case AssetOwnershipTypeCustomerOwned:
+		return true
+	case AssetOwnershipTypeLeased:
+		return true
+	case AssetOwnershipTypeOwned:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for AssetRequestKind.
+const (
+	AssetRequestKindBorrow            AssetRequestKind = "borrow"
+	AssetRequestKindClaim             AssetRequestKind = "claim"
+	AssetRequestKindOffboardingReturn AssetRequestKind = "offboarding_return"
+	AssetRequestKindRepair            AssetRequestKind = "repair"
+	AssetRequestKindReplace           AssetRequestKind = "replace"
+	AssetRequestKindReturn            AssetRequestKind = "return"
+	AssetRequestKindScrap             AssetRequestKind = "scrap"
+	AssetRequestKindTransfer          AssetRequestKind = "transfer"
+)
+
+// Valid indicates whether the value is a known member of the AssetRequestKind enum.
+func (e AssetRequestKind) Valid() bool {
+	switch e {
+	case AssetRequestKindBorrow:
+		return true
+	case AssetRequestKindClaim:
+		return true
+	case AssetRequestKindOffboardingReturn:
+		return true
+	case AssetRequestKindRepair:
+		return true
+	case AssetRequestKindReplace:
+		return true
+	case AssetRequestKindReturn:
+		return true
+	case AssetRequestKindScrap:
+		return true
+	case AssetRequestKindTransfer:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for AssetRequestStatus.
+const (
+	AssetRequestStatusApproved           AssetRequestStatus = "approved"
+	AssetRequestStatusCanceled           AssetRequestStatus = "canceled"
+	AssetRequestStatusCompleted          AssetRequestStatus = "completed"
+	AssetRequestStatusDraft              AssetRequestStatus = "draft"
+	AssetRequestStatusPendingApproval    AssetRequestStatus = "pending_approval"
+	AssetRequestStatusPendingFulfillment AssetRequestStatus = "pending_fulfillment"
+	AssetRequestStatusPendingSignoff     AssetRequestStatus = "pending_signoff"
+	AssetRequestStatusRejected           AssetRequestStatus = "rejected"
+)
+
+// Valid indicates whether the value is a known member of the AssetRequestStatus enum.
+func (e AssetRequestStatus) Valid() bool {
+	switch e {
+	case AssetRequestStatusApproved:
+		return true
+	case AssetRequestStatusCanceled:
+		return true
+	case AssetRequestStatusCompleted:
+		return true
+	case AssetRequestStatusDraft:
+		return true
+	case AssetRequestStatusPendingApproval:
+		return true
+	case AssetRequestStatusPendingFulfillment:
+		return true
+	case AssetRequestStatusPendingSignoff:
+		return true
+	case AssetRequestStatusRejected:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for AssetRuntimeLinkLinkSource.
+const (
+	AssetRuntimeLinkLinkSourceAutoEdid         AssetRuntimeLinkLinkSource = "auto_edid"
+	AssetRuntimeLinkLinkSourceAutoMacSuggested AssetRuntimeLinkLinkSource = "auto_mac_suggested"
+	AssetRuntimeLinkLinkSourceAutoSn           AssetRuntimeLinkLinkSource = "auto_sn"
+	AssetRuntimeLinkLinkSourceAutoUUID         AssetRuntimeLinkLinkSource = "auto_uuid"
+	AssetRuntimeLinkLinkSourceManual           AssetRuntimeLinkLinkSource = "manual"
+)
+
+// Valid indicates whether the value is a known member of the AssetRuntimeLinkLinkSource enum.
+func (e AssetRuntimeLinkLinkSource) Valid() bool {
+	switch e {
+	case AssetRuntimeLinkLinkSourceAutoEdid:
+		return true
+	case AssetRuntimeLinkLinkSourceAutoMacSuggested:
+		return true
+	case AssetRuntimeLinkLinkSourceAutoSn:
+		return true
+	case AssetRuntimeLinkLinkSourceAutoUUID:
+		return true
+	case AssetRuntimeLinkLinkSourceManual:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for AssetRuntimeLinkLinkStatus.
+const (
+	AssetRuntimeLinkLinkStatusConfirmed AssetRuntimeLinkLinkStatus = "confirmed"
+	AssetRuntimeLinkLinkStatusRejected  AssetRuntimeLinkLinkStatus = "rejected"
+	AssetRuntimeLinkLinkStatusSuggested AssetRuntimeLinkLinkStatus = "suggested"
+)
+
+// Valid indicates whether the value is a known member of the AssetRuntimeLinkLinkStatus enum.
+func (e AssetRuntimeLinkLinkStatus) Valid() bool {
+	switch e {
+	case AssetRuntimeLinkLinkStatusConfirmed:
+		return true
+	case AssetRuntimeLinkLinkStatusRejected:
+		return true
+	case AssetRuntimeLinkLinkStatusSuggested:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for AssetRuntimeLinkTargetDomain.
+const (
+	AssetRuntimeLinkTargetDomainDisplayEdid   AssetRuntimeLinkTargetDomain = "display_edid"
+	AssetRuntimeLinkTargetDomainDockerHost    AssetRuntimeLinkTargetDomain = "docker_host"
+	AssetRuntimeLinkTargetDomainK8SCluster    AssetRuntimeLinkTargetDomain = "k8s_cluster"
+	AssetRuntimeLinkTargetDomainNasBinding    AssetRuntimeLinkTargetDomain = "nas_binding"
+	AssetRuntimeLinkTargetDomainNetworkDevice AssetRuntimeLinkTargetDomain = "network_device"
+	AssetRuntimeLinkTargetDomainSecret        AssetRuntimeLinkTargetDomain = "secret"
+	AssetRuntimeLinkTargetDomainVirtNode      AssetRuntimeLinkTargetDomain = "virt_node"
+)
+
+// Valid indicates whether the value is a known member of the AssetRuntimeLinkTargetDomain enum.
+func (e AssetRuntimeLinkTargetDomain) Valid() bool {
+	switch e {
+	case AssetRuntimeLinkTargetDomainDisplayEdid:
+		return true
+	case AssetRuntimeLinkTargetDomainDockerHost:
+		return true
+	case AssetRuntimeLinkTargetDomainK8SCluster:
+		return true
+	case AssetRuntimeLinkTargetDomainNasBinding:
+		return true
+	case AssetRuntimeLinkTargetDomainNetworkDevice:
+		return true
+	case AssetRuntimeLinkTargetDomainSecret:
+		return true
+	case AssetRuntimeLinkTargetDomainVirtNode:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for AssetRuntimeLinkInputLinkStatus.
+const (
+	AssetRuntimeLinkInputLinkStatusConfirmed AssetRuntimeLinkInputLinkStatus = "confirmed"
+	AssetRuntimeLinkInputLinkStatusRejected  AssetRuntimeLinkInputLinkStatus = "rejected"
+	AssetRuntimeLinkInputLinkStatusSuggested AssetRuntimeLinkInputLinkStatus = "suggested"
+)
+
+// Valid indicates whether the value is a known member of the AssetRuntimeLinkInputLinkStatus enum.
+func (e AssetRuntimeLinkInputLinkStatus) Valid() bool {
+	switch e {
+	case AssetRuntimeLinkInputLinkStatusConfirmed:
+		return true
+	case AssetRuntimeLinkInputLinkStatusRejected:
+		return true
+	case AssetRuntimeLinkInputLinkStatusSuggested:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for AssetRuntimeLinkInputTargetDomain.
+const (
+	AssetRuntimeLinkInputTargetDomainDisplayEdid   AssetRuntimeLinkInputTargetDomain = "display_edid"
+	AssetRuntimeLinkInputTargetDomainDockerHost    AssetRuntimeLinkInputTargetDomain = "docker_host"
+	AssetRuntimeLinkInputTargetDomainK8SCluster    AssetRuntimeLinkInputTargetDomain = "k8s_cluster"
+	AssetRuntimeLinkInputTargetDomainNasBinding    AssetRuntimeLinkInputTargetDomain = "nas_binding"
+	AssetRuntimeLinkInputTargetDomainNetworkDevice AssetRuntimeLinkInputTargetDomain = "network_device"
+	AssetRuntimeLinkInputTargetDomainSecret        AssetRuntimeLinkInputTargetDomain = "secret"
+	AssetRuntimeLinkInputTargetDomainVirtNode      AssetRuntimeLinkInputTargetDomain = "virt_node"
+)
+
+// Valid indicates whether the value is a known member of the AssetRuntimeLinkInputTargetDomain enum.
+func (e AssetRuntimeLinkInputTargetDomain) Valid() bool {
+	switch e {
+	case AssetRuntimeLinkInputTargetDomainDisplayEdid:
+		return true
+	case AssetRuntimeLinkInputTargetDomainDockerHost:
+		return true
+	case AssetRuntimeLinkInputTargetDomainK8SCluster:
+		return true
+	case AssetRuntimeLinkInputTargetDomainNasBinding:
+		return true
+	case AssetRuntimeLinkInputTargetDomainNetworkDevice:
+		return true
+	case AssetRuntimeLinkInputTargetDomainSecret:
+		return true
+	case AssetRuntimeLinkInputTargetDomainVirtNode:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for AssetSelfConfirmInputResultStatus.
+const (
+	AssetSelfConfirmInputResultStatusDamaged        AssetSelfConfirmInputResultStatus = "damaged"
+	AssetSelfConfirmInputResultStatusHolderMismatch AssetSelfConfirmInputResultStatus = "holder_mismatch"
+	AssetSelfConfirmInputResultStatusMatched        AssetSelfConfirmInputResultStatus = "matched"
+	AssetSelfConfirmInputResultStatusMissing        AssetSelfConfirmInputResultStatus = "missing"
+)
+
+// Valid indicates whether the value is a known member of the AssetSelfConfirmInputResultStatus enum.
+func (e AssetSelfConfirmInputResultStatus) Valid() bool {
+	switch e {
+	case AssetSelfConfirmInputResultStatusDamaged:
+		return true
+	case AssetSelfConfirmInputResultStatusHolderMismatch:
+		return true
+	case AssetSelfConfirmInputResultStatusMatched:
+		return true
+	case AssetSelfConfirmInputResultStatusMissing:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for AssetSignoffSignoffKind.
+const (
+	AssetSignoffSignoffKindReceive         AssetSignoffSignoffKind = "receive"
+	AssetSignoffSignoffKindReplaceHandover AssetSignoffSignoffKind = "replace_handover"
+	AssetSignoffSignoffKindReturn          AssetSignoffSignoffKind = "return"
+	AssetSignoffSignoffKindTransferAccept  AssetSignoffSignoffKind = "transfer_accept"
+)
+
+// Valid indicates whether the value is a known member of the AssetSignoffSignoffKind enum.
+func (e AssetSignoffSignoffKind) Valid() bool {
+	switch e {
+	case AssetSignoffSignoffKindReceive:
+		return true
+	case AssetSignoffSignoffKindReplaceHandover:
+		return true
+	case AssetSignoffSignoffKindReturn:
+		return true
+	case AssetSignoffSignoffKindTransferAccept:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for AssetTrackingMode.
+const (
+	Bulk       AssetTrackingMode = "bulk"
+	Kit        AssetTrackingMode = "kit"
+	License    AssetTrackingMode = "license"
+	Serialized AssetTrackingMode = "serialized"
+)
+
+// Valid indicates whether the value is a known member of the AssetTrackingMode enum.
+func (e AssetTrackingMode) Valid() bool {
+	switch e {
+	case Bulk:
+		return true
+	case Kit:
+		return true
+	case License:
+		return true
+	case Serialized:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for AssetUsageStatus.
+const (
+	AssetUsageStatusAssigned  AssetUsageStatus = "assigned"
+	AssetUsageStatusBorrowed  AssetUsageStatus = "borrowed"
+	AssetUsageStatusIdle      AssetUsageStatus = "idle"
+	AssetUsageStatusInStock   AssetUsageStatus = "in_stock"
+	AssetUsageStatusInTransit AssetUsageStatus = "in_transit"
+)
+
+// Valid indicates whether the value is a known member of the AssetUsageStatus enum.
+func (e AssetUsageStatus) Valid() bool {
+	switch e {
+	case AssetUsageStatusAssigned:
+		return true
+	case AssetUsageStatusBorrowed:
+		return true
+	case AssetUsageStatusIdle:
+		return true
+	case AssetUsageStatusInStock:
+		return true
+	case AssetUsageStatusInTransit:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for AssistantMeshAssetKind.
 const (
 	AssistantMeshAssetKindExperienceCard AssistantMeshAssetKind = "experience_card"
@@ -1812,27 +2727,6 @@ func (e BuildSourceInputType) Valid() bool {
 	}
 }
 
-// Defines values for BuildTriggerRequestRefType.
-const (
-	BuildTriggerRequestRefTypeBranch BuildTriggerRequestRefType = "branch"
-	BuildTriggerRequestRefTypeCommit BuildTriggerRequestRefType = "commit"
-	BuildTriggerRequestRefTypeTag    BuildTriggerRequestRefType = "tag"
-)
-
-// Valid indicates whether the value is a known member of the BuildTriggerRequestRefType enum.
-func (e BuildTriggerRequestRefType) Valid() bool {
-	switch e {
-	case BuildTriggerRequestRefTypeBranch:
-		return true
-	case BuildTriggerRequestRefTypeCommit:
-		return true
-	case BuildTriggerRequestRefTypeTag:
-		return true
-	default:
-		return false
-	}
-}
-
 // Defines values for BuildpacksCapabilityRuntime.
 const (
 	BuildpacksCapabilityRuntimePack   BuildpacksCapabilityRuntime = "pack"
@@ -1943,19 +2837,19 @@ func (e CLIAuthOptionsProtocolVersion) Valid() bool {
 
 // Defines values for CLIAuthOptionsSupportedMethods.
 const (
-	CLIAuthOptionsSupportedMethodsDeviceCode CLIAuthOptionsSupportedMethods = "device_code"
-	CLIAuthOptionsSupportedMethodsKey        CLIAuthOptionsSupportedMethods = "key"
-	CLIAuthOptionsSupportedMethodsPassword   CLIAuthOptionsSupportedMethods = "password"
+	CLIAuthOptionsSupportedMethodsBrowserPKCE CLIAuthOptionsSupportedMethods = "browser_pkce"
+	CLIAuthOptionsSupportedMethodsDeviceCode  CLIAuthOptionsSupportedMethods = "device_code"
+	CLIAuthOptionsSupportedMethodsKey         CLIAuthOptionsSupportedMethods = "key"
 )
 
 // Valid indicates whether the value is a known member of the CLIAuthOptionsSupportedMethods enum.
 func (e CLIAuthOptionsSupportedMethods) Valid() bool {
 	switch e {
+	case CLIAuthOptionsSupportedMethodsBrowserPKCE:
+		return true
 	case CLIAuthOptionsSupportedMethodsDeviceCode:
 		return true
 	case CLIAuthOptionsSupportedMethodsKey:
-		return true
-	case CLIAuthOptionsSupportedMethodsPassword:
 		return true
 	default:
 		return false
@@ -2166,6 +3060,60 @@ func (e ClusterCapabilityStatus) Valid() bool {
 	case ClusterCapabilityStatusPartial:
 		return true
 	case ClusterCapabilityStatusUnsupported:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for CollaborationBindingCapabilities.
+const (
+	CollaborationBindingCapabilitiesApproval  CollaborationBindingCapabilities = "approval"
+	CollaborationBindingCapabilitiesMessaging CollaborationBindingCapabilities = "messaging"
+)
+
+// Valid indicates whether the value is a known member of the CollaborationBindingCapabilities enum.
+func (e CollaborationBindingCapabilities) Valid() bool {
+	switch e {
+	case CollaborationBindingCapabilitiesApproval:
+		return true
+	case CollaborationBindingCapabilitiesMessaging:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for CollaborationProviderDescriptorCapabilities.
+const (
+	CollaborationProviderDescriptorCapabilitiesApproval  CollaborationProviderDescriptorCapabilities = "approval"
+	CollaborationProviderDescriptorCapabilitiesMessaging CollaborationProviderDescriptorCapabilities = "messaging"
+)
+
+// Valid indicates whether the value is a known member of the CollaborationProviderDescriptorCapabilities enum.
+func (e CollaborationProviderDescriptorCapabilities) Valid() bool {
+	switch e {
+	case CollaborationProviderDescriptorCapabilitiesApproval:
+		return true
+	case CollaborationProviderDescriptorCapabilitiesMessaging:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for CollaborationProviderDescriptorSource.
+const (
+	CollaborationProviderDescriptorSourceBuiltin CollaborationProviderDescriptorSource = "builtin"
+	CollaborationProviderDescriptorSourcePlugin  CollaborationProviderDescriptorSource = "plugin"
+)
+
+// Valid indicates whether the value is a known member of the CollaborationProviderDescriptorSource enum.
+func (e CollaborationProviderDescriptorSource) Valid() bool {
+	switch e {
+	case CollaborationProviderDescriptorSourceBuiltin:
+		return true
+	case CollaborationProviderDescriptorSourcePlugin:
 		return true
 	default:
 		return false
@@ -2421,7 +3369,6 @@ const (
 	ComputeFeatureProviderRead    ComputeFeatureID = "provider_read"
 	ComputeFeatureProviderWrite   ComputeFeatureID = "provider_write"
 	ComputeFeatureRelations       ComputeFeatureID = "relations"
-	ComputeFeatureTaskActions     ComputeFeatureID = "task_actions"
 	ComputeFeatureWorkbench       ComputeFeatureID = "workbench"
 )
 
@@ -2435,8 +3382,6 @@ func (e ComputeFeatureID) Valid() bool {
 	case ComputeFeatureProviderWrite:
 		return true
 	case ComputeFeatureRelations:
-		return true
-	case ComputeFeatureTaskActions:
 		return true
 	case ComputeFeatureWorkbench:
 		return true
@@ -2636,11 +3581,11 @@ const (
 	ComputeResourceKindContainer   ComputeResourceKind = "container"
 	ComputeResourceKindFlavor      ComputeResourceKind = "flavor"
 	ComputeResourceKindImage       ComputeResourceKind = "image"
+	ComputeResourceKindNode        ComputeResourceKind = "node"
 	ComputeResourceKindPort        ComputeResourceKind = "port"
 	ComputeResourceKindProject     ComputeResourceKind = "project"
 	ComputeResourceKindRuntimeHost ComputeResourceKind = "runtime_host"
 	ComputeResourceKindService     ComputeResourceKind = "service"
-	ComputeResourceKindTemplate    ComputeResourceKind = "template"
 	ComputeResourceKindVM          ComputeResourceKind = "vm"
 )
 
@@ -2659,6 +3604,8 @@ func (e ComputeResourceKind) Valid() bool {
 		return true
 	case ComputeResourceKindImage:
 		return true
+	case ComputeResourceKindNode:
+		return true
 	case ComputeResourceKindPort:
 		return true
 	case ComputeResourceKindProject:
@@ -2666,8 +3613,6 @@ func (e ComputeResourceKind) Valid() bool {
 	case ComputeResourceKindRuntimeHost:
 		return true
 	case ComputeResourceKindService:
-		return true
-	case ComputeResourceKindTemplate:
 		return true
 	case ComputeResourceKindVM:
 		return true
@@ -2715,204 +3660,6 @@ func (e ComputeSectionStatus) Valid() bool {
 	case ComputeSectionStatusOK:
 		return true
 	case ComputeSectionStatusUnavailable:
-		return true
-	default:
-		return false
-	}
-}
-
-// Defines values for ComputeTaskAction.
-const (
-	ComputeTaskActionCancel ComputeTaskAction = "cancel"
-	ComputeTaskActionLogs   ComputeTaskAction = "logs"
-	ComputeTaskActionRetry  ComputeTaskAction = "retry"
-)
-
-// Valid indicates whether the value is a known member of the ComputeTaskAction enum.
-func (e ComputeTaskAction) Valid() bool {
-	switch e {
-	case ComputeTaskActionCancel:
-		return true
-	case ComputeTaskActionLogs:
-		return true
-	case ComputeTaskActionRetry:
-		return true
-	default:
-		return false
-	}
-}
-
-// Defines values for ComputeTaskCategory.
-const (
-	ComputeTaskCategoryBuild     ComputeTaskCategory = "build"
-	ComputeTaskCategoryLifecycle ComputeTaskCategory = "lifecycle"
-	ComputeTaskCategoryOperation ComputeTaskCategory = "operation"
-	ComputeTaskCategorySync      ComputeTaskCategory = "sync"
-)
-
-// Valid indicates whether the value is a known member of the ComputeTaskCategory enum.
-func (e ComputeTaskCategory) Valid() bool {
-	switch e {
-	case ComputeTaskCategoryBuild:
-		return true
-	case ComputeTaskCategoryLifecycle:
-		return true
-	case ComputeTaskCategoryOperation:
-		return true
-	case ComputeTaskCategorySync:
-		return true
-	default:
-		return false
-	}
-}
-
-// Defines values for ComputeTaskDomain.
-const (
-	ComputeTaskDomainContainerRuntime ComputeTaskDomain = "container_runtime"
-	ComputeTaskDomainVirtualization   ComputeTaskDomain = "virtualization"
-)
-
-// Valid indicates whether the value is a known member of the ComputeTaskDomain enum.
-func (e ComputeTaskDomain) Valid() bool {
-	switch e {
-	case ComputeTaskDomainContainerRuntime:
-		return true
-	case ComputeTaskDomainVirtualization:
-		return true
-	default:
-		return false
-	}
-}
-
-// Defines values for ComputeTaskHeartbeatStatus.
-const (
-	ComputeTaskHeartbeatStatusFresh       ComputeTaskHeartbeatStatus = "fresh"
-	ComputeTaskHeartbeatStatusNotRequired ComputeTaskHeartbeatStatus = "not_required"
-	ComputeTaskHeartbeatStatusStale       ComputeTaskHeartbeatStatus = "stale"
-	ComputeTaskHeartbeatStatusUnknown     ComputeTaskHeartbeatStatus = "unknown"
-)
-
-// Valid indicates whether the value is a known member of the ComputeTaskHeartbeatStatus enum.
-func (e ComputeTaskHeartbeatStatus) Valid() bool {
-	switch e {
-	case ComputeTaskHeartbeatStatusFresh:
-		return true
-	case ComputeTaskHeartbeatStatusNotRequired:
-		return true
-	case ComputeTaskHeartbeatStatusStale:
-		return true
-	case ComputeTaskHeartbeatStatusUnknown:
-		return true
-	default:
-		return false
-	}
-}
-
-// Defines values for ComputeTaskResultStatus.
-const (
-	ComputeTaskResultStatusAccepted  ComputeTaskResultStatus = "accepted"
-	ComputeTaskResultStatusFailed    ComputeTaskResultStatus = "failed"
-	ComputeTaskResultStatusSucceeded ComputeTaskResultStatus = "succeeded"
-	ComputeTaskResultStatusUnknown   ComputeTaskResultStatus = "unknown"
-)
-
-// Valid indicates whether the value is a known member of the ComputeTaskResultStatus enum.
-func (e ComputeTaskResultStatus) Valid() bool {
-	switch e {
-	case ComputeTaskResultStatusAccepted:
-		return true
-	case ComputeTaskResultStatusFailed:
-		return true
-	case ComputeTaskResultStatusSucceeded:
-		return true
-	case ComputeTaskResultStatusUnknown:
-		return true
-	default:
-		return false
-	}
-}
-
-// Defines values for ComputeTaskStatus.
-const (
-	ComputeTaskStatusCanceled  ComputeTaskStatus = "canceled"
-	ComputeTaskStatusFailed    ComputeTaskStatus = "failed"
-	ComputeTaskStatusQueued    ComputeTaskStatus = "queued"
-	ComputeTaskStatusRunning   ComputeTaskStatus = "running"
-	ComputeTaskStatusSucceeded ComputeTaskStatus = "succeeded"
-	ComputeTaskStatusTimeout   ComputeTaskStatus = "timeout"
-	ComputeTaskStatusUnknown   ComputeTaskStatus = "unknown"
-)
-
-// Valid indicates whether the value is a known member of the ComputeTaskStatus enum.
-func (e ComputeTaskStatus) Valid() bool {
-	switch e {
-	case ComputeTaskStatusCanceled:
-		return true
-	case ComputeTaskStatusFailed:
-		return true
-	case ComputeTaskStatusQueued:
-		return true
-	case ComputeTaskStatusRunning:
-		return true
-	case ComputeTaskStatusSucceeded:
-		return true
-	case ComputeTaskStatusTimeout:
-		return true
-	case ComputeTaskStatusUnknown:
-		return true
-	default:
-		return false
-	}
-}
-
-// Defines values for ComputeTaskStreamEventType.
-const (
-	ComputeTaskStreamEventTypeError     ComputeTaskStreamEventType = "error"
-	ComputeTaskStreamEventTypeHeartbeat ComputeTaskStreamEventType = "heartbeat"
-	ComputeTaskStreamEventTypeSnapshot  ComputeTaskStreamEventType = "snapshot"
-	ComputeTaskStreamEventTypeTerminal  ComputeTaskStreamEventType = "terminal"
-	ComputeTaskStreamEventTypeUpdated   ComputeTaskStreamEventType = "updated"
-)
-
-// Valid indicates whether the value is a known member of the ComputeTaskStreamEventType enum.
-func (e ComputeTaskStreamEventType) Valid() bool {
-	switch e {
-	case ComputeTaskStreamEventTypeError:
-		return true
-	case ComputeTaskStreamEventTypeHeartbeat:
-		return true
-	case ComputeTaskStreamEventTypeSnapshot:
-		return true
-	case ComputeTaskStreamEventTypeTerminal:
-		return true
-	case ComputeTaskStreamEventTypeUpdated:
-		return true
-	default:
-		return false
-	}
-}
-
-// Defines values for ComputeTaskVerificationStatus.
-const (
-	ComputeTaskVerificationStatusFailed      ComputeTaskVerificationStatus = "failed"
-	ComputeTaskVerificationStatusPending     ComputeTaskVerificationStatus = "pending"
-	ComputeTaskVerificationStatusUnknown     ComputeTaskVerificationStatus = "unknown"
-	ComputeTaskVerificationStatusUnsupported ComputeTaskVerificationStatus = "unsupported"
-	ComputeTaskVerificationStatusVerified    ComputeTaskVerificationStatus = "verified"
-)
-
-// Valid indicates whether the value is a known member of the ComputeTaskVerificationStatus enum.
-func (e ComputeTaskVerificationStatus) Valid() bool {
-	switch e {
-	case ComputeTaskVerificationStatusFailed:
-		return true
-	case ComputeTaskVerificationStatusPending:
-		return true
-	case ComputeTaskVerificationStatusUnknown:
-		return true
-	case ComputeTaskVerificationStatusUnsupported:
-		return true
-	case ComputeTaskVerificationStatusVerified:
 		return true
 	default:
 		return false
@@ -4577,13 +5324,22 @@ func (e DeliveryTriggerInputType) Valid() bool {
 
 // Defines values for DeliveryTriggerWebhookProvider.
 const (
-	GitlabStandard DeliveryTriggerWebhookProvider = "gitlab_standard"
+	DeliveryTriggerWebhookProviderGitea           DeliveryTriggerWebhookProvider = "gitea"
+	DeliveryTriggerWebhookProviderGithub          DeliveryTriggerWebhookProvider = "github"
+	DeliveryTriggerWebhookProviderGitlabStandard  DeliveryTriggerWebhookProvider = "gitlab_standard"
+	DeliveryTriggerWebhookProviderStandardWebhook DeliveryTriggerWebhookProvider = "standard_webhook"
 )
 
 // Valid indicates whether the value is a known member of the DeliveryTriggerWebhookProvider enum.
 func (e DeliveryTriggerWebhookProvider) Valid() bool {
 	switch e {
-	case GitlabStandard:
+	case DeliveryTriggerWebhookProviderGitea:
+		return true
+	case DeliveryTriggerWebhookProviderGithub:
+		return true
+	case DeliveryTriggerWebhookProviderGitlabStandard:
+		return true
+	case DeliveryTriggerWebhookProviderStandardWebhook:
 		return true
 	default:
 		return false
@@ -4977,6 +5733,48 @@ func (e DeploymentTemplateHealthMode) Valid() bool {
 	}
 }
 
+// Defines values for DeploymentTemplateHelmSourceGitRefType.
+const (
+	DeploymentTemplateHelmSourceGitRefTypeBranch DeploymentTemplateHelmSourceGitRefType = "branch"
+	DeploymentTemplateHelmSourceGitRefTypeCommit DeploymentTemplateHelmSourceGitRefType = "commit"
+	DeploymentTemplateHelmSourceGitRefTypeTag    DeploymentTemplateHelmSourceGitRefType = "tag"
+)
+
+// Valid indicates whether the value is a known member of the DeploymentTemplateHelmSourceGitRefType enum.
+func (e DeploymentTemplateHelmSourceGitRefType) Valid() bool {
+	switch e {
+	case DeploymentTemplateHelmSourceGitRefTypeBranch:
+		return true
+	case DeploymentTemplateHelmSourceGitRefTypeCommit:
+		return true
+	case DeploymentTemplateHelmSourceGitRefTypeTag:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for DeploymentTemplateHelmSourceSourceType.
+const (
+	DeploymentTemplateHelmSourceSourceTypeGit        DeploymentTemplateHelmSourceSourceType = "git"
+	DeploymentTemplateHelmSourceSourceTypeOci        DeploymentTemplateHelmSourceSourceType = "oci"
+	DeploymentTemplateHelmSourceSourceTypeRepository DeploymentTemplateHelmSourceSourceType = "repository"
+)
+
+// Valid indicates whether the value is a known member of the DeploymentTemplateHelmSourceSourceType enum.
+func (e DeploymentTemplateHelmSourceSourceType) Valid() bool {
+	switch e {
+	case DeploymentTemplateHelmSourceSourceTypeGit:
+		return true
+	case DeploymentTemplateHelmSourceSourceTypeOci:
+		return true
+	case DeploymentTemplateHelmSourceSourceTypeRepository:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for DeploymentTemplateSourceRenderer.
 const (
 	DeploymentTemplateRendererHelm      DeploymentTemplateSourceRenderer = "helm"
@@ -4992,6 +5790,27 @@ func (e DeploymentTemplateSourceRenderer) Valid() bool {
 	case DeploymentTemplateRendererKustomize:
 		return true
 	case DeploymentTemplateRendererRawYAML:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for DesktopAuthAttemptCreateRequestClientID.
+const (
+	SohaCli     DesktopAuthAttemptCreateRequestClientID = "soha-cli"
+	SohaConnect DesktopAuthAttemptCreateRequestClientID = "soha-connect"
+	SohaWork    DesktopAuthAttemptCreateRequestClientID = "soha-work"
+)
+
+// Valid indicates whether the value is a known member of the DesktopAuthAttemptCreateRequestClientID enum.
+func (e DesktopAuthAttemptCreateRequestClientID) Valid() bool {
+	switch e {
+	case SohaCli:
+		return true
+	case SohaConnect:
+		return true
+	case SohaWork:
 		return true
 	default:
 		return false
@@ -5240,16 +6059,16 @@ func (e DockerContainerPortInputProtocol) Valid() bool {
 
 // Defines values for DockerContainerStartInputSourceKind.
 const (
-	DockerContainerStartInputSourceKindGitDockerfile DockerContainerStartInputSourceKind = "git_dockerfile"
-	DockerContainerStartInputSourceKindImage         DockerContainerStartInputSourceKind = "image"
+	GitDockerfile DockerContainerStartInputSourceKind = "git_dockerfile"
+	Image         DockerContainerStartInputSourceKind = "image"
 )
 
 // Valid indicates whether the value is a known member of the DockerContainerStartInputSourceKind enum.
 func (e DockerContainerStartInputSourceKind) Valid() bool {
 	switch e {
-	case DockerContainerStartInputSourceKindGitDockerfile:
+	case GitDockerfile:
 		return true
-	case DockerContainerStartInputSourceKindImage:
+	case Image:
 		return true
 	default:
 		return false
@@ -6398,13 +7217,19 @@ func (e ExecutionTaskControlInputAction) Valid() bool {
 
 // Defines values for ExternalPipelineConfigurationProvider.
 const (
-	ExternalPipelineGitLab ExternalPipelineConfigurationProvider = "gitlab"
+	ExternalPipelineGitHubActions ExternalPipelineConfigurationProvider = "github_actions"
+	ExternalPipelineGitLab        ExternalPipelineConfigurationProvider = "gitlab"
+	ExternalPipelineWebhook       ExternalPipelineConfigurationProvider = "webhook"
 )
 
 // Valid indicates whether the value is a known member of the ExternalPipelineConfigurationProvider enum.
 func (e ExternalPipelineConfigurationProvider) Valid() bool {
 	switch e {
+	case ExternalPipelineGitHubActions:
+		return true
 	case ExternalPipelineGitLab:
+		return true
+	case ExternalPipelineWebhook:
 		return true
 	default:
 		return false
@@ -10491,6 +11316,27 @@ func (e ManifestPreflightResultCapability) Valid() bool {
 	}
 }
 
+// Defines values for ManifestPrunedResourceStatus.
+const (
+	ManifestPrunedResourceStatusDeleted  ManifestPrunedResourceStatus = "deleted"
+	ManifestPrunedResourceStatusNotFound ManifestPrunedResourceStatus = "not_found"
+	ManifestPrunedResourceStatusSkipped  ManifestPrunedResourceStatus = "skipped"
+)
+
+// Valid indicates whether the value is a known member of the ManifestPrunedResourceStatus enum.
+func (e ManifestPrunedResourceStatus) Valid() bool {
+	switch e {
+	case ManifestPrunedResourceStatusDeleted:
+		return true
+	case ManifestPrunedResourceStatusNotFound:
+		return true
+	case ManifestPrunedResourceStatusSkipped:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for ManifestReconcilePolicy.
 const (
 	ManifestReconcilePolicyContinuous ManifestReconcilePolicy = "continuous"
@@ -10639,6 +11485,7 @@ func (e ManifestSyncTrigger) Valid() bool {
 const (
 	ManifestTaskActionAdopt          ManifestTaskAction = "adopt"
 	ManifestTaskActionApply          ManifestTaskAction = "apply"
+	ManifestTaskActionDelete         ManifestTaskAction = "delete"
 	ManifestTaskActionObserve        ManifestTaskAction = "observe"
 	ManifestTaskActionPreflight      ManifestTaskAction = "preflight"
 	ManifestTaskActionRepair         ManifestTaskAction = "repair"
@@ -10653,6 +11500,8 @@ func (e ManifestTaskAction) Valid() bool {
 	case ManifestTaskActionAdopt:
 		return true
 	case ManifestTaskActionApply:
+		return true
+	case ManifestTaskActionDelete:
 		return true
 	case ManifestTaskActionObserve:
 		return true
@@ -13161,6 +14010,27 @@ func (e OIDCClientClientType) Valid() bool {
 	}
 }
 
+// Defines values for OIDCClientConsentPolicy.
+const (
+	OIDCClientConsentPolicyAlways    OIDCClientConsentPolicy = "always"
+	OIDCClientConsentPolicyFirstTime OIDCClientConsentPolicy = "first_time"
+	OIDCClientConsentPolicySkip      OIDCClientConsentPolicy = "skip"
+)
+
+// Valid indicates whether the value is a known member of the OIDCClientConsentPolicy enum.
+func (e OIDCClientConsentPolicy) Valid() bool {
+	switch e {
+	case OIDCClientConsentPolicyAlways:
+		return true
+	case OIDCClientConsentPolicyFirstTime:
+		return true
+	case OIDCClientConsentPolicySkip:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for OIDCClientInputAllowedGrantTypes.
 const (
 	OIDCClientInputAllowedGrantTypesAuthorizationCode OIDCClientInputAllowedGrantTypes = "authorization_code"
@@ -13191,6 +14061,102 @@ func (e OIDCClientInputClientType) Valid() bool {
 	case OIDCClientInputClientTypeConfidential:
 		return true
 	case OIDCClientInputClientTypePublic:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for OIDCClientInputConsentPolicy.
+const (
+	OIDCClientInputConsentPolicyAlways    OIDCClientInputConsentPolicy = "always"
+	OIDCClientInputConsentPolicyFirstTime OIDCClientInputConsentPolicy = "first_time"
+	OIDCClientInputConsentPolicySkip      OIDCClientInputConsentPolicy = "skip"
+)
+
+// Valid indicates whether the value is a known member of the OIDCClientInputConsentPolicy enum.
+func (e OIDCClientInputConsentPolicy) Valid() bool {
+	switch e {
+	case OIDCClientInputConsentPolicyAlways:
+		return true
+	case OIDCClientInputConsentPolicyFirstTime:
+		return true
+	case OIDCClientInputConsentPolicySkip:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for OIDCConsentDecisionRequestDecision.
+const (
+	OIDCConsentDecisionRequestDecisionApprove OIDCConsentDecisionRequestDecision = "approve"
+	OIDCConsentDecisionRequestDecisionDeny    OIDCConsentDecisionRequestDecision = "deny"
+)
+
+// Valid indicates whether the value is a known member of the OIDCConsentDecisionRequestDecision enum.
+func (e OIDCConsentDecisionRequestDecision) Valid() bool {
+	switch e {
+	case OIDCConsentDecisionRequestDecisionApprove:
+		return true
+	case OIDCConsentDecisionRequestDecisionDeny:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for OIDCConsentDecisionResultResponseMode.
+const (
+	FormPost OIDCConsentDecisionResultResponseMode = "form_post"
+	Query    OIDCConsentDecisionResultResponseMode = "query"
+)
+
+// Valid indicates whether the value is a known member of the OIDCConsentDecisionResultResponseMode enum.
+func (e OIDCConsentDecisionResultResponseMode) Valid() bool {
+	switch e {
+	case FormPost:
+		return true
+	case Query:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for OIDCConsentDecisionResultStatus.
+const (
+	OIDCConsentDecisionResultStatusApproved OIDCConsentDecisionResultStatus = "approved"
+	OIDCConsentDecisionResultStatusDenied   OIDCConsentDecisionResultStatus = "denied"
+)
+
+// Valid indicates whether the value is a known member of the OIDCConsentDecisionResultStatus enum.
+func (e OIDCConsentDecisionResultStatus) Valid() bool {
+	switch e {
+	case OIDCConsentDecisionResultStatusApproved:
+		return true
+	case OIDCConsentDecisionResultStatusDenied:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for OIDCConsentViewConsentPolicy.
+const (
+	Always    OIDCConsentViewConsentPolicy = "always"
+	FirstTime OIDCConsentViewConsentPolicy = "first_time"
+	Skip      OIDCConsentViewConsentPolicy = "skip"
+)
+
+// Valid indicates whether the value is a known member of the OIDCConsentViewConsentPolicy enum.
+func (e OIDCConsentViewConsentPolicy) Valid() bool {
+	switch e {
+	case Always:
+		return true
+	case FirstTime:
+		return true
+	case Skip:
 		return true
 	default:
 		return false
@@ -14667,6 +15633,7 @@ func (e PluginRuntimeSpecMode) Valid() bool {
 // Defines values for PluginSlotKind.
 const (
 	PluginSlotKindAIAuthProvider           PluginSlotKind = "ai.auth-provider"
+	PluginSlotKindCollaborationProvider    PluginSlotKind = "collaboration.provider"
 	PluginSlotKindIdentityCredentialBroker PluginSlotKind = "identity.credential-broker"
 	PluginSlotKindNetworkProxyEngine       PluginSlotKind = "network.proxy-engine"
 	PluginSlotKindObserveSignalProvider    PluginSlotKind = "observe.signal-provider"
@@ -14677,6 +15644,8 @@ const (
 func (e PluginSlotKind) Valid() bool {
 	switch e {
 	case PluginSlotKindAIAuthProvider:
+		return true
+	case PluginSlotKindCollaborationProvider:
 		return true
 	case PluginSlotKindIdentityCredentialBroker:
 		return true
@@ -14725,6 +15694,7 @@ func (e PluginSourceInfoKind) Valid() bool {
 const (
 	PortalInboxCategoryAIGateway     PortalInboxCategory = "ai_gateway"
 	PortalInboxCategoryAppHosting    PortalInboxCategory = "app_hosting"
+	PortalInboxCategoryAsset         PortalInboxCategory = "asset"
 	PortalInboxCategoryDelivery      PortalInboxCategory = "delivery"
 	PortalInboxCategoryHeya          PortalInboxCategory = "heya"
 	PortalInboxCategoryNetworkAccess PortalInboxCategory = "network_access"
@@ -14736,6 +15706,8 @@ func (e PortalInboxCategory) Valid() bool {
 	case PortalInboxCategoryAIGateway:
 		return true
 	case PortalInboxCategoryAppHosting:
+		return true
+	case PortalInboxCategoryAsset:
 		return true
 	case PortalInboxCategoryDelivery:
 		return true
@@ -15149,16 +16121,22 @@ func (e RepositoryProtocol) Valid() bool {
 
 // Defines values for RepositoryProvider.
 const (
-	Git    RepositoryProvider = "git"
-	Gitlab RepositoryProvider = "gitlab"
+	RepositoryProviderGit    RepositoryProvider = "git"
+	RepositoryProviderGitea  RepositoryProvider = "gitea"
+	RepositoryProviderGithub RepositoryProvider = "github"
+	RepositoryProviderGitlab RepositoryProvider = "gitlab"
 )
 
 // Valid indicates whether the value is a known member of the RepositoryProvider enum.
 func (e RepositoryProvider) Valid() bool {
 	switch e {
-	case Git:
+	case RepositoryProviderGit:
 		return true
-	case Gitlab:
+	case RepositoryProviderGitea:
+		return true
+	case RepositoryProviderGithub:
+		return true
+	case RepositoryProviderGitlab:
 		return true
 	default:
 		return false
@@ -15228,33 +16206,6 @@ func (e ResourceMonitoringSeriesUnit) Valid() bool {
 	case ResourceMonitoringUnitEventsPerSecond:
 		return true
 	case ResourceMonitoringUnitPercent:
-		return true
-	default:
-		return false
-	}
-}
-
-// Defines values for ResourceMonitoringViewName.
-const (
-	ResourceMonitoringViewCPU       ResourceMonitoringViewName = "cpu"
-	ResourceMonitoringViewConntrack ResourceMonitoringViewName = "conntrack"
-	ResourceMonitoringViewMemory    ResourceMonitoringViewName = "memory"
-	ResourceMonitoringViewOverview  ResourceMonitoringViewName = "overview"
-	ResourceMonitoringViewPods      ResourceMonitoringViewName = "pods"
-)
-
-// Valid indicates whether the value is a known member of the ResourceMonitoringViewName enum.
-func (e ResourceMonitoringViewName) Valid() bool {
-	switch e {
-	case ResourceMonitoringViewCPU:
-		return true
-	case ResourceMonitoringViewConntrack:
-		return true
-	case ResourceMonitoringViewMemory:
-		return true
-	case ResourceMonitoringViewOverview:
-		return true
-	case ResourceMonitoringViewPods:
 		return true
 	default:
 		return false
@@ -15849,6 +16800,7 @@ func (e SoftwarePackageVisibility) Valid() bool {
 // Defines values for SourceConnectionCapabilities.
 const (
 	Branches     SourceConnectionCapabilities = "branches"
+	Commits      SourceConnectionCapabilities = "commits"
 	Files        SourceConnectionCapabilities = "files"
 	Repositories SourceConnectionCapabilities = "repositories"
 	Tags         SourceConnectionCapabilities = "tags"
@@ -15858,6 +16810,8 @@ const (
 func (e SourceConnectionCapabilities) Valid() bool {
 	switch e {
 	case Branches:
+		return true
+	case Commits:
 		return true
 	case Files:
 		return true
@@ -16373,22 +17327,22 @@ func (e TemplateUpdateKind) Valid() bool {
 
 // Defines values for TemplateUpdateMode.
 const (
-	Approval  TemplateUpdateMode = "approval"
-	Automatic TemplateUpdateMode = "automatic"
-	Fixed     TemplateUpdateMode = "fixed"
-	Manual    TemplateUpdateMode = "manual"
+	TemplateUpdateModeApproval  TemplateUpdateMode = "approval"
+	TemplateUpdateModeAutomatic TemplateUpdateMode = "automatic"
+	TemplateUpdateModeFixed     TemplateUpdateMode = "fixed"
+	TemplateUpdateModeManual    TemplateUpdateMode = "manual"
 )
 
 // Valid indicates whether the value is a known member of the TemplateUpdateMode enum.
 func (e TemplateUpdateMode) Valid() bool {
 	switch e {
-	case Approval:
+	case TemplateUpdateModeApproval:
 		return true
-	case Automatic:
+	case TemplateUpdateModeAutomatic:
 		return true
-	case Fixed:
+	case TemplateUpdateModeFixed:
 		return true
-	case Manual:
+	case TemplateUpdateModeManual:
 		return true
 	default:
 		return false
@@ -16496,16 +17450,16 @@ func (e TokenSetProtocolVersion) Valid() bool {
 
 // Defines values for ToolExecutionContractMode.
 const (
-	Async ToolExecutionContractMode = "async"
-	Sync  ToolExecutionContractMode = "sync"
+	ToolExecutionContractModeAsync ToolExecutionContractMode = "async"
+	ToolExecutionContractModeSync  ToolExecutionContractMode = "sync"
 )
 
 // Valid indicates whether the value is a known member of the ToolExecutionContractMode enum.
 func (e ToolExecutionContractMode) Valid() bool {
 	switch e {
-	case Async:
+	case ToolExecutionContractModeAsync:
 		return true
-	case Sync:
+	case ToolExecutionContractModeSync:
 		return true
 	default:
 		return false
@@ -16956,6 +17910,456 @@ const (
 func (e VirtualizationWorkerPoolSpecOwner) Valid() bool {
 	switch e {
 	case SohaKubeadm:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for WorkArtifactUploadTicketUploadMode.
+const (
+	MetadataOnly WorkArtifactUploadTicketUploadMode = "metadata_only"
+	PresignedPut WorkArtifactUploadTicketUploadMode = "presigned_put"
+)
+
+// Valid indicates whether the value is a known member of the WorkArtifactUploadTicketUploadMode enum.
+func (e WorkArtifactUploadTicketUploadMode) Valid() bool {
+	switch e {
+	case MetadataOnly:
+		return true
+	case PresignedPut:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for WorkCatalogAssetKind.
+const (
+	WorkCatalogAssetKindAssistant WorkCatalogAssetKind = "assistant"
+	WorkCatalogAssetKindHTTPTool  WorkCatalogAssetKind = "http_tool"
+	WorkCatalogAssetKindSkill     WorkCatalogAssetKind = "skill"
+	WorkCatalogAssetKindTeam      WorkCatalogAssetKind = "team"
+)
+
+// Valid indicates whether the value is a known member of the WorkCatalogAssetKind enum.
+func (e WorkCatalogAssetKind) Valid() bool {
+	switch e {
+	case WorkCatalogAssetKindAssistant:
+		return true
+	case WorkCatalogAssetKindHTTPTool:
+		return true
+	case WorkCatalogAssetKindSkill:
+		return true
+	case WorkCatalogAssetKindTeam:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for WorkCatalogAssetVisibility.
+const (
+	WorkCatalogAssetVisibilityDepartment   WorkCatalogAssetVisibility = "department"
+	WorkCatalogAssetVisibilityOrganization WorkCatalogAssetVisibility = "organization"
+	WorkCatalogAssetVisibilityPrivate      WorkCatalogAssetVisibility = "private"
+)
+
+// Valid indicates whether the value is a known member of the WorkCatalogAssetVisibility enum.
+func (e WorkCatalogAssetVisibility) Valid() bool {
+	switch e {
+	case WorkCatalogAssetVisibilityDepartment:
+		return true
+	case WorkCatalogAssetVisibilityOrganization:
+		return true
+	case WorkCatalogAssetVisibilityPrivate:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for WorkCatalogAssetPublishRequestKind.
+const (
+	WorkCatalogAssetPublishRequestKindAssistant WorkCatalogAssetPublishRequestKind = "assistant"
+	WorkCatalogAssetPublishRequestKindHTTPTool  WorkCatalogAssetPublishRequestKind = "http_tool"
+	WorkCatalogAssetPublishRequestKindSkill     WorkCatalogAssetPublishRequestKind = "skill"
+	WorkCatalogAssetPublishRequestKindTeam      WorkCatalogAssetPublishRequestKind = "team"
+)
+
+// Valid indicates whether the value is a known member of the WorkCatalogAssetPublishRequestKind enum.
+func (e WorkCatalogAssetPublishRequestKind) Valid() bool {
+	switch e {
+	case WorkCatalogAssetPublishRequestKindAssistant:
+		return true
+	case WorkCatalogAssetPublishRequestKindHTTPTool:
+		return true
+	case WorkCatalogAssetPublishRequestKindSkill:
+		return true
+	case WorkCatalogAssetPublishRequestKindTeam:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for WorkCatalogAssetPublishRequestVisibility.
+const (
+	WorkCatalogAssetPublishRequestVisibilityDepartment   WorkCatalogAssetPublishRequestVisibility = "department"
+	WorkCatalogAssetPublishRequestVisibilityOrganization WorkCatalogAssetPublishRequestVisibility = "organization"
+	WorkCatalogAssetPublishRequestVisibilityPrivate      WorkCatalogAssetPublishRequestVisibility = "private"
+)
+
+// Valid indicates whether the value is a known member of the WorkCatalogAssetPublishRequestVisibility enum.
+func (e WorkCatalogAssetPublishRequestVisibility) Valid() bool {
+	switch e {
+	case WorkCatalogAssetPublishRequestVisibilityDepartment:
+		return true
+	case WorkCatalogAssetPublishRequestVisibilityOrganization:
+		return true
+	case WorkCatalogAssetPublishRequestVisibilityPrivate:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for WorkDeviceStatus.
+const (
+	WorkDeviceStatusActive  WorkDeviceStatus = "active"
+	WorkDeviceStatusRevoked WorkDeviceStatus = "revoked"
+)
+
+// Valid indicates whether the value is a known member of the WorkDeviceStatus enum.
+func (e WorkDeviceStatus) Valid() bool {
+	switch e {
+	case WorkDeviceStatusActive:
+		return true
+	case WorkDeviceStatusRevoked:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for WorkExtractionRecordTargetKind.
+const (
+	WorkExtractionRecordTargetKindDataset WorkExtractionRecordTargetKind = "dataset"
+	WorkExtractionRecordTargetKindSkill   WorkExtractionRecordTargetKind = "skill"
+)
+
+// Valid indicates whether the value is a known member of the WorkExtractionRecordTargetKind enum.
+func (e WorkExtractionRecordTargetKind) Valid() bool {
+	switch e {
+	case WorkExtractionRecordTargetKindDataset:
+		return true
+	case WorkExtractionRecordTargetKindSkill:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for WorkFeedbackRequestCategory.
+const (
+	WorkFeedbackRequestCategoryBug     WorkFeedbackRequestCategory = "bug"
+	WorkFeedbackRequestCategoryModel   WorkFeedbackRequestCategory = "model"
+	WorkFeedbackRequestCategoryNetwork WorkFeedbackRequestCategory = "network"
+	WorkFeedbackRequestCategoryOther   WorkFeedbackRequestCategory = "other"
+	WorkFeedbackRequestCategorySync    WorkFeedbackRequestCategory = "sync"
+)
+
+// Valid indicates whether the value is a known member of the WorkFeedbackRequestCategory enum.
+func (e WorkFeedbackRequestCategory) Valid() bool {
+	switch e {
+	case WorkFeedbackRequestCategoryBug:
+		return true
+	case WorkFeedbackRequestCategoryModel:
+		return true
+	case WorkFeedbackRequestCategoryNetwork:
+		return true
+	case WorkFeedbackRequestCategoryOther:
+		return true
+	case WorkFeedbackRequestCategorySync:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for WorkInviteRole.
+const (
+	WorkInviteRoleAdmin  WorkInviteRole = "admin"
+	WorkInviteRoleMember WorkInviteRole = "member"
+)
+
+// Valid indicates whether the value is a known member of the WorkInviteRole enum.
+func (e WorkInviteRole) Valid() bool {
+	switch e {
+	case WorkInviteRoleAdmin:
+		return true
+	case WorkInviteRoleMember:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for WorkInviteStatus.
+const (
+	WorkInviteStatusActive    WorkInviteStatus = "active"
+	WorkInviteStatusExhausted WorkInviteStatus = "exhausted"
+	WorkInviteStatusExpired   WorkInviteStatus = "expired"
+	WorkInviteStatusRevoked   WorkInviteStatus = "revoked"
+)
+
+// Valid indicates whether the value is a known member of the WorkInviteStatus enum.
+func (e WorkInviteStatus) Valid() bool {
+	switch e {
+	case WorkInviteStatusActive:
+		return true
+	case WorkInviteStatusExhausted:
+		return true
+	case WorkInviteStatusExpired:
+		return true
+	case WorkInviteStatusRevoked:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for WorkInviteCreateRequestRole.
+const (
+	WorkInviteCreateRequestRoleAdmin  WorkInviteCreateRequestRole = "admin"
+	WorkInviteCreateRequestRoleMember WorkInviteCreateRequestRole = "member"
+)
+
+// Valid indicates whether the value is a known member of the WorkInviteCreateRequestRole enum.
+func (e WorkInviteCreateRequestRole) Valid() bool {
+	switch e {
+	case WorkInviteCreateRequestRoleAdmin:
+		return true
+	case WorkInviteCreateRequestRoleMember:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for WorkMemoryItemScope.
+const (
+	WorkMemoryItemScopeGlobal  WorkMemoryItemScope = "global"
+	WorkMemoryItemScopeProject WorkMemoryItemScope = "project"
+)
+
+// Valid indicates whether the value is a known member of the WorkMemoryItemScope enum.
+func (e WorkMemoryItemScope) Valid() bool {
+	switch e {
+	case WorkMemoryItemScopeGlobal:
+		return true
+	case WorkMemoryItemScopeProject:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for WorkMemoryUpsertRequestScope.
+const (
+	WorkMemoryUpsertRequestScopeGlobal  WorkMemoryUpsertRequestScope = "global"
+	WorkMemoryUpsertRequestScopeProject WorkMemoryUpsertRequestScope = "project"
+)
+
+// Valid indicates whether the value is a known member of the WorkMemoryUpsertRequestScope enum.
+func (e WorkMemoryUpsertRequestScope) Valid() bool {
+	switch e {
+	case WorkMemoryUpsertRequestScopeGlobal:
+		return true
+	case WorkMemoryUpsertRequestScopeProject:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for WorkOutboxItemEntityType.
+const (
+	WorkOutboxItemEntityTypeArtifact  WorkOutboxItemEntityType = "artifact"
+	WorkOutboxItemEntityTypeFeedback  WorkOutboxItemEntityType = "feedback"
+	WorkOutboxItemEntityTypeMessage   WorkOutboxItemEntityType = "message"
+	WorkOutboxItemEntityTypeSession   WorkOutboxItemEntityType = "session"
+	WorkOutboxItemEntityTypeToolTrace WorkOutboxItemEntityType = "tool_trace"
+)
+
+// Valid indicates whether the value is a known member of the WorkOutboxItemEntityType enum.
+func (e WorkOutboxItemEntityType) Valid() bool {
+	switch e {
+	case WorkOutboxItemEntityTypeArtifact:
+		return true
+	case WorkOutboxItemEntityTypeFeedback:
+		return true
+	case WorkOutboxItemEntityTypeMessage:
+		return true
+	case WorkOutboxItemEntityTypeSession:
+		return true
+	case WorkOutboxItemEntityTypeToolTrace:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for WorkProjectThreadStatus.
+const (
+	WorkProjectThreadStatusArchived WorkProjectThreadStatus = "archived"
+	WorkProjectThreadStatusOpen     WorkProjectThreadStatus = "open"
+	WorkProjectThreadStatusResolved WorkProjectThreadStatus = "resolved"
+)
+
+// Valid indicates whether the value is a known member of the WorkProjectThreadStatus enum.
+func (e WorkProjectThreadStatus) Valid() bool {
+	switch e {
+	case WorkProjectThreadStatusArchived:
+		return true
+	case WorkProjectThreadStatusOpen:
+		return true
+	case WorkProjectThreadStatusResolved:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for WorkProjectThreadResolveRequestStatus.
+const (
+	WorkProjectThreadResolveRequestStatusArchived WorkProjectThreadResolveRequestStatus = "archived"
+	WorkProjectThreadResolveRequestStatusResolved WorkProjectThreadResolveRequestStatus = "resolved"
+)
+
+// Valid indicates whether the value is a known member of the WorkProjectThreadResolveRequestStatus enum.
+func (e WorkProjectThreadResolveRequestStatus) Valid() bool {
+	switch e {
+	case WorkProjectThreadResolveRequestStatusArchived:
+		return true
+	case WorkProjectThreadResolveRequestStatusResolved:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for WorkSeatRole.
+const (
+	WorkSeatRoleAdmin  WorkSeatRole = "admin"
+	WorkSeatRoleMember WorkSeatRole = "member"
+)
+
+// Valid indicates whether the value is a known member of the WorkSeatRole enum.
+func (e WorkSeatRole) Valid() bool {
+	switch e {
+	case WorkSeatRoleAdmin:
+		return true
+	case WorkSeatRoleMember:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for WorkSeatSource.
+const (
+	WorkSeatSourceAdmin   WorkSeatSource = "admin"
+	WorkSeatSourceInvite  WorkSeatSource = "invite"
+	WorkSeatSourceSSOAuto WorkSeatSource = "sso_auto"
+)
+
+// Valid indicates whether the value is a known member of the WorkSeatSource enum.
+func (e WorkSeatSource) Valid() bool {
+	switch e {
+	case WorkSeatSourceAdmin:
+		return true
+	case WorkSeatSourceInvite:
+		return true
+	case WorkSeatSourceSSOAuto:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for WorkSeatStatus.
+const (
+	WorkSeatStatusActive    WorkSeatStatus = "active"
+	WorkSeatStatusRevoked   WorkSeatStatus = "revoked"
+	WorkSeatStatusSuspended WorkSeatStatus = "suspended"
+)
+
+// Valid indicates whether the value is a known member of the WorkSeatStatus enum.
+func (e WorkSeatStatus) Valid() bool {
+	switch e {
+	case WorkSeatStatusActive:
+		return true
+	case WorkSeatStatusRevoked:
+		return true
+	case WorkSeatStatusSuspended:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for WorkSeatGrantRequestRole.
+const (
+	Admin  WorkSeatGrantRequestRole = "admin"
+	Member WorkSeatGrantRequestRole = "member"
+)
+
+// Valid indicates whether the value is a known member of the WorkSeatGrantRequestRole enum.
+func (e WorkSeatGrantRequestRole) Valid() bool {
+	switch e {
+	case Admin:
+		return true
+	case Member:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for WorkSessionExtractSkillRequestVisibility.
+const (
+	Department   WorkSessionExtractSkillRequestVisibility = "department"
+	Organization WorkSessionExtractSkillRequestVisibility = "organization"
+	Private      WorkSessionExtractSkillRequestVisibility = "private"
+)
+
+// Valid indicates whether the value is a known member of the WorkSessionExtractSkillRequestVisibility enum.
+func (e WorkSessionExtractSkillRequestVisibility) Valid() bool {
+	switch e {
+	case Department:
+		return true
+	case Organization:
+		return true
+	case Private:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for WorkSessionPromoteDatasetRequestFormat.
+const (
+	Dpo WorkSessionPromoteDatasetRequestFormat = "dpo"
+	Sft WorkSessionPromoteDatasetRequestFormat = "sft"
+)
+
+// Valid indicates whether the value is a known member of the WorkSessionPromoteDatasetRequestFormat enum.
+func (e WorkSessionPromoteDatasetRequestFormat) Valid() bool {
+	switch e {
+	case Dpo:
+		return true
+	case Sft:
 		return true
 	default:
 		return false
@@ -17417,19 +18821,19 @@ func (e WorkbenchMessageSearchHitRole) Valid() bool {
 
 // Defines values for WorkbenchModelOptionReasoningEfforts.
 const (
-	WorkbenchModelOptionReasoningEffortsHigh   WorkbenchModelOptionReasoningEfforts = "high"
-	WorkbenchModelOptionReasoningEffortsLow    WorkbenchModelOptionReasoningEfforts = "low"
-	WorkbenchModelOptionReasoningEffortsMedium WorkbenchModelOptionReasoningEfforts = "medium"
+	High   WorkbenchModelOptionReasoningEfforts = "high"
+	Low    WorkbenchModelOptionReasoningEfforts = "low"
+	Medium WorkbenchModelOptionReasoningEfforts = "medium"
 )
 
 // Valid indicates whether the value is a known member of the WorkbenchModelOptionReasoningEfforts enum.
 func (e WorkbenchModelOptionReasoningEfforts) Valid() bool {
 	switch e {
-	case WorkbenchModelOptionReasoningEffortsHigh:
+	case High:
 		return true
-	case WorkbenchModelOptionReasoningEffortsLow:
+	case Low:
 		return true
-	case WorkbenchModelOptionReasoningEffortsMedium:
+	case Medium:
 		return true
 	default:
 		return false
@@ -17705,19 +19109,19 @@ func (e WorkbenchSessionMetadataMode) Valid() bool {
 
 // Defines values for WorkbenchSkillSource.
 const (
-	WorkbenchSkillSourceBuiltin WorkbenchSkillSource = "builtin"
-	WorkbenchSkillSourceCustom  WorkbenchSkillSource = "custom"
-	WorkbenchSkillSourcePlugin  WorkbenchSkillSource = "plugin"
+	Builtin WorkbenchSkillSource = "builtin"
+	Custom  WorkbenchSkillSource = "custom"
+	Plugin  WorkbenchSkillSource = "plugin"
 )
 
 // Valid indicates whether the value is a known member of the WorkbenchSkillSource enum.
 func (e WorkbenchSkillSource) Valid() bool {
 	switch e {
-	case WorkbenchSkillSourceBuiltin:
+	case Builtin:
 		return true
-	case WorkbenchSkillSourceCustom:
+	case Custom:
 		return true
-	case WorkbenchSkillSourcePlugin:
+	case Plugin:
 		return true
 	default:
 		return false
@@ -17900,25 +19304,25 @@ func (e WorkbenchToolStartedEventType) Valid() bool {
 
 // Defines values for WorkbenchUpdateSessionRequestMode.
 const (
-	General          WorkbenchUpdateSessionRequestMode = "general"
-	InspectionReview WorkbenchUpdateSessionRequestMode = "inspection_review"
-	Performance      WorkbenchUpdateSessionRequestMode = "performance"
-	RootCause        WorkbenchUpdateSessionRequestMode = "root_cause"
-	Trace            WorkbenchUpdateSessionRequestMode = "trace"
+	WorkbenchUpdateSessionRequestModeGeneral          WorkbenchUpdateSessionRequestMode = "general"
+	WorkbenchUpdateSessionRequestModeInspectionReview WorkbenchUpdateSessionRequestMode = "inspection_review"
+	WorkbenchUpdateSessionRequestModePerformance      WorkbenchUpdateSessionRequestMode = "performance"
+	WorkbenchUpdateSessionRequestModeRootCause        WorkbenchUpdateSessionRequestMode = "root_cause"
+	WorkbenchUpdateSessionRequestModeTrace            WorkbenchUpdateSessionRequestMode = "trace"
 )
 
 // Valid indicates whether the value is a known member of the WorkbenchUpdateSessionRequestMode enum.
 func (e WorkbenchUpdateSessionRequestMode) Valid() bool {
 	switch e {
-	case General:
+	case WorkbenchUpdateSessionRequestModeGeneral:
 		return true
-	case InspectionReview:
+	case WorkbenchUpdateSessionRequestModeInspectionReview:
 		return true
-	case Performance:
+	case WorkbenchUpdateSessionRequestModePerformance:
 		return true
-	case RootCause:
+	case WorkbenchUpdateSessionRequestModeRootCause:
 		return true
-	case Trace:
+	case WorkbenchUpdateSessionRequestModeTrace:
 		return true
 	default:
 		return false
@@ -17948,11 +19352,15 @@ func (e WorkflowCatalogEntrySourceKind) Valid() bool {
 
 // Defines values for WorkflowNodeRunStage.
 const (
-	WorkflowNodeRunStageBarrier WorkflowNodeRunStage = "barrier"
-	WorkflowNodeRunStageBuild   WorkflowNodeRunStage = "build"
-	WorkflowNodeRunStageDeploy  WorkflowNodeRunStage = "deploy"
-	WorkflowNodeRunStageHealth  WorkflowNodeRunStage = "health"
-	WorkflowNodeRunStagePlan    WorkflowNodeRunStage = "plan"
+	WorkflowNodeRunStageBarrier  WorkflowNodeRunStage = "barrier"
+	WorkflowNodeRunStageBuild    WorkflowNodeRunStage = "build"
+	WorkflowNodeRunStageDeploy   WorkflowNodeRunStage = "deploy"
+	WorkflowNodeRunStageHealth   WorkflowNodeRunStage = "health"
+	WorkflowNodeRunStageNotify   WorkflowNodeRunStage = "notify"
+	WorkflowNodeRunStagePlan     WorkflowNodeRunStage = "plan"
+	WorkflowNodeRunStagePublish  WorkflowNodeRunStage = "publish"
+	WorkflowNodeRunStageRollback WorkflowNodeRunStage = "rollback"
+	WorkflowNodeRunStageTestPlan WorkflowNodeRunStage = "test_plan"
 )
 
 // Valid indicates whether the value is a known member of the WorkflowNodeRunStage enum.
@@ -17966,28 +19374,15 @@ func (e WorkflowNodeRunStage) Valid() bool {
 		return true
 	case WorkflowNodeRunStageHealth:
 		return true
+	case WorkflowNodeRunStageNotify:
+		return true
 	case WorkflowNodeRunStagePlan:
 		return true
-	default:
-		return false
-	}
-}
-
-// Defines values for WorkflowRequestReceiptSubmissionStatus.
-const (
-	WorkflowRequestReceiptSubmissionStatusAccepted WorkflowRequestReceiptSubmissionStatus = "accepted"
-	WorkflowRequestReceiptSubmissionStatusRejected WorkflowRequestReceiptSubmissionStatus = "rejected"
-	WorkflowRequestReceiptSubmissionStatusUnknown  WorkflowRequestReceiptSubmissionStatus = "unknown"
-)
-
-// Valid indicates whether the value is a known member of the WorkflowRequestReceiptSubmissionStatus enum.
-func (e WorkflowRequestReceiptSubmissionStatus) Valid() bool {
-	switch e {
-	case WorkflowRequestReceiptSubmissionStatusAccepted:
+	case WorkflowNodeRunStagePublish:
 		return true
-	case WorkflowRequestReceiptSubmissionStatusRejected:
+	case WorkflowNodeRunStageRollback:
 		return true
-	case WorkflowRequestReceiptSubmissionStatusUnknown:
+	case WorkflowNodeRunStageTestPlan:
 		return true
 	default:
 		return false
@@ -19061,19 +20456,19 @@ func (e ListAIGatewayRelayUpstreamsParamsProviderKind) Valid() bool {
 
 // Defines values for ListAIGatewayRelayUpstreamsParamsStatus.
 const (
-	Active   ListAIGatewayRelayUpstreamsParamsStatus = "active"
-	Degraded ListAIGatewayRelayUpstreamsParamsStatus = "degraded"
-	Disabled ListAIGatewayRelayUpstreamsParamsStatus = "disabled"
+	ListAIGatewayRelayUpstreamsParamsStatusActive   ListAIGatewayRelayUpstreamsParamsStatus = "active"
+	ListAIGatewayRelayUpstreamsParamsStatusDegraded ListAIGatewayRelayUpstreamsParamsStatus = "degraded"
+	ListAIGatewayRelayUpstreamsParamsStatusDisabled ListAIGatewayRelayUpstreamsParamsStatus = "disabled"
 )
 
 // Valid indicates whether the value is a known member of the ListAIGatewayRelayUpstreamsParamsStatus enum.
 func (e ListAIGatewayRelayUpstreamsParamsStatus) Valid() bool {
 	switch e {
-	case Active:
+	case ListAIGatewayRelayUpstreamsParamsStatusActive:
 		return true
-	case Degraded:
+	case ListAIGatewayRelayUpstreamsParamsStatusDegraded:
 		return true
-	case Disabled:
+	case ListAIGatewayRelayUpstreamsParamsStatusDisabled:
 		return true
 	default:
 		return false
@@ -19199,19 +20594,19 @@ func (e ListKubernetesTLSCertificatesParamsWindowDays) Valid() bool {
 
 // Defines values for ExecuteKubernetesWorkloadActionConditionalParamsKind.
 const (
-	ExecuteKubernetesWorkloadActionConditionalParamsKindDaemonSet   ExecuteKubernetesWorkloadActionConditionalParamsKind = "DaemonSet"
-	ExecuteKubernetesWorkloadActionConditionalParamsKindDeployment  ExecuteKubernetesWorkloadActionConditionalParamsKind = "Deployment"
-	ExecuteKubernetesWorkloadActionConditionalParamsKindStatefulSet ExecuteKubernetesWorkloadActionConditionalParamsKind = "StatefulSet"
+	DaemonSet   ExecuteKubernetesWorkloadActionConditionalParamsKind = "DaemonSet"
+	Deployment  ExecuteKubernetesWorkloadActionConditionalParamsKind = "Deployment"
+	StatefulSet ExecuteKubernetesWorkloadActionConditionalParamsKind = "StatefulSet"
 )
 
 // Valid indicates whether the value is a known member of the ExecuteKubernetesWorkloadActionConditionalParamsKind enum.
 func (e ExecuteKubernetesWorkloadActionConditionalParamsKind) Valid() bool {
 	switch e {
-	case ExecuteKubernetesWorkloadActionConditionalParamsKindDaemonSet:
+	case DaemonSet:
 		return true
-	case ExecuteKubernetesWorkloadActionConditionalParamsKindDeployment:
+	case Deployment:
 		return true
-	case ExecuteKubernetesWorkloadActionConditionalParamsKindStatefulSet:
+	case StatefulSet:
 		return true
 	default:
 		return false
@@ -19233,24 +20628,6 @@ func (e ExecuteKubernetesWorkloadActionConditionalParamsAction) Valid() bool {
 	case ExecuteKubernetesWorkloadActionConditionalParamsActionRollback:
 		return true
 	case ExecuteKubernetesWorkloadActionConditionalParamsActionScale:
-		return true
-	default:
-		return false
-	}
-}
-
-// Defines values for ListComputeTasksParamsSortOrder.
-const (
-	Asc  ListComputeTasksParamsSortOrder = "asc"
-	Desc ListComputeTasksParamsSortOrder = "desc"
-)
-
-// Valid indicates whether the value is a known member of the ListComputeTasksParamsSortOrder enum.
-func (e ListComputeTasksParamsSortOrder) Valid() bool {
-	switch e {
-	case Asc:
-		return true
-	case Desc:
 		return true
 	default:
 		return false
@@ -19536,6 +20913,30 @@ func (e ListDeliveryTriggersParamsTargetKind) Valid() bool {
 	}
 }
 
+// Defines values for ReceiveDeliveryTriggerProviderWebhookParamsProvider.
+const (
+	Gitea           ReceiveDeliveryTriggerProviderWebhookParamsProvider = "gitea"
+	Github          ReceiveDeliveryTriggerProviderWebhookParamsProvider = "github"
+	GitlabStandard  ReceiveDeliveryTriggerProviderWebhookParamsProvider = "gitlab_standard"
+	StandardWebhook ReceiveDeliveryTriggerProviderWebhookParamsProvider = "standard_webhook"
+)
+
+// Valid indicates whether the value is a known member of the ReceiveDeliveryTriggerProviderWebhookParamsProvider enum.
+func (e ReceiveDeliveryTriggerProviderWebhookParamsProvider) Valid() bool {
+	switch e {
+	case Gitea:
+		return true
+	case Github:
+		return true
+	case GitlabStandard:
+		return true
+	case StandardWebhook:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for ListDeliveryVMDeploymentsParamsStatus.
 const (
 	CancelRequested ListDeliveryVMDeploymentsParamsStatus = "cancel_requested"
@@ -19593,6 +20994,78 @@ func (e ListWorkflowCatalogParamsKind) Valid() bool {
 	}
 }
 
+// Defines values for ListDockerHostsParamsSortOrder.
+const (
+	ListDockerHostsParamsSortOrderAsc  ListDockerHostsParamsSortOrder = "asc"
+	ListDockerHostsParamsSortOrderDesc ListDockerHostsParamsSortOrder = "desc"
+)
+
+// Valid indicates whether the value is a known member of the ListDockerHostsParamsSortOrder enum.
+func (e ListDockerHostsParamsSortOrder) Valid() bool {
+	switch e {
+	case ListDockerHostsParamsSortOrderAsc:
+		return true
+	case ListDockerHostsParamsSortOrderDesc:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for ListDockerOperationsParamsSortOrder.
+const (
+	ListDockerOperationsParamsSortOrderAsc  ListDockerOperationsParamsSortOrder = "asc"
+	ListDockerOperationsParamsSortOrderDesc ListDockerOperationsParamsSortOrder = "desc"
+)
+
+// Valid indicates whether the value is a known member of the ListDockerOperationsParamsSortOrder enum.
+func (e ListDockerOperationsParamsSortOrder) Valid() bool {
+	switch e {
+	case ListDockerOperationsParamsSortOrderAsc:
+		return true
+	case ListDockerOperationsParamsSortOrderDesc:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for ListDockerPortMappingsParamsSortOrder.
+const (
+	ListDockerPortMappingsParamsSortOrderAsc  ListDockerPortMappingsParamsSortOrder = "asc"
+	ListDockerPortMappingsParamsSortOrderDesc ListDockerPortMappingsParamsSortOrder = "desc"
+)
+
+// Valid indicates whether the value is a known member of the ListDockerPortMappingsParamsSortOrder enum.
+func (e ListDockerPortMappingsParamsSortOrder) Valid() bool {
+	switch e {
+	case ListDockerPortMappingsParamsSortOrderAsc:
+		return true
+	case ListDockerPortMappingsParamsSortOrderDesc:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for ListDockerProjectsParamsSortOrder.
+const (
+	ListDockerProjectsParamsSortOrderAsc  ListDockerProjectsParamsSortOrder = "asc"
+	ListDockerProjectsParamsSortOrderDesc ListDockerProjectsParamsSortOrder = "desc"
+)
+
+// Valid indicates whether the value is a known member of the ListDockerProjectsParamsSortOrder enum.
+func (e ListDockerProjectsParamsSortOrder) Valid() bool {
+	switch e {
+	case ListDockerProjectsParamsSortOrderAsc:
+		return true
+	case ListDockerProjectsParamsSortOrderDesc:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for GetOriginalDockerProjectDeploymentParamsAction.
 const (
 	Build    GetOriginalDockerProjectDeploymentParamsAction = "build"
@@ -19626,6 +21099,24 @@ func (e GetOriginalDockerProjectDeploymentParamsAction) Valid() bool {
 	case Start:
 		return true
 	case Stop:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for ListDockerServicesParamsSortOrder.
+const (
+	ListDockerServicesParamsSortOrderAsc  ListDockerServicesParamsSortOrder = "asc"
+	ListDockerServicesParamsSortOrderDesc ListDockerServicesParamsSortOrder = "desc"
+)
+
+// Valid indicates whether the value is a known member of the ListDockerServicesParamsSortOrder enum.
+func (e ListDockerServicesParamsSortOrder) Valid() bool {
+	switch e {
+	case ListDockerServicesParamsSortOrderAsc:
+		return true
+	case ListDockerServicesParamsSortOrderDesc:
 		return true
 	default:
 		return false
@@ -19725,6 +21216,123 @@ func (e ListSpaceMapAssistantVisitsParamsScope) Valid() bool {
 	case SpaceMapAssistantVisitQueryScopeOrganization:
 		return true
 	case SpaceMapAssistantVisitQueryScopeSelf:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for ListVirtualizationFlavorsParamsSortOrder.
+const (
+	ListVirtualizationFlavorsParamsSortOrderAsc  ListVirtualizationFlavorsParamsSortOrder = "asc"
+	ListVirtualizationFlavorsParamsSortOrderDesc ListVirtualizationFlavorsParamsSortOrder = "desc"
+)
+
+// Valid indicates whether the value is a known member of the ListVirtualizationFlavorsParamsSortOrder enum.
+func (e ListVirtualizationFlavorsParamsSortOrder) Valid() bool {
+	switch e {
+	case ListVirtualizationFlavorsParamsSortOrderAsc:
+		return true
+	case ListVirtualizationFlavorsParamsSortOrderDesc:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for ListVirtualizationImagesParamsSortOrder.
+const (
+	ListVirtualizationImagesParamsSortOrderAsc  ListVirtualizationImagesParamsSortOrder = "asc"
+	ListVirtualizationImagesParamsSortOrderDesc ListVirtualizationImagesParamsSortOrder = "desc"
+)
+
+// Valid indicates whether the value is a known member of the ListVirtualizationImagesParamsSortOrder enum.
+func (e ListVirtualizationImagesParamsSortOrder) Valid() bool {
+	switch e {
+	case ListVirtualizationImagesParamsSortOrderAsc:
+		return true
+	case ListVirtualizationImagesParamsSortOrderDesc:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for ListVirtualMachinesParamsSortOrder.
+const (
+	ListVirtualMachinesParamsSortOrderAsc  ListVirtualMachinesParamsSortOrder = "asc"
+	ListVirtualMachinesParamsSortOrderDesc ListVirtualMachinesParamsSortOrder = "desc"
+)
+
+// Valid indicates whether the value is a known member of the ListVirtualMachinesParamsSortOrder enum.
+func (e ListVirtualMachinesParamsSortOrder) Valid() bool {
+	switch e {
+	case ListVirtualMachinesParamsSortOrderAsc:
+		return true
+	case ListVirtualMachinesParamsSortOrderDesc:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for ListWorkAdminSessionsParamsDlpStatus.
+const (
+	Blocked ListWorkAdminSessionsParamsDlpStatus = "blocked"
+	Clean   ListWorkAdminSessionsParamsDlpStatus = "clean"
+	Matched ListWorkAdminSessionsParamsDlpStatus = "matched"
+)
+
+// Valid indicates whether the value is a known member of the ListWorkAdminSessionsParamsDlpStatus enum.
+func (e ListWorkAdminSessionsParamsDlpStatus) Valid() bool {
+	switch e {
+	case Blocked:
+		return true
+	case Clean:
+		return true
+	case Matched:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for ListWorkCatalogAssetsParamsKind.
+const (
+	ListWorkCatalogAssetsParamsKindAssistant ListWorkCatalogAssetsParamsKind = "assistant"
+	ListWorkCatalogAssetsParamsKindHTTPTool  ListWorkCatalogAssetsParamsKind = "http_tool"
+	ListWorkCatalogAssetsParamsKindSkill     ListWorkCatalogAssetsParamsKind = "skill"
+	ListWorkCatalogAssetsParamsKindTeam      ListWorkCatalogAssetsParamsKind = "team"
+)
+
+// Valid indicates whether the value is a known member of the ListWorkCatalogAssetsParamsKind enum.
+func (e ListWorkCatalogAssetsParamsKind) Valid() bool {
+	switch e {
+	case ListWorkCatalogAssetsParamsKindAssistant:
+		return true
+	case ListWorkCatalogAssetsParamsKindHTTPTool:
+		return true
+	case ListWorkCatalogAssetsParamsKindSkill:
+		return true
+	case ListWorkCatalogAssetsParamsKindTeam:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for ListWorkMemoriesParamsScope.
+const (
+	Global  ListWorkMemoriesParamsScope = "global"
+	Project ListWorkMemoriesParamsScope = "project"
+)
+
+// Valid indicates whether the value is a known member of the ListWorkMemoriesParamsScope enum.
+func (e ListWorkMemoriesParamsScope) Valid() bool {
+	switch e {
+	case Global:
+		return true
+	case Project:
 		return true
 	default:
 		return false
@@ -22458,10 +24066,941 @@ type ArtifactPublishConfiguration struct {
 	Visibility           string                                  `json:"visibility,omitempty"`
 	WebhookSecretRef     string                                  `json:"webhookSecretRef,omitempty"`
 	WebhookURL           string                                  `json:"webhookUrl,omitempty"`
+	WithdrawWebhookURL   string                                  `json:"withdrawWebhookUrl,omitempty"`
 }
 
 // ArtifactPublishConfigurationChannelKind defines model for ArtifactPublishConfiguration.ChannelKind.
 type ArtifactPublishConfigurationChannelKind string
+
+// Asset defines model for Asset.
+type Asset struct {
+	AssetCode string `json:"assetCode"`
+
+	// Attributes Bounded JSON value (scalar, null, array, or object). Depth and size limits remain enforced at runtime.
+	Attributes             StructuredJSONValue  `json:"attributes,omitempty"`
+	AuditTrack             AssetAuditTrack      `json:"auditTrack"`
+	Brand                  string               `json:"brand,omitempty"`
+	CategoryID             string               `json:"categoryId"`
+	CategoryName           string               `json:"categoryName,omitempty"`
+	CreatedAt              *time.Time           `json:"createdAt,omitempty"`
+	Currency               string               `json:"currency"`
+	CustodianUserID        string               `json:"custodianUserId,omitempty"`
+	DepartmentTeamID       string               `json:"departmentTeamId,omitempty"`
+	EstimatedNetValueCents int                  `json:"estimatedNetValueCents,omitempty"`
+	FinancialRedacted      bool                 `json:"financialRedacted,omitempty"`
+	HealthStatus           AssetHealthStatus    `json:"healthStatus"`
+	HolderUserID           string               `json:"holderUserId,omitempty"`
+	ID                     string               `json:"id"`
+	LastAuditedAt          *time.Time           `json:"lastAuditedAt,omitempty"`
+	LeaseMonthlyCents      int                  `json:"leaseMonthlyCents,omitempty"`
+	LifecycleStatus        AssetLifecycleStatus `json:"lifecycleStatus"`
+	LocationID             string               `json:"locationId,omitempty"`
+	LocationPath           string               `json:"locationPath,omitempty"`
+	Model                  string               `json:"model,omitempty"`
+	Name                   string               `json:"name"`
+	Notes                  string               `json:"notes,omitempty"`
+	OwnershipType          AssetOwnershipType   `json:"ownershipType"`
+	ParentAssetID          string               `json:"parentAssetId,omitempty"`
+	PhotoBlobKeys          []string             `json:"photoBlobKeys,omitempty"`
+	PurchaseDate           string               `json:"purchaseDate,omitempty"`
+	PurchasePriceCents     int                  `json:"purchasePriceCents,omitempty"`
+	SalvageValueCents      int                  `json:"salvageValueCents,omitempty"`
+	SpecSummary            string               `json:"specSummary,omitempty"`
+	TrackingMode           AssetTrackingMode    `json:"trackingMode"`
+	UpdatedAt              *time.Time           `json:"updatedAt,omitempty"`
+	UsageStatus            AssetUsageStatus     `json:"usageStatus"`
+	UsefulLifeMonths       int                  `json:"usefulLifeMonths,omitempty"`
+	Version                int                  `json:"version"`
+	WarrantyExpiresAt      string               `json:"warrantyExpiresAt,omitempty"`
+}
+
+// AssetAdoptDeviceInput defines model for AssetAdoptDeviceInput.
+type AssetAdoptDeviceInput struct {
+	AssetCode     string             `json:"assetCode,omitempty"`
+	CategoryID    string             `json:"categoryId"`
+	HolderUserID  string             `json:"holderUserId,omitempty"`
+	LocationID    string             `json:"locationId,omitempty"`
+	Name          string             `json:"name,omitempty"`
+	OwnershipType AssetOwnershipType `json:"ownershipType,omitempty"`
+}
+
+// AssetAnomaly defines model for AssetAnomaly.
+type AssetAnomaly struct {
+	AssetCode  string               `json:"assetCode,omitempty"`
+	AssetID    string               `json:"assetId,omitempty"`
+	DetectedAt *time.Time           `json:"detectedAt,omitempty"`
+	DeviceID   string               `json:"deviceId,omitempty"`
+	Kind       AssetAnomalyKind     `json:"kind"`
+	Severity   AssetAnomalySeverity `json:"severity"`
+	Summary    string               `json:"summary"`
+}
+
+// AssetAnomalyKind defines model for AssetAnomaly.Kind.
+type AssetAnomalyKind string
+
+// AssetAnomalySeverity defines model for AssetAnomaly.Severity.
+type AssetAnomalySeverity string
+
+// AssetAnomalyListEnvelope defines model for AssetAnomalyListEnvelope.
+type AssetAnomalyListEnvelope struct {
+	Items []AssetAnomaly `json:"items"`
+}
+
+// AssetApprovalMode defines model for AssetApprovalMode.
+type AssetApprovalMode string
+
+// AssetApprovalRule defines model for AssetApprovalRule.
+type AssetApprovalRule struct {
+	ApprovalMode         AssetApprovalMode `json:"approvalMode"`
+	ApproverRoleIDs      []string          `json:"approverRoleIds,omitempty"`
+	BindingID            string            `json:"bindingId,omitempty"`
+	ExternalTemplateCode string            `json:"externalTemplateCode,omitempty"`
+	FieldMapping         map[string]string `json:"fieldMapping,omitempty"`
+	ID                   string            `json:"id"`
+	RequestKind          AssetRequestKind  `json:"requestKind"`
+	RequireSignoff       bool              `json:"requireSignoff"`
+}
+
+// AssetApprovalRuleEnvelope defines model for AssetApprovalRuleEnvelope.
+type AssetApprovalRuleEnvelope struct {
+	Data AssetApprovalRule `json:"data"`
+}
+
+// AssetApprovalRuleInput defines model for AssetApprovalRuleInput.
+type AssetApprovalRuleInput struct {
+	ApprovalMode         AssetApprovalMode `json:"approvalMode"`
+	ApproverRoleIDs      []string          `json:"approverRoleIds,omitempty"`
+	BindingID            string            `json:"bindingId,omitempty"`
+	ExternalTemplateCode string            `json:"externalTemplateCode,omitempty"`
+	FieldMapping         map[string]string `json:"fieldMapping,omitempty"`
+	RequestKind          AssetRequestKind  `json:"requestKind"`
+	RequireSignoff       bool              `json:"requireSignoff,omitempty"`
+}
+
+// AssetApprovalRuleListEnvelope defines model for AssetApprovalRuleListEnvelope.
+type AssetApprovalRuleListEnvelope struct {
+	Items []AssetApprovalRule `json:"items"`
+}
+
+// AssetApprovalStatus defines model for AssetApprovalStatus.
+type AssetApprovalStatus string
+
+// AssetApproveInput defines model for AssetApproveInput.
+type AssetApproveInput struct {
+	Comment  string                    `json:"comment,omitempty"`
+	Decision AssetApproveInputDecision `json:"decision"`
+}
+
+// AssetApproveInputDecision defines model for AssetApproveInput.Decision.
+type AssetApproveInputDecision string
+
+// AssetAudit defines model for AssetAudit.
+type AssetAudit struct {
+	AuditNo          string            `json:"auditNo"`
+	BaselineFrozenAt *time.Time        `json:"baselineFrozenAt,omitempty"`
+	CompletedAt      *time.Time        `json:"completedAt,omitempty"`
+	CreatedAt        *time.Time        `json:"createdAt,omitempty"`
+	CreatedBy        string            `json:"createdBy"`
+	DueAt            *time.Time        `json:"dueAt,omitempty"`
+	EnabledTracks    []AssetAuditTrack `json:"enabledTracks,omitempty"`
+	ID               string            `json:"id"`
+	OnlineWindowDays int               `json:"onlineWindowDays"`
+	Status           AssetAuditStatus  `json:"status"`
+
+	// SummaryStats Bounded JSON value (scalar, null, array, or object). Depth and size limits remain enforced at runtime.
+	SummaryStats StructuredJSONValue `json:"summaryStats,omitempty"`
+	Title        string              `json:"title"`
+	UpdatedAt    *time.Time          `json:"updatedAt,omitempty"`
+}
+
+// AssetAuditStatus defines model for AssetAudit.Status.
+type AssetAuditStatus string
+
+// AssetAuditEnvelope defines model for AssetAuditEnvelope.
+type AssetAuditEnvelope struct {
+	Data AssetAudit `json:"data"`
+}
+
+// AssetAuditInput defines model for AssetAuditInput.
+type AssetAuditInput struct {
+	DueAt            *time.Time        `json:"dueAt,omitempty"`
+	EnabledTracks    []AssetAuditTrack `json:"enabledTracks,omitempty"`
+	OnlineWindowDays int               `json:"onlineWindowDays,omitempty"`
+
+	// ScopeFilter Bounded JSON value (scalar, null, array, or object). Depth and size limits remain enforced at runtime.
+	ScopeFilter StructuredJSONValue `json:"scopeFilter,omitempty"`
+	Title       string              `json:"title"`
+}
+
+// AssetAuditItem defines model for AssetAuditItem.
+type AssetAuditItem struct {
+	AssetCode            string                 `json:"assetCode,omitempty"`
+	AssetID              string                 `json:"assetId,omitempty"`
+	AssetName            string                 `json:"assetName,omitempty"`
+	AuditID              string                 `json:"auditId"`
+	AuditTrack           AssetAuditTrack        `json:"auditTrack"`
+	ExpectedHolderUserID string                 `json:"expectedHolderUserId,omitempty"`
+	ExpectedLocationID   string                 `json:"expectedLocationId,omitempty"`
+	ID                   string                 `json:"id"`
+	ObservedIdentifier   string                 `json:"observedIdentifier,omitempty"`
+	ObservedLocationID   string                 `json:"observedLocationId,omitempty"`
+	PhotoBlobKeys        []string               `json:"photoBlobKeys,omitempty"`
+	ResolutionNote       string                 `json:"resolutionNote,omitempty"`
+	ResultStatus         AssetAuditResultStatus `json:"resultStatus"`
+	VerifiedAt           *time.Time             `json:"verifiedAt,omitempty"`
+	VerifiedByUserID     string                 `json:"verifiedByUserId,omitempty"`
+	VerifyMethod         string                 `json:"verifyMethod,omitempty"`
+}
+
+// AssetAuditItemEnvelope defines model for AssetAuditItemEnvelope.
+type AssetAuditItemEnvelope struct {
+	Data AssetAuditItem `json:"data"`
+}
+
+// AssetAuditItemListEnvelope defines model for AssetAuditItemListEnvelope.
+type AssetAuditItemListEnvelope struct {
+	Items []AssetAuditItem `json:"items"`
+}
+
+// AssetAuditListEnvelope defines model for AssetAuditListEnvelope.
+type AssetAuditListEnvelope struct {
+	Items []AssetAudit `json:"items"`
+}
+
+// AssetAuditRFIDImportEnvelope defines model for AssetAuditRFIDImportEnvelope.
+type AssetAuditRFIDImportEnvelope struct {
+	Data AssetAuditRFIDImportResult `json:"data"`
+}
+
+// AssetAuditRFIDImportInput defines model for AssetAuditRFIDImportInput.
+type AssetAuditRFIDImportInput struct {
+	Epcs       []string `json:"epcs"`
+	LocationID string   `json:"locationId,omitempty"`
+}
+
+// AssetAuditRFIDImportResult defines model for AssetAuditRFIDImportResult.
+type AssetAuditRFIDImportResult struct {
+	CrossRoomCount    int      `json:"crossRoomCount"`
+	MatchedCount      int      `json:"matchedCount"`
+	MissingAssetCount int      `json:"missingAssetCount"`
+	SurplusEpcs       []string `json:"surplusEpcs"`
+	TotalUniqueEpcs   int      `json:"totalUniqueEpcs"`
+}
+
+// AssetAuditResolveInput defines model for AssetAuditResolveInput.
+type AssetAuditResolveInput struct {
+	ItemID         string                 `json:"itemId"`
+	ResolutionNote string                 `json:"resolutionNote,omitempty"`
+	ResultStatus   AssetAuditResultStatus `json:"resultStatus"`
+}
+
+// AssetAuditResultStatus defines model for AssetAuditResultStatus.
+type AssetAuditResultStatus string
+
+// AssetAuditTrack defines model for AssetAuditTrack.
+type AssetAuditTrack string
+
+// AssetAuditVerifyQRInput defines model for AssetAuditVerifyQRInput.
+type AssetAuditVerifyQRInput struct {
+	Code         string                              `json:"code"`
+	LocationID   string                              `json:"locationId,omitempty"`
+	VerifyMethod AssetAuditVerifyQRInputVerifyMethod `json:"verifyMethod,omitempty"`
+}
+
+// AssetAuditVerifyQRInputVerifyMethod defines model for AssetAuditVerifyQRInput.VerifyMethod.
+type AssetAuditVerifyQRInputVerifyMethod string
+
+// AssetAuditVerifyRoomInput defines model for AssetAuditVerifyRoomInput.
+type AssetAuditVerifyRoomInput struct {
+	ConfirmedAssetIDs   []string `json:"confirmedAssetIds"`
+	LocationQrCode      string   `json:"locationQrCode"`
+	MissingAssetIDs     []string `json:"missingAssetIds,omitempty"`
+	PanoramaPhotoBase64 string   `json:"panoramaPhotoBase64,omitempty"`
+}
+
+// AssetBatchImportEnvelope defines model for AssetBatchImportEnvelope.
+type AssetBatchImportEnvelope struct {
+	Data AssetBatchImportResult `json:"data"`
+}
+
+// AssetBatchImportRequest defines model for AssetBatchImportRequest.
+type AssetBatchImportRequest struct {
+	Rows []AssetInput `json:"rows"`
+}
+
+// AssetBatchImportResult defines model for AssetBatchImportResult.
+type AssetBatchImportResult struct {
+	Created int      `json:"created"`
+	Errors  []string `json:"errors,omitempty"`
+	Failed  int      `json:"failed"`
+	Skipped int      `json:"skipped"`
+	Updated int      `json:"updated"`
+}
+
+// AssetCancelInput defines model for AssetCancelInput.
+type AssetCancelInput struct {
+	Reason string `json:"reason,omitempty"`
+}
+
+// AssetCategory defines model for AssetCategory.
+type AssetCategory struct {
+	// AttributeSchema Bounded JSON value (scalar, null, array, or object). Depth and size limits remain enforced at runtime.
+	AttributeSchema     StructuredJSONValue `json:"attributeSchema,omitempty"`
+	Code                string              `json:"code"`
+	CreatedAt           *time.Time          `json:"createdAt,omitempty"`
+	DefaultAuditTrack   AssetAuditTrack     `json:"defaultAuditTrack"`
+	DefaultTrackingMode AssetTrackingMode   `json:"defaultTrackingMode"`
+	Enabled             bool                `json:"enabled"`
+	ID                  string              `json:"id"`
+	Name                string              `json:"name"`
+	ParentID            string              `json:"parentId,omitempty"`
+	SortOrder           int                 `json:"sortOrder"`
+	UpdatedAt           *time.Time          `json:"updatedAt,omitempty"`
+}
+
+// AssetCategoryEnvelope defines model for AssetCategoryEnvelope.
+type AssetCategoryEnvelope struct {
+	Data AssetCategory `json:"data"`
+}
+
+// AssetCategoryInput defines model for AssetCategoryInput.
+type AssetCategoryInput struct {
+	// AttributeSchema Bounded JSON value (scalar, null, array, or object). Depth and size limits remain enforced at runtime.
+	AttributeSchema     StructuredJSONValue `json:"attributeSchema,omitempty"`
+	Code                string              `json:"code"`
+	DefaultAuditTrack   AssetAuditTrack     `json:"defaultAuditTrack,omitempty"`
+	DefaultTrackingMode AssetTrackingMode   `json:"defaultTrackingMode,omitempty"`
+	Enabled             bool                `json:"enabled,omitempty"`
+	Name                string              `json:"name"`
+	ParentID            string              `json:"parentId,omitempty"`
+	SortOrder           int                 `json:"sortOrder,omitempty"`
+}
+
+// AssetCategoryListEnvelope defines model for AssetCategoryListEnvelope.
+type AssetCategoryListEnvelope struct {
+	Items []AssetCategory `json:"items"`
+}
+
+// AssetConsumableLedger defines model for AssetConsumableLedger.
+type AssetConsumableLedger struct {
+	BalanceAfter     int       `json:"balanceAfter"`
+	CreatedAt        time.Time `json:"createdAt"`
+	Delta            int       `json:"delta"`
+	DepartmentTeamID string    `json:"departmentTeamId,omitempty"`
+	ID               string    `json:"id"`
+	MovementType     string    `json:"movementType"`
+	OperatorUserID   string    `json:"operatorUserId"`
+	Reason           string    `json:"reason,omitempty"`
+	RecipientUserID  string    `json:"recipientUserId,omitempty"`
+	StockID          string    `json:"stockId"`
+}
+
+// AssetConsumableLedgerListEnvelope defines model for AssetConsumableLedgerListEnvelope.
+type AssetConsumableLedgerListEnvelope struct {
+	Items []AssetConsumableLedger `json:"items"`
+}
+
+// AssetConsumableMoveInput defines model for AssetConsumableMoveInput.
+type AssetConsumableMoveInput struct {
+	Delta            int                                  `json:"delta"`
+	DepartmentTeamID string                               `json:"departmentTeamId,omitempty"`
+	MovementType     AssetConsumableMoveInputMovementType `json:"movementType"`
+	Reason           string                               `json:"reason,omitempty"`
+	RecipientUserID  string                               `json:"recipientUserId,omitempty"`
+}
+
+// AssetConsumableMoveInputMovementType defines model for AssetConsumableMoveInput.MovementType.
+type AssetConsumableMoveInputMovementType string
+
+// AssetConsumableStock defines model for AssetConsumableStock.
+type AssetConsumableStock struct {
+	AssetID             string     `json:"assetId"`
+	AssetName           string     `json:"assetName,omitempty"`
+	ID                  string     `json:"id"`
+	LowStock            bool       `json:"lowStock"`
+	Quantity            int        `json:"quantity"`
+	SafetyStock         int        `json:"safetyStock"`
+	Unit                string     `json:"unit"`
+	UpdatedAt           *time.Time `json:"updatedAt,omitempty"`
+	WarehouseLocationID string     `json:"warehouseLocationId"`
+	WarehouseName       string     `json:"warehouseName,omitempty"`
+}
+
+// AssetConsumableStockEnvelope defines model for AssetConsumableStockEnvelope.
+type AssetConsumableStockEnvelope struct {
+	Data AssetConsumableStock `json:"data"`
+}
+
+// AssetConsumableStockInput defines model for AssetConsumableStockInput.
+type AssetConsumableStockInput struct {
+	AssetID             string `json:"assetId"`
+	Quantity            int    `json:"quantity,omitempty"`
+	SafetyStock         int    `json:"safetyStock,omitempty"`
+	Unit                string `json:"unit,omitempty"`
+	WarehouseLocationID string `json:"warehouseLocationId"`
+}
+
+// AssetConsumableStockListEnvelope defines model for AssetConsumableStockListEnvelope.
+type AssetConsumableStockListEnvelope struct {
+	Items []AssetConsumableStock `json:"items"`
+}
+
+// AssetContract defines model for AssetContract.
+type AssetContract struct {
+	AssetIDs           []string                  `json:"assetIds,omitempty"`
+	AutoRenew          bool                      `json:"autoRenew"`
+	BillingCycle       AssetContractBillingCycle `json:"billingCycle"`
+	ContractKind       AssetContractKind         `json:"contractKind"`
+	ContractNo         string                    `json:"contractNo"`
+	CreatedAt          *time.Time                `json:"createdAt,omitempty"`
+	Currency           string                    `json:"currency"`
+	DepositCents       int                       `json:"depositCents,omitempty"`
+	EndDate            string                    `json:"endDate,omitempty"`
+	FinancialRedacted  bool                      `json:"financialRedacted"`
+	ID                 string                    `json:"id"`
+	MonthlyAmountCents int                       `json:"monthlyAmountCents,omitempty"`
+	Notes              string                    `json:"notes,omitempty"`
+	RemindDaysBefore   int                       `json:"remindDaysBefore"`
+	StartDate          string                    `json:"startDate,omitempty"`
+	Status             AssetContractStatus       `json:"status"`
+	Title              string                    `json:"title"`
+	TotalAmountCents   int                       `json:"totalAmountCents,omitempty"`
+	UpdatedAt          *time.Time                `json:"updatedAt,omitempty"`
+	VendorContact      string                    `json:"vendorContact,omitempty"`
+	VendorName         string                    `json:"vendorName"`
+	VendorPhone        string                    `json:"vendorPhone,omitempty"`
+}
+
+// AssetContractBillingCycle defines model for AssetContract.BillingCycle.
+type AssetContractBillingCycle string
+
+// AssetContractStatus defines model for AssetContract.Status.
+type AssetContractStatus string
+
+// AssetContractEnvelope defines model for AssetContractEnvelope.
+type AssetContractEnvelope struct {
+	Data AssetContract `json:"data"`
+}
+
+// AssetContractInput defines model for AssetContractInput.
+type AssetContractInput struct {
+	AssetIDs           []string                       `json:"assetIds,omitempty"`
+	AutoRenew          bool                           `json:"autoRenew,omitempty"`
+	BillingCycle       AssetContractInputBillingCycle `json:"billingCycle,omitempty"`
+	ContractKind       AssetContractKind              `json:"contractKind"`
+	ContractNo         string                         `json:"contractNo"`
+	Currency           string                         `json:"currency,omitempty"`
+	DepositCents       int                            `json:"depositCents,omitempty"`
+	EndDate            string                         `json:"endDate,omitempty"`
+	MonthlyAmountCents int                            `json:"monthlyAmountCents,omitempty"`
+	Notes              string                         `json:"notes,omitempty"`
+	RemindDaysBefore   int                            `json:"remindDaysBefore,omitempty"`
+	StartDate          string                         `json:"startDate,omitempty"`
+	Status             AssetContractInputStatus       `json:"status,omitempty"`
+	Title              string                         `json:"title"`
+	TotalAmountCents   int                            `json:"totalAmountCents,omitempty"`
+	VendorContact      string                         `json:"vendorContact,omitempty"`
+	VendorName         string                         `json:"vendorName"`
+	VendorPhone        string                         `json:"vendorPhone,omitempty"`
+}
+
+// AssetContractInputBillingCycle defines model for AssetContractInput.BillingCycle.
+type AssetContractInputBillingCycle string
+
+// AssetContractInputStatus defines model for AssetContractInput.Status.
+type AssetContractInputStatus string
+
+// AssetContractKind defines model for AssetContractKind.
+type AssetContractKind string
+
+// AssetContractListEnvelope defines model for AssetContractListEnvelope.
+type AssetContractListEnvelope struct {
+	Items []AssetContract `json:"items"`
+}
+
+// AssetDiscoveryItem defines model for AssetDiscoveryItem.
+type AssetDiscoveryItem struct {
+	DeviceID            string                        `json:"deviceId"`
+	DeviceName          string                        `json:"deviceName"`
+	DisplayCount        int                           `json:"displayCount,omitempty"`
+	DummySerialFiltered bool                          `json:"dummySerialFiltered,omitempty"`
+	HardwareUUID        string                        `json:"hardwareUuid,omitempty"`
+	LastSeenAt          *time.Time                    `json:"lastSeenAt,omitempty"`
+	Manufacturer        string                        `json:"manufacturer,omitempty"`
+	MatchReason         string                        `json:"matchReason,omitempty"`
+	MatchStatus         AssetDiscoveryItemMatchStatus `json:"matchStatus"`
+	MatchedAssetCode    string                        `json:"matchedAssetCode,omitempty"`
+	MatchedAssetID      string                        `json:"matchedAssetId,omitempty"`
+	Model               string                        `json:"model,omitempty"`
+	OwnerUserID         string                        `json:"ownerUserId"`
+	Platform            string                        `json:"platform"`
+	SerialNumber        string                        `json:"serialNumber,omitempty"`
+}
+
+// AssetDiscoveryItemMatchStatus defines model for AssetDiscoveryItem.MatchStatus.
+type AssetDiscoveryItemMatchStatus string
+
+// AssetDiscoveryListEnvelope defines model for AssetDiscoveryListEnvelope.
+type AssetDiscoveryListEnvelope struct {
+	Items []AssetDiscoveryItem `json:"items"`
+}
+
+// AssetEnvelope defines model for AssetEnvelope.
+type AssetEnvelope struct {
+	Data Asset `json:"data"`
+}
+
+// AssetEvent defines model for AssetEvent.
+type AssetEvent struct {
+	ActorUserID string `json:"actorUserId,omitempty"`
+
+	// AfterSnapshot Bounded JSON value (scalar, null, array, or object). Depth and size limits remain enforced at runtime.
+	AfterSnapshot StructuredJSONValue `json:"afterSnapshot,omitempty"`
+	AssetID       string              `json:"assetId"`
+
+	// BeforeSnapshot Bounded JSON value (scalar, null, array, or object). Depth and size limits remain enforced at runtime.
+	BeforeSnapshot StructuredJSONValue `json:"beforeSnapshot,omitempty"`
+	CreatedAt      time.Time           `json:"createdAt"`
+	EventType      string              `json:"eventType"`
+	ID             string              `json:"id"`
+	RequestID      string              `json:"requestId,omitempty"`
+	Source         string              `json:"source"`
+	Summary        string              `json:"summary"`
+}
+
+// AssetEventListEnvelope defines model for AssetEventListEnvelope.
+type AssetEventListEnvelope struct {
+	Items []AssetEvent `json:"items"`
+}
+
+// AssetFulfillInput defines model for AssetFulfillInput.
+type AssetFulfillInput struct {
+	AccessoriesSpec    []string                            `json:"accessoriesSpec,omitempty"`
+	NewAssetID         string                              `json:"newAssetId,omitempty"`
+	OldAssetID         string                              `json:"oldAssetId,omitempty"`
+	OldAssetNextStatus AssetFulfillInputOldAssetNextStatus `json:"oldAssetNextStatus,omitempty"`
+}
+
+// AssetFulfillInputOldAssetNextStatus defines model for AssetFulfillInput.OldAssetNextStatus.
+type AssetFulfillInputOldAssetNextStatus string
+
+// AssetHealthStatus defines model for AssetHealthStatus.
+type AssetHealthStatus string
+
+// AssetIdentifier defines model for AssetIdentifier.
+type AssetIdentifier struct {
+	AssetID     string                `json:"assetId,omitempty"`
+	BatchID     string                `json:"batchId,omitempty"`
+	BoundAt     *time.Time            `json:"boundAt,omitempty"`
+	CreatedAt   *time.Time            `json:"createdAt,omitempty"`
+	ID          string                `json:"id"`
+	Kind        AssetIdentifierKind   `json:"kind"`
+	PrintedCode string                `json:"printedCode,omitempty"`
+	Status      AssetIdentifierStatus `json:"status"`
+	Value       string                `json:"value"`
+	VoidReason  string                `json:"voidReason,omitempty"`
+	VoidedAt    *time.Time            `json:"voidedAt,omitempty"`
+}
+
+// AssetIdentifierBindInput defines model for AssetIdentifierBindInput.
+type AssetIdentifierBindInput struct {
+	Kind        AssetIdentifierKind `json:"kind"`
+	PrintedCode string              `json:"printedCode,omitempty"`
+	Value       string              `json:"value"`
+}
+
+// AssetIdentifierEnvelope defines model for AssetIdentifierEnvelope.
+type AssetIdentifierEnvelope struct {
+	Data AssetIdentifier `json:"data"`
+}
+
+// AssetIdentifierKind defines model for AssetIdentifierKind.
+type AssetIdentifierKind string
+
+// AssetIdentifierListEnvelope defines model for AssetIdentifierListEnvelope.
+type AssetIdentifierListEnvelope struct {
+	Items []AssetIdentifier `json:"items"`
+}
+
+// AssetIdentifierStatus defines model for AssetIdentifierStatus.
+type AssetIdentifierStatus string
+
+// AssetIdentifierStockImportRequest defines model for AssetIdentifierStockImportRequest.
+type AssetIdentifierStockImportRequest struct {
+	BatchID string                     `json:"batchId"`
+	Items   []AssetIdentifierStockItem `json:"items"`
+}
+
+// AssetIdentifierStockItem defines model for AssetIdentifierStockItem.
+type AssetIdentifierStockItem struct {
+	Kind        AssetIdentifierKind `json:"kind"`
+	PrintedCode string              `json:"printedCode,omitempty"`
+	Value       string              `json:"value"`
+}
+
+// AssetIdentifierVoidInput defines model for AssetIdentifierVoidInput.
+type AssetIdentifierVoidInput struct {
+	Reason string `json:"reason,omitempty"`
+}
+
+// AssetImpactAnalysis defines model for AssetImpactAnalysis.
+type AssetImpactAnalysis struct {
+	AssetCode           string            `json:"assetCode"`
+	AssetID             string            `json:"assetId"`
+	HasProductionImpact bool              `json:"hasProductionImpact"`
+	Nodes               []AssetImpactNode `json:"nodes"`
+	Summary             string            `json:"summary,omitempty"`
+}
+
+// AssetImpactEnvelope defines model for AssetImpactEnvelope.
+type AssetImpactEnvelope struct {
+	Data AssetImpactAnalysis `json:"data"`
+}
+
+// AssetImpactNode defines model for AssetImpactNode.
+type AssetImpactNode struct {
+	Domain   string `json:"domain"`
+	ID       string `json:"id"`
+	Name     string `json:"name"`
+	Relation string `json:"relation,omitempty"`
+	Status   string `json:"status,omitempty"`
+}
+
+// AssetInput defines model for AssetInput.
+type AssetInput struct {
+	AssetCode string `json:"assetCode,omitempty"`
+
+	// Attributes Bounded JSON value (scalar, null, array, or object). Depth and size limits remain enforced at runtime.
+	Attributes         StructuredJSONValue  `json:"attributes,omitempty"`
+	AuditTrack         AssetAuditTrack      `json:"auditTrack,omitempty"`
+	Brand              string               `json:"brand,omitempty"`
+	CategoryID         string               `json:"categoryId,omitempty"`
+	Currency           string               `json:"currency,omitempty"`
+	CustodianUserID    string               `json:"custodianUserId,omitempty"`
+	DepartmentTeamID   string               `json:"departmentTeamId,omitempty"`
+	HealthStatus       AssetHealthStatus    `json:"healthStatus,omitempty"`
+	HolderUserID       string               `json:"holderUserId,omitempty"`
+	LeaseMonthlyCents  int                  `json:"leaseMonthlyCents,omitempty"`
+	LifecycleStatus    AssetLifecycleStatus `json:"lifecycleStatus,omitempty"`
+	LocationID         string               `json:"locationId,omitempty"`
+	Model              string               `json:"model,omitempty"`
+	Name               string               `json:"name,omitempty"`
+	Notes              string               `json:"notes,omitempty"`
+	OwnershipType      AssetOwnershipType   `json:"ownershipType,omitempty"`
+	ParentAssetID      string               `json:"parentAssetId,omitempty"`
+	PurchaseDate       string               `json:"purchaseDate,omitempty"`
+	PurchasePriceCents int                  `json:"purchasePriceCents,omitempty"`
+	SalvageValueCents  int                  `json:"salvageValueCents,omitempty"`
+	SerialNumber       string               `json:"serialNumber,omitempty"`
+	SpecSummary        string               `json:"specSummary,omitempty"`
+	TrackingMode       AssetTrackingMode    `json:"trackingMode,omitempty"`
+	UsageStatus        AssetUsageStatus     `json:"usageStatus,omitempty"`
+	UsefulLifeMonths   int                  `json:"usefulLifeMonths,omitempty"`
+	Version            int                  `json:"version,omitempty"`
+	WarrantyExpiresAt  string               `json:"warrantyExpiresAt,omitempty"`
+}
+
+// AssetIsolateEnvelope defines model for AssetIsolateEnvelope.
+type AssetIsolateEnvelope struct {
+	Data AssetIsolateResult `json:"data"`
+}
+
+// AssetIsolateInput defines model for AssetIsolateInput.
+type AssetIsolateInput struct {
+	Reason string `json:"reason"`
+}
+
+// AssetIsolateResult defines model for AssetIsolateResult.
+type AssetIsolateResult struct {
+	AssetID  string `json:"assetId"`
+	DeviceID string `json:"deviceId,omitempty"`
+	Isolated bool   `json:"isolated"`
+	Message  string `json:"message"`
+}
+
+// AssetLeaseWasteItem defines model for AssetLeaseWasteItem.
+type AssetLeaseWasteItem struct {
+	AssetCode        string `json:"assetCode"`
+	AssetID          string `json:"assetId"`
+	HolderUserID     string `json:"holderUserId,omitempty"`
+	MonthlyCostCents int    `json:"monthlyCostCents,omitempty"`
+	Name             string `json:"name"`
+	OfflineDays      int    `json:"offlineDays"`
+	Reason           string `json:"reason"`
+}
+
+// AssetLeaseWasteReport defines model for AssetLeaseWasteReport.
+type AssetLeaseWasteReport struct {
+	AnnualizedWasteCents int                   `json:"annualizedWasteCents,omitempty"`
+	FinancialRedacted    bool                  `json:"financialRedacted"`
+	Items                []AssetLeaseWasteItem `json:"items"`
+	MonthlyWasteCents    int                   `json:"monthlyWasteCents,omitempty"`
+	OfflineThresholdDays int                   `json:"offlineThresholdDays"`
+	TotalLeasedAssets    int                   `json:"totalLeasedAssets"`
+	WastedAssetCount     int                   `json:"wastedAssetCount"`
+}
+
+// AssetLeaseWasteReportEnvelope defines model for AssetLeaseWasteReportEnvelope.
+type AssetLeaseWasteReportEnvelope struct {
+	Data AssetLeaseWasteReport `json:"data"`
+}
+
+// AssetLifecycleStatus defines model for AssetLifecycleStatus.
+type AssetLifecycleStatus string
+
+// AssetListEnvelope defines model for AssetListEnvelope.
+type AssetListEnvelope struct {
+	Items    []Asset `json:"items"`
+	Page     int     `json:"page"`
+	PageSize int     `json:"pageSize"`
+	Total    int     `json:"total"`
+}
+
+// AssetLocation defines model for AssetLocation.
+type AssetLocation struct {
+	Code                string            `json:"code"`
+	CreatedAt           *time.Time        `json:"createdAt,omitempty"`
+	CustodianUserID     string            `json:"custodianUserId,omitempty"`
+	Enabled             bool              `json:"enabled"`
+	FullPath            string            `json:"fullPath,omitempty"`
+	ID                  string            `json:"id"`
+	Kind                AssetLocationKind `json:"kind"`
+	LocationQrCode      string            `json:"locationQrCode,omitempty"`
+	Name                string            `json:"name"`
+	NetworkSiteID       string            `json:"networkSiteId,omitempty"`
+	ParentID            string            `json:"parentId,omitempty"`
+	SpacemapFloorID     string            `json:"spacemapFloorId,omitempty"`
+	SpacemapPlacementID string            `json:"spacemapPlacementId,omitempty"`
+	UpdatedAt           *time.Time        `json:"updatedAt,omitempty"`
+}
+
+// AssetLocationKind defines model for AssetLocation.Kind.
+type AssetLocationKind string
+
+// AssetLocationChecklistEnvelope defines model for AssetLocationChecklistEnvelope.
+type AssetLocationChecklistEnvelope struct {
+	Assets   []Asset       `json:"assets"`
+	Location AssetLocation `json:"location"`
+}
+
+// AssetLocationEnvelope defines model for AssetLocationEnvelope.
+type AssetLocationEnvelope struct {
+	Data AssetLocation `json:"data"`
+}
+
+// AssetLocationInput defines model for AssetLocationInput.
+type AssetLocationInput struct {
+	Code                string                 `json:"code"`
+	CustodianUserID     string                 `json:"custodianUserId,omitempty"`
+	Enabled             bool                   `json:"enabled,omitempty"`
+	Kind                AssetLocationInputKind `json:"kind"`
+	LocationQrCode      string                 `json:"locationQrCode,omitempty"`
+	Name                string                 `json:"name"`
+	NetworkSiteID       string                 `json:"networkSiteId,omitempty"`
+	ParentID            string                 `json:"parentId,omitempty"`
+	SpacemapFloorID     string                 `json:"spacemapFloorId,omitempty"`
+	SpacemapPlacementID string                 `json:"spacemapPlacementId,omitempty"`
+}
+
+// AssetLocationInputKind defines model for AssetLocationInput.Kind.
+type AssetLocationInputKind string
+
+// AssetLocationListEnvelope defines model for AssetLocationListEnvelope.
+type AssetLocationListEnvelope struct {
+	Items []AssetLocation `json:"items"`
+}
+
+// AssetOverviewCount defines model for AssetOverviewCount.
+type AssetOverviewCount struct {
+	Count int    `json:"count"`
+	Key   string `json:"key"`
+}
+
+// AssetOverviewEnvelope defines model for AssetOverviewEnvelope.
+type AssetOverviewEnvelope struct {
+	Data AssetOverviewStats `json:"data"`
+}
+
+// AssetOverviewStats defines model for AssetOverviewStats.
+type AssetOverviewStats struct {
+	AssignedCount               int                  `json:"assignedCount"`
+	BorrowedCount               int                  `json:"borrowedCount"`
+	ByOwnership                 []AssetOverviewCount `json:"byOwnership,omitempty"`
+	ByUsage                     []AssetOverviewCount `json:"byUsage,omitempty"`
+	ExpiringLeaseCount          int                  `json:"expiringLeaseCount"`
+	ExpiringWarrantyCount       int                  `json:"expiringWarrantyCount"`
+	FinancialRedacted           bool                 `json:"financialRedacted"`
+	IdleCount                   int                  `json:"idleCount"`
+	IdleLeaseMonthlyWasteCents  int                  `json:"idleLeaseMonthlyWasteCents,omitempty"`
+	InRepairCount               int                  `json:"inRepairCount"`
+	InStockCount                int                  `json:"inStockCount"`
+	LeasedCount                 int                  `json:"leasedCount"`
+	OpenAnomalyCount            int                  `json:"openAnomalyCount"`
+	OpenAuditCount              int                  `json:"openAuditCount"`
+	TotalAssets                 int                  `json:"totalAssets"`
+	TotalEstimatedNetValueCents int                  `json:"totalEstimatedNetValueCents,omitempty"`
+	TotalPurchaseValueCents     int                  `json:"totalPurchaseValueCents,omitempty"`
+}
+
+// AssetOwnershipType defines model for AssetOwnershipType.
+type AssetOwnershipType string
+
+// AssetRequest defines model for AssetRequest.
+type AssetRequest struct {
+	AccessoriesSpec     []string            `json:"accessoriesSpec,omitempty"`
+	ApprovalBindingID   string              `json:"approvalBindingId,omitempty"`
+	ApprovalComment     string              `json:"approvalComment,omitempty"`
+	ApprovalMode        AssetApprovalMode   `json:"approvalMode"`
+	ApprovalStatus      AssetApprovalStatus `json:"approvalStatus"`
+	ApprovalSyncedAt    *time.Time          `json:"approvalSyncedAt,omitempty"`
+	ApprovedAt          *time.Time          `json:"approvedAt,omitempty"`
+	ApproverUserID      string              `json:"approverUserId,omitempty"`
+	CreatedAt           *time.Time          `json:"createdAt,omitempty"`
+	ExpectedReturnAt    *time.Time          `json:"expectedReturnAt,omitempty"`
+	ExternalApprovalID  string              `json:"externalApprovalId,omitempty"`
+	ID                  string              `json:"id"`
+	NewAssetID          string              `json:"newAssetId,omitempty"`
+	OldAssetID          string              `json:"oldAssetId,omitempty"`
+	Reason              string              `json:"reason,omitempty"`
+	RepairCostCents     int                 `json:"repairCostCents,omitempty"`
+	RequestKind         AssetRequestKind    `json:"requestKind"`
+	RequestNo           string              `json:"requestNo"`
+	RequestedCategoryID string              `json:"requestedCategoryId,omitempty"`
+	RequesterUserID     string              `json:"requesterUserId"`
+	SignoffExpiresAt    *time.Time          `json:"signoffExpiresAt,omitempty"`
+	SignoffTokenPreview string              `json:"signoffTokenPreview,omitempty"`
+	Signoffs            []AssetSignoff      `json:"signoffs,omitempty"`
+	Status              AssetRequestStatus  `json:"status"`
+	TargetLocationID    string              `json:"targetLocationId,omitempty"`
+	TargetUserID        string              `json:"targetUserId,omitempty"`
+	UpdatedAt           *time.Time          `json:"updatedAt,omitempty"`
+	VendorName          string              `json:"vendorName,omitempty"`
+	Version             int                 `json:"version"`
+}
+
+// AssetRequestEnvelope defines model for AssetRequestEnvelope.
+type AssetRequestEnvelope struct {
+	Data AssetRequest `json:"data"`
+}
+
+// AssetRequestInput defines model for AssetRequestInput.
+type AssetRequestInput struct {
+	AccessoriesSpec     []string         `json:"accessoriesSpec,omitempty"`
+	ExpectedReturnAt    *time.Time       `json:"expectedReturnAt,omitempty"`
+	NewAssetID          string           `json:"newAssetId,omitempty"`
+	OldAssetID          string           `json:"oldAssetId,omitempty"`
+	Reason              string           `json:"reason,omitempty"`
+	RepairCostCents     int              `json:"repairCostCents,omitempty"`
+	RequestKind         AssetRequestKind `json:"requestKind"`
+	RequestedCategoryID string           `json:"requestedCategoryId,omitempty"`
+	SubmitImmediately   bool             `json:"submitImmediately,omitempty"`
+	TargetLocationID    string           `json:"targetLocationId,omitempty"`
+	TargetUserID        string           `json:"targetUserId,omitempty"`
+	VendorName          string           `json:"vendorName,omitempty"`
+}
+
+// AssetRequestKind defines model for AssetRequestKind.
+type AssetRequestKind string
+
+// AssetRequestListEnvelope defines model for AssetRequestListEnvelope.
+type AssetRequestListEnvelope struct {
+	Items []AssetRequest `json:"items"`
+}
+
+// AssetRequestStatus defines model for AssetRequestStatus.
+type AssetRequestStatus string
+
+// AssetRuntimeLink defines model for AssetRuntimeLink.
+type AssetRuntimeLink struct {
+	AssetID        string                     `json:"assetId"`
+	Confidence     float32                    `json:"confidence"`
+	ID             string                     `json:"id"`
+	LastObservedAt *time.Time                 `json:"lastObservedAt,omitempty"`
+	LinkSource     AssetRuntimeLinkLinkSource `json:"linkSource"`
+	LinkStatus     AssetRuntimeLinkLinkStatus `json:"linkStatus"`
+
+	// ObservedFacts Bounded JSON value (scalar, null, array, or object). Depth and size limits remain enforced at runtime.
+	ObservedFacts StructuredJSONValue          `json:"observedFacts,omitempty"`
+	TargetDomain  AssetRuntimeLinkTargetDomain `json:"targetDomain"`
+	TargetID      string                       `json:"targetId"`
+	UpdatedAt     *time.Time                   `json:"updatedAt,omitempty"`
+}
+
+// AssetRuntimeLinkLinkSource defines model for AssetRuntimeLink.LinkSource.
+type AssetRuntimeLinkLinkSource string
+
+// AssetRuntimeLinkLinkStatus defines model for AssetRuntimeLink.LinkStatus.
+type AssetRuntimeLinkLinkStatus string
+
+// AssetRuntimeLinkTargetDomain defines model for AssetRuntimeLink.TargetDomain.
+type AssetRuntimeLinkTargetDomain string
+
+// AssetRuntimeLinkEnvelope defines model for AssetRuntimeLinkEnvelope.
+type AssetRuntimeLinkEnvelope struct {
+	Data AssetRuntimeLink `json:"data"`
+}
+
+// AssetRuntimeLinkInput defines model for AssetRuntimeLinkInput.
+type AssetRuntimeLinkInput struct {
+	LinkStatus   AssetRuntimeLinkInputLinkStatus   `json:"linkStatus,omitempty"`
+	TargetDomain AssetRuntimeLinkInputTargetDomain `json:"targetDomain"`
+	TargetID     string                            `json:"targetId"`
+}
+
+// AssetRuntimeLinkInputLinkStatus defines model for AssetRuntimeLinkInput.LinkStatus.
+type AssetRuntimeLinkInputLinkStatus string
+
+// AssetRuntimeLinkInputTargetDomain defines model for AssetRuntimeLinkInput.TargetDomain.
+type AssetRuntimeLinkInputTargetDomain string
+
+// AssetRuntimeLinkListEnvelope defines model for AssetRuntimeLinkListEnvelope.
+type AssetRuntimeLinkListEnvelope struct {
+	Items []AssetRuntimeLink `json:"items"`
+}
+
+// AssetSelfConfirmInput defines model for AssetSelfConfirmInput.
+type AssetSelfConfirmInput struct {
+	AuditItemID  string                            `json:"auditItemId"`
+	Note         string                            `json:"note,omitempty"`
+	PhotoBase64  string                            `json:"photoBase64,omitempty"`
+	ResultStatus AssetSelfConfirmInputResultStatus `json:"resultStatus"`
+}
+
+// AssetSelfConfirmInputResultStatus defines model for AssetSelfConfirmInput.ResultStatus.
+type AssetSelfConfirmInputResultStatus string
+
+// AssetSignoff defines model for AssetSignoff.
+type AssetSignoff struct {
+	AccessoriesChecked []string                `json:"accessoriesChecked,omitempty"`
+	AssetID            string                  `json:"assetId"`
+	ConditionNote      string                  `json:"conditionNote,omitempty"`
+	ExternalProviderID string                  `json:"externalProviderId,omitempty"`
+	ID                 string                  `json:"id"`
+	PayloadSha256      string                  `json:"payloadSha256"`
+	ReceiptPdfBlobKey  string                  `json:"receiptPdfBlobKey,omitempty"`
+	RequestID          string                  `json:"requestId"`
+	SignatureBlobKey   string                  `json:"signatureBlobKey,omitempty"`
+	SignedAt           time.Time               `json:"signedAt"`
+	SignerUserID       string                  `json:"signerUserId"`
+	SignoffKind        AssetSignoffSignoffKind `json:"signoffKind"`
+}
+
+// AssetSignoffSignoffKind defines model for AssetSignoff.SignoffKind.
+type AssetSignoffSignoffKind string
+
+// AssetSignoffInput defines model for AssetSignoffInput.
+type AssetSignoffInput struct {
+	AccessoriesChecked []string `json:"accessoriesChecked,omitempty"`
+	ConditionNote      string   `json:"conditionNote,omitempty"`
+	SignaturePngBase64 string   `json:"signaturePngBase64"`
+	Token              string   `json:"token"`
+}
+
+// AssetTrackingMode defines model for AssetTrackingMode.
+type AssetTrackingMode string
+
+// AssetUsageStatus defines model for AssetUsageStatus.
+type AssetUsageStatus string
 
 // AssistantMeshActionEnvelope defines model for AssistantMeshActionEnvelope.
 type AssistantMeshActionEnvelope struct {
@@ -23124,9 +25663,9 @@ type AuditLogListEnvelope struct {
 
 // AuthBootstrap defines model for AuthBootstrap.
 type AuthBootstrap struct {
-	Branding           BrandingSettings   `json:"branding"`
 	CurrentUser        Principal          `json:"currentUser"`
 	PermissionSnapshot PermissionSnapshot `json:"permissionSnapshot"`
+	UIPreferences      *UIPreferences     `json:"uiPreferences,omitempty"`
 	User               Principal          `json:"user"`
 }
 
@@ -23205,38 +25744,6 @@ type BlueprintBootstrapResultEnvelope struct {
 	Data BlueprintBootstrapResult `json:"data"`
 }
 
-// BrandingAssetUpload defines model for BrandingAssetUpload.
-type BrandingAssetUpload struct {
-	URL string `json:"url"`
-}
-
-// BrandingAssetUploadEnvelope defines model for BrandingAssetUploadEnvelope.
-type BrandingAssetUploadEnvelope struct {
-	Data BrandingAssetUpload `json:"data"`
-}
-
-// BrandingSettings defines model for BrandingSettings.
-type BrandingSettings struct {
-	AppTitle         string `json:"appTitle"`
-	CollapsedLogoURL string `json:"collapsedLogoUrl"`
-
-	// DarkCollapsedLogoURL Optional dark-theme compact logo. Empty or absent uses collapsedLogoUrl.
-	DarkCollapsedLogoURL string `json:"darkCollapsedLogoUrl,omitempty"`
-
-	// DarkExpandedLogoURL Optional dark-theme expanded logo. Empty or absent uses expandedLogoUrl.
-	DarkExpandedLogoURL string `json:"darkExpandedLogoUrl,omitempty"`
-	ExpandedLogoURL     string `json:"expandedLogoUrl"`
-	FaviconURL          string `json:"faviconUrl"`
-	LoginLogoURL        string `json:"loginLogoUrl"`
-	SidebarTitle        string `json:"sidebarTitle"`
-	Slogan              string `json:"slogan,omitempty"`
-}
-
-// BrandingSettingsEnvelope defines model for BrandingSettingsEnvelope.
-type BrandingSettingsEnvelope struct {
-	Data BrandingSettings `json:"data"`
-}
-
 // BrowserHandoff defines model for BrowserHandoff.
 type BrowserHandoff struct {
 	AccountName string                    `json:"accountName"`
@@ -23295,12 +25802,6 @@ type BuildRecord struct {
 	SourceSystem  string                         `json:"sourceSystem"`
 	StartedAt     *time.Time                     `json:"startedAt,omitempty"`
 	Status        string                         `json:"status"`
-}
-
-// BuildRecordEnvelope defines model for BuildRecordEnvelope.
-type BuildRecordEnvelope struct {
-	Data BuildRecord  `json:"data"`
-	Meta ResponseMeta `json:"meta"`
 }
 
 // BuildRepositoryBinding defines model for BuildRepositoryBinding.
@@ -23362,7 +25863,7 @@ type BuildSourceConfig struct {
 	DefaultTag           string                       `json:"defaultTag,omitempty"`
 	DockerfilePath       string                       `json:"dockerfilePath,omitempty"`
 
-	// ExternalPipeline A trusted GitLab pipeline in the primary bound source repository. Its protected tag pins the CI definition; the pipeline must check out SOHA_SOURCE_COMMIT and emit soha-artifact.json from the named job. Source and pipeline commits are frozen separately.
+	// ExternalPipeline A trusted external pipeline (GitLab CI, GitHub Actions, or generic signed webhook) in the primary bound source repository. Source and pipeline commits are frozen separately; completion requires verified artifact report and registry digest checks.
 	ExternalPipeline   *ExternalPipelineConfiguration                              `json:"externalPipeline,omitempty"`
 	PipelineRef        string                                                      `json:"pipelineRef,omitempty"`
 	ProviderKind       string                                                      `json:"providerKind,omitempty"`
@@ -23493,31 +25994,6 @@ type BuildTemplateInput struct {
 type BuildTemplateListEnvelope struct {
 	Data []BuildTemplate `json:"data"`
 }
-
-// BuildTriggerEnvelope defines model for BuildTriggerEnvelope.
-type BuildTriggerEnvelope struct {
-	Data      BuildRecord `json:"data"`
-	RequestID string      `json:"requestId,omitempty"`
-}
-
-// BuildTriggerRequest defines model for BuildTriggerRequest.
-type BuildTriggerRequest struct {
-	ApplicationEnvironmentID string                     `json:"applicationEnvironmentId,omitempty"`
-	ApplicationID            string                     `json:"applicationId"`
-	BuildArgs                *TemplateParameterValues   `json:"buildArgs,omitempty"`
-	BuildSourceID            string                     `json:"buildSourceId,omitempty"`
-	ImageTag                 string                     `json:"imageTag,omitempty"`
-	RefName                  string                     `json:"refName"`
-	RefType                  BuildTriggerRequestRefType `json:"refType,omitempty"`
-	RepositoryID             string                     `json:"repositoryId,omitempty"`
-	RepositoryRefs           []BuildRepositoryRefInput  `json:"repositoryRefs,omitempty"`
-	ResolvedCommit           string                     `json:"resolvedCommit,omitempty"`
-	ServiceID                string                     `json:"serviceId,omitempty"`
-	Variables                *TemplateParameterValues   `json:"variables,omitempty"`
-}
-
-// BuildTriggerRequestRefType defines model for BuildTriggerRequest.RefType.
-type BuildTriggerRequestRefType string
 
 // BuildpacksCapability defines model for BuildpacksCapability.
 type BuildpacksCapability struct {
@@ -24099,6 +26575,124 @@ type CohereRerankRequest_Documents_Item struct {
 	union json.RawMessage
 }
 
+// CollaborationBinding defines model for CollaborationBinding.
+type CollaborationBinding struct {
+	Capabilities          []CollaborationBindingCapabilities `json:"capabilities"`
+	Config                map[string]string                  `json:"config,omitempty"`
+	DirectoryConnectionID string                             `json:"directoryConnectionId,omitempty"`
+	DisplayName           string                             `json:"displayName"`
+	Enabled               bool                               `json:"enabled"`
+	ID                    string                             `json:"id"`
+	LastHealthCheckedAt   *time.Time                         `json:"lastHealthCheckedAt,omitempty"`
+	LastHealthStatus      string                             `json:"lastHealthStatus"`
+	ProviderID            string                             `json:"providerId"`
+	SecretRefID           string                             `json:"secretRefId,omitempty"`
+	WebhookPath           string                             `json:"webhookPath,omitempty"`
+	WebhookVerifyKeyRef   string                             `json:"webhookVerifyKeyRef,omitempty"`
+}
+
+// CollaborationBindingCapabilities defines model for CollaborationBinding.Capabilities.
+type CollaborationBindingCapabilities string
+
+// CollaborationBindingEnvelope defines model for CollaborationBindingEnvelope.
+type CollaborationBindingEnvelope struct {
+	Data CollaborationBinding `json:"data"`
+}
+
+// CollaborationBindingInput defines model for CollaborationBindingInput.
+type CollaborationBindingInput struct {
+	Config                map[string]string `json:"config,omitempty"`
+	DirectoryConnectionID string            `json:"directoryConnectionId,omitempty"`
+	DisplayName           string            `json:"displayName"`
+	Enabled               bool              `json:"enabled,omitempty"`
+	ProviderID            string            `json:"providerId"`
+	SecretRefID           string            `json:"secretRefId,omitempty"`
+	WebhookVerifyKeyRef   string            `json:"webhookVerifyKeyRef,omitempty"`
+}
+
+// CollaborationBindingListEnvelope defines model for CollaborationBindingListEnvelope.
+type CollaborationBindingListEnvelope struct {
+	Items []CollaborationBinding `json:"items"`
+}
+
+// CollaborationFeishuTemplateField defines model for CollaborationFeishuTemplateField.
+type CollaborationFeishuTemplateField struct {
+	CustomID    string `json:"customId"`
+	Label       string `json:"label"`
+	Required    bool   `json:"required"`
+	SourceField string `json:"sourceField"`
+	WidgetType  string `json:"widgetType"`
+}
+
+// CollaborationFeishuTemplateListEnvelope defines model for CollaborationFeishuTemplateListEnvelope.
+type CollaborationFeishuTemplateListEnvelope struct {
+	Items []CollaborationFeishuTemplateSpec `json:"items"`
+}
+
+// CollaborationFeishuTemplateSpec defines model for CollaborationFeishuTemplateSpec.
+type CollaborationFeishuTemplateSpec struct {
+	ApprovalFlowHint    string                             `json:"approvalFlowHint"`
+	DefaultFieldMapping map[string]string                  `json:"defaultFieldMapping"`
+	Fields              []CollaborationFeishuTemplateField `json:"fields"`
+	RequestKinds        []AssetRequestKind                 `json:"requestKinds"`
+	SuggestedName       string                             `json:"suggestedName"`
+	TemplateKey         string                             `json:"templateKey"`
+}
+
+// CollaborationHealthEnvelope defines model for CollaborationHealthEnvelope.
+type CollaborationHealthEnvelope struct {
+	Data CollaborationHealthResult `json:"data"`
+}
+
+// CollaborationHealthResult defines model for CollaborationHealthResult.
+type CollaborationHealthResult struct {
+	BindingID string `json:"bindingId"`
+	Healthy   bool   `json:"healthy"`
+	Message   string `json:"message"`
+}
+
+// CollaborationProviderDescriptor defines model for CollaborationProviderDescriptor.
+type CollaborationProviderDescriptor struct {
+	Capabilities []CollaborationProviderDescriptorCapabilities `json:"capabilities"`
+
+	// ConfigSchema Bounded JSON value (scalar, null, array, or object). Depth and size limits remain enforced at runtime.
+	ConfigSchema StructuredJSONValue                   `json:"configSchema,omitempty"`
+	ID           string                                `json:"id"`
+	Name         string                                `json:"name"`
+	Source       CollaborationProviderDescriptorSource `json:"source"`
+}
+
+// CollaborationProviderDescriptorCapabilities defines model for CollaborationProviderDescriptor.Capabilities.
+type CollaborationProviderDescriptorCapabilities string
+
+// CollaborationProviderDescriptorSource defines model for CollaborationProviderDescriptor.Source.
+type CollaborationProviderDescriptorSource string
+
+// CollaborationProviderListEnvelope defines model for CollaborationProviderListEnvelope.
+type CollaborationProviderListEnvelope struct {
+	Items []CollaborationProviderDescriptor `json:"items"`
+}
+
+// CollaborationTemplateVerifyEnvelope defines model for CollaborationTemplateVerifyEnvelope.
+type CollaborationTemplateVerifyEnvelope struct {
+	Data CollaborationTemplateVerifyResult `json:"data"`
+}
+
+// CollaborationTemplateVerifyInput defines model for CollaborationTemplateVerifyInput.
+type CollaborationTemplateVerifyInput struct {
+	FieldMapping map[string]string `json:"fieldMapping"`
+	TemplateCode string            `json:"templateCode"`
+}
+
+// CollaborationTemplateVerifyResult defines model for CollaborationTemplateVerifyResult.
+type CollaborationTemplateVerifyResult struct {
+	AvailableWidgets []string `json:"availableWidgets"`
+	Message          string   `json:"message,omitempty"`
+	MissingWidgets   []string `json:"missingWidgets"`
+	TemplateName     string   `json:"templateName,omitempty"`
+	Valid            bool     `json:"valid"`
+}
+
 // CompanionActivationRequest defines model for CompanionActivationRequest.
 type CompanionActivationRequest struct {
 	Version string `json:"version,omitempty"`
@@ -24242,6 +26836,54 @@ type CompanionUnlockDefinition struct {
 // CompanionUnlockDefinitionKind defines model for CompanionUnlockDefinition.Kind.
 type CompanionUnlockDefinitionKind string
 
+// ComposeDeliveryRevision defines model for ComposeDeliveryRevision.
+type ComposeDeliveryRevision struct {
+	BundleVersion     string            `json:"bundleVersion,omitempty"`
+	ConfigFileDigests map[string]string `json:"configFileDigests,omitempty"`
+	ConfirmedAt       time.Time         `json:"confirmedAt"`
+	CreatedBy         string            `json:"createdBy,omitempty"`
+	Current           bool              `json:"current,omitempty"`
+	DeliveryPlanID    string            `json:"deliveryPlanId"`
+	DeployOperationID string            `json:"deployOperationId"`
+	Images            map[string]string `json:"images,omitempty"`
+	ProjectDigest     string            `json:"projectDigest"`
+	ReleaseBundleID   string            `json:"releaseBundleId"`
+	RenderedDigest    string            `json:"renderedDigest"`
+}
+
+// ComposeDeliveryRevisionListEnvelope defines model for ComposeDeliveryRevisionListEnvelope.
+type ComposeDeliveryRevisionListEnvelope struct {
+	Items []ComposeDeliveryRevision `json:"items"`
+}
+
+// ComposeRollbackInput defines model for ComposeRollbackInput.
+type ComposeRollbackInput struct {
+	IdempotencyKey       string `json:"idempotencyKey,omitempty"`
+	Reason               string `json:"reason,omitempty"`
+	ReleaseBundleID      string `json:"releaseBundleId,omitempty"`
+	TargetDeliveryPlanID string `json:"targetDeliveryPlanId,omitempty"`
+}
+
+// ComposeRollbackResult defines model for ComposeRollbackResult.
+type ComposeRollbackResult struct {
+	ConfigFileDigests    map[string]string `json:"configFileDigests,omitempty"`
+	CreatedAt            time.Time         `json:"createdAt"`
+	HostID               string            `json:"hostId"`
+	Images               map[string]string `json:"images,omitempty"`
+	OperationID          string            `json:"operationId"`
+	ProjectID            string            `json:"projectId"`
+	ReleaseBundleID      string            `json:"releaseBundleId"`
+	RenderedDigest       string            `json:"renderedDigest"`
+	SourceDeliveryPlanID string            `json:"sourceDeliveryPlanId"`
+	Status               string            `json:"status"`
+	TargetID             string            `json:"targetId"`
+}
+
+// ComposeRollbackResultEnvelope defines model for ComposeRollbackResultEnvelope.
+type ComposeRollbackResultEnvelope struct {
+	Data ComposeRollbackResult `json:"data"`
+}
+
 // ComputeAccessMode defines model for ComputeAccessMode.
 type ComputeAccessMode string
 
@@ -24270,6 +26912,23 @@ type ComputeAccessSourceListEnvelope struct {
 
 // ComputeAccessSourceType defines model for ComputeAccessSourceType.
 type ComputeAccessSourceType string
+
+// ComputeActionReceipt defines model for ComputeActionReceipt.
+type ComputeActionReceipt struct {
+	Action      string              `json:"action"`
+	CreatedAt   *time.Time          `json:"createdAt,omitempty"`
+	Domain      ComputeDomain       `json:"domain"`
+	ID          string              `json:"id"`
+	ProviderKey string              `json:"providerKey"`
+	Status      string              `json:"status"`
+	Summary     string              `json:"summary,omitempty"`
+	Target      *ComputeResourceRef `json:"target,omitempty"`
+}
+
+// ComputeActionReceiptEnvelope defines model for ComputeActionReceiptEnvelope.
+type ComputeActionReceiptEnvelope struct {
+	Data ComputeActionReceipt `json:"data"`
+}
 
 // ComputeAgentOverviewSection defines model for ComputeAgentOverviewSection.
 type ComputeAgentOverviewSection struct {
@@ -24355,7 +27014,6 @@ type ComputeOverview struct {
 	ProviderHealth   []ComputeProviderHealth                `json:"providerHealth"`
 	RuntimeWorkloads *ComputeRuntimeWorkloadOverviewSection `json:"runtimeWorkloads,omitempty"`
 	Runtimes         *ComputeRuntimeOverviewSection         `json:"runtimes,omitempty"`
-	Tasks            *ComputeTaskOverviewSection            `json:"tasks,omitempty"`
 	Virtualization   *ComputeVirtualizationOverviewSection  `json:"virtualization,omitempty"`
 	Warnings         []ComputeWarning                       `json:"warnings"`
 }
@@ -24580,154 +27238,6 @@ type ComputeRuntimeWorkloadSummary struct {
 
 // ComputeSectionStatus defines model for ComputeSectionStatus.
 type ComputeSectionStatus string
-
-// ComputeTaskAction defines model for ComputeTaskAction.
-type ComputeTaskAction string
-
-// ComputeTaskCategory defines model for ComputeTaskCategory.
-type ComputeTaskCategory string
-
-// ComputeTaskDomain defines model for ComputeTaskDomain.
-type ComputeTaskDomain string
-
-// ComputeTaskEnvelope defines model for ComputeTaskEnvelope.
-type ComputeTaskEnvelope struct {
-	Data ComputeTaskView `json:"data"`
-}
-
-// ComputeTaskFailure defines model for ComputeTaskFailure.
-type ComputeTaskFailure struct {
-	Code       string     `json:"code"`
-	Message    string     `json:"message,omitempty"`
-	ObservedAt *time.Time `json:"observedAt,omitempty"`
-	Retryable  bool       `json:"retryable,omitempty"`
-}
-
-// ComputeTaskHeartbeat defines model for ComputeTaskHeartbeat.
-type ComputeTaskHeartbeat struct {
-	ObservedAt     *time.Time                 `json:"observedAt,omitempty"`
-	Status         ComputeTaskHeartbeatStatus `json:"status"`
-	TimeoutSeconds int                        `json:"timeoutSeconds,omitempty"`
-}
-
-// ComputeTaskHeartbeatStatus defines model for ComputeTaskHeartbeatStatus.
-type ComputeTaskHeartbeatStatus string
-
-// ComputeTaskListEnvelope defines model for ComputeTaskListEnvelope.
-type ComputeTaskListEnvelope struct {
-	Items      []ComputeTaskView `json:"items"`
-	NextCursor string            `json:"nextCursor,omitempty"`
-}
-
-// ComputeTaskLog defines model for ComputeTaskLog.
-type ComputeTaskLog struct {
-	CreatedAt time.Time `json:"createdAt"`
-	ID        string    `json:"id"`
-	LogLevel  string    `json:"logLevel"`
-	Message   string    `json:"message"`
-
-	// Payload Compact JSON representation of optional source-domain log metadata.
-	Payload string `json:"payload,omitempty"`
-	TaskID  string `json:"taskId"`
-}
-
-// ComputeTaskLogListEnvelope defines model for ComputeTaskLogListEnvelope.
-type ComputeTaskLogListEnvelope struct {
-	Items []ComputeTaskLog `json:"items"`
-}
-
-// ComputeTaskMutationRequest defines model for ComputeTaskMutationRequest.
-type ComputeTaskMutationRequest struct {
-	Reason string `json:"reason,omitempty"`
-}
-
-// ComputeTaskOverviewSection defines model for ComputeTaskOverviewSection.
-type ComputeTaskOverviewSection struct {
-	Status   ComputeSectionStatus `json:"status"`
-	Summary  *ComputeTaskSummary  `json:"summary,omitempty"`
-	Warnings []ComputeWarning     `json:"warnings,omitempty"`
-}
-
-// ComputeTaskResult defines model for ComputeTaskResult.
-type ComputeTaskResult struct {
-	Metadata  []ComputeMetadataEntry  `json:"metadata,omitempty"`
-	Resources []ComputeResourceRef    `json:"resources,omitempty"`
-	Status    ComputeTaskResultStatus `json:"status"`
-	Summary   string                  `json:"summary,omitempty"`
-}
-
-// ComputeTaskResultStatus defines model for ComputeTaskResultStatus.
-type ComputeTaskResultStatus string
-
-// ComputeTaskStatus defines model for ComputeTaskStatus.
-type ComputeTaskStatus string
-
-// ComputeTaskStreamEvent defines model for ComputeTaskStreamEvent.
-type ComputeTaskStreamEvent struct {
-	Message    string                     `json:"message,omitempty"`
-	ObservedAt time.Time                  `json:"observedAt"`
-	Sequence   int64                      `json:"sequence,omitempty"`
-	Task       *ComputeTaskView           `json:"task,omitempty"`
-	Type       ComputeTaskStreamEventType `json:"type"`
-}
-
-// ComputeTaskStreamEventType defines model for ComputeTaskStreamEventType.
-type ComputeTaskStreamEventType string
-
-// ComputeTaskSummary defines model for ComputeTaskSummary.
-type ComputeTaskSummary struct {
-	Failed  int `json:"failed"`
-	Queued  int `json:"queued"`
-	Running int `json:"running"`
-}
-
-// ComputeTaskVerification defines model for ComputeTaskVerification.
-type ComputeTaskVerification struct {
-	CheckedAt *time.Time                    `json:"checkedAt,omitempty"`
-	Resources []ComputeResourceRef          `json:"resources,omitempty"`
-	Status    ComputeTaskVerificationStatus `json:"status"`
-	Summary   string                        `json:"summary,omitempty"`
-	Verifier  string                        `json:"verifier,omitempty"`
-}
-
-// ComputeTaskVerificationStatus defines model for ComputeTaskVerificationStatus.
-type ComputeTaskVerificationStatus string
-
-// ComputeTaskView defines model for ComputeTaskView.
-type ComputeTaskView struct {
-	ApprovalRef        string                   `json:"approvalRef,omitempty"`
-	AttemptCount       int                      `json:"attemptCount"`
-	AuditRef           string                   `json:"auditRef,omitempty"`
-	AvailableActions   []ComputeTaskAction      `json:"availableActions"`
-	Cancelable         bool                     `json:"cancelable"`
-	Category           ComputeTaskCategory      `json:"category"`
-	CreatedAt          time.Time                `json:"createdAt"`
-	Domain             ComputeTaskDomain        `json:"domain"`
-	ErrorCode          string                   `json:"errorCode,omitempty"`
-	Failure            *ComputeTaskFailure      `json:"failure,omitempty"`
-	FinishedAt         *time.Time               `json:"finishedAt,omitempty"`
-	Heartbeat          *ComputeTaskHeartbeat    `json:"heartbeat,omitempty"`
-	ID                 string                   `json:"id"`
-	Kind               string                   `json:"kind"`
-	NormalizedStatus   ComputeTaskStatus        `json:"normalizedStatus"`
-	PluginID           string                   `json:"pluginId,omitempty"`
-	PluginVersion      string                   `json:"pluginVersion,omitempty"`
-	Progress           float32                  `json:"progress,omitempty"`
-	ProviderGeneration int64                    `json:"providerGeneration,omitempty"`
-	ProviderKey        string                   `json:"providerKey,omitempty"`
-	ProviderSource     ComputeProviderSource    `json:"providerSource,omitempty"`
-	RawStatus          string                   `json:"rawStatus"`
-	RequestedBy        string                   `json:"requestedBy,omitempty"`
-	Resources          []ComputeResourceRef     `json:"resources"`
-	Result             *ComputeTaskResult       `json:"result,omitempty"`
-	Retryable          bool                     `json:"retryable"`
-	SourceID           string                   `json:"sourceId"`
-	SourceType         string                   `json:"sourceType"`
-	StartedAt          *time.Time               `json:"startedAt,omitempty"`
-	Summary            string                   `json:"summary,omitempty"`
-	Verification       *ComputeTaskVerification `json:"verification,omitempty"`
-	Worker             string                   `json:"worker,omitempty"`
-}
 
 // ComputeVirtualizationOverviewSection defines model for ComputeVirtualizationOverviewSection.
 type ComputeVirtualizationOverviewSection struct {
@@ -25268,6 +27778,7 @@ type DeliveryBatchTemplateDefinition struct {
 	ExecutionMode  DeliveryBatchTemplateDefinitionExecutionMode `json:"executionMode"`
 	MaxConcurrency int                                          `json:"maxConcurrency"`
 	Mode           DeliveryBatchTemplateDefinitionMode          `json:"mode"`
+	Notification   *DeliveryNotificationConfig                  `json:"notification,omitempty"`
 	SchemaVersion  DeliveryBatchTemplateDefinitionSchemaVersion `json:"schemaVersion"`
 
 	// Stages Ordered batch stages. Schema v1 requires exactly build, plan, deploy, health; schema v2 supports dynamic subsets (such as build, deploy) while enforcing environment floor policies.
@@ -26141,6 +28652,14 @@ type DeliveryManualChecklistSubmission struct {
 	Summary          string                    `json:"summary,omitempty"`
 }
 
+// DeliveryNotificationConfig defines model for DeliveryNotificationConfig.
+type DeliveryNotificationConfig struct {
+	ChannelIDs []string `json:"channelIds,omitempty"`
+	OnFailure  *bool    `json:"onFailure,omitempty"`
+	OnSuccess  *bool    `json:"onSuccess,omitempty"`
+	PolicyID   string   `json:"policyId,omitempty"`
+}
+
 // DeliveryObservedTargetProof defines model for DeliveryObservedTargetProof.
 type DeliveryObservedTargetProof struct {
 	CanaryMixedTraffic   bool                          `json:"canaryMixedTraffic,omitempty"`
@@ -26269,6 +28788,33 @@ type DeliveryPlanServiceReferenceImpact struct {
 	PlanID                         string                                `json:"planId"`
 	Revision                       string                                `json:"revision"`
 	SourceApplicationEnvironmentID string                                `json:"sourceApplicationEnvironmentId"`
+}
+
+// DeliveryProviderWebhookPayload Bounded webhook payload schema covering GitLab Standard Webhooks, GitHub, Gitea, and generic Standard Webhooks events. Raw request bytes are used for HMAC verification.
+type DeliveryProviderWebhookPayload struct {
+	Action     string `json:"action,omitempty"`
+	After      string `json:"after,omitempty"`
+	Commit     string `json:"commit,omitempty"`
+	Deleted    bool   `json:"deleted,omitempty"`
+	Event      string `json:"event,omitempty"`
+	ObjectKind string `json:"object_kind,omitempty"`
+	Project    *struct {
+		ID int `json:"id,omitempty"`
+	} `json:"project,omitempty"`
+	Ref          string `json:"ref,omitempty"`
+	RefName      string `json:"refName,omitempty"`
+	RefType      string `json:"refType,omitempty"`
+	SnakeRefType string `json:"ref_type,omitempty"`
+	Release      *struct {
+		TagName         string `json:"tag_name,omitempty"`
+		TargetCommitish string `json:"target_commitish,omitempty"`
+	} `json:"release,omitempty"`
+	Repository *struct {
+		FullName string `json:"full_name,omitempty"`
+		ID       int    `json:"id,omitempty"`
+	} `json:"repository,omitempty"`
+	RepositoryID string `json:"repositoryId,omitempty"`
+	Sha          string `json:"sha,omitempty"`
 }
 
 // DeliveryReleaseBundlePromoteRequest defines model for DeliveryReleaseBundlePromoteRequest.
@@ -27268,6 +29814,7 @@ type DeliveryWorkflowDefinition struct {
 	MaxConcurrency int                            `json:"maxConcurrency,omitempty"`
 	Mode           DeliveryWorkflowDefinitionMode `json:"mode,omitempty"`
 	Name           string                         `json:"name"`
+	Notification   *DeliveryNotificationConfig    `json:"notification,omitempty"`
 
 	// Stages Optional dynamic delivery stages resolved from a v2 workflow template or explicit workflow definition. Defaults to standard build, plan, deploy, health when omitted; environment floor policies cannot be bypassed.
 	Stages                  []DeliveryWorkflowDefinitionStages `json:"stages,omitempty"`
@@ -27381,14 +29928,25 @@ type DeploymentTemplateHealthMode string
 
 // DeploymentTemplateHelmSource defines model for DeploymentTemplateHelmSource.
 type DeploymentTemplateHelmSource struct {
-	Chart         string                  `json:"chart"`
-	ConnectionID  string                  `json:"connectionId,omitempty"`
-	Digest        string                  `json:"digest,omitempty"`
-	RepositoryURL string                  `json:"repositoryUrl"`
-	SecretRefs    *SecretReferenceMap     `json:"secretRefs,omitempty"`
-	Values        TemplateParameterValues `json:"values"`
-	Version       string                  `json:"version"`
+	Chart           string                                 `json:"chart"`
+	ChartPath       string                                 `json:"chartPath,omitempty"`
+	ConnectionID    string                                 `json:"connectionId,omitempty"`
+	Digest          string                                 `json:"digest,omitempty"`
+	GitRef          string                                 `json:"gitRef,omitempty"`
+	GitRefType      DeploymentTemplateHelmSourceGitRefType `json:"gitRefType,omitempty"`
+	GitRepositoryID string                                 `json:"gitRepositoryId,omitempty"`
+	RepositoryURL   string                                 `json:"repositoryUrl"`
+	SecretRefs      *SecretReferenceMap                    `json:"secretRefs,omitempty"`
+	SourceType      DeploymentTemplateHelmSourceSourceType `json:"sourceType,omitempty"`
+	Values          TemplateParameterValues                `json:"values"`
+	Version         string                                 `json:"version"`
 }
+
+// DeploymentTemplateHelmSourceGitRefType defines model for DeploymentTemplateHelmSource.GitRefType.
+type DeploymentTemplateHelmSourceGitRefType string
+
+// DeploymentTemplateHelmSourceSourceType defines model for DeploymentTemplateHelmSource.SourceType.
+type DeploymentTemplateHelmSourceSourceType string
 
 // DeploymentTemplatePreview defines model for DeploymentTemplatePreview.
 type DeploymentTemplatePreview struct {
@@ -27460,11 +30018,23 @@ type DesktopAuthAttempt struct {
 
 // DesktopAuthAttemptCreateRequest defines model for DesktopAuthAttemptCreateRequest.
 type DesktopAuthAttemptCreateRequest struct {
+	// AccessMode Access boundary for a PAT, service-account token, or CLI session. standard permits authorized API/CLI/LLM Relay/Gateway operations; gateway_only restricts the credential exclusively to governed AI Gateway endpoints with a fixed AI client and skill binding.
+	AccessMode          CredentialAccessMode                               `json:"accessMode,omitempty"`
+	ClientID            DesktopAuthAttemptCreateRequestClientID            `json:"clientId,omitempty"`
+	ClientVersion       string                                             `json:"clientVersion,omitempty"`
 	CodeChallenge       string                                             `json:"codeChallenge"`
 	CodeChallengeMethod DesktopAuthAttemptCreateRequestCodeChallengeMethod `json:"codeChallengeMethod"`
-	ProviderID          string                                             `json:"providerId"`
-	RedirectURI         string                                             `json:"redirectUri"`
+	DeviceName          string                                             `json:"deviceName,omitempty"`
+
+	// GovernedAI Server-persisted governed AI binding for a PAT, service-account token, or CLI session. Valid only when accessMode is gateway_only. It restricts the credential exclusively to governed AI Gateway endpoints and pins an active registered AI client and a known skill whose declared capabilities form an additional ceiling. Personal access tokens always use soha_pat_ and service-account tokens always use soha_sat_. Client headers, local confirmation and --yes cannot change this binding or bypass domain authorization, tool grants, policies, budgets or required approvals. Long-running and approval execution reload the original credential and its current binding before continuing.
+	GovernedAI     *GovernedAITokenBinding `json:"governedAI,omitempty"`
+	PermissionKeys []string                `json:"permissionKeys,omitempty"`
+	ProviderID     string                  `json:"providerId"`
+	RedirectURI    string                  `json:"redirectUri"`
 }
+
+// DesktopAuthAttemptCreateRequestClientID defines model for DesktopAuthAttemptCreateRequest.ClientID.
+type DesktopAuthAttemptCreateRequestClientID string
 
 // DesktopAuthAttemptCreateRequestCodeChallengeMethod defines model for DesktopAuthAttemptCreateRequest.CodeChallengeMethod.
 type DesktopAuthAttemptCreateRequestCodeChallengeMethod string
@@ -28311,7 +30881,6 @@ type DockerProject struct {
 	SourceRef      string                        `json:"sourceRef,omitempty"`
 	Status         string                        `json:"status"`
 	Team           string                        `json:"team,omitempty"`
-	TemplateID     string                        `json:"templateId,omitempty"`
 	TTLSeconds     int                           `json:"ttlSeconds,omitempty"`
 	UpdatedAt      time.Time                     `json:"updatedAt"`
 }
@@ -28360,7 +30929,6 @@ type DockerProjectInput struct {
 	// Status Legacy state input. An omitted or empty value preserves the stored runtime status during updates; prefer runtime actions for state transitions.
 	Status     string `json:"status,omitempty"`
 	Team       string `json:"team,omitempty"`
-	TemplateID string `json:"templateId,omitempty"`
 	TTLSeconds int    `json:"ttlSeconds,omitempty"`
 }
 
@@ -28534,54 +31102,6 @@ type DockerServiceActionInputAction string
 type DockerServiceListEnvelope struct {
 	Data []DockerService `json:"data"`
 	Meta ResponseMeta    `json:"meta"`
-}
-
-// DockerTemplate defines model for DockerTemplate.
-type DockerTemplate struct {
-	ComposeContent string     `json:"composeContent,omitempty"`
-	CreatedAt      *time.Time `json:"createdAt,omitempty"`
-	Description    string     `json:"description,omitempty"`
-	Enabled        bool       `json:"enabled"`
-	EnvContent     string     `json:"envContent,omitempty"`
-	ID             string     `json:"id"`
-	Name           string     `json:"name"`
-	TemplateKind   string     `json:"templateKind"`
-	UpdatedAt      *time.Time `json:"updatedAt,omitempty"`
-
-	// Variables Bounded key-value map of typed JSON values.
-	Variables *StructuredJSONMap `json:"variables,omitempty"`
-}
-
-// DockerTemplateEnvelope defines model for DockerTemplateEnvelope.
-type DockerTemplateEnvelope struct {
-	Data DockerTemplate `json:"data"`
-}
-
-// DockerTemplateInput defines model for DockerTemplateInput.
-type DockerTemplateInput struct {
-	ComposeContent string `json:"composeContent,omitempty"`
-	Description    string `json:"description,omitempty"`
-	Enabled        bool   `json:"enabled,omitempty"`
-	EnvContent     string `json:"envContent,omitempty"`
-	ID             string `json:"id,omitempty"`
-	Name           string `json:"name"`
-	TemplateKind   string `json:"templateKind,omitempty"`
-
-	// Variables Bounded key-value map of typed JSON values.
-	Variables *StructuredJSONMap `json:"variables,omitempty"`
-}
-
-// DockerTemplatePage defines model for DockerTemplatePage.
-type DockerTemplatePage struct {
-	Items    []DockerTemplate `json:"items"`
-	Page     int              `json:"page"`
-	PageSize int              `json:"pageSize"`
-	Total    int              `json:"total"`
-}
-
-// DockerTemplatePageEnvelope defines model for DockerTemplatePageEnvelope.
-type DockerTemplatePageEnvelope struct {
-	Data DockerTemplatePage `json:"data"`
 }
 
 // DockerVolumeDLPAppeal defines model for DockerVolumeDLPAppeal.
@@ -29062,6 +31582,8 @@ type EndpointDeviceReportedFacts struct {
 	AgentVersion      string                     `json:"agentVersion"`
 	Architecture      string                     `json:"architecture"`
 	CollectedAt       time.Time                  `json:"collectedAt"`
+	FactsFingerprint  string                     `json:"factsFingerprint,omitempty"`
+	HardwareProfile   *EndpointHardwareProfile   `json:"hardwareProfile,omitempty"`
 	Manufacturer      string                     `json:"manufacturer,omitempty"`
 	Model             string                     `json:"model,omitempty"`
 	NetworkInterfaces []EndpointNetworkInterface `json:"networkInterfaces"`
@@ -29076,6 +31598,42 @@ type EndpointDeviceStatus string
 
 // EndpointDeviceType defines model for EndpointDeviceType.
 type EndpointDeviceType string
+
+// EndpointDiskInfo defines model for EndpointDiskInfo.
+type EndpointDiskInfo struct {
+	BusType      string `json:"busType,omitempty"`
+	Model        string `json:"model,omitempty"`
+	SerialNumber string `json:"serialNumber,omitempty"`
+	SizeBytes    int    `json:"sizeBytes"`
+}
+
+// EndpointDisplayInfo defines model for EndpointDisplayInfo.
+type EndpointDisplayInfo struct {
+	IsInternal   bool   `json:"isInternal"`
+	Manufacturer string `json:"manufacturer,omitempty"`
+	Model        string `json:"model,omitempty"`
+	SerialNumber string `json:"serialNumber,omitempty"`
+	YearOfMfg    int    `json:"yearOfMfg,omitempty"`
+}
+
+// EndpointHardwareProfile defines model for EndpointHardwareProfile.
+type EndpointHardwareProfile struct {
+	CPUCores      int                    `json:"cpuCores,omitempty"`
+	CPUModel      string                 `json:"cpuModel,omitempty"`
+	Disks         []EndpointDiskInfo     `json:"disks,omitempty"`
+	Displays      []EndpointDisplayInfo  `json:"displays,omitempty"`
+	HardwareUUID  string                 `json:"hardwareUuid,omitempty"`
+	MemoryBytes   int                    `json:"memoryBytes,omitempty"`
+	MemoryModules []EndpointMemoryModule `json:"memoryModules,omitempty"`
+}
+
+// EndpointMemoryModule defines model for EndpointMemoryModule.
+type EndpointMemoryModule struct {
+	Manufacturer string `json:"manufacturer,omitempty"`
+	SerialNumber string `json:"serialNumber,omitempty"`
+	SizeBytes    int    `json:"sizeBytes"`
+	Slot         string `json:"slot,omitempty"`
+}
 
 // EndpointNetworkInterface defines model for EndpointNetworkInterface.
 type EndpointNetworkInterface struct {
@@ -29866,12 +32424,14 @@ type ExternalPipelineArtifactReport struct {
 	Version        int    `json:"version"`
 }
 
-// ExternalPipelineConfiguration A trusted GitLab pipeline in the primary bound source repository. Its protected tag pins the CI definition; the pipeline must check out SOHA_SOURCE_COMMIT and emit soha-artifact.json from the named job. Source and pipeline commits are frozen separately.
+// ExternalPipelineConfiguration A trusted external pipeline (GitLab CI, GitHub Actions, or generic signed webhook) in the primary bound source repository. Source and pipeline commits are frozen separately; completion requires verified artifact report and registry digest checks.
 type ExternalPipelineConfiguration struct {
-	ArtifactJob string                                `json:"artifactJob"`
-	PipelineTag string                                `json:"pipelineTag"`
-	Provider    ExternalPipelineConfigurationProvider `json:"provider"`
-	RegistryID  string                                `json:"registryId"`
+	ArtifactJob          string                                `json:"artifactJob"`
+	PipelineTag          string                                `json:"pipelineTag"`
+	Provider             ExternalPipelineConfigurationProvider `json:"provider"`
+	RegistryID           string                                `json:"registryId"`
+	WebhookIntegrationID string                                `json:"webhookIntegrationId,omitempty"`
+	WorkflowFile         string                                `json:"workflowFile,omitempty"`
 }
 
 // ExternalPipelineConfigurationProvider defines model for ExternalPipelineConfiguration.Provider.
@@ -29879,7 +32439,7 @@ type ExternalPipelineConfigurationProvider string
 
 // ExternalPipelineExecutionSpec Server-frozen external CI identity in ExecutionTask.payload.externalPipeline. Credentials remain in the source and registry connections.
 type ExternalPipelineExecutionSpec struct {
-	// Configuration A trusted GitLab pipeline in the primary bound source repository. Its protected tag pins the CI definition; the pipeline must check out SOHA_SOURCE_COMMIT and emit soha-artifact.json from the named job. Source and pipeline commits are frozen separately.
+	// Configuration A trusted external pipeline (GitLab CI, GitHub Actions, or generic signed webhook) in the primary bound source repository. Source and pipeline commits are frozen separately; completion requires verified artifact report and registry digest checks.
 	Configuration      ExternalPipelineConfiguration `json:"configuration"`
 	ConnectionEndpoint string                        `json:"connectionEndpoint"`
 	PipelineCommit     string                        `json:"pipelineCommit"`
@@ -30314,12 +32874,14 @@ type HelmChartInspectionEnvelope struct {
 
 // HelmChartInspectionInput defines model for HelmChartInspectionInput.
 type HelmChartInspectionInput struct {
+	AllowCrds                bool                         `json:"allowCrds,omitempty"`
 	ApplicationEnvironmentID string                       `json:"applicationEnvironmentId"`
 	Source                   DeploymentTemplateHelmSource `json:"source"`
 }
 
 // HelmDeliveryConfiguration defines model for HelmDeliveryConfiguration.
 type HelmDeliveryConfiguration struct {
+	AllowCrds      bool                         `json:"allowCrds,omitempty"`
 	ImageMappings  []HelmImageMapping           `json:"imageMappings,omitempty"`
 	ReleaseName    string                       `json:"releaseName"`
 	Source         DeploymentTemplateHelmSource `json:"source"`
@@ -30338,6 +32900,7 @@ type HelmDeliveryResource struct {
 
 // HelmDeliverySnapshot defines model for HelmDeliverySnapshot.
 type HelmDeliverySnapshot struct {
+	AllowCrds                bool                          `json:"allowCrds,omitempty"`
 	ApplicationEnvironmentID string                        `json:"applicationEnvironmentId"`
 	ApplicationID            string                        `json:"applicationId"`
 	Chart                    string                        `json:"chart"`
@@ -30967,11 +33530,6 @@ type IdentityApplicationLaunch struct {
 	SourceIP        string                          `json:"sourceIp,omitempty"`
 	UserAgent       string                          `json:"userAgent,omitempty"`
 	UserID          string                          `json:"userId"`
-}
-
-// IdentityApplicationLaunchListEnvelope defines model for IdentityApplicationLaunchListEnvelope.
-type IdentityApplicationLaunchListEnvelope struct {
-	Items []IdentityApplicationLaunch `json:"items"`
 }
 
 // IdentityApplicationListEnvelope defines model for IdentityApplicationListEnvelope.
@@ -33762,13 +36320,6 @@ type KubernetesNamespace struct {
 	Status         string               `json:"status"`
 }
 
-// KubernetesNamespaceCreateInput defines model for KubernetesNamespaceCreateInput.
-type KubernetesNamespaceCreateInput struct {
-	Annotations *KubernetesStringMap `json:"annotations,omitempty"`
-	Labels      *KubernetesStringMap `json:"labels,omitempty"`
-	Name        string               `json:"name"`
-}
-
 // KubernetesNamespaceEnvelope defines model for KubernetesNamespaceEnvelope.
 type KubernetesNamespaceEnvelope struct {
 	Data KubernetesNamespace `json:"data"`
@@ -33913,6 +36464,7 @@ type KubernetesNode struct {
 
 	// Taints Current Node spec taints. Empty means none; null or absent means not reported.
 	Taints        []KubernetesNodeTaint `json:"taints,omitempty"`
+	UID           string                `json:"uid,omitempty"`
 	Unschedulable bool                  `json:"unschedulable"`
 	Version       string                `json:"version,omitempty"`
 }
@@ -33934,6 +36486,7 @@ type KubernetesNodeDetail struct {
 	Roles             []string                       `json:"roles,omitempty"`
 	Status            string                         `json:"status"`
 	Taints            []KubernetesNodeTaint          `json:"taints,omitempty"`
+	UID               string                         `json:"uid,omitempty"`
 	Unschedulable     bool                           `json:"unschedulable"`
 	Version           string                         `json:"version,omitempty"`
 }
@@ -36507,9 +39060,9 @@ type LogWarning struct {
 
 // LoginOptions defines model for LoginOptions.
 type LoginOptions struct {
-	Branding                  *BrandingSettings `json:"branding,omitempty"`
-	LocalPasswordLoginEnabled bool              `json:"localPasswordLoginEnabled,omitempty"`
-	Verification              struct {
+	AutoRedirectSingleProvider bool `json:"autoRedirectSingleProvider,omitempty"`
+	LocalPasswordLoginEnabled  bool `json:"localPasswordLoginEnabled,omitempty"`
+	Verification               struct {
 		SliderEnabled bool `json:"sliderEnabled"`
 	} `json:"verification"`
 }
@@ -37355,6 +39908,7 @@ type ManifestExecutionTaskPayload struct {
 	Action          ManifestTaskAction         `json:"action"`
 	BindingID       string                     `json:"bindingId,omitempty"`
 	ClusterID       string                     `json:"clusterId,omitempty"`
+	DeletionPolicy  ManifestDeletionPolicy     `json:"deletionPolicy,omitempty"`
 	DeploymentID    string                     `json:"deploymentId,omitempty"`
 	Documents       []ManifestRenderedDocument `json:"documents,omitempty"`
 	ExcludePatterns []string                   `json:"excludePatterns,omitempty"`
@@ -37407,6 +39961,7 @@ type ManifestExecutionTaskResult struct {
 	InitializationPlanID string                      `json:"initializationPlanId,omitempty"`
 	Inventory            []ManifestResourceInventory `json:"inventory"`
 	Preflight            *ManifestPreflightResult    `json:"preflight,omitempty"`
+	PrunedResources      []ManifestPrunedResource    `json:"prunedResources,omitempty"`
 	RenderedDigest       string                      `json:"renderedDigest,omitempty"`
 	ResolvedCommit       string                      `json:"resolvedCommit,omitempty"`
 
@@ -37533,6 +40088,20 @@ type ManifestPreflightResult struct {
 
 // ManifestPreflightResultCapability defines model for ManifestPreflightResult.Capability.
 type ManifestPreflightResultCapability string
+
+// ManifestPrunedResource defines model for ManifestPrunedResource.
+type ManifestPrunedResource struct {
+	APIVersion string                       `json:"apiVersion"`
+	Kind       string                       `json:"kind"`
+	Message    string                       `json:"message,omitempty"`
+	Name       string                       `json:"name"`
+	Namespace  string                       `json:"namespace"`
+	Status     ManifestPrunedResourceStatus `json:"status"`
+	UID        string                       `json:"uid,omitempty"`
+}
+
+// ManifestPrunedResourceStatus defines model for ManifestPrunedResource.Status.
+type ManifestPrunedResourceStatus string
 
 // ManifestReconcilePolicy defines model for ManifestReconcilePolicy.
 type ManifestReconcilePolicy string
@@ -40717,6 +43286,27 @@ type NetworkWorkloadBindingListEnvelope struct {
 	Items []NetworkWorkloadBinding `json:"items"`
 }
 
+// NodeMetricsEnvelope defines model for NodeMetricsEnvelope.
+type NodeMetricsEnvelope struct {
+	Data NodeMetricsView `json:"data"`
+}
+
+// NodeMetricsView defines model for NodeMetricsView.
+type NodeMetricsView struct {
+	ClusterID              string                    `json:"clusterId"`
+	From                   time.Time                 `json:"from"`
+	GeneratedAt            time.Time                 `json:"generatedAt"`
+	Node                   string                    `json:"node,omitempty"`
+	Nodes                  []ResourceMonitoringNode  `json:"nodes"`
+	Panels                 []ResourceMonitoringPanel `json:"panels"`
+	SnapshotObservedAt     *time.Time                `json:"snapshotObservedAt,omitempty"`
+	SnapshotQuality        ResourceMonitoringQuality `json:"snapshotQuality"`
+	StepSeconds            int                       `json:"stepSeconds"`
+	To                     time.Time                 `json:"to"`
+	Truncated              bool                      `json:"truncated,omitempty"`
+	UnscheduledPendingPods *float64                  `json:"unscheduledPendingPods"`
+}
+
 // NotificationChannel defines model for NotificationChannel.
 type NotificationChannel struct {
 	ChannelType string `json:"channelType"`
@@ -40848,19 +43438,42 @@ type NotificationTemplateListEnvelope struct {
 	Items []NotificationTemplate `json:"items"`
 }
 
+// OIDCAuthorizedApp defines model for OIDCAuthorizedApp.
+type OIDCAuthorizedApp struct {
+	ActiveSessionCount     int       `json:"activeSessionCount"`
+	ApplicationDescription string    `json:"applicationDescription,omitempty"`
+	ApplicationIconURL     string    `json:"applicationIconUrl,omitempty"`
+	ApplicationID          string    `json:"applicationId"`
+	ApplicationName        string    `json:"applicationName"`
+	ClientID               string    `json:"clientId"`
+	GrantedAt              time.Time `json:"grantedAt"`
+	GrantedScopes          []string  `json:"grantedScopes"`
+	ID                     string    `json:"id"`
+	ProviderID             string    `json:"providerId"`
+	UpdatedAt              time.Time `json:"updatedAt"`
+}
+
+// OIDCAuthorizedAppListEnvelope defines model for OIDCAuthorizedAppListEnvelope.
+type OIDCAuthorizedAppListEnvelope struct {
+	Items []OIDCAuthorizedApp `json:"items"`
+}
+
 // OIDCClient defines model for OIDCClient.
 type OIDCClient struct {
-	AccessTokenTTLSeconds int                           `json:"accessTokenTtlSeconds,omitempty"`
-	AllowedGrantTypes     []OIDCClientAllowedGrantTypes `json:"allowedGrantTypes"`
-	AllowedScopes         []string                      `json:"allowedScopes,omitempty"`
-	ClientID              string                        `json:"clientId"`
+	AccessTokenTTLSeconds            int                           `json:"accessTokenTtlSeconds,omitempty"`
+	AllowedGrantTypes                []OIDCClientAllowedGrantTypes `json:"allowedGrantTypes"`
+	AllowedScopes                    []string                      `json:"allowedScopes,omitempty"`
+	BackchannelLogoutSessionRequired bool                          `json:"backchannelLogoutSessionRequired,omitempty"`
+	BackchannelLogoutURI             string                        `json:"backchannelLogoutUri,omitempty"`
+	ClientID                         string                        `json:"clientId"`
 
 	// ClientSecretAvailable True when the confidential client secret can be revealed by an authorized administrator.
-	ClientSecretAvailable bool                 `json:"clientSecretAvailable,omitempty"`
-	ClientType            OIDCClientClientType `json:"clientType,omitempty"`
-	CreatedAt             time.Time            `json:"createdAt"`
-	ID                    string               `json:"id"`
-	IDTokenTTLSeconds     int                  `json:"idTokenTtlSeconds,omitempty"`
+	ClientSecretAvailable bool                    `json:"clientSecretAvailable,omitempty"`
+	ClientType            OIDCClientClientType    `json:"clientType,omitempty"`
+	ConsentPolicy         OIDCClientConsentPolicy `json:"consentPolicy,omitempty"`
+	CreatedAt             time.Time               `json:"createdAt"`
+	ID                    string                  `json:"id"`
+	IDTokenTTLSeconds     int                     `json:"idTokenTtlSeconds,omitempty"`
 
 	// PostLogoutRedirectUris Absolute HTTP or HTTPS post-logout redirect URIs. HTTPS is recommended for production deployments.
 	PostLogoutRedirectUris []string `json:"postLogoutRedirectUris,omitempty"`
@@ -40883,6 +43496,9 @@ type OIDCClientAllowedGrantTypes string
 // OIDCClientClientType defines model for OIDCClient.ClientType.
 type OIDCClientClientType string
 
+// OIDCClientConsentPolicy defines model for OIDCClient.ConsentPolicy.
+type OIDCClientConsentPolicy string
+
 // OIDCClientCreated defines model for OIDCClientCreated.
 type OIDCClientCreated struct {
 	Client OIDCClient `json:"client"`
@@ -40903,15 +43519,18 @@ type OIDCClientEnvelope struct {
 
 // OIDCClientInput defines model for OIDCClientInput.
 type OIDCClientInput struct {
-	AccessTokenTTLSeconds int                                `json:"accessTokenTtlSeconds,omitempty"`
-	AllowedGrantTypes     []OIDCClientInputAllowedGrantTypes `json:"allowedGrantTypes,omitempty"`
-	AllowedScopes         []string                           `json:"allowedScopes,omitempty"`
+	AccessTokenTTLSeconds            int                                `json:"accessTokenTtlSeconds,omitempty"`
+	AllowedGrantTypes                []OIDCClientInputAllowedGrantTypes `json:"allowedGrantTypes,omitempty"`
+	AllowedScopes                    []string                           `json:"allowedScopes,omitempty"`
+	BackchannelLogoutSessionRequired bool                               `json:"backchannelLogoutSessionRequired,omitempty"`
+	BackchannelLogoutURI             string                             `json:"backchannelLogoutUri,omitempty"`
 
 	// ClientID On create, an omitted or blank value is generated by the server. On update, it preserves the current Client ID.
-	ClientID          string                    `json:"clientId,omitempty"`
-	ClientSecret      string                    `json:"clientSecret,omitempty"`
-	ClientType        OIDCClientInputClientType `json:"clientType,omitempty"`
-	IDTokenTTLSeconds int                       `json:"idTokenTtlSeconds,omitempty"`
+	ClientID          string                       `json:"clientId,omitempty"`
+	ClientSecret      string                       `json:"clientSecret,omitempty"`
+	ClientType        OIDCClientInputClientType    `json:"clientType,omitempty"`
+	ConsentPolicy     OIDCClientInputConsentPolicy `json:"consentPolicy,omitempty"`
+	IDTokenTTLSeconds int                          `json:"idTokenTtlSeconds,omitempty"`
 
 	// PostLogoutRedirectUris Absolute HTTP or HTTPS post-logout redirect URIs. HTTPS is recommended for production deployments.
 	PostLogoutRedirectUris []string `json:"postLogoutRedirectUris,omitempty"`
@@ -40933,6 +43552,9 @@ type OIDCClientInputAllowedGrantTypes string
 // OIDCClientInputClientType defines model for OIDCClientInput.ClientType.
 type OIDCClientInputClientType string
 
+// OIDCClientInputConsentPolicy defines model for OIDCClientInput.ConsentPolicy.
+type OIDCClientInputConsentPolicy string
+
 // OIDCClientListEnvelope defines model for OIDCClientListEnvelope.
 type OIDCClientListEnvelope struct {
 	Items []OIDCClient `json:"items"`
@@ -40948,6 +43570,70 @@ type OIDCClientSecretReveal struct {
 // OIDCClientSecretRevealEnvelope defines model for OIDCClientSecretRevealEnvelope.
 type OIDCClientSecretRevealEnvelope struct {
 	Data OIDCClientSecretReveal `json:"data"`
+}
+
+// OIDCConsentDecisionRequest defines model for OIDCConsentDecisionRequest.
+type OIDCConsentDecisionRequest struct {
+	ConsentToken string                             `json:"consentToken"`
+	Decision     OIDCConsentDecisionRequestDecision `json:"decision"`
+}
+
+// OIDCConsentDecisionRequestDecision defines model for OIDCConsentDecisionRequest.Decision.
+type OIDCConsentDecisionRequestDecision string
+
+// OIDCConsentDecisionResult defines model for OIDCConsentDecisionResult.
+type OIDCConsentDecisionResult struct {
+	ActionURI    string                                `json:"actionUri,omitempty"`
+	FormFields   map[string]string                     `json:"formFields,omitempty"`
+	RedirectURL  string                                `json:"redirectUrl,omitempty"`
+	ResponseMode OIDCConsentDecisionResultResponseMode `json:"responseMode"`
+	Status       OIDCConsentDecisionResultStatus       `json:"status"`
+}
+
+// OIDCConsentDecisionResultResponseMode defines model for OIDCConsentDecisionResult.ResponseMode.
+type OIDCConsentDecisionResultResponseMode string
+
+// OIDCConsentDecisionResultStatus defines model for OIDCConsentDecisionResult.Status.
+type OIDCConsentDecisionResultStatus string
+
+// OIDCConsentDecisionResultEnvelope defines model for OIDCConsentDecisionResultEnvelope.
+type OIDCConsentDecisionResultEnvelope struct {
+	Data OIDCConsentDecisionResult `json:"data"`
+}
+
+// OIDCConsentInspectRequest defines model for OIDCConsentInspectRequest.
+type OIDCConsentInspectRequest struct {
+	ConsentToken string `json:"consentToken"`
+}
+
+// OIDCConsentUserView defines model for OIDCConsentUserView.
+type OIDCConsentUserView struct {
+	DisplayName string `json:"displayName,omitempty"`
+	Email       string `json:"email,omitempty"`
+	UserID      string `json:"userId"`
+	UserName    string `json:"userName"`
+}
+
+// OIDCConsentView defines model for OIDCConsentView.
+type OIDCConsentView struct {
+	ApplicationDescription  string                       `json:"applicationDescription,omitempty"`
+	ApplicationIconURL      string                       `json:"applicationIconUrl,omitempty"`
+	ApplicationName         string                       `json:"applicationName"`
+	ClientID                string                       `json:"clientId"`
+	ConsentPolicy           OIDCConsentViewConsentPolicy `json:"consentPolicy"`
+	ExpiresAt               time.Time                    `json:"expiresAt"`
+	PreviouslyGrantedScopes []string                     `json:"previouslyGrantedScopes"`
+	RedirectHost            string                       `json:"redirectHost"`
+	RequestedScopes         []string                     `json:"requestedScopes"`
+	User                    OIDCConsentUserView          `json:"user"`
+}
+
+// OIDCConsentViewConsentPolicy defines model for OIDCConsentView.ConsentPolicy.
+type OIDCConsentViewConsentPolicy string
+
+// OIDCConsentViewEnvelope defines model for OIDCConsentViewEnvelope.
+type OIDCConsentViewEnvelope struct {
+	Data OIDCConsentView `json:"data"`
 }
 
 // OIDCExchangeRequest defines model for OIDCExchangeRequest.
@@ -43424,6 +46110,19 @@ type PortalLaunchRequest struct {
 // PortalLaunchRequestSurface defines model for PortalLaunchRequest.Surface.
 type PortalLaunchRequestSurface string
 
+// PortalMyAssets defines model for PortalMyAssets.
+type PortalMyAssets struct {
+	HeldAssets      []Asset          `json:"heldAssets"`
+	PendingAudits   []AssetAuditItem `json:"pendingAudits"`
+	PendingSignoffs []AssetRequest   `json:"pendingSignoffs"`
+	RecentRequests  []AssetRequest   `json:"recentRequests"`
+}
+
+// PortalMyAssetsEnvelope defines model for PortalMyAssetsEnvelope.
+type PortalMyAssetsEnvelope struct {
+	Data PortalMyAssets `json:"data"`
+}
+
 // PortalOnboardingChecklist defines model for PortalOnboardingChecklist.
 type PortalOnboardingChecklist struct {
 	AllCompleted   bool                   `json:"allCompleted"`
@@ -43472,11 +46171,6 @@ type PortalSecuritySummary struct {
 	MfaEnabled    bool       `json:"mfaEnabled"`
 	Principal     Principal  `json:"principal"`
 	RecentLoginAt *time.Time `json:"recentLoginAt,omitempty"`
-}
-
-// PortalSecuritySummaryEnvelope defines model for PortalSecuritySummaryEnvelope.
-type PortalSecuritySummaryEnvelope struct {
-	Data PortalSecuritySummary `json:"data"`
 }
 
 // Principal defines model for Principal.
@@ -43776,18 +46470,6 @@ type ReleaseRecord struct {
 	Status         string                         `json:"status"`
 }
 
-// ReleaseRecordEnvelope defines model for ReleaseRecordEnvelope.
-type ReleaseRecordEnvelope struct {
-	Data ReleaseRecord `json:"data"`
-	Meta ResponseMeta  `json:"meta"`
-}
-
-// ReleaseRecordListEnvelope defines model for ReleaseRecordListEnvelope.
-type ReleaseRecordListEnvelope struct {
-	Data []ReleaseRecord `json:"data"`
-	Meta ResponseMeta    `json:"meta"`
-}
-
 // ReleaseTarget defines model for ReleaseTarget.
 type ReleaseTarget struct {
 	ApplicationEnvironmentID string `json:"applicationEnvironmentId"`
@@ -43854,16 +46536,6 @@ type ReleaseTargetInput struct {
 	WaveKey      string                   `json:"waveKey,omitempty"`
 	WorkloadKind string                   `json:"workloadKind"`
 	WorkloadName string                   `json:"workloadName"`
-}
-
-// ReleaseTriggerRequest defines model for ReleaseTriggerRequest.
-type ReleaseTriggerRequest struct {
-	ApplicationEnvironmentID string `json:"applicationEnvironmentId,omitempty"`
-	ApplicationID            string `json:"applicationId"`
-	BundleID                 string `json:"bundleId,omitempty"`
-	Comment                  string `json:"comment,omitempty"`
-	EnvironmentID            string `json:"environmentId"`
-	Version                  string `json:"version,omitempty"`
 }
 
 // RenderedDeliverySpec defines model for RenderedDeliverySpec.
@@ -44037,11 +46709,6 @@ type ResourceCapability struct {
 	RequiredScopes []string   `json:"requiredScopes,omitempty"`
 }
 
-// ResourceMonitoringEnvelope defines model for ResourceMonitoringEnvelope.
-type ResourceMonitoringEnvelope struct {
-	Data ResourceMonitoringView `json:"data"`
-}
-
 // ResourceMonitoringNode defines model for ResourceMonitoringNode.
 type ResourceMonitoringNode struct {
 	Allocatable          ResourceMonitoringQuantity `json:"allocatable"`
@@ -44110,27 +46777,6 @@ type ResourceMonitoringSeries struct {
 
 // ResourceMonitoringSeriesUnit defines model for ResourceMonitoringSeries.Unit.
 type ResourceMonitoringSeriesUnit string
-
-// ResourceMonitoringView defines model for ResourceMonitoringView.
-type ResourceMonitoringView struct {
-	ClusterID              string                     `json:"clusterId"`
-	From                   time.Time                  `json:"from"`
-	GeneratedAt            time.Time                  `json:"generatedAt"`
-	Node                   string                     `json:"node,omitempty"`
-	NodeOptions            []KubernetesResourceRef    `json:"nodeOptions,omitempty"`
-	Nodes                  []ResourceMonitoringNode   `json:"nodes"`
-	Panels                 []ResourceMonitoringPanel  `json:"panels"`
-	SnapshotObservedAt     *time.Time                 `json:"snapshotObservedAt,omitempty"`
-	SnapshotQuality        ResourceMonitoringQuality  `json:"snapshotQuality"`
-	StepSeconds            int                        `json:"stepSeconds"`
-	To                     time.Time                  `json:"to"`
-	Truncated              bool                       `json:"truncated,omitempty"`
-	UnscheduledPendingPods *float64                   `json:"unscheduledPendingPods"`
-	View                   ResourceMonitoringViewName `json:"view"`
-}
-
-// ResourceMonitoringViewName defines model for ResourceMonitoringViewName.
-type ResourceMonitoringViewName string
 
 // ResourceReadRequest defines model for ResourceReadRequest.
 type ResourceReadRequest struct {
@@ -45148,6 +47794,26 @@ type SourceBranchListEnvelope struct {
 	Items []SourceBranch `json:"items"`
 }
 
+// SourceCommit defines model for SourceCommit.
+type SourceCommit struct {
+	AuthorEmail openapi_types.Email `json:"authorEmail,omitempty"`
+	AuthorName  string              `json:"authorName,omitempty"`
+	CommittedAt time.Time           `json:"committedAt"`
+	ID          string              `json:"id"`
+	Message     string              `json:"message,omitempty"`
+	ShortID     string              `json:"shortId"`
+	Title       string              `json:"title"`
+	WebURL      string              `json:"webUrl,omitempty"`
+}
+
+// SourceCommitListEnvelope defines model for SourceCommitListEnvelope.
+type SourceCommitListEnvelope struct {
+	HasMore bool           `json:"hasMore"`
+	Items   []SourceCommit `json:"items"`
+	Limit   int            `json:"limit"`
+	Page    int            `json:"page"`
+}
+
 // SourceConnection defines model for SourceConnection.
 type SourceConnection struct {
 	Capabilities      []SourceConnectionCapabilities `json:"capabilities"`
@@ -46144,6 +48810,44 @@ type TransferHostedAppOwnershipRequest struct {
 	Reason         string `json:"reason,omitempty"`
 }
 
+// UIPreferences defines model for UIPreferences.
+type UIPreferences struct {
+	AccentColor      string                    `json:"accentColor,omitempty"`
+	CornerRadius     int                       `json:"cornerRadius,omitempty"`
+	DarkCanvasColor  string                    `json:"darkCanvasColor,omitempty"`
+	LightCanvasColor string                    `json:"lightCanvasColor,omitempty"`
+	LocaleCode       string                    `json:"localeCode,omitempty"`
+	ThemeColors      *UIPreferencesThemeColors `json:"themeColors,omitempty"`
+	ThemeMode        string                    `json:"themeMode,omitempty"`
+}
+
+// UIPreferencesEnvelope defines model for UIPreferencesEnvelope.
+type UIPreferencesEnvelope struct {
+	Data *UIPreferences `json:"data"`
+}
+
+// UIPreferencesModeColors defines model for UIPreferencesModeColors.
+type UIPreferencesModeColors struct {
+	Border    string `json:"border,omitempty"`
+	Danger    string `json:"danger,omitempty"`
+	Ink       string `json:"ink,omitempty"`
+	Muted     string `json:"muted,omitempty"`
+	NavActive string `json:"navActive,omitempty"`
+	Sky1      string `json:"sky1,omitempty"`
+	Sky2      string `json:"sky2,omitempty"`
+	Sky3      string `json:"sky3,omitempty"`
+	Success   string `json:"success,omitempty"`
+	Surface   string `json:"surface,omitempty"`
+	Text      string `json:"text,omitempty"`
+	Warning   string `json:"warning,omitempty"`
+}
+
+// UIPreferencesThemeColors defines model for UIPreferencesThemeColors.
+type UIPreferencesThemeColors struct {
+	Dark  *UIPreferencesModeColors `json:"dark,omitempty"`
+	Light *UIPreferencesModeColors `json:"light,omitempty"`
+}
+
 // UpdateAISkillsRequest defines model for UpdateAISkillsRequest.
 type UpdateAISkillsRequest struct {
 	SkillsRegistry []AISkillSettings `json:"skillsRegistry"`
@@ -46156,23 +48860,6 @@ type UpdateAIWorkbenchModelRequest struct {
 
 // UpdateAppHostingSettingsRequest defines model for UpdateAppHostingSettingsRequest.
 type UpdateAppHostingSettingsRequest = AppHostingSettingsUpdateRequest
-
-// UpdateBrandingSettingsRequest defines model for UpdateBrandingSettingsRequest.
-type UpdateBrandingSettingsRequest struct {
-	AppTitle         string `json:"appTitle"`
-	CollapsedLogoURL string `json:"collapsedLogoUrl"`
-
-	// DarkCollapsedLogoURL Optional dark-theme compact logo. Empty or absent clears the override.
-	DarkCollapsedLogoURL string `json:"darkCollapsedLogoUrl,omitempty"`
-
-	// DarkExpandedLogoURL Optional dark-theme expanded logo. Empty or absent clears the override.
-	DarkExpandedLogoURL string `json:"darkExpandedLogoUrl,omitempty"`
-	ExpandedLogoURL     string `json:"expandedLogoUrl"`
-	FaviconURL          string `json:"faviconUrl"`
-	LoginLogoURL        string `json:"loginLogoUrl"`
-	SidebarTitle        string `json:"sidebarTitle"`
-	Slogan              string `json:"slogan,omitempty"`
-}
 
 // UpdateHostedAppMaintainersRequest defines model for UpdateHostedAppMaintainersRequest.
 type UpdateHostedAppMaintainersRequest struct {
@@ -46223,28 +48910,25 @@ type UpdateProfileRequest struct {
 // UpdateProfileRequestAvatarFit defines model for UpdateProfileRequest.AvatarFit.
 type UpdateProfileRequestAvatarFit string
 
-// UploadBrandingAssetRequest defines model for UploadBrandingAssetRequest.
-type UploadBrandingAssetRequest struct {
-	File openapi_types.File `json:"file"`
-}
-
 // UserProfile defines model for UserProfile.
 type UserProfile struct {
-	AvatarFit   UserProfileAvatarFit `json:"avatarFit,omitempty"`
-	AvatarURL   string               `json:"avatarUrl,omitempty"`
-	DisplayName string               `json:"displayName"`
-	Email       string               `json:"email"`
-	Identities  []LinkedIdentity     `json:"identities,omitempty"`
-	LastLoginAt *time.Time           `json:"lastLoginAt,omitempty"`
-	Phone       string               `json:"phone,omitempty"`
-	Projects    []string             `json:"projects"`
-	Roles       []string             `json:"roles"`
-	Sessions    []UserSessionRecord  `json:"sessions,omitempty"`
-	Status      string               `json:"status"`
-	Tags        []string             `json:"tags"`
-	Teams       []string             `json:"teams"`
-	UserID      string               `json:"userId"`
-	Username    string               `json:"username"`
+	AvatarFit     UserProfileAvatarFit `json:"avatarFit,omitempty"`
+	AvatarURL     string               `json:"avatarUrl,omitempty"`
+	CreatedAt     *time.Time           `json:"createdAt,omitempty"`
+	DisplayName   string               `json:"displayName"`
+	Email         string               `json:"email"`
+	Identities    []LinkedIdentity     `json:"identities,omitempty"`
+	LastLoginAt   *time.Time           `json:"lastLoginAt,omitempty"`
+	Phone         string               `json:"phone,omitempty"`
+	Projects      []string             `json:"projects"`
+	Roles         []string             `json:"roles"`
+	Sessions      []UserSessionRecord  `json:"sessions,omitempty"`
+	Status        string               `json:"status"`
+	Tags          []string             `json:"tags"`
+	Teams         []string             `json:"teams"`
+	UIPreferences *UIPreferences       `json:"uiPreferences,omitempty"`
+	UserID        string               `json:"userId"`
+	Username      string               `json:"username"`
 }
 
 // UserProfileAvatarFit defines model for UserProfile.AvatarFit.
@@ -47214,6 +49898,703 @@ type VisibleMenu struct {
 	Path      string `json:"path"`
 	Section   string `json:"section"`
 	SortOrder int    `json:"sortOrder"`
+}
+
+// WorkAdminOverview defines model for WorkAdminOverview.
+type WorkAdminOverview struct {
+	ActiveDevices    int                    `json:"activeDevices"`
+	DlpAlerts        int                    `json:"dlpAlerts"`
+	ExtractedSkills  int                    `json:"extractedSkills"`
+	PromotedDatasets int                    `json:"promotedDatasets"`
+	SharedAssets     int                    `json:"sharedAssets"`
+	TeamAdoption     []WorkTeamAdoptionItem `json:"teamAdoption"`
+	TopAssets        []WorkTopAssetItem     `json:"topAssets"`
+	TotalMessages    int                    `json:"totalMessages"`
+	TotalSessions    int                    `json:"totalSessions"`
+	TotalToolTraces  int                    `json:"totalToolTraces"`
+}
+
+// WorkAdminOverviewEnvelope defines model for WorkAdminOverviewEnvelope.
+type WorkAdminOverviewEnvelope struct {
+	Data WorkAdminOverview `json:"data"`
+}
+
+// WorkAdminSeatsOverview defines model for WorkAdminSeatsOverview.
+type WorkAdminSeatsOverview struct {
+	ActiveSeats int              `json:"activeSeats"`
+	Seats       []WorkSeat       `json:"seats"`
+	Settings    WorkSeatSettings `json:"settings"`
+}
+
+// WorkAdminSeatsOverviewEnvelope defines model for WorkAdminSeatsOverviewEnvelope.
+type WorkAdminSeatsOverviewEnvelope struct {
+	Data WorkAdminSeatsOverview `json:"data"`
+}
+
+// WorkAdminSessionDetail defines model for WorkAdminSessionDetail.
+type WorkAdminSessionDetail struct {
+	Extractions []WorkExtractionRecord      `json:"extractions"`
+	Messages    []WorkAdminSessionMessage   `json:"messages"`
+	Session     WorkAdminSessionSummary     `json:"session"`
+	ToolTraces  []WorkAdminSessionToolTrace `json:"toolTraces"`
+}
+
+// WorkAdminSessionDetailEnvelope defines model for WorkAdminSessionDetailEnvelope.
+type WorkAdminSessionDetailEnvelope struct {
+	Data WorkAdminSessionDetail `json:"data"`
+}
+
+// WorkAdminSessionListEnvelope defines model for WorkAdminSessionListEnvelope.
+type WorkAdminSessionListEnvelope struct {
+	Data []WorkAdminSessionSummary `json:"data"`
+}
+
+// WorkAdminSessionMessage defines model for WorkAdminSessionMessage.
+type WorkAdminSessionMessage struct {
+	DlpDataLevel      string    `json:"dlpDataLevel"`
+	DlpStatus         string    `json:"dlpStatus"`
+	ExternalMessageID string    `json:"externalMessageId"`
+	FeedbackKind      string    `json:"feedbackKind"`
+	ModelID           string    `json:"modelId"`
+	OccurredAt        time.Time `json:"occurredAt"`
+	RedactedContent   string    `json:"redactedContent"`
+	Role              string    `json:"role"`
+}
+
+// WorkAdminSessionSummary defines model for WorkAdminSessionSummary.
+type WorkAdminSessionSummary struct {
+	DeviceID          string    `json:"deviceId"`
+	DlpDataLevel      string    `json:"dlpDataLevel"`
+	DlpStatus         string    `json:"dlpStatus"`
+	ExternalSessionID string    `json:"externalSessionId"`
+	ID                string    `json:"id"`
+	LastActivityAt    time.Time `json:"lastActivityAt"`
+	MessageCount      int       `json:"messageCount"`
+	Status            string    `json:"status"`
+	Tags              []string  `json:"tags"`
+	TeamIDs           []string  `json:"teamIds"`
+	Title             string    `json:"title"`
+	ToolTraceCount    int       `json:"toolTraceCount"`
+	UserID            string    `json:"userId"`
+	WorkspacePath     string    `json:"workspacePath"`
+}
+
+// WorkAdminSessionSummaryEnvelope defines model for WorkAdminSessionSummaryEnvelope.
+type WorkAdminSessionSummaryEnvelope struct {
+	Data WorkAdminSessionSummary `json:"data"`
+}
+
+// WorkAdminSessionToolTrace defines model for WorkAdminSessionToolTrace.
+type WorkAdminSessionToolTrace struct {
+	DlpStatus       string    `json:"dlpStatus"`
+	DurationMs      int64     `json:"durationMs"`
+	ExternalTraceID string    `json:"externalTraceId"`
+	OccurredAt      time.Time `json:"occurredAt"`
+	PermissionMode  string    `json:"permissionMode"`
+	Status          string    `json:"status"`
+	ToolName        string    `json:"toolName"`
+}
+
+// WorkArtifactUploadTicket defines model for WorkArtifactUploadTicket.
+type WorkArtifactUploadTicket struct {
+	ArtifactID     string                             `json:"artifactId"`
+	ExpiresAt      *time.Time                         `json:"expiresAt,omitempty"`
+	PolicyDecision string                             `json:"policyDecision"`
+	UploadMode     WorkArtifactUploadTicketUploadMode `json:"uploadMode"`
+	UploadURL      string                             `json:"uploadUrl,omitempty"`
+}
+
+// WorkArtifactUploadTicketUploadMode defines model for WorkArtifactUploadTicket.UploadMode.
+type WorkArtifactUploadTicketUploadMode string
+
+// WorkArtifactUploadTicketEnvelope defines model for WorkArtifactUploadTicketEnvelope.
+type WorkArtifactUploadTicketEnvelope struct {
+	Data WorkArtifactUploadTicket `json:"data"`
+}
+
+// WorkArtifactUploadTicketRequest defines model for WorkArtifactUploadTicketRequest.
+type WorkArtifactUploadTicketRequest struct {
+	ContentSha256 string `json:"contentSha256"`
+	DeviceID      string `json:"deviceId"`
+	FileName      string `json:"fileName"`
+	MessageID     string `json:"messageId,omitempty"`
+	MIMEType      string `json:"mimeType"`
+	SessionID     string `json:"sessionId"`
+	SizeBytes     int64  `json:"sizeBytes"`
+}
+
+// WorkCatalogAsset defines model for WorkCatalogAsset.
+type WorkCatalogAsset struct {
+	CloneCount     int                        `json:"cloneCount"`
+	CreatedAt      time.Time                  `json:"createdAt"`
+	DefinitionJSON string                     `json:"definitionJson"`
+	Description    string                     `json:"description"`
+	ID             string                     `json:"id"`
+	Kind           WorkCatalogAssetKind       `json:"kind"`
+	Name           string                     `json:"name"`
+	OwnerUserID    string                     `json:"ownerUserId"`
+	Tags           []string                   `json:"tags"`
+	TargetTeamIDs  []string                   `json:"targetTeamIds"`
+	UpdatedAt      time.Time                  `json:"updatedAt"`
+	Visibility     WorkCatalogAssetVisibility `json:"visibility"`
+}
+
+// WorkCatalogAssetKind defines model for WorkCatalogAsset.Kind.
+type WorkCatalogAssetKind string
+
+// WorkCatalogAssetVisibility defines model for WorkCatalogAsset.Visibility.
+type WorkCatalogAssetVisibility string
+
+// WorkCatalogAssetCloneEnvelope defines model for WorkCatalogAssetCloneEnvelope.
+type WorkCatalogAssetCloneEnvelope struct {
+	Data WorkCatalogAssetCloneResult `json:"data"`
+}
+
+// WorkCatalogAssetCloneResult defines model for WorkCatalogAssetCloneResult.
+type WorkCatalogAssetCloneResult struct {
+	Asset        WorkCatalogAsset `json:"asset"`
+	ClonedAt     time.Time        `json:"clonedAt"`
+	IsolatedCopy bool             `json:"isolatedCopy"`
+}
+
+// WorkCatalogAssetEnvelope defines model for WorkCatalogAssetEnvelope.
+type WorkCatalogAssetEnvelope struct {
+	Data WorkCatalogAsset `json:"data"`
+}
+
+// WorkCatalogAssetListEnvelope defines model for WorkCatalogAssetListEnvelope.
+type WorkCatalogAssetListEnvelope struct {
+	Data []WorkCatalogAsset `json:"data"`
+}
+
+// WorkCatalogAssetPublishRequest defines model for WorkCatalogAssetPublishRequest.
+type WorkCatalogAssetPublishRequest struct {
+	DefinitionJSON string                                   `json:"definitionJson"`
+	Description    string                                   `json:"description,omitempty"`
+	Kind           WorkCatalogAssetPublishRequestKind       `json:"kind"`
+	Name           string                                   `json:"name"`
+	Tags           []string                                 `json:"tags,omitempty"`
+	TargetTeamIDs  []string                                 `json:"targetTeamIds,omitempty"`
+	Visibility     WorkCatalogAssetPublishRequestVisibility `json:"visibility"`
+}
+
+// WorkCatalogAssetPublishRequestKind defines model for WorkCatalogAssetPublishRequest.Kind.
+type WorkCatalogAssetPublishRequestKind string
+
+// WorkCatalogAssetPublishRequestVisibility defines model for WorkCatalogAssetPublishRequest.Visibility.
+type WorkCatalogAssetPublishRequestVisibility string
+
+// WorkDeleteAck defines model for WorkDeleteAck.
+type WorkDeleteAck struct {
+	Deleted bool   `json:"deleted"`
+	ID      string `json:"id"`
+}
+
+// WorkDeleteAckEnvelope defines model for WorkDeleteAckEnvelope.
+type WorkDeleteAckEnvelope struct {
+	Data WorkDeleteAck `json:"data"`
+}
+
+// WorkDevice defines model for WorkDevice.
+type WorkDevice struct {
+	AppVersion        string           `json:"appVersion"`
+	Arch              string           `json:"arch"`
+	CreatedAt         time.Time        `json:"createdAt"`
+	DeviceFingerprint string           `json:"deviceFingerprint,omitempty"`
+	DeviceID          string           `json:"deviceId"`
+	Hostname          string           `json:"hostname"`
+	ID                string           `json:"id"`
+	LastSeenAt        time.Time        `json:"lastSeenAt"`
+	Os                string           `json:"os"`
+	Status            WorkDeviceStatus `json:"status"`
+	UpdatedAt         time.Time        `json:"updatedAt"`
+	UserID            string           `json:"userId"`
+}
+
+// WorkDeviceStatus defines model for WorkDevice.Status.
+type WorkDeviceStatus string
+
+// WorkDeviceEnvelope defines model for WorkDeviceEnvelope.
+type WorkDeviceEnvelope struct {
+	Data WorkDevice `json:"data"`
+}
+
+// WorkDeviceRegisterRequest defines model for WorkDeviceRegisterRequest.
+type WorkDeviceRegisterRequest struct {
+	AppVersion        string `json:"appVersion"`
+	Arch              string `json:"arch"`
+	DeviceFingerprint string `json:"deviceFingerprint,omitempty"`
+	DeviceID          string `json:"deviceId"`
+	Hostname          string `json:"hostname"`
+	Os                string `json:"os"`
+}
+
+// WorkExtractionRecord defines model for WorkExtractionRecord.
+type WorkExtractionRecord struct {
+	CreatedAt     time.Time                      `json:"createdAt"`
+	CreatedBy     string                         `json:"createdBy"`
+	Format        string                         `json:"format"`
+	ID            string                         `json:"id"`
+	SessionID     string                         `json:"sessionId"`
+	Summary       string                         `json:"summary"`
+	TargetID      string                         `json:"targetId"`
+	TargetKind    WorkExtractionRecordTargetKind `json:"targetKind"`
+	TargetVersion string                         `json:"targetVersion"`
+}
+
+// WorkExtractionRecordTargetKind defines model for WorkExtractionRecord.TargetKind.
+type WorkExtractionRecordTargetKind string
+
+// WorkFeedbackEnvelope defines model for WorkFeedbackEnvelope.
+type WorkFeedbackEnvelope struct {
+	Data WorkFeedbackReceipt `json:"data"`
+}
+
+// WorkFeedbackReceipt defines model for WorkFeedbackReceipt.
+type WorkFeedbackReceipt struct {
+	CreatedAt  time.Time `json:"createdAt"`
+	FeedbackID string    `json:"feedbackId"`
+	Status     string    `json:"status"`
+}
+
+// WorkFeedbackRequest defines model for WorkFeedbackRequest.
+type WorkFeedbackRequest struct {
+	AppVersion           string                      `json:"appVersion"`
+	Category             WorkFeedbackRequestCategory `json:"category"`
+	Details              string                      `json:"details,omitempty"`
+	DeviceID             string                      `json:"deviceId"`
+	DiagnosticLogExcerpt string                      `json:"diagnosticLogExcerpt,omitempty"`
+	SessionID            string                      `json:"sessionId,omitempty"`
+	Summary              string                      `json:"summary"`
+}
+
+// WorkFeedbackRequestCategory defines model for WorkFeedbackRequest.Category.
+type WorkFeedbackRequestCategory string
+
+// WorkInvite defines model for WorkInvite.
+type WorkInvite struct {
+	Code      string           `json:"code"`
+	CreatedAt time.Time        `json:"createdAt"`
+	CreatedBy string           `json:"createdBy"`
+	DeepLink  string           `json:"deepLink"`
+	ExpiresAt time.Time        `json:"expiresAt"`
+	ID        string           `json:"id"`
+	MaxUses   int              `json:"maxUses"`
+	Note      string           `json:"note"`
+	OrgID     string           `json:"orgId"`
+	Role      WorkInviteRole   `json:"role"`
+	Status    WorkInviteStatus `json:"status"`
+	UpdatedAt time.Time        `json:"updatedAt"`
+	UsedCount int              `json:"usedCount"`
+}
+
+// WorkInviteRole defines model for WorkInvite.Role.
+type WorkInviteRole string
+
+// WorkInviteStatus defines model for WorkInvite.Status.
+type WorkInviteStatus string
+
+// WorkInviteCreateRequest defines model for WorkInviteCreateRequest.
+type WorkInviteCreateRequest struct {
+	ExpiresInDays int                         `json:"expiresInDays,omitempty"`
+	MaxUses       int                         `json:"maxUses,omitempty"`
+	Note          string                      `json:"note,omitempty"`
+	OrgID         string                      `json:"orgId,omitempty"`
+	Role          WorkInviteCreateRequestRole `json:"role,omitempty"`
+}
+
+// WorkInviteCreateRequestRole defines model for WorkInviteCreateRequest.Role.
+type WorkInviteCreateRequestRole string
+
+// WorkInviteEnvelope defines model for WorkInviteEnvelope.
+type WorkInviteEnvelope struct {
+	Data WorkInvite `json:"data"`
+}
+
+// WorkInviteListEnvelope defines model for WorkInviteListEnvelope.
+type WorkInviteListEnvelope struct {
+	Data []WorkInvite `json:"data"`
+}
+
+// WorkMaterialEnvelope defines model for WorkMaterialEnvelope.
+type WorkMaterialEnvelope struct {
+	Data WorkMaterialItem `json:"data"`
+}
+
+// WorkMaterialFavoriteRequest defines model for WorkMaterialFavoriteRequest.
+type WorkMaterialFavoriteRequest struct {
+	Category  string `json:"category,omitempty"`
+	Favorite  bool   `json:"favorite"`
+	SpaceName string `json:"spaceName,omitempty"`
+}
+
+// WorkMaterialItem defines model for WorkMaterialItem.
+type WorkMaterialItem struct {
+	ArtifactID      string    `json:"artifactId"`
+	Category        string    `json:"category"`
+	ContentSha256   string    `json:"contentSha256"`
+	CreatedAt       time.Time `json:"createdAt"`
+	DlpStatus       string    `json:"dlpStatus"`
+	Favorite        bool      `json:"favorite"`
+	FileName        string    `json:"fileName"`
+	MIMEType        string    `json:"mimeType"`
+	SizeBytes       int64     `json:"sizeBytes"`
+	SourceMessageID string    `json:"sourceMessageId"`
+	SourceSessionID string    `json:"sourceSessionId"`
+	SpaceName       string    `json:"spaceName"`
+	UserID          string    `json:"userId"`
+}
+
+// WorkMaterialListEnvelope defines model for WorkMaterialListEnvelope.
+type WorkMaterialListEnvelope struct {
+	Data []WorkMaterialItem `json:"data"`
+}
+
+// WorkMemoryEnvelope defines model for WorkMemoryEnvelope.
+type WorkMemoryEnvelope struct {
+	Data WorkMemoryItem `json:"data"`
+}
+
+// WorkMemoryItem defines model for WorkMemoryItem.
+type WorkMemoryItem struct {
+	Content   string              `json:"content"`
+	CreatedAt time.Time           `json:"createdAt"`
+	Editable  bool                `json:"editable"`
+	ID        string              `json:"id"`
+	ProjectID string              `json:"projectId"`
+	Scope     WorkMemoryItemScope `json:"scope"`
+	Tags      []string            `json:"tags"`
+	Title     string              `json:"title"`
+	UpdatedAt time.Time           `json:"updatedAt"`
+	UserID    string              `json:"userId"`
+}
+
+// WorkMemoryItemScope defines model for WorkMemoryItem.Scope.
+type WorkMemoryItemScope string
+
+// WorkMemoryListEnvelope defines model for WorkMemoryListEnvelope.
+type WorkMemoryListEnvelope struct {
+	Data []WorkMemoryItem `json:"data"`
+}
+
+// WorkMemoryUpsertRequest defines model for WorkMemoryUpsertRequest.
+type WorkMemoryUpsertRequest struct {
+	Content   string                       `json:"content"`
+	ID        string                       `json:"id,omitempty"`
+	ProjectID string                       `json:"projectId,omitempty"`
+	Scope     WorkMemoryUpsertRequestScope `json:"scope"`
+	Tags      []string                     `json:"tags,omitempty"`
+	Title     string                       `json:"title"`
+}
+
+// WorkMemoryUpsertRequestScope defines model for WorkMemoryUpsertRequest.Scope.
+type WorkMemoryUpsertRequestScope string
+
+// WorkOutboxIngestEnvelope defines model for WorkOutboxIngestEnvelope.
+type WorkOutboxIngestEnvelope struct {
+	Data WorkOutboxIngestResult `json:"data"`
+}
+
+// WorkOutboxIngestRequest defines model for WorkOutboxIngestRequest.
+type WorkOutboxIngestRequest struct {
+	DeviceID string           `json:"deviceId"`
+	Items    []WorkOutboxItem `json:"items"`
+}
+
+// WorkOutboxIngestResult defines model for WorkOutboxIngestResult.
+type WorkOutboxIngestResult struct {
+	AcceptedCount   int                `json:"acceptedCount"`
+	AckedSeq        int64              `json:"ackedSeq"`
+	DeviceID        string             `json:"deviceId"`
+	DlpMatchesCount int                `json:"dlpMatchesCount"`
+	DuplicateCount  int                `json:"duplicateCount"`
+	RejectedItems   []WorkRejectedItem `json:"rejectedItems"`
+	Tombstones      []WorkTombstone    `json:"tombstones"`
+}
+
+// WorkOutboxItem defines model for WorkOutboxItem.
+type WorkOutboxItem struct {
+	ContentSha256 string                   `json:"contentSha256"`
+	EntityID      string                   `json:"entityId"`
+	EntityType    WorkOutboxItemEntityType `json:"entityType"`
+	LocalSeq      int64                    `json:"localSeq"`
+	OccurredAt    time.Time                `json:"occurredAt"`
+	PayloadJSON   string                   `json:"payloadJson"`
+	SessionID     string                   `json:"sessionId"`
+	Tags          []string                 `json:"tags,omitempty"`
+	WorkspacePath string                   `json:"workspacePath,omitempty"`
+}
+
+// WorkOutboxItemEntityType defines model for WorkOutboxItem.EntityType.
+type WorkOutboxItemEntityType string
+
+// WorkPolicy defines model for WorkPolicy.
+type WorkPolicy struct {
+	AllowUnapprovedExtensions bool      `json:"allowUnapprovedExtensions"`
+	AllowedMCPServers         []string  `json:"allowedMcpServers"`
+	AllowedModels             []string  `json:"allowedModels"`
+	AllowedSkills             []string  `json:"allowedSkills"`
+	BlockedCommands           []string  `json:"blockedCommands"`
+	BlockedPathPatterns       []string  `json:"blockedPathPatterns"`
+	ByokDisabled              bool      `json:"byokDisabled"`
+	CliGatewayRedirect        bool      `json:"cliGatewayRedirect"`
+	GatewayBasePath           string    `json:"gatewayBasePath"`
+	IssuedAt                  time.Time `json:"issuedAt"`
+	MandatorySync             bool      `json:"mandatorySync"`
+	MaxArtifactUploadBytes    int64     `json:"maxArtifactUploadBytes"`
+	MinClientVersion          string    `json:"minClientVersion"`
+	OrgID                     string    `json:"orgId,omitempty"`
+	PolicyVersion             string    `json:"policyVersion"`
+	ReconcileIntervalSeconds  int       `json:"reconcileIntervalSeconds"`
+	SeatEnforced              bool      `json:"seatEnforced,omitempty"`
+	SeatStatus                string    `json:"seatStatus,omitempty"`
+	SnapshotBeforeMutate      bool      `json:"snapshotBeforeMutate"`
+	UpgradeRequired           bool      `json:"upgradeRequired"`
+	UpgradeURL                string    `json:"upgradeUrl"`
+}
+
+// WorkPolicyEnvelope defines model for WorkPolicyEnvelope.
+type WorkPolicyEnvelope struct {
+	Data WorkPolicy `json:"data"`
+}
+
+// WorkProjectThread defines model for WorkProjectThread.
+type WorkProjectThread struct {
+	CreatedAt       time.Time               `json:"createdAt"`
+	ID              string                  `json:"id"`
+	ParentMessageID string                  `json:"parentMessageId"`
+	ParentSessionID string                  `json:"parentSessionId"`
+	ProjectID       string                  `json:"projectId"`
+	Prompt          string                  `json:"prompt"`
+	Status          WorkProjectThreadStatus `json:"status"`
+	Summary         string                  `json:"summary"`
+	Title           string                  `json:"title"`
+	UpdatedAt       time.Time               `json:"updatedAt"`
+	UserID          string                  `json:"userId"`
+}
+
+// WorkProjectThreadStatus defines model for WorkProjectThread.Status.
+type WorkProjectThreadStatus string
+
+// WorkProjectThreadCreateRequest defines model for WorkProjectThreadCreateRequest.
+type WorkProjectThreadCreateRequest struct {
+	ParentMessageID string `json:"parentMessageId,omitempty"`
+	ParentSessionID string `json:"parentSessionId,omitempty"`
+	Prompt          string `json:"prompt"`
+	Title           string `json:"title"`
+}
+
+// WorkProjectThreadEnvelope defines model for WorkProjectThreadEnvelope.
+type WorkProjectThreadEnvelope struct {
+	Data WorkProjectThread `json:"data"`
+}
+
+// WorkProjectThreadListEnvelope defines model for WorkProjectThreadListEnvelope.
+type WorkProjectThreadListEnvelope struct {
+	Data []WorkProjectThread `json:"data"`
+}
+
+// WorkProjectThreadResolveRequest defines model for WorkProjectThreadResolveRequest.
+type WorkProjectThreadResolveRequest struct {
+	Status  WorkProjectThreadResolveRequestStatus `json:"status,omitempty"`
+	Summary string                                `json:"summary"`
+}
+
+// WorkProjectThreadResolveRequestStatus defines model for WorkProjectThreadResolveRequest.Status.
+type WorkProjectThreadResolveRequestStatus string
+
+// WorkRejectedItem defines model for WorkRejectedItem.
+type WorkRejectedItem struct {
+	LocalSeq int64  `json:"localSeq"`
+	Reason   string `json:"reason"`
+}
+
+// WorkSeat defines model for WorkSeat.
+type WorkSeat struct {
+	CreatedAt   time.Time      `json:"createdAt"`
+	DisplayName string         `json:"displayName"`
+	Email       string         `json:"email"`
+	ExpiresAt   *time.Time     `json:"expiresAt,omitempty"`
+	GrantedBy   string         `json:"grantedBy"`
+	ID          string         `json:"id"`
+	InviteID    string         `json:"inviteId"`
+	OrgID       string         `json:"orgId"`
+	Role        WorkSeatRole   `json:"role"`
+	Source      WorkSeatSource `json:"source"`
+	Status      WorkSeatStatus `json:"status"`
+	UpdatedAt   time.Time      `json:"updatedAt"`
+	UserID      string         `json:"userId"`
+}
+
+// WorkSeatRole defines model for WorkSeat.Role.
+type WorkSeatRole string
+
+// WorkSeatSource defines model for WorkSeat.Source.
+type WorkSeatSource string
+
+// WorkSeatStatus defines model for WorkSeat.Status.
+type WorkSeatStatus string
+
+// WorkSeatEnvelope defines model for WorkSeatEnvelope.
+type WorkSeatEnvelope struct {
+	Data WorkSeat `json:"data"`
+}
+
+// WorkSeatGrantRequest defines model for WorkSeatGrantRequest.
+type WorkSeatGrantRequest struct {
+	DisplayName string                   `json:"displayName,omitempty"`
+	Email       string                   `json:"email,omitempty"`
+	ExpiresAt   *time.Time               `json:"expiresAt,omitempty"`
+	OrgID       string                   `json:"orgId,omitempty"`
+	Role        WorkSeatGrantRequestRole `json:"role,omitempty"`
+	UserID      string                   `json:"userId"`
+}
+
+// WorkSeatGrantRequestRole defines model for WorkSeatGrantRequest.Role.
+type WorkSeatGrantRequestRole string
+
+// WorkSeatMeStatus defines model for WorkSeatMeStatus.
+type WorkSeatMeStatus struct {
+	Enforced  bool       `json:"enforced"`
+	ExpiresAt *time.Time `json:"expiresAt,omitempty"`
+	HasSeat   bool       `json:"hasSeat"`
+	OrgID     string     `json:"orgId"`
+	Role      string     `json:"role"`
+	SeatID    string     `json:"seatId,omitempty"`
+	Status    string     `json:"status"`
+}
+
+// WorkSeatMeStatusEnvelope defines model for WorkSeatMeStatusEnvelope.
+type WorkSeatMeStatusEnvelope struct {
+	Data WorkSeatMeStatus `json:"data"`
+}
+
+// WorkSeatSettings defines model for WorkSeatSettings.
+type WorkSeatSettings struct {
+	AutoProvisionSSO bool      `json:"autoProvisionSso"`
+	EnforceSeatCheck bool      `json:"enforceSeatCheck"`
+	SeatLimit        int       `json:"seatLimit"`
+	UpdatedAt        time.Time `json:"updatedAt"`
+	UpdatedBy        string    `json:"updatedBy"`
+}
+
+// WorkSeatSettingsEnvelope defines model for WorkSeatSettingsEnvelope.
+type WorkSeatSettingsEnvelope struct {
+	Data WorkSeatSettings `json:"data"`
+}
+
+// WorkSeatSettingsUpdateRequest defines model for WorkSeatSettingsUpdateRequest.
+type WorkSeatSettingsUpdateRequest struct {
+	AutoProvisionSSO bool `json:"autoProvisionSso,omitempty"`
+	EnforceSeatCheck bool `json:"enforceSeatCheck,omitempty"`
+	SeatLimit        int  `json:"seatLimit,omitempty"`
+}
+
+// WorkSeqRange defines model for WorkSeqRange.
+type WorkSeqRange struct {
+	FromSeq int64 `json:"fromSeq"`
+	ToSeq   int64 `json:"toSeq"`
+}
+
+// WorkSessionExtractSkillRequest defines model for WorkSessionExtractSkillRequest.
+type WorkSessionExtractSkillRequest struct {
+	Description   string                                   `json:"description,omitempty"`
+	Name          string                                   `json:"name"`
+	Tags          []string                                 `json:"tags,omitempty"`
+	TargetTeamIDs []string                                 `json:"targetTeamIds,omitempty"`
+	Visibility    WorkSessionExtractSkillRequestVisibility `json:"visibility,omitempty"`
+}
+
+// WorkSessionExtractSkillRequestVisibility defines model for WorkSessionExtractSkillRequest.Visibility.
+type WorkSessionExtractSkillRequestVisibility string
+
+// WorkSessionExtractionEnvelope defines model for WorkSessionExtractionEnvelope.
+type WorkSessionExtractionEnvelope struct {
+	Data WorkExtractionRecord `json:"data"`
+}
+
+// WorkSessionPromoteDatasetRequest defines model for WorkSessionPromoteDatasetRequest.
+type WorkSessionPromoteDatasetRequest struct {
+	DatasetID string                                 `json:"datasetId,omitempty"`
+	Format    WorkSessionPromoteDatasetRequestFormat `json:"format"`
+	Name      string                                 `json:"name"`
+	Version   string                                 `json:"version,omitempty"`
+}
+
+// WorkSessionPromoteDatasetRequestFormat defines model for WorkSessionPromoteDatasetRequest.Format.
+type WorkSessionPromoteDatasetRequestFormat string
+
+// WorkSessionTagsUpdateRequest defines model for WorkSessionTagsUpdateRequest.
+type WorkSessionTagsUpdateRequest struct {
+	Tags []string `json:"tags"`
+}
+
+// WorkSyncReconcileEnvelope defines model for WorkSyncReconcileEnvelope.
+type WorkSyncReconcileEnvelope struct {
+	Data WorkSyncReconcileResult `json:"data"`
+}
+
+// WorkSyncReconcileRequest defines model for WorkSyncReconcileRequest.
+type WorkSyncReconcileRequest struct {
+	DeviceID     string `json:"deviceId"`
+	DigestSha256 string `json:"digestSha256"`
+	LastLocalSeq int64  `json:"lastLocalSeq"`
+	MessageCount int    `json:"messageCount"`
+	SessionCount int    `json:"sessionCount"`
+}
+
+// WorkSyncReconcileResult defines model for WorkSyncReconcileResult.
+type WorkSyncReconcileResult struct {
+	InSync             bool            `json:"inSync"`
+	MissingRanges      []WorkSeqRange  `json:"missingRanges"`
+	ServerAckedSeq     int64           `json:"serverAckedSeq"`
+	ServerMessageCount int             `json:"serverMessageCount"`
+	ServerSessionCount int             `json:"serverSessionCount"`
+	Tombstones         []WorkTombstone `json:"tombstones"`
+}
+
+// WorkTeamAdoptionItem defines model for WorkTeamAdoptionItem.
+type WorkTeamAdoptionItem struct {
+	ActiveUsers   int    `json:"activeUsers"`
+	DlpAlerts     int    `json:"dlpAlerts"`
+	MessagesCount int    `json:"messagesCount"`
+	SessionsCount int    `json:"sessionsCount"`
+	TeamID        string `json:"teamId"`
+}
+
+// WorkTombstone defines model for WorkTombstone.
+type WorkTombstone struct {
+	EntityID   string    `json:"entityId"`
+	EntityType string    `json:"entityType"`
+	IssuedAt   time.Time `json:"issuedAt"`
+	Reason     string    `json:"reason"`
+}
+
+// WorkTopAssetItem defines model for WorkTopAssetItem.
+type WorkTopAssetItem struct {
+	AssetID    string `json:"assetId"`
+	CloneCount int    `json:"cloneCount"`
+	Kind       string `json:"kind"`
+	Name       string `json:"name"`
+	Visibility string `json:"visibility"`
+}
+
+// WorkUsageSummary defines model for WorkUsageSummary.
+type WorkUsageSummary struct {
+	ArtifactCount     int       `json:"artifactCount"`
+	DlpMatchedCount   int       `json:"dlpMatchedCount"`
+	MessageCount      int       `json:"messageCount"`
+	PeriodEnd         time.Time `json:"periodEnd"`
+	PeriodStart       time.Time `json:"periodStart"`
+	SessionCount      int       `json:"sessionCount"`
+	SyncedDeviceCount int       `json:"syncedDeviceCount"`
+	ToolTraceCount    int       `json:"toolTraceCount"`
+	UserID            string    `json:"userId"`
+}
+
+// WorkUsageSummaryEnvelope defines model for WorkUsageSummaryEnvelope.
+type WorkUsageSummaryEnvelope struct {
+	Data WorkUsageSummary `json:"data"`
 }
 
 // WorkbenchAdapter defines model for WorkbenchAdapter.
@@ -48689,6 +52070,7 @@ type WorkflowCatalogScope struct {
 // WorkflowNodeRun defines model for WorkflowNodeRun.
 type WorkflowNodeRun struct {
 	BuildRecordID        string                 `json:"buildRecordId,omitempty"`
+	ChannelPublicationID string                 `json:"channelPublicationId,omitempty"`
 	ControlCall          *ToolInvocationRequest `json:"controlCall,omitempty"`
 	DeliveryPlanID       string                 `json:"deliveryPlanId,omitempty"`
 	DispatchAttempted    bool                   `json:"dispatchAttempted,omitempty"`
@@ -48707,34 +52089,11 @@ type WorkflowNodeRun struct {
 	Summary              string                 `json:"summary,omitempty"`
 	TargetID             string                 `json:"targetId,omitempty"`
 	Type                 string                 `json:"type"`
+	VMDeploymentID       string                 `json:"vmDeploymentId,omitempty"`
 }
 
 // WorkflowNodeRunStage defines model for WorkflowNodeRun.Stage.
 type WorkflowNodeRunStage string
-
-// WorkflowRequestInput defines model for WorkflowRequestInput.
-type WorkflowRequestInput struct {
-	IdempotencyKey string                 `json:"idempotencyKey"`
-	Workflow       WorkflowTriggerRequest `json:"workflow"`
-}
-
-// WorkflowRequestReceipt defines model for WorkflowRequestReceipt.
-type WorkflowRequestReceipt struct {
-	ErrorCode        string                                 `json:"errorCode,omitempty"`
-	ID               string                                 `json:"id"`
-	RequestKey       string                                 `json:"requestKey"`
-	Run              *WorkflowRun                           `json:"run,omitempty"`
-	RunID            string                                 `json:"runId"`
-	SubmissionStatus WorkflowRequestReceiptSubmissionStatus `json:"submissionStatus"`
-}
-
-// WorkflowRequestReceiptSubmissionStatus defines model for WorkflowRequestReceipt.SubmissionStatus.
-type WorkflowRequestReceiptSubmissionStatus string
-
-// WorkflowRequestReceiptEnvelope defines model for WorkflowRequestReceiptEnvelope.
-type WorkflowRequestReceiptEnvelope struct {
-	Data WorkflowRequestReceipt `json:"data"`
-}
 
 // WorkflowRun defines model for WorkflowRun.
 type WorkflowRun struct {
@@ -48756,11 +52115,6 @@ type WorkflowRun struct {
 
 // WorkflowRunScope defines model for WorkflowRun.Scope.
 type WorkflowRunScope string
-
-// WorkflowRunEnvelope defines model for WorkflowRunEnvelope.
-type WorkflowRunEnvelope struct {
-	Data WorkflowRun `json:"data"`
-}
 
 // WorkflowStep defines model for WorkflowStep.
 type WorkflowStep struct {
@@ -48826,26 +52180,6 @@ type WorkflowTemplateInput struct {
 // WorkflowTemplateListEnvelope defines model for WorkflowTemplateListEnvelope.
 type WorkflowTemplateListEnvelope struct {
 	Data []WorkflowTemplate `json:"data"`
-}
-
-// WorkflowTriggerRequest defines model for WorkflowTriggerRequest.
-type WorkflowTriggerRequest struct {
-	ApplicationEnvironmentID string                   `json:"applicationEnvironmentId,omitempty"`
-	ApplicationID            string                   `json:"applicationId"`
-	BuildArgs                *TemplateParameterValues `json:"buildArgs,omitempty"`
-	BuildSourceID            string                   `json:"buildSourceId,omitempty"`
-	ClusterID                string                   `json:"clusterId,omitempty"`
-	ContainerName            string                   `json:"containerName,omitempty"`
-	DeploymentName           string                   `json:"deploymentName,omitempty"`
-	ImageTag                 string                   `json:"imageTag,omitempty"`
-	Namespace                string                   `json:"namespace,omitempty"`
-	RefName                  string                   `json:"refName,omitempty"`
-	RefType                  string                   `json:"refType,omitempty"`
-	ReleaseName              string                   `json:"releaseName,omitempty"`
-	TriggerBuild             bool                     `json:"triggerBuild,omitempty"`
-	TriggerRelease           bool                     `json:"triggerRelease,omitempty"`
-	Variables                *TemplateParameterValues `json:"variables,omitempty"`
-	WorkflowName             string                   `json:"workflowName,omitempty"`
 }
 
 // WorkspaceHostedAppDeploymentRequest defines model for WorkspaceHostedAppDeploymentRequest.
@@ -48936,9 +52270,6 @@ type AutomationPolicyID = string
 // BrowserHandoffID defines model for BrowserHandoffID.
 type BrowserHandoffID = string
 
-// BuildID defines model for BuildID.
-type BuildID = string
-
 // BuildTemplateID defines model for BuildTemplateID.
 type BuildTemplateID = string
 
@@ -48971,9 +52302,6 @@ type ComputeProviderKey = string
 
 // ComputeResourceID defines model for ComputeResourceID.
 type ComputeResourceID = string
-
-// ComputeTaskID defines model for ComputeTaskID.
-type ComputeTaskID = string
 
 // ControlPlaneBackupID defines model for ControlPlaneBackupID.
 type ControlPlaneBackupID = string
@@ -49103,6 +52431,9 @@ type KubernetesNamespaceDefaultQuery = string
 
 // KubernetesNamespaceQuery defines model for KubernetesNamespaceQuery.
 type KubernetesNamespaceQuery = string
+
+// KubernetesNamespacesQuery defines model for KubernetesNamespacesQuery.
+type KubernetesNamespacesQuery = string
 
 // KubernetesNativeExecutionID defines model for KubernetesNativeExecutionID.
 type KubernetesNativeExecutionID = openapi_types.UUID
@@ -49241,9 +52572,6 @@ type RegistryConnectionID = string
 
 // RelayState defines model for RelayState.
 type RelayState = string
-
-// ReleaseID defines model for ReleaseID.
-type ReleaseID = string
 
 // RepositoryID defines model for RepositoryID.
 type RepositoryID = string
@@ -50159,6 +53487,51 @@ type ListApplicationsParams struct {
 	Limit  int    `form:"limit,omitempty" json:"limit,omitempty"`
 }
 
+// ListAssetAuditItemsParams defines parameters for ListAssetAuditItems.
+type ListAssetAuditItemsParams struct {
+	AuditTrack   AssetAuditTrack        `form:"auditTrack,omitempty" json:"auditTrack,omitempty"`
+	ResultStatus AssetAuditResultStatus `form:"resultStatus,omitempty" json:"resultStatus,omitempty"`
+	MineOnly     bool                   `form:"mineOnly,omitempty" json:"mineOnly,omitempty"`
+}
+
+// ListAssetContractsParams defines parameters for ListAssetContracts.
+type ListAssetContractsParams struct {
+	ContractKind AssetContractKind `form:"contractKind,omitempty" json:"contractKind,omitempty"`
+}
+
+// GetAssetLeaseWasteReportParams defines parameters for GetAssetLeaseWasteReport.
+type GetAssetLeaseWasteReportParams struct {
+	OfflineDays int `form:"offlineDays,omitempty" json:"offlineDays,omitempty"`
+}
+
+// ListAssetIdentifierStockParams defines parameters for ListAssetIdentifierStock.
+type ListAssetIdentifierStockParams struct {
+	Kind    AssetIdentifierKind   `form:"kind,omitempty" json:"kind,omitempty"`
+	BatchID string                `form:"batchId,omitempty" json:"batchId,omitempty"`
+	Status  AssetIdentifierStatus `form:"status,omitempty" json:"status,omitempty"`
+}
+
+// ListAssetRequestsParams defines parameters for ListAssetRequests.
+type ListAssetRequestsParams struct {
+	Status      AssetRequestStatus `form:"status,omitempty" json:"status,omitempty"`
+	RequestKind AssetRequestKind   `form:"requestKind,omitempty" json:"requestKind,omitempty"`
+}
+
+// ListAssetsParams defines parameters for ListAssets.
+type ListAssetsParams struct {
+	Search          string               `form:"search,omitempty" json:"search,omitempty"`
+	CategoryID      string               `form:"categoryId,omitempty" json:"categoryId,omitempty"`
+	LocationID      string               `form:"locationId,omitempty" json:"locationId,omitempty"`
+	HolderUserID    string               `form:"holderUserId,omitempty" json:"holderUserId,omitempty"`
+	TrackingMode    AssetTrackingMode    `form:"trackingMode,omitempty" json:"trackingMode,omitempty"`
+	OwnershipType   AssetOwnershipType   `form:"ownershipType,omitempty" json:"ownershipType,omitempty"`
+	UsageStatus     AssetUsageStatus     `form:"usageStatus,omitempty" json:"usageStatus,omitempty"`
+	HealthStatus    AssetHealthStatus    `form:"healthStatus,omitempty" json:"healthStatus,omitempty"`
+	LifecycleStatus AssetLifecycleStatus `form:"lifecycleStatus,omitempty" json:"lifecycleStatus,omitempty"`
+	Page            int                  `form:"page,omitempty" json:"page,omitempty"`
+	PageSize        int                  `form:"pageSize,omitempty" json:"pageSize,omitempty"`
+}
+
 // ListPlatformAuditLogsParams defines parameters for ListPlatformAuditLogs.
 type ListPlatformAuditLogsParams struct {
 	ActorID      string    `form:"actorId,omitempty" json:"actorId,omitempty"`
@@ -50212,13 +53585,6 @@ type HandleProviderCallbackParams struct {
 	State OIDCState `form:"state,omitempty" json:"state,omitempty"`
 }
 
-// ListBuildRecordsParams defines parameters for ListBuildRecords.
-type ListBuildRecordsParams struct {
-	ApplicationID string `form:"applicationId,omitempty" json:"applicationId,omitempty"`
-	BuildSourceID string `form:"buildSourceId,omitempty" json:"buildSourceId,omitempty"`
-	Limit         int    `form:"limit,omitempty" json:"limit,omitempty"`
-}
-
 // ListKubernetesClusterRoleBindingsParams defines parameters for ListKubernetesClusterRoleBindings.
 type ListKubernetesClusterRoleBindingsParams struct {
 	// SubjectKind Optional RBAC subject filter. The current implementation accepts ServiceAccount.
@@ -50229,8 +53595,8 @@ type ListKubernetesClusterRoleBindingsParams struct {
 
 // ListKubernetesRoleBindingsParams defines parameters for ListKubernetesRoleBindings.
 type ListKubernetesRoleBindingsParams struct {
-	// Namespace Omit to aggregate across namespaces when the operation supports cluster-wide reads.
-	Namespace KubernetesNamespaceQuery `form:"namespace,omitempty" json:"namespace,omitempty"`
+	// Namespaces Filter by one or more comma-separated Kubernetes namespaces (at most 32). Omit to aggregate across all authorized namespaces.
+	Namespaces KubernetesNamespacesQuery `form:"namespaces,omitempty" json:"namespaces,omitempty"`
 
 	// SubjectKind Optional RBAC subject filter. The current implementation accepts ServiceAccount.
 	SubjectKind      KubernetesSubjectKindQuery      `form:"subjectKind,omitempty" json:"subjectKind,omitempty"`
@@ -50252,8 +53618,8 @@ type GetKubernetesRoleBindingYamlParams struct {
 
 // ListKubernetesRolesParams defines parameters for ListKubernetesRoles.
 type ListKubernetesRolesParams struct {
-	// Namespace Omit to aggregate across namespaces when the operation supports cluster-wide reads.
-	Namespace KubernetesNamespaceQuery `form:"namespace,omitempty" json:"namespace,omitempty"`
+	// Namespaces Filter by one or more comma-separated Kubernetes namespaces (at most 32). Omit to aggregate across all authorized namespaces.
+	Namespaces KubernetesNamespacesQuery `form:"namespaces,omitempty" json:"namespaces,omitempty"`
 }
 
 // GetKubernetesRoleDetailParams defines parameters for GetKubernetesRoleDetail.
@@ -50270,8 +53636,8 @@ type GetKubernetesRoleYamlParams struct {
 
 // ListKubernetesServiceAccountsParams defines parameters for ListKubernetesServiceAccounts.
 type ListKubernetesServiceAccountsParams struct {
-	// Namespace Omit to aggregate across namespaces when the operation supports cluster-wide reads.
-	Namespace KubernetesNamespaceQuery `form:"namespace,omitempty" json:"namespace,omitempty"`
+	// Namespaces Filter by one or more comma-separated Kubernetes namespaces (at most 32). Omit to aggregate across all authorized namespaces.
+	Namespaces KubernetesNamespacesQuery `form:"namespaces,omitempty" json:"namespaces,omitempty"`
 }
 
 // GetKubernetesServiceAccountDetailParams defines parameters for GetKubernetesServiceAccountDetail.
@@ -50288,8 +53654,8 @@ type GetKubernetesServiceAccountYamlParams struct {
 
 // ListKubernetesConfigMapsParams defines parameters for ListKubernetesConfigMaps.
 type ListKubernetesConfigMapsParams struct {
-	// Namespace Omit to aggregate across namespaces when the operation supports cluster-wide reads.
-	Namespace KubernetesNamespaceQuery `form:"namespace,omitempty" json:"namespace,omitempty"`
+	// Namespaces Filter by one or more comma-separated Kubernetes namespaces (at most 32). Omit to aggregate across all authorized namespaces.
+	Namespaces KubernetesNamespacesQuery `form:"namespaces,omitempty" json:"namespaces,omitempty"`
 }
 
 // UpdateKubernetesConfigMapDataParams defines parameters for UpdateKubernetesConfigMapData.
@@ -50318,8 +53684,8 @@ type GetKubernetesConfigMapYamlParams struct {
 
 // ListKubernetesHorizontalPodAutoscalersParams defines parameters for ListKubernetesHorizontalPodAutoscalers.
 type ListKubernetesHorizontalPodAutoscalersParams struct {
-	// Namespace Omit to aggregate across namespaces when the operation supports cluster-wide reads.
-	Namespace KubernetesNamespaceQuery `form:"namespace,omitempty" json:"namespace,omitempty"`
+	// Namespaces Filter by one or more comma-separated Kubernetes namespaces (at most 32). Omit to aggregate across all authorized namespaces.
+	Namespaces KubernetesNamespacesQuery `form:"namespaces,omitempty" json:"namespaces,omitempty"`
 }
 
 // DeleteKubernetesHorizontalPodAutoscalerParams defines parameters for DeleteKubernetesHorizontalPodAutoscaler.
@@ -50348,14 +53714,14 @@ type ApplyKubernetesHorizontalPodAutoscalerYamlParams struct {
 
 // ListKubernetesLeasesParams defines parameters for ListKubernetesLeases.
 type ListKubernetesLeasesParams struct {
-	// Namespace Omit to aggregate across namespaces when the operation supports cluster-wide reads.
-	Namespace KubernetesNamespaceQuery `form:"namespace,omitempty" json:"namespace,omitempty"`
+	// Namespaces Filter by one or more comma-separated Kubernetes namespaces (at most 32). Omit to aggregate across all authorized namespaces.
+	Namespaces KubernetesNamespacesQuery `form:"namespaces,omitempty" json:"namespaces,omitempty"`
 }
 
 // ListKubernetesLimitRangesParams defines parameters for ListKubernetesLimitRanges.
 type ListKubernetesLimitRangesParams struct {
-	// Namespace Omit to aggregate across namespaces when the operation supports cluster-wide reads.
-	Namespace KubernetesNamespaceQuery `form:"namespace,omitempty" json:"namespace,omitempty"`
+	// Namespaces Filter by one or more comma-separated Kubernetes namespaces (at most 32). Omit to aggregate across all authorized namespaces.
+	Namespaces KubernetesNamespacesQuery `form:"namespaces,omitempty" json:"namespaces,omitempty"`
 }
 
 // GetKubernetesLimitRangeDetailParams defines parameters for GetKubernetesLimitRangeDetail.
@@ -50366,8 +53732,8 @@ type GetKubernetesLimitRangeDetailParams struct {
 
 // ListKubernetesPodDisruptionBudgetsParams defines parameters for ListKubernetesPodDisruptionBudgets.
 type ListKubernetesPodDisruptionBudgetsParams struct {
-	// Namespace Omit to aggregate across namespaces when the operation supports cluster-wide reads.
-	Namespace KubernetesNamespaceQuery `form:"namespace,omitempty" json:"namespace,omitempty"`
+	// Namespaces Filter by one or more comma-separated Kubernetes namespaces (at most 32). Omit to aggregate across all authorized namespaces.
+	Namespaces KubernetesNamespacesQuery `form:"namespaces,omitempty" json:"namespaces,omitempty"`
 }
 
 // DeleteKubernetesPodDisruptionBudgetParams defines parameters for DeleteKubernetesPodDisruptionBudget.
@@ -50396,8 +53762,8 @@ type ApplyKubernetesPodDisruptionBudgetYamlParams struct {
 
 // ListKubernetesResourceQuotasParams defines parameters for ListKubernetesResourceQuotas.
 type ListKubernetesResourceQuotasParams struct {
-	// Namespace Omit to aggregate across namespaces when the operation supports cluster-wide reads.
-	Namespace KubernetesNamespaceQuery `form:"namespace,omitempty" json:"namespace,omitempty"`
+	// Namespaces Filter by one or more comma-separated Kubernetes namespaces (at most 32). Omit to aggregate across all authorized namespaces.
+	Namespaces KubernetesNamespacesQuery `form:"namespaces,omitempty" json:"namespaces,omitempty"`
 }
 
 // GetKubernetesResourceQuotaDetailParams defines parameters for GetKubernetesResourceQuotaDetail.
@@ -50408,8 +53774,8 @@ type GetKubernetesResourceQuotaDetailParams struct {
 
 // ListKubernetesSecretMetadataParams defines parameters for ListKubernetesSecretMetadata.
 type ListKubernetesSecretMetadataParams struct {
-	// Namespace Omit to aggregate across namespaces when the operation supports cluster-wide reads.
-	Namespace KubernetesNamespaceQuery `form:"namespace,omitempty" json:"namespace,omitempty"`
+	// Namespaces Filter by one or more comma-separated Kubernetes namespaces (at most 32). Omit to aggregate across all authorized namespaces.
+	Namespaces KubernetesNamespacesQuery `form:"namespaces,omitempty" json:"namespaces,omitempty"`
 }
 
 // GetKubernetesSecretCertificateParams defines parameters for GetKubernetesSecretCertificate.
@@ -50448,9 +53814,9 @@ type ApplyKubernetesSecretYamlParams struct {
 
 // ListKubernetesClusterEventsParams defines parameters for ListKubernetesClusterEvents.
 type ListKubernetesClusterEventsParams struct {
-	// Namespace Omit to aggregate across namespaces when the operation supports cluster-wide reads.
-	Namespace KubernetesNamespaceQuery  `form:"namespace,omitempty" json:"namespace,omitempty"`
-	Limit     KubernetesEventLimitQuery `form:"limit,omitempty" json:"limit,omitempty"`
+	// Namespaces Filter by one or more comma-separated Kubernetes namespaces (at most 32). Omit to aggregate across all authorized namespaces.
+	Namespaces KubernetesNamespacesQuery `form:"namespaces,omitempty" json:"namespaces,omitempty"`
+	Limit      KubernetesEventLimitQuery `form:"limit,omitempty" json:"limit,omitempty"`
 }
 
 // DeleteKubernetesCustomResourceDefinitionParams defines parameters for DeleteKubernetesCustomResourceDefinition.
@@ -50467,8 +53833,8 @@ type GetKubernetesCustomResourceAccessParams struct {
 
 // ListKubernetesCustomResourcesParams defines parameters for ListKubernetesCustomResources.
 type ListKubernetesCustomResourcesParams struct {
-	// Namespace Omit to aggregate across namespaces when the operation supports cluster-wide reads.
-	Namespace KubernetesNamespaceQuery `form:"namespace,omitempty" json:"namespace,omitempty"`
+	// Namespaces Filter by one or more comma-separated Kubernetes namespaces (at most 32). Omit to aggregate across all authorized namespaces.
+	Namespaces KubernetesNamespacesQuery `form:"namespaces,omitempty" json:"namespaces,omitempty"`
 }
 
 // DeleteKubernetesCustomResourceParams defines parameters for DeleteKubernetesCustomResource.
@@ -50494,8 +53860,8 @@ type GetKubernetesHelmChartDetailParams struct {
 
 // ListKubernetesHelmReleasesParams defines parameters for ListKubernetesHelmReleases.
 type ListKubernetesHelmReleasesParams struct {
-	// Namespace Omit to aggregate across namespaces when the operation supports cluster-wide reads.
-	Namespace KubernetesNamespaceQuery `form:"namespace,omitempty" json:"namespace,omitempty"`
+	// Namespaces Filter by one or more comma-separated Kubernetes namespaces (at most 32). Omit to aggregate across all authorized namespaces.
+	Namespaces KubernetesNamespacesQuery `form:"namespaces,omitempty" json:"namespaces,omitempty"`
 }
 
 // GetKubernetesHelmReleaseDetailParams defines parameters for GetKubernetesHelmReleaseDetail.
@@ -50534,10 +53900,19 @@ type UpdateKubernetesHelmReleaseValuesParams struct {
 	Namespace string `form:"namespace" json:"namespace"`
 }
 
+// GetKubernetesNodeMetricsParams defines parameters for GetKubernetesNodeMetrics.
+type GetKubernetesNodeMetricsParams struct {
+	Node         string    `form:"node,omitempty" json:"node,omitempty"`
+	From         time.Time `form:"from,omitempty" json:"from,omitempty"`
+	To           time.Time `form:"to,omitempty" json:"to,omitempty"`
+	RangeMinutes int       `form:"rangeMinutes,omitempty" json:"rangeMinutes,omitempty"`
+	StepSeconds  int       `form:"stepSeconds,omitempty" json:"stepSeconds,omitempty"`
+}
+
 // ListKubernetesBackendTLSPoliciesParams defines parameters for ListKubernetesBackendTLSPolicies.
 type ListKubernetesBackendTLSPoliciesParams struct {
-	// Namespace Omit to aggregate across namespaces when the operation supports cluster-wide reads.
-	Namespace KubernetesNamespaceQuery `form:"namespace,omitempty" json:"namespace,omitempty"`
+	// Namespaces Filter by one or more comma-separated Kubernetes namespaces (at most 32). Omit to aggregate across all authorized namespaces.
+	Namespaces KubernetesNamespacesQuery `form:"namespaces,omitempty" json:"namespaces,omitempty"`
 }
 
 // DeleteKubernetesBackendTLSPolicyParams defines parameters for DeleteKubernetesBackendTLSPolicy.
@@ -50566,8 +53941,8 @@ type ApplyKubernetesBackendTLSPolicyYamlParams struct {
 
 // ListKubernetesEndpointSlicesParams defines parameters for ListKubernetesEndpointSlices.
 type ListKubernetesEndpointSlicesParams struct {
-	// Namespace Omit to aggregate across namespaces when the operation supports cluster-wide reads.
-	Namespace KubernetesNamespaceQuery `form:"namespace,omitempty" json:"namespace,omitempty"`
+	// Namespaces Filter by one or more comma-separated Kubernetes namespaces (at most 32). Omit to aggregate across all authorized namespaces.
+	Namespaces KubernetesNamespacesQuery `form:"namespaces,omitempty" json:"namespaces,omitempty"`
 }
 
 // GetKubernetesEndpointSliceDetailParams defines parameters for GetKubernetesEndpointSliceDetail.
@@ -50578,8 +53953,8 @@ type GetKubernetesEndpointSliceDetailParams struct {
 
 // ListKubernetesGatewaysParams defines parameters for ListKubernetesGateways.
 type ListKubernetesGatewaysParams struct {
-	// Namespace Omit to aggregate across namespaces when the operation supports cluster-wide reads.
-	Namespace KubernetesNamespaceQuery `form:"namespace,omitempty" json:"namespace,omitempty"`
+	// Namespaces Filter by one or more comma-separated Kubernetes namespaces (at most 32). Omit to aggregate across all authorized namespaces.
+	Namespaces KubernetesNamespacesQuery `form:"namespaces,omitempty" json:"namespaces,omitempty"`
 }
 
 // GetKubernetesGatewayDetailParams defines parameters for GetKubernetesGatewayDetail.
@@ -50590,8 +53965,8 @@ type GetKubernetesGatewayDetailParams struct {
 
 // ListKubernetesGRPCRoutesParams defines parameters for ListKubernetesGRPCRoutes.
 type ListKubernetesGRPCRoutesParams struct {
-	// Namespace Omit to aggregate across namespaces when the operation supports cluster-wide reads.
-	Namespace KubernetesNamespaceQuery `form:"namespace,omitempty" json:"namespace,omitempty"`
+	// Namespaces Filter by one or more comma-separated Kubernetes namespaces (at most 32). Omit to aggregate across all authorized namespaces.
+	Namespaces KubernetesNamespacesQuery `form:"namespaces,omitempty" json:"namespaces,omitempty"`
 }
 
 // DeleteKubernetesGRPCRouteParams defines parameters for DeleteKubernetesGRPCRoute.
@@ -50620,8 +53995,8 @@ type ApplyKubernetesGRPCRouteYamlParams struct {
 
 // ListKubernetesHTTPRoutesParams defines parameters for ListKubernetesHTTPRoutes.
 type ListKubernetesHTTPRoutesParams struct {
-	// Namespace Omit to aggregate across namespaces when the operation supports cluster-wide reads.
-	Namespace KubernetesNamespaceQuery `form:"namespace,omitempty" json:"namespace,omitempty"`
+	// Namespaces Filter by one or more comma-separated Kubernetes namespaces (at most 32). Omit to aggregate across all authorized namespaces.
+	Namespaces KubernetesNamespacesQuery `form:"namespaces,omitempty" json:"namespaces,omitempty"`
 }
 
 // DeleteKubernetesHTTPRouteParams defines parameters for DeleteKubernetesHTTPRoute.
@@ -50650,8 +54025,8 @@ type ApplyKubernetesHTTPRouteYamlParams struct {
 
 // ListKubernetesIngressesParams defines parameters for ListKubernetesIngresses.
 type ListKubernetesIngressesParams struct {
-	// Namespace Omit to aggregate across namespaces when the operation supports cluster-wide reads.
-	Namespace KubernetesNamespaceQuery `form:"namespace,omitempty" json:"namespace,omitempty"`
+	// Namespaces Filter by one or more comma-separated Kubernetes namespaces (at most 32). Omit to aggregate across all authorized namespaces.
+	Namespaces KubernetesNamespacesQuery `form:"namespaces,omitempty" json:"namespaces,omitempty"`
 }
 
 // GetKubernetesIngressDetailParams defines parameters for GetKubernetesIngressDetail.
@@ -50673,8 +54048,8 @@ type ApplyKubernetesIngressYamlParams struct {
 
 // ListKubernetesNetworkPoliciesParams defines parameters for ListKubernetesNetworkPolicies.
 type ListKubernetesNetworkPoliciesParams struct {
-	// Namespace Omit to aggregate across namespaces when the operation supports cluster-wide reads.
-	Namespace KubernetesNamespaceQuery `form:"namespace,omitempty" json:"namespace,omitempty"`
+	// Namespaces Filter by one or more comma-separated Kubernetes namespaces (at most 32). Omit to aggregate across all authorized namespaces.
+	Namespaces KubernetesNamespacesQuery `form:"namespaces,omitempty" json:"namespaces,omitempty"`
 }
 
 // GetKubernetesNetworkPolicyDetailParams defines parameters for GetKubernetesNetworkPolicyDetail.
@@ -50685,8 +54060,8 @@ type GetKubernetesNetworkPolicyDetailParams struct {
 
 // ListKubernetesReferenceGrantsParams defines parameters for ListKubernetesReferenceGrants.
 type ListKubernetesReferenceGrantsParams struct {
-	// Namespace Omit to aggregate across namespaces when the operation supports cluster-wide reads.
-	Namespace KubernetesNamespaceQuery `form:"namespace,omitempty" json:"namespace,omitempty"`
+	// Namespaces Filter by one or more comma-separated Kubernetes namespaces (at most 32). Omit to aggregate across all authorized namespaces.
+	Namespaces KubernetesNamespacesQuery `form:"namespaces,omitempty" json:"namespaces,omitempty"`
 }
 
 // DeleteKubernetesReferenceGrantParams defines parameters for DeleteKubernetesReferenceGrant.
@@ -50715,8 +54090,8 @@ type ApplyKubernetesReferenceGrantYamlParams struct {
 
 // ListKubernetesServicesParams defines parameters for ListKubernetesServices.
 type ListKubernetesServicesParams struct {
-	// Namespace Omit to aggregate across namespaces when the operation supports cluster-wide reads.
-	Namespace KubernetesNamespaceQuery `form:"namespace,omitempty" json:"namespace,omitempty"`
+	// Namespaces Filter by one or more comma-separated Kubernetes namespaces (at most 32). Omit to aggregate across all authorized namespaces.
+	Namespaces KubernetesNamespacesQuery `form:"namespaces,omitempty" json:"namespaces,omitempty"`
 }
 
 // GetKubernetesServiceDetailParams defines parameters for GetKubernetesServiceDetail.
@@ -50747,8 +54122,8 @@ type ApplyKubernetesServiceYamlParams struct {
 
 // ListKubernetesTLSCertificatesParams defines parameters for ListKubernetesTLSCertificates.
 type ListKubernetesTLSCertificatesParams struct {
-	// Namespace Omit to aggregate across namespaces when the operation supports cluster-wide reads.
-	Namespace  KubernetesNamespaceQuery                      `form:"namespace,omitempty" json:"namespace,omitempty"`
+	// Namespaces Filter by one or more comma-separated Kubernetes namespaces (at most 32). Omit to aggregate across all authorized namespaces.
+	Namespaces KubernetesNamespacesQuery                     `form:"namespaces,omitempty" json:"namespaces,omitempty"`
 	SourceKind ListKubernetesTLSCertificatesParamsSourceKind `form:"sourceKind,omitempty" json:"sourceKind,omitempty"`
 
 	// SourceName Requires sourceKind and an explicit namespace.
@@ -50774,23 +54149,13 @@ type ListKubernetesTLSCertificatesParamsWindowDays int
 
 // GetKubernetesNetworkTopologyParams defines parameters for GetKubernetesNetworkTopology.
 type GetKubernetesNetworkTopologyParams struct {
-	// Namespace Omit to aggregate across namespaces when the operation supports cluster-wide reads.
-	Namespace KubernetesNamespaceQuery `form:"namespace,omitempty" json:"namespace,omitempty"`
+	// Namespaces Filter by one or more comma-separated Kubernetes namespaces (at most 32). Omit to aggregate across all authorized namespaces.
+	Namespaces KubernetesNamespacesQuery `form:"namespaces,omitempty" json:"namespaces,omitempty"`
 }
 
 // ExecuteKubernetesResourceCreateParams defines parameters for ExecuteKubernetesResourceCreate.
 type ExecuteKubernetesResourceCreateParams struct {
 	IdempotencyKey IdempotencyKey `json:"Idempotency-Key"`
-}
-
-// GetKubernetesResourceMonitoringParams defines parameters for GetKubernetesResourceMonitoring.
-type GetKubernetesResourceMonitoringParams struct {
-	View         ResourceMonitoringViewName `form:"view" json:"view"`
-	Node         string                     `form:"node,omitempty" json:"node,omitempty"`
-	From         time.Time                  `form:"from,omitempty" json:"from,omitempty"`
-	To           time.Time                  `form:"to,omitempty" json:"to,omitempty"`
-	RangeMinutes int                        `form:"rangeMinutes,omitempty" json:"rangeMinutes,omitempty"`
-	StepSeconds  int                        `form:"stepSeconds,omitempty" json:"stepSeconds,omitempty"`
 }
 
 // GetKubernetesResourceGraphParams defines parameters for GetKubernetesResourceGraph.
@@ -50821,9 +54186,9 @@ type SearchKubernetesResourcesParams struct {
 
 // StreamKubernetesResourceEventsParams defines parameters for StreamKubernetesResourceEvents.
 type StreamKubernetesResourceEventsParams struct {
-	// Namespace Omit to aggregate across namespaces when the operation supports cluster-wide reads.
-	Namespace KubernetesNamespaceQuery `form:"namespace,omitempty" json:"namespace,omitempty"`
-	Kinds     []string                 `form:"kinds,omitempty" json:"kinds,omitempty"`
+	// Namespaces Filter by one or more comma-separated Kubernetes namespaces (at most 32). Omit to aggregate across all authorized namespaces.
+	Namespaces KubernetesNamespacesQuery `form:"namespaces,omitempty" json:"namespaces,omitempty"`
+	Kinds      []string                  `form:"kinds,omitempty" json:"kinds,omitempty"`
 }
 
 // DeleteKubernetesResourceConditionalParams defines parameters for DeleteKubernetesResourceConditional.
@@ -50872,8 +54237,8 @@ type GetKubernetesSecurityPostureParams struct {
 
 // ListKubernetesPersistentVolumeClaimsParams defines parameters for ListKubernetesPersistentVolumeClaims.
 type ListKubernetesPersistentVolumeClaimsParams struct {
-	// Namespace Omit to aggregate across namespaces when the operation supports cluster-wide reads.
-	Namespace KubernetesNamespaceQuery `form:"namespace,omitempty" json:"namespace,omitempty"`
+	// Namespaces Filter by one or more comma-separated Kubernetes namespaces (at most 32). Omit to aggregate across all authorized namespaces.
+	Namespaces KubernetesNamespacesQuery `form:"namespaces,omitempty" json:"namespaces,omitempty"`
 }
 
 // GetKubernetesPersistentVolumeClaimDetailParams defines parameters for GetKubernetesPersistentVolumeClaimDetail.
@@ -50890,8 +54255,8 @@ type GetKubernetesPersistentVolumeClaimYamlParams struct {
 
 // ListKubernetesCronJobsParams defines parameters for ListKubernetesCronJobs.
 type ListKubernetesCronJobsParams struct {
-	// Namespace Omit to aggregate across namespaces when the operation supports cluster-wide reads.
-	Namespace KubernetesNamespaceQuery `form:"namespace,omitempty" json:"namespace,omitempty"`
+	// Namespaces Filter by one or more comma-separated Kubernetes namespaces (at most 32). Omit to aggregate across all authorized namespaces.
+	Namespaces KubernetesNamespacesQuery `form:"namespaces,omitempty" json:"namespaces,omitempty"`
 }
 
 // GetKubernetesCronJobDetailParams defines parameters for GetKubernetesCronJobDetail.
@@ -50920,8 +54285,8 @@ type GetKubernetesCronJobYamlParams struct {
 
 // ListKubernetesDaemonSetsParams defines parameters for ListKubernetesDaemonSets.
 type ListKubernetesDaemonSetsParams struct {
-	// Namespace Omit to aggregate across namespaces when the operation supports cluster-wide reads.
-	Namespace KubernetesNamespaceQuery `form:"namespace,omitempty" json:"namespace,omitempty"`
+	// Namespaces Filter by one or more comma-separated Kubernetes namespaces (at most 32). Omit to aggregate across all authorized namespaces.
+	Namespaces KubernetesNamespacesQuery `form:"namespaces,omitempty" json:"namespaces,omitempty"`
 }
 
 // GetKubernetesDaemonSetDetailParams defines parameters for GetKubernetesDaemonSetDetail.
@@ -50957,8 +54322,8 @@ type GetKubernetesDaemonSetYamlParams struct {
 
 // ListKubernetesDeploymentsParams defines parameters for ListKubernetesDeployments.
 type ListKubernetesDeploymentsParams struct {
-	// Namespace Omit to aggregate across namespaces when the operation supports cluster-wide reads.
-	Namespace KubernetesNamespaceQuery `form:"namespace,omitempty" json:"namespace,omitempty"`
+	// Namespaces Filter by one or more comma-separated Kubernetes namespaces (at most 32). Omit to aggregate across all authorized namespaces.
+	Namespaces KubernetesNamespacesQuery `form:"namespaces,omitempty" json:"namespaces,omitempty"`
 }
 
 // DeleteKubernetesDeploymentParams defines parameters for DeleteKubernetesDeployment.
@@ -51001,8 +54366,8 @@ type GetKubernetesDeploymentYamlParams struct {
 
 // ListKubernetesJobsParams defines parameters for ListKubernetesJobs.
 type ListKubernetesJobsParams struct {
-	// Namespace Omit to aggregate across namespaces when the operation supports cluster-wide reads.
-	Namespace KubernetesNamespaceQuery `form:"namespace,omitempty" json:"namespace,omitempty"`
+	// Namespaces Filter by one or more comma-separated Kubernetes namespaces (at most 32). Omit to aggregate across all authorized namespaces.
+	Namespaces KubernetesNamespacesQuery `form:"namespaces,omitempty" json:"namespaces,omitempty"`
 }
 
 // GetKubernetesJobDetailParams defines parameters for GetKubernetesJobDetail.
@@ -51034,14 +54399,14 @@ type GetKubernetesJobYamlParams struct {
 
 // GetKubernetesWorkloadOverviewParams defines parameters for GetKubernetesWorkloadOverview.
 type GetKubernetesWorkloadOverviewParams struct {
-	// Namespace Omit to aggregate across namespaces when the operation supports cluster-wide reads.
-	Namespace KubernetesNamespaceQuery `form:"namespace,omitempty" json:"namespace,omitempty"`
+	// Namespaces Filter by one or more comma-separated Kubernetes namespaces (at most 32). Omit to aggregate across all authorized namespaces.
+	Namespaces KubernetesNamespacesQuery `form:"namespaces,omitempty" json:"namespaces,omitempty"`
 }
 
 // ListKubernetesPodsParams defines parameters for ListKubernetesPods.
 type ListKubernetesPodsParams struct {
-	// Namespace Omit to aggregate across namespaces when the operation supports cluster-wide reads.
-	Namespace KubernetesNamespaceQuery `form:"namespace,omitempty" json:"namespace,omitempty"`
+	// Namespaces Filter by one or more comma-separated Kubernetes namespaces (at most 32). Omit to aggregate across all authorized namespaces.
+	Namespaces KubernetesNamespacesQuery `form:"namespaces,omitempty" json:"namespaces,omitempty"`
 }
 
 // DeleteKubernetesPodParams defines parameters for DeleteKubernetesPod.
@@ -51133,8 +54498,8 @@ type GetKubernetesPodYamlParams struct {
 
 // ListKubernetesReplicaSetsParams defines parameters for ListKubernetesReplicaSets.
 type ListKubernetesReplicaSetsParams struct {
-	// Namespace Omit to aggregate across namespaces when the operation supports cluster-wide reads.
-	Namespace KubernetesNamespaceQuery `form:"namespace,omitempty" json:"namespace,omitempty"`
+	// Namespaces Filter by one or more comma-separated Kubernetes namespaces (at most 32). Omit to aggregate across all authorized namespaces.
+	Namespaces KubernetesNamespacesQuery `form:"namespaces,omitempty" json:"namespaces,omitempty"`
 }
 
 // GetKubernetesReplicaSetDetailParams defines parameters for GetKubernetesReplicaSetDetail.
@@ -51160,8 +54525,8 @@ type GetKubernetesReplicaSetYamlParams struct {
 
 // ListKubernetesReplicationControllersParams defines parameters for ListKubernetesReplicationControllers.
 type ListKubernetesReplicationControllersParams struct {
-	// Namespace Omit to aggregate across namespaces when the operation supports cluster-wide reads.
-	Namespace KubernetesNamespaceQuery `form:"namespace,omitempty" json:"namespace,omitempty"`
+	// Namespaces Filter by one or more comma-separated Kubernetes namespaces (at most 32). Omit to aggregate across all authorized namespaces.
+	Namespaces KubernetesNamespacesQuery `form:"namespaces,omitempty" json:"namespaces,omitempty"`
 }
 
 // DeleteKubernetesReplicationControllerParams defines parameters for DeleteKubernetesReplicationController.
@@ -51193,8 +54558,8 @@ type GetKubernetesReplicationControllerYamlParams struct {
 
 // ListKubernetesStatefulSetsParams defines parameters for ListKubernetesStatefulSets.
 type ListKubernetesStatefulSetsParams struct {
-	// Namespace Omit to aggregate across namespaces when the operation supports cluster-wide reads.
-	Namespace KubernetesNamespaceQuery `form:"namespace,omitempty" json:"namespace,omitempty"`
+	// Namespaces Filter by one or more comma-separated Kubernetes namespaces (at most 32). Omit to aggregate across all authorized namespaces.
+	Namespaces KubernetesNamespacesQuery `form:"namespaces,omitempty" json:"namespaces,omitempty"`
 }
 
 // GetKubernetesStatefulSetDetailParams defines parameters for GetKubernetesStatefulSetDetail.
@@ -51286,39 +54651,6 @@ type ExecuteComputeResourceActionParams struct {
 type ListComputeResourceRelationsParams struct {
 	Cursor ComputeCursor `form:"cursor,omitempty" json:"cursor,omitempty"`
 	Limit  ComputeLimit  `form:"limit,omitempty" json:"limit,omitempty"`
-}
-
-// ListComputeTasksParams defines parameters for ListComputeTasks.
-type ListComputeTasksParams struct {
-	Domain      ComputeTaskDomain   `form:"domain,omitempty" json:"domain,omitempty"`
-	ProviderKey string              `form:"providerKey,omitempty" json:"providerKey,omitempty"`
-	Status      ComputeTaskStatus   `form:"status,omitempty" json:"status,omitempty"`
-	Category    ComputeTaskCategory `form:"category,omitempty" json:"category,omitempty"`
-
-	// ResourceKind Exact normalized resource kind referenced by the task.
-	ResourceKind string `form:"resourceKind,omitempty" json:"resourceKind,omitempty"`
-
-	// ResourceID Exact normalized resource identifier referenced by the task.
-	ResourceID string `form:"resourceId,omitempty" json:"resourceId,omitempty"`
-
-	// SortBy Stable task field used for server-side ordering. Unsupported values are rejected.
-	SortBy    string                          `form:"sortBy,omitempty" json:"sortBy,omitempty"`
-	SortOrder ListComputeTasksParamsSortOrder `form:"sortOrder,omitempty" json:"sortOrder,omitempty"`
-	Cursor    ComputeCursor                   `form:"cursor,omitempty" json:"cursor,omitempty"`
-	Limit     ComputeLimit                    `form:"limit,omitempty" json:"limit,omitempty"`
-}
-
-// ListComputeTasksParamsSortOrder defines parameters for ListComputeTasks.
-type ListComputeTasksParamsSortOrder string
-
-// CancelComputeTaskParams defines parameters for CancelComputeTask.
-type CancelComputeTaskParams struct {
-	IdempotencyKey IdempotencyKey `json:"Idempotency-Key"`
-}
-
-// RetryComputeTaskParams defines parameters for RetryComputeTask.
-type RetryComputeTaskParams struct {
-	IdempotencyKey IdempotencyKey `json:"Idempotency-Key"`
 }
 
 // ListAgentRunsParams defines parameters for ListAgentRuns.
@@ -51603,11 +54935,13 @@ type ListManifestPackagesParams struct {
 	ApplicationID string `form:"applicationId,omitempty" json:"applicationId,omitempty"`
 	ServiceID     string `form:"serviceId,omitempty" json:"serviceId,omitempty"`
 	ClusterID     string `form:"clusterId,omitempty" json:"clusterId,omitempty"`
-	Namespace     string `form:"namespace,omitempty" json:"namespace,omitempty"`
-	Search        string `form:"search,omitempty" json:"search,omitempty"`
-	Page          int    `form:"page,omitempty" json:"page,omitempty"`
-	PageSize      int    `form:"pageSize,omitempty" json:"pageSize,omitempty"`
-	Limit         int    `form:"limit,omitempty" json:"limit,omitempty"`
+
+	// Namespaces Filter by one or more comma-separated Kubernetes namespaces (at most 32). Omit to aggregate across all authorized namespaces.
+	Namespaces KubernetesNamespacesQuery `form:"namespaces,omitempty" json:"namespaces,omitempty"`
+	Search     string                    `form:"search,omitempty" json:"search,omitempty"`
+	Page       int                       `form:"page,omitempty" json:"page,omitempty"`
+	PageSize   int                       `form:"pageSize,omitempty" json:"pageSize,omitempty"`
+	Limit      int                       `form:"limit,omitempty" json:"limit,omitempty"`
 }
 
 // SyncManifestPackageParams defines parameters for SyncManifestPackage.
@@ -51745,6 +55079,22 @@ type ReceiveDeliveryTriggerWebhookParams struct {
 	WebhookSignature string `json:"webhook-signature"`
 }
 
+// ReceiveDeliveryTriggerProviderWebhookParams defines parameters for ReceiveDeliveryTriggerProviderWebhook.
+type ReceiveDeliveryTriggerProviderWebhookParams struct {
+	WebhookID        string `json:"webhook-id,omitempty"`
+	WebhookTimestamp string `json:"webhook-timestamp,omitempty"`
+	WebhookSignature string `json:"webhook-signature,omitempty"`
+	XHubSignature256 string `json:"X-Hub-Signature-256,omitempty"`
+	XGitHubEvent     string `json:"X-GitHub-Event,omitempty"`
+	XGitHubDelivery  string `json:"X-GitHub-Delivery,omitempty"`
+	XGiteaSignature  string `json:"X-Gitea-Signature,omitempty"`
+	XGiteaEvent      string `json:"X-Gitea-Event,omitempty"`
+	XGiteaDelivery   string `json:"X-Gitea-Delivery,omitempty"`
+}
+
+// ReceiveDeliveryTriggerProviderWebhookParamsProvider defines parameters for ReceiveDeliveryTriggerProviderWebhook.
+type ReceiveDeliveryTriggerProviderWebhookParamsProvider string
+
 // ListDeliveryVMDeploymentsParams defines parameters for ListDeliveryVMDeployments.
 type ListDeliveryVMDeploymentsParams struct {
 	ApplicationID            string                                `form:"applicationId,omitempty" json:"applicationId,omitempty"`
@@ -51773,14 +55123,19 @@ type ListWorkflowCatalogParamsKind string
 
 // ListDockerHostsParams defines parameters for ListDockerHosts.
 type ListDockerHostsParams struct {
-	Status       string `form:"status,omitempty" json:"status,omitempty"`
-	Search       string `form:"search,omitempty" json:"search,omitempty"`
-	Environment  string `form:"environment,omitempty" json:"environment,omitempty"`
-	Architecture string `form:"architecture,omitempty" json:"architecture,omitempty"`
-	Page         int    `form:"page,omitempty" json:"page,omitempty"`
-	PageSize     int    `form:"pageSize,omitempty" json:"pageSize,omitempty"`
-	Limit        int    `form:"limit,omitempty" json:"limit,omitempty"`
+	Status       string                         `form:"status,omitempty" json:"status,omitempty"`
+	Search       string                         `form:"search,omitempty" json:"search,omitempty"`
+	Environment  string                         `form:"environment,omitempty" json:"environment,omitempty"`
+	Architecture string                         `form:"architecture,omitempty" json:"architecture,omitempty"`
+	SortBy       string                         `form:"sortBy,omitempty" json:"sortBy,omitempty"`
+	SortOrder    ListDockerHostsParamsSortOrder `form:"sortOrder,omitempty" json:"sortOrder,omitempty"`
+	Page         int                            `form:"page,omitempty" json:"page,omitempty"`
+	PageSize     int                            `form:"pageSize,omitempty" json:"pageSize,omitempty"`
+	Limit        int                            `form:"limit,omitempty" json:"limit,omitempty"`
 }
+
+// ListDockerHostsParamsSortOrder defines parameters for ListDockerHosts.
+type ListDockerHostsParamsSortOrder string
 
 // QuickCreateDockerHostParams defines parameters for QuickCreateDockerHost.
 type QuickCreateDockerHostParams struct {
@@ -51789,34 +55144,55 @@ type QuickCreateDockerHostParams struct {
 
 // ListDockerOperationsParams defines parameters for ListDockerOperations.
 type ListDockerOperationsParams struct {
-	HostID        string `form:"hostId,omitempty" json:"hostId,omitempty"`
-	ProjectID     string `form:"projectId,omitempty" json:"projectId,omitempty"`
-	ServiceID     string `form:"serviceId,omitempty" json:"serviceId,omitempty"`
-	Status        string `form:"status,omitempty" json:"status,omitempty"`
-	OperationKind string `form:"operationKind,omitempty" json:"operationKind,omitempty"`
-	Search        string `form:"search,omitempty" json:"search,omitempty"`
+	HostID        string                              `form:"hostId,omitempty" json:"hostId,omitempty"`
+	ProjectID     string                              `form:"projectId,omitempty" json:"projectId,omitempty"`
+	ServiceID     string                              `form:"serviceId,omitempty" json:"serviceId,omitempty"`
+	Status        string                              `form:"status,omitempty" json:"status,omitempty"`
+	OperationKind string                              `form:"operationKind,omitempty" json:"operationKind,omitempty"`
+	Search        string                              `form:"search,omitempty" json:"search,omitempty"`
+	SortBy        string                              `form:"sortBy,omitempty" json:"sortBy,omitempty"`
+	SortOrder     ListDockerOperationsParamsSortOrder `form:"sortOrder,omitempty" json:"sortOrder,omitempty"`
+	Page          int                                 `form:"page,omitempty" json:"page,omitempty"`
+	PageSize      int                                 `form:"pageSize,omitempty" json:"pageSize,omitempty"`
+	Limit         int                                 `form:"limit,omitempty" json:"limit,omitempty"`
 }
+
+// ListDockerOperationsParamsSortOrder defines parameters for ListDockerOperations.
+type ListDockerOperationsParamsSortOrder string
 
 // ListDockerPortMappingsParams defines parameters for ListDockerPortMappings.
 type ListDockerPortMappingsParams struct {
-	HostID    string `form:"hostId,omitempty" json:"hostId,omitempty"`
-	ProjectID string `form:"projectId,omitempty" json:"projectId,omitempty"`
-	ServiceID string `form:"serviceId,omitempty" json:"serviceId,omitempty"`
-	Status    string `form:"status,omitempty" json:"status,omitempty"`
-	Search    string `form:"search,omitempty" json:"search,omitempty"`
+	HostID    string                                `form:"hostId,omitempty" json:"hostId,omitempty"`
+	ProjectID string                                `form:"projectId,omitempty" json:"projectId,omitempty"`
+	ServiceID string                                `form:"serviceId,omitempty" json:"serviceId,omitempty"`
+	Status    string                                `form:"status,omitempty" json:"status,omitempty"`
+	Search    string                                `form:"search,omitempty" json:"search,omitempty"`
+	SortBy    string                                `form:"sortBy,omitempty" json:"sortBy,omitempty"`
+	SortOrder ListDockerPortMappingsParamsSortOrder `form:"sortOrder,omitempty" json:"sortOrder,omitempty"`
+	Page      int                                   `form:"page,omitempty" json:"page,omitempty"`
+	PageSize  int                                   `form:"pageSize,omitempty" json:"pageSize,omitempty"`
+	Limit     int                                   `form:"limit,omitempty" json:"limit,omitempty"`
 }
+
+// ListDockerPortMappingsParamsSortOrder defines parameters for ListDockerPortMappings.
+type ListDockerPortMappingsParamsSortOrder string
 
 // ListDockerProjectsParams defines parameters for ListDockerProjects.
 type ListDockerProjectsParams struct {
-	HostID      string `form:"hostId,omitempty" json:"hostId,omitempty"`
-	Status      string `form:"status,omitempty" json:"status,omitempty"`
-	SourceKind  string `form:"sourceKind,omitempty" json:"sourceKind,omitempty"`
-	Search      string `form:"search,omitempty" json:"search,omitempty"`
-	Environment string `form:"environment,omitempty" json:"environment,omitempty"`
-	Page        int    `form:"page,omitempty" json:"page,omitempty"`
-	PageSize    int    `form:"pageSize,omitempty" json:"pageSize,omitempty"`
-	Limit       int    `form:"limit,omitempty" json:"limit,omitempty"`
+	HostID      string                            `form:"hostId,omitempty" json:"hostId,omitempty"`
+	Status      string                            `form:"status,omitempty" json:"status,omitempty"`
+	SourceKind  string                            `form:"sourceKind,omitempty" json:"sourceKind,omitempty"`
+	Search      string                            `form:"search,omitempty" json:"search,omitempty"`
+	Environment string                            `form:"environment,omitempty" json:"environment,omitempty"`
+	SortBy      string                            `form:"sortBy,omitempty" json:"sortBy,omitempty"`
+	SortOrder   ListDockerProjectsParamsSortOrder `form:"sortOrder,omitempty" json:"sortOrder,omitempty"`
+	Page        int                               `form:"page,omitempty" json:"page,omitempty"`
+	PageSize    int                               `form:"pageSize,omitempty" json:"pageSize,omitempty"`
+	Limit       int                               `form:"limit,omitempty" json:"limit,omitempty"`
 }
+
+// ListDockerProjectsParamsSortOrder defines parameters for ListDockerProjects.
+type ListDockerProjectsParamsSortOrder string
 
 // DeployDockerProjectParams defines parameters for DeployDockerProject.
 type DeployDockerProjectParams struct {
@@ -51880,17 +55256,19 @@ type StreamDockerNativeTerminalParams struct {
 
 // ListDockerServicesParams defines parameters for ListDockerServices.
 type ListDockerServicesParams struct {
-	ProjectID string `form:"projectId,omitempty" json:"projectId,omitempty"`
-	HostID    string `form:"hostId,omitempty" json:"hostId,omitempty"`
-	Status    string `form:"status,omitempty" json:"status,omitempty"`
+	ProjectID string                            `form:"projectId,omitempty" json:"projectId,omitempty"`
+	HostID    string                            `form:"hostId,omitempty" json:"hostId,omitempty"`
+	Status    string                            `form:"status,omitempty" json:"status,omitempty"`
+	Search    string                            `form:"search,omitempty" json:"search,omitempty"`
+	SortBy    string                            `form:"sortBy,omitempty" json:"sortBy,omitempty"`
+	SortOrder ListDockerServicesParamsSortOrder `form:"sortOrder,omitempty" json:"sortOrder,omitempty"`
+	Page      int                               `form:"page,omitempty" json:"page,omitempty"`
+	PageSize  int                               `form:"pageSize,omitempty" json:"pageSize,omitempty"`
+	Limit     int                               `form:"limit,omitempty" json:"limit,omitempty"`
 }
 
-// ListDockerTemplatesParams defines parameters for ListDockerTemplates.
-type ListDockerTemplatesParams struct {
-	Kind    string `form:"kind,omitempty" json:"kind,omitempty"`
-	Search  string `form:"search,omitempty" json:"search,omitempty"`
-	Enabled bool   `form:"enabled,omitempty" json:"enabled,omitempty"`
-}
+// ListDockerServicesParamsSortOrder defines parameters for ListDockerServices.
+type ListDockerServicesParamsSortOrder string
 
 // ListPlatformEventsParams defines parameters for ListPlatformEvents.
 type ListPlatformEventsParams struct {
@@ -52399,20 +55777,9 @@ type ListPortalInboxItemsParams struct {
 	Limit    int                 `form:"limit,omitempty" json:"limit,omitempty"`
 }
 
-// ListPortalRecentLaunchesParams defines parameters for ListPortalRecentLaunches.
-type ListPortalRecentLaunchesParams struct {
-	Limit int `form:"limit,omitempty" json:"limit,omitempty"`
-}
-
 // ListRegistryConnectionsParams defines parameters for ListRegistryConnections.
 type ListRegistryConnectionsParams struct {
 	Limit int `form:"limit,omitempty" json:"limit,omitempty"`
-}
-
-// ListReleasesParams defines parameters for ListReleases.
-type ListReleasesParams struct {
-	ApplicationID string `form:"applicationId,omitempty" json:"applicationId,omitempty"`
-	EnvironmentID string `form:"environmentId,omitempty" json:"environmentId,omitempty"`
 }
 
 // ListRepositoriesParams defines parameters for ListRepositories.
@@ -52479,10 +55846,30 @@ type ListSourceRepositoriesParams struct {
 	Limit  int    `form:"limit,omitempty" json:"limit,omitempty"`
 }
 
+// ListSourceRepositoryBranchesParams defines parameters for ListSourceRepositoryBranches.
+type ListSourceRepositoryBranchesParams struct {
+	Search string `form:"search,omitempty" json:"search,omitempty"`
+	Limit  int    `form:"limit,omitempty" json:"limit,omitempty"`
+}
+
+// ListSourceRepositoryCommitsParams defines parameters for ListSourceRepositoryCommits.
+type ListSourceRepositoryCommitsParams struct {
+	Ref    string `form:"ref,omitempty" json:"ref,omitempty"`
+	Search string `form:"search,omitempty" json:"search,omitempty"`
+	Page   int    `form:"page,omitempty" json:"page,omitempty"`
+	Limit  int    `form:"limit,omitempty" json:"limit,omitempty"`
+}
+
 // GetSourceRepositoryFileParams defines parameters for GetSourceRepositoryFile.
 type GetSourceRepositoryFileParams struct {
 	Ref  string `form:"ref" json:"ref"`
 	Path string `form:"path" json:"path"`
+}
+
+// ListSourceRepositoryTagsParams defines parameters for ListSourceRepositoryTags.
+type ListSourceRepositoryTagsParams struct {
+	Search string `form:"search,omitempty" json:"search,omitempty"`
+	Limit  int    `form:"limit,omitempty" json:"limit,omitempty"`
 }
 
 // ListSpaceMapAssistantVisitsParams defines parameters for ListSpaceMapAssistantVisits.
@@ -52548,14 +55935,19 @@ type DeleteVirtualizationClusterParams struct {
 
 // ListVirtualizationFlavorsParams defines parameters for ListVirtualizationFlavors.
 type ListVirtualizationFlavorsParams struct {
-	Provider     string `form:"provider,omitempty" json:"provider,omitempty"`
-	ConnectionID string `form:"connectionId,omitempty" json:"connectionId,omitempty"`
-	Status       string `form:"status,omitempty" json:"status,omitempty"`
-	Search       string `form:"search,omitempty" json:"search,omitempty"`
-	Page         int    `form:"page,omitempty" json:"page,omitempty"`
-	PageSize     int    `form:"pageSize,omitempty" json:"pageSize,omitempty"`
-	Limit        int    `form:"limit,omitempty" json:"limit,omitempty"`
+	Provider     string                                   `form:"provider,omitempty" json:"provider,omitempty"`
+	ConnectionID string                                   `form:"connectionId,omitempty" json:"connectionId,omitempty"`
+	Status       string                                   `form:"status,omitempty" json:"status,omitempty"`
+	Search       string                                   `form:"search,omitempty" json:"search,omitempty"`
+	SortBy       string                                   `form:"sortBy,omitempty" json:"sortBy,omitempty"`
+	SortOrder    ListVirtualizationFlavorsParamsSortOrder `form:"sortOrder,omitempty" json:"sortOrder,omitempty"`
+	Page         int                                      `form:"page,omitempty" json:"page,omitempty"`
+	PageSize     int                                      `form:"pageSize,omitempty" json:"pageSize,omitempty"`
+	Limit        int                                      `form:"limit,omitempty" json:"limit,omitempty"`
 }
+
+// ListVirtualizationFlavorsParamsSortOrder defines parameters for ListVirtualizationFlavors.
+type ListVirtualizationFlavorsParamsSortOrder string
 
 // ListVirtualizationFlavors200JSONResponseBody defines parameters for ListVirtualizationFlavors.
 type ListVirtualizationFlavors200JSONResponseBody struct {
@@ -52564,15 +55956,20 @@ type ListVirtualizationFlavors200JSONResponseBody struct {
 
 // ListVirtualizationImagesParams defines parameters for ListVirtualizationImages.
 type ListVirtualizationImagesParams struct {
-	Provider     string `form:"provider,omitempty" json:"provider,omitempty"`
-	ConnectionID string `form:"connectionId,omitempty" json:"connectionId,omitempty"`
-	Category     string `form:"category,omitempty" json:"category,omitempty"`
-	Status       string `form:"status,omitempty" json:"status,omitempty"`
-	Search       string `form:"search,omitempty" json:"search,omitempty"`
-	Page         int    `form:"page,omitempty" json:"page,omitempty"`
-	PageSize     int    `form:"pageSize,omitempty" json:"pageSize,omitempty"`
-	Limit        int    `form:"limit,omitempty" json:"limit,omitempty"`
+	Provider     string                                  `form:"provider,omitempty" json:"provider,omitempty"`
+	ConnectionID string                                  `form:"connectionId,omitempty" json:"connectionId,omitempty"`
+	Category     string                                  `form:"category,omitempty" json:"category,omitempty"`
+	Status       string                                  `form:"status,omitempty" json:"status,omitempty"`
+	Search       string                                  `form:"search,omitempty" json:"search,omitempty"`
+	SortBy       string                                  `form:"sortBy,omitempty" json:"sortBy,omitempty"`
+	SortOrder    ListVirtualizationImagesParamsSortOrder `form:"sortOrder,omitempty" json:"sortOrder,omitempty"`
+	Page         int                                     `form:"page,omitempty" json:"page,omitempty"`
+	PageSize     int                                     `form:"pageSize,omitempty" json:"pageSize,omitempty"`
+	Limit        int                                     `form:"limit,omitempty" json:"limit,omitempty"`
 }
+
+// ListVirtualizationImagesParamsSortOrder defines parameters for ListVirtualizationImages.
+type ListVirtualizationImagesParamsSortOrder string
 
 // ListVirtualizationImages200JSONResponseBody defines parameters for ListVirtualizationImages.
 type ListVirtualizationImages200JSONResponseBody struct {
@@ -52617,15 +56014,23 @@ type StreamVirtualMachineSSHSessionParams struct {
 
 // ListVirtualMachinesParams defines parameters for ListVirtualMachines.
 type ListVirtualMachinesParams struct {
-	Provider     string `form:"provider,omitempty" json:"provider,omitempty"`
-	ConnectionID string `form:"connectionId,omitempty" json:"connectionId,omitempty"`
-	Namespace    string `form:"namespace,omitempty" json:"namespace,omitempty"`
-	Status       string `form:"status,omitempty" json:"status,omitempty"`
-	Search       string `form:"search,omitempty" json:"search,omitempty"`
-	Page         int    `form:"page,omitempty" json:"page,omitempty"`
-	PageSize     int    `form:"pageSize,omitempty" json:"pageSize,omitempty"`
-	Limit        int    `form:"limit,omitempty" json:"limit,omitempty"`
+	Provider     string                             `form:"provider,omitempty" json:"provider,omitempty"`
+	ConnectionID string                             `form:"connectionId,omitempty" json:"connectionId,omitempty"`
+	Namespace    string                             `form:"namespace,omitempty" json:"namespace,omitempty"`
+	Status       string                             `form:"status,omitempty" json:"status,omitempty"`
+	Owner        string                             `form:"owner,omitempty" json:"owner,omitempty"`
+	Team         string                             `form:"team,omitempty" json:"team,omitempty"`
+	Env          string                             `form:"env,omitempty" json:"env,omitempty"`
+	Search       string                             `form:"search,omitempty" json:"search,omitempty"`
+	SortBy       string                             `form:"sortBy,omitempty" json:"sortBy,omitempty"`
+	SortOrder    ListVirtualMachinesParamsSortOrder `form:"sortOrder,omitempty" json:"sortOrder,omitempty"`
+	Page         int                                `form:"page,omitempty" json:"page,omitempty"`
+	PageSize     int                                `form:"pageSize,omitempty" json:"pageSize,omitempty"`
+	Limit        int                                `form:"limit,omitempty" json:"limit,omitempty"`
 }
+
+// ListVirtualMachinesParamsSortOrder defines parameters for ListVirtualMachines.
+type ListVirtualMachinesParamsSortOrder string
 
 // ListVirtualMachines200JSONResponseBody defines parameters for ListVirtualMachines.
 type ListVirtualMachines200JSONResponseBody struct {
@@ -52658,11 +56063,49 @@ type DeleteVirtualizationWorkerPoolParams struct {
 	ExpectedRevision int `form:"expectedRevision" json:"expectedRevision"`
 }
 
-// ListWorkflowRunsParams defines parameters for ListWorkflowRuns.
-type ListWorkflowRunsParams struct {
-	ApplicationID            string `form:"applicationId,omitempty" json:"applicationId,omitempty"`
-	ApplicationEnvironmentID string `form:"applicationEnvironmentId,omitempty" json:"applicationEnvironmentId,omitempty"`
-	Limit                    int    `form:"limit,omitempty" json:"limit,omitempty"`
+// ListWorkAdminSessionsParams defines parameters for ListWorkAdminSessions.
+type ListWorkAdminSessionsParams struct {
+	Search    string                               `form:"search,omitempty" json:"search,omitempty"`
+	Tag       string                               `form:"tag,omitempty" json:"tag,omitempty"`
+	DlpStatus ListWorkAdminSessionsParamsDlpStatus `form:"dlpStatus,omitempty" json:"dlpStatus,omitempty"`
+	UserID    string                               `form:"userId,omitempty" json:"userId,omitempty"`
+	Limit     int                                  `form:"limit,omitempty" json:"limit,omitempty"`
+}
+
+// ListWorkAdminSessionsParamsDlpStatus defines parameters for ListWorkAdminSessions.
+type ListWorkAdminSessionsParamsDlpStatus string
+
+// ListWorkCatalogAssetsParams defines parameters for ListWorkCatalogAssets.
+type ListWorkCatalogAssetsParams struct {
+	Kind   ListWorkCatalogAssetsParamsKind `form:"kind,omitempty" json:"kind,omitempty"`
+	TeamID string                          `form:"teamId,omitempty" json:"teamId,omitempty"`
+	Search string                          `form:"search,omitempty" json:"search,omitempty"`
+}
+
+// ListWorkCatalogAssetsParamsKind defines parameters for ListWorkCatalogAssets.
+type ListWorkCatalogAssetsParamsKind string
+
+// ListWorkMaterialsParams defines parameters for ListWorkMaterials.
+type ListWorkMaterialsParams struct {
+	SpaceName    string `form:"spaceName,omitempty" json:"spaceName,omitempty"`
+	Category     string `form:"category,omitempty" json:"category,omitempty"`
+	FavoriteOnly bool   `form:"favoriteOnly,omitempty" json:"favoriteOnly,omitempty"`
+	Search       string `form:"search,omitempty" json:"search,omitempty"`
+}
+
+// ListWorkMemoriesParams defines parameters for ListWorkMemories.
+type ListWorkMemoriesParams struct {
+	Scope     ListWorkMemoriesParamsScope `form:"scope,omitempty" json:"scope,omitempty"`
+	ProjectID string                      `form:"projectId,omitempty" json:"projectId,omitempty"`
+}
+
+// ListWorkMemoriesParamsScope defines parameters for ListWorkMemories.
+type ListWorkMemoriesParamsScope string
+
+// GetWorkPolicyParams defines parameters for GetWorkPolicy.
+type GetWorkPolicyParams struct {
+	DeviceID   string `form:"deviceId,omitempty" json:"deviceId,omitempty"`
+	AppVersion string `form:"appVersion,omitempty" json:"appVersion,omitempty"`
 }
 
 // ResolveDirectoryConflictJSONRequestBody defines body for ResolveDirectoryConflict for application/json ContentType.
@@ -53106,6 +56549,9 @@ type CreateApplicationJSONRequestBody = ApplicationInput
 // UpdateApplicationJSONRequestBody defines body for UpdateApplication for application/json ContentType.
 type UpdateApplicationJSONRequestBody = ApplicationInput
 
+// RollbackApplicationServiceComposeJSONRequestBody defines body for RollbackApplicationServiceCompose for application/json ContentType.
+type RollbackApplicationServiceComposeJSONRequestBody = ComposeRollbackInput
+
 // SaveApplicationEnvironmentWorkflowJSONRequestBody defines body for SaveApplicationEnvironmentWorkflow for application/json ContentType.
 type SaveApplicationEnvironmentWorkflowJSONRequestBody = ApplicationWorkflowInput
 
@@ -53127,6 +56573,87 @@ type CreateApplicationServiceJSONRequestBody = ApplicationServiceInput
 // UpdateApplicationServiceJSONRequestBody defines body for UpdateApplicationService for application/json ContentType.
 type UpdateApplicationServiceJSONRequestBody = ApplicationServiceInput
 
+// CreateAssetAuditJSONRequestBody defines body for CreateAssetAudit for application/json ContentType.
+type CreateAssetAuditJSONRequestBody = AssetAuditInput
+
+// ImportAssetAuditRFIDJSONRequestBody defines body for ImportAssetAuditRFID for application/json ContentType.
+type ImportAssetAuditRFIDJSONRequestBody = AssetAuditRFIDImportInput
+
+// ResolveAssetAuditItemJSONRequestBody defines body for ResolveAssetAuditItem for application/json ContentType.
+type ResolveAssetAuditItemJSONRequestBody = AssetAuditResolveInput
+
+// VerifyAssetAuditQRJSONRequestBody defines body for VerifyAssetAuditQR for application/json ContentType.
+type VerifyAssetAuditQRJSONRequestBody = AssetAuditVerifyQRInput
+
+// VerifyAssetAuditRoomJSONRequestBody defines body for VerifyAssetAuditRoom for application/json ContentType.
+type VerifyAssetAuditRoomJSONRequestBody = AssetAuditVerifyRoomInput
+
+// CreateAssetCategoryJSONRequestBody defines body for CreateAssetCategory for application/json ContentType.
+type CreateAssetCategoryJSONRequestBody = AssetCategoryInput
+
+// UpdateAssetCategoryJSONRequestBody defines body for UpdateAssetCategory for application/json ContentType.
+type UpdateAssetCategoryJSONRequestBody = AssetCategoryInput
+
+// CreateAssetConsumableStockJSONRequestBody defines body for CreateAssetConsumableStock for application/json ContentType.
+type CreateAssetConsumableStockJSONRequestBody = AssetConsumableStockInput
+
+// MoveAssetConsumableStockJSONRequestBody defines body for MoveAssetConsumableStock for application/json ContentType.
+type MoveAssetConsumableStockJSONRequestBody = AssetConsumableMoveInput
+
+// CreateAssetContractJSONRequestBody defines body for CreateAssetContract for application/json ContentType.
+type CreateAssetContractJSONRequestBody = AssetContractInput
+
+// UpdateAssetContractJSONRequestBody defines body for UpdateAssetContract for application/json ContentType.
+type UpdateAssetContractJSONRequestBody = AssetContractInput
+
+// ImportAssetIdentifierStockJSONRequestBody defines body for ImportAssetIdentifierStock for application/json ContentType.
+type ImportAssetIdentifierStockJSONRequestBody = AssetIdentifierStockImportRequest
+
+// VoidAssetIdentifierJSONRequestBody defines body for VoidAssetIdentifier for application/json ContentType.
+type VoidAssetIdentifierJSONRequestBody = AssetIdentifierVoidInput
+
+// CreateAssetLocationJSONRequestBody defines body for CreateAssetLocation for application/json ContentType.
+type CreateAssetLocationJSONRequestBody = AssetLocationInput
+
+// UpdateAssetLocationJSONRequestBody defines body for UpdateAssetLocation for application/json ContentType.
+type UpdateAssetLocationJSONRequestBody = AssetLocationInput
+
+// CreateAssetRequestJSONRequestBody defines body for CreateAssetRequest for application/json ContentType.
+type CreateAssetRequestJSONRequestBody = AssetRequestInput
+
+// ApproveAssetRequestJSONRequestBody defines body for ApproveAssetRequest for application/json ContentType.
+type ApproveAssetRequestJSONRequestBody = AssetApproveInput
+
+// CancelAssetRequestJSONRequestBody defines body for CancelAssetRequest for application/json ContentType.
+type CancelAssetRequestJSONRequestBody = AssetCancelInput
+
+// FulfillAssetRequestJSONRequestBody defines body for FulfillAssetRequest for application/json ContentType.
+type FulfillAssetRequestJSONRequestBody = AssetFulfillInput
+
+// SignoffAssetRequestJSONRequestBody defines body for SignoffAssetRequest for application/json ContentType.
+type SignoffAssetRequestJSONRequestBody = AssetSignoffInput
+
+// CreateAssetJSONRequestBody defines body for CreateAsset for application/json ContentType.
+type CreateAssetJSONRequestBody = AssetInput
+
+// AdoptAssetDiscoveryDeviceJSONRequestBody defines body for AdoptAssetDiscoveryDevice for application/json ContentType.
+type AdoptAssetDiscoveryDeviceJSONRequestBody = AssetAdoptDeviceInput
+
+// ImportAssetsJSONRequestBody defines body for ImportAssets for application/json ContentType.
+type ImportAssetsJSONRequestBody = AssetBatchImportRequest
+
+// UpdateAssetJSONRequestBody defines body for UpdateAsset for application/json ContentType.
+type UpdateAssetJSONRequestBody = AssetInput
+
+// BindAssetIdentifierJSONRequestBody defines body for BindAssetIdentifier for application/json ContentType.
+type BindAssetIdentifierJSONRequestBody = AssetIdentifierBindInput
+
+// IsolateAssetEndpointJSONRequestBody defines body for IsolateAssetEndpoint for application/json ContentType.
+type IsolateAssetEndpointJSONRequestBody = AssetIsolateInput
+
+// UpsertAssetRuntimeLinkJSONRequestBody defines body for UpsertAssetRuntimeLink for application/json ContentType.
+type UpsertAssetRuntimeLinkJSONRequestBody = AssetRuntimeLinkInput
+
 // CreateCLIDeviceAuthorizationJSONRequestBody defines body for CreateCLIDeviceAuthorization for application/json ContentType.
 type CreateCLIDeviceAuthorizationJSONRequestBody = CLIDeviceAuthorizationCreateRequest
 
@@ -53144,9 +56671,6 @@ type ExchangeCLIDeviceTokenJSONRequestBody = CLIDeviceTokenRequest
 
 // LogoutCLISessionJSONRequestBody defines body for LogoutCLISession for application/json ContentType.
 type LogoutCLISessionJSONRequestBody = CLILogoutRequest
-
-// PasswordLoginCLIJSONRequestBody defines body for PasswordLoginCLI for application/json ContentType.
-type PasswordLoginCLIJSONRequestBody = PasswordLoginRequest
 
 // RefreshCLISessionJSONRequestBody defines body for RefreshCLISession for application/json ContentType.
 type RefreshCLISessionJSONRequestBody = CLIRefreshRequest
@@ -53169,6 +56693,12 @@ type LogoutAuthSessionJSONRequestBody = RefreshRequest
 // StepUpMFAJSONRequestBody defines body for StepUpMFA for application/json ContentType.
 type StepUpMFAJSONRequestBody = MFAStepUpRequest
 
+// DecideAuthOIDCConsentJSONRequestBody defines body for DecideAuthOIDCConsent for application/json ContentType.
+type DecideAuthOIDCConsentJSONRequestBody = OIDCConsentDecisionRequest
+
+// InspectAuthOIDCConsentJSONRequestBody defines body for InspectAuthOIDCConsent for application/json ContentType.
+type InspectAuthOIDCConsentJSONRequestBody = OIDCConsentInspectRequest
+
 // ExchangeOIDCCodeJSONRequestBody defines body for ExchangeOIDCCode for application/json ContentType.
 type ExchangeOIDCCodeJSONRequestBody = OIDCExchangeRequest
 
@@ -53177,6 +56707,9 @@ type UpdateCurrentUserProfileJSONRequestBody = UpdateProfileRequest
 
 // ChangeCurrentUserPasswordJSONRequestBody defines body for ChangeCurrentUserPassword for application/json ContentType.
 type ChangeCurrentUserPasswordJSONRequestBody = ChangePasswordRequest
+
+// UpdateCurrentUserUIPreferencesJSONRequestBody defines body for UpdateCurrentUserUIPreferences for application/json ContentType.
+type UpdateCurrentUserUIPreferencesJSONRequestBody = UIPreferences
 
 // RefreshAuthSessionJSONRequestBody defines body for RefreshAuthSession for application/json ContentType.
 type RefreshAuthSessionJSONRequestBody = RefreshRequest
@@ -53195,9 +56728,6 @@ type UpdateBuildTemplateJSONRequestBody = BuildTemplateInput
 
 // PublishBuildTemplateJSONRequestBody defines body for PublishBuildTemplate for application/json ContentType.
 type PublishBuildTemplateJSONRequestBody = TemplatePublishInput
-
-// TriggerBuildJSONRequestBody defines body for TriggerBuild for application/json ContentType.
-type TriggerBuildJSONRequestBody = BuildTriggerRequest
 
 // CreateKubernetesClusterJSONRequestBody defines body for CreateKubernetesCluster for application/json ContentType.
 type CreateKubernetesClusterJSONRequestBody = KubernetesClusterRegistrationRequest
@@ -53252,9 +56782,6 @@ type QueryClusterLogsJSONRequestBody = LogQuery
 
 // IssueClusterLogStreamTicketJSONRequestBody defines body for IssueClusterLogStreamTicket for application/json ContentType.
 type IssueClusterLogStreamTicketJSONRequestBody = LogQuery
-
-// CreateKubernetesNamespaceJSONRequestBody defines body for CreateKubernetesNamespace for application/json ContentType.
-type CreateKubernetesNamespaceJSONRequestBody = KubernetesNamespaceCreateInput
 
 // UpdateKubernetesNamespaceJSONRequestBody defines body for UpdateKubernetesNamespace for application/json ContentType.
 type UpdateKubernetesNamespaceJSONRequestBody = KubernetesNamespaceInput
@@ -53328,6 +56855,21 @@ type ExecuteKubernetesPodArgvJSONRequestBody = KubernetesPodArgvInput
 // CreateKubernetesPodTerminalJSONRequestBody defines body for CreateKubernetesPodTerminal for application/json ContentType.
 type CreateKubernetesPodTerminalJSONRequestBody = KubernetesPodTerminalInput
 
+// UpsertAssetApprovalRuleJSONRequestBody defines body for UpsertAssetApprovalRule for application/json ContentType.
+type UpsertAssetApprovalRuleJSONRequestBody = AssetApprovalRuleInput
+
+// CreateCollaborationBindingJSONRequestBody defines body for CreateCollaborationBinding for application/json ContentType.
+type CreateCollaborationBindingJSONRequestBody = CollaborationBindingInput
+
+// UpdateCollaborationBindingJSONRequestBody defines body for UpdateCollaborationBinding for application/json ContentType.
+type UpdateCollaborationBindingJSONRequestBody = CollaborationBindingInput
+
+// VerifyCollaborationApprovalTemplateJSONRequestBody defines body for VerifyCollaborationApprovalTemplate for application/json ContentType.
+type VerifyCollaborationApprovalTemplateJSONRequestBody = CollaborationTemplateVerifyInput
+
+// ReceiveCollaborationWebhookJSONRequestBody defines body for ReceiveCollaborationWebhook for application/json ContentType.
+type ReceiveCollaborationWebhookJSONRequestBody = StructuredJSONValue
+
 // RecordCompanionInteractionJSONRequestBody defines body for RecordCompanionInteraction for application/json ContentType.
 type RecordCompanionInteractionJSONRequestBody = CompanionInteractionRequest
 
@@ -53342,12 +56884,6 @@ type CheckComputeProviderInstanceHealthJSONRequestBody = ComputeProviderReadRequ
 
 // ExecuteComputeResourceActionJSONRequestBody defines body for ExecuteComputeResourceAction for application/json ContentType.
 type ExecuteComputeResourceActionJSONRequestBody = ComputeResourceActionRequest
-
-// CancelComputeTaskJSONRequestBody defines body for CancelComputeTask for application/json ContentType.
-type CancelComputeTaskJSONRequestBody = ComputeTaskMutationRequest
-
-// RetryComputeTaskJSONRequestBody defines body for RetryComputeTask for application/json ContentType.
-type RetryComputeTaskJSONRequestBody = ComputeTaskMutationRequest
 
 // RecordAgentRunCallbackJSONRequestBody defines body for RecordAgentRunCallback for application/json ContentType.
 type RecordAgentRunCallbackJSONRequestBody = AgentRunCallbackRequest
@@ -53592,6 +57128,9 @@ type RejectManifestDeliveryIntentJSONRequestBody = ManifestDeliveryIntentDecisio
 // AdoptManifestDeploymentJSONRequestBody defines body for AdoptManifestDeployment for application/json ContentType.
 type AdoptManifestDeploymentJSONRequestBody = ManifestDeploymentActionInput
 
+// DeleteManifestDeploymentJSONRequestBody defines body for DeleteManifestDeployment for application/json ContentType.
+type DeleteManifestDeploymentJSONRequestBody = ManifestDeploymentActionInput
+
 // ReconcileManifestDeploymentJSONRequestBody defines body for ReconcileManifestDeployment for application/json ContentType.
 type ReconcileManifestDeploymentJSONRequestBody = ManifestDeploymentActionInput
 
@@ -53702,6 +57241,9 @@ type UpdateDeliveryTriggerJSONRequestBody = DeliveryTriggerInput
 
 // ReceiveDeliveryTriggerWebhookJSONRequestBody defines body for ReceiveDeliveryTriggerWebhook for application/json ContentType.
 type ReceiveDeliveryTriggerWebhookJSONRequestBody = DeliveryGitLabPushEvent
+
+// ReceiveDeliveryTriggerProviderWebhookJSONRequestBody defines body for ReceiveDeliveryTriggerProviderWebhook for application/json ContentType.
+type ReceiveDeliveryTriggerProviderWebhookJSONRequestBody = DeliveryProviderWebhookPayload
 
 // CreateDeliveryVMDeploymentJSONRequestBody defines body for CreateDeliveryVMDeployment for application/json ContentType.
 type CreateDeliveryVMDeploymentJSONRequestBody = DeliveryVMDeployRequest
@@ -53816,12 +57358,6 @@ type CreateDockerNativeTerminalJSONRequestBody = DockerNativeTerminalInput
 
 // ExecuteDockerServiceActionJSONRequestBody defines body for ExecuteDockerServiceAction for application/json ContentType.
 type ExecuteDockerServiceActionJSONRequestBody = DockerServiceActionInput
-
-// CreateDockerTemplateJSONRequestBody defines body for CreateDockerTemplate for application/json ContentType.
-type CreateDockerTemplateJSONRequestBody = DockerTemplateInput
-
-// UpdateDockerTemplateJSONRequestBody defines body for UpdateDockerTemplate for application/json ContentType.
-type UpdateDockerTemplateJSONRequestBody = DockerTemplateInput
 
 // CreateHealingPolicyJSONRequestBody defines body for CreateHealingPolicy for application/json ContentType.
 type CreateHealingPolicyJSONRequestBody = HealingPolicyInput
@@ -54309,6 +57845,12 @@ type LaunchPortalApplicationJSONRequestBody = PortalLaunchRequest
 // DecidePortalInboxItemJSONRequestBody defines body for DecidePortalInboxItem for application/json ContentType.
 type DecidePortalInboxItemJSONRequestBody = PortalInboxDecisionInput
 
+// CreateMyPortalAssetRequestJSONRequestBody defines body for CreateMyPortalAssetRequest for application/json ContentType.
+type CreateMyPortalAssetRequestJSONRequestBody = AssetRequestInput
+
+// SelfConfirmPortalAuditItemJSONRequestBody defines body for SelfConfirmPortalAuditItem for application/json ContentType.
+type SelfConfirmPortalAuditItemJSONRequestBody = AssetSelfConfirmInput
+
 // UpdatePortalOnboardingStateJSONRequestBody defines body for UpdatePortalOnboardingState for application/json ContentType.
 type UpdatePortalOnboardingStateJSONRequestBody = PortalOnboardingStateInput
 
@@ -54320,9 +57862,6 @@ type CreateRegistryConnectionJSONRequestBody = RegistryConnectionInput
 
 // UpdateRegistryConnectionJSONRequestBody defines body for UpdateRegistryConnection for application/json ContentType.
 type UpdateRegistryConnectionJSONRequestBody = RegistryConnectionInput
-
-// TriggerReleaseJSONRequestBody defines body for TriggerRelease for application/json ContentType.
-type TriggerReleaseJSONRequestBody = ReleaseTriggerRequest
 
 // CreateRepositoryJSONRequestBody defines body for CreateRepository for application/json ContentType.
 type CreateRepositoryJSONRequestBody = RepositoryInput
@@ -54377,12 +57916,6 @@ type TestControlPlaneBackupConfigJSONRequestBody = ControlPlaneBackupConfigTestI
 
 // RestoreControlPlaneBackupJSONRequestBody defines body for RestoreControlPlaneBackup for application/json ContentType.
 type RestoreControlPlaneBackupJSONRequestBody = ControlPlaneBackupRestoreInput
-
-// UpdateBrandingSettingsJSONRequestBody defines body for UpdateBrandingSettings for application/json ContentType.
-type UpdateBrandingSettingsJSONRequestBody = UpdateBrandingSettingsRequest
-
-// UploadBrandingAssetMultipartRequestBody defines body for UploadBrandingAsset for multipart/form-data ContentType.
-type UploadBrandingAssetMultipartRequestBody = UploadBrandingAssetRequest
 
 // UpdateLoginProvidersSettingsJSONRequestBody defines body for UpdateLoginProvidersSettings for application/json ContentType.
 type UpdateLoginProvidersSettingsJSONRequestBody = UpdateLoginProvidersSettingsRequest
@@ -54474,8 +58007,53 @@ type SaveVirtualizationWorkerPoolJSONRequestBody = VirtualizationWorkerPoolInput
 // CreateVirtualizationWorkerJSONRequestBody defines body for CreateVirtualizationWorker for application/json ContentType.
 type CreateVirtualizationWorkerJSONRequestBody = VirtualizationWorkerCreateInput
 
-// SubmitWorkflowRequestJSONRequestBody defines body for SubmitWorkflowRequest for application/json ContentType.
-type SubmitWorkflowRequestJSONRequestBody = WorkflowRequestInput
+// CreateWorkAdminInviteJSONRequestBody defines body for CreateWorkAdminInvite for application/json ContentType.
+type CreateWorkAdminInviteJSONRequestBody = WorkInviteCreateRequest
+
+// UpsertWorkAdminSeatJSONRequestBody defines body for UpsertWorkAdminSeat for application/json ContentType.
+type UpsertWorkAdminSeatJSONRequestBody = WorkSeatGrantRequest
+
+// UpdateWorkSeatSettingsJSONRequestBody defines body for UpdateWorkSeatSettings for application/json ContentType.
+type UpdateWorkSeatSettingsJSONRequestBody = WorkSeatSettingsUpdateRequest
+
+// ExtractWorkSessionSkillJSONRequestBody defines body for ExtractWorkSessionSkill for application/json ContentType.
+type ExtractWorkSessionSkillJSONRequestBody = WorkSessionExtractSkillRequest
+
+// PromoteWorkSessionDatasetJSONRequestBody defines body for PromoteWorkSessionDataset for application/json ContentType.
+type PromoteWorkSessionDatasetJSONRequestBody = WorkSessionPromoteDatasetRequest
+
+// UpdateWorkSessionTagsJSONRequestBody defines body for UpdateWorkSessionTags for application/json ContentType.
+type UpdateWorkSessionTagsJSONRequestBody = WorkSessionTagsUpdateRequest
+
+// CreateWorkArtifactUploadTicketJSONRequestBody defines body for CreateWorkArtifactUploadTicket for application/json ContentType.
+type CreateWorkArtifactUploadTicketJSONRequestBody = WorkArtifactUploadTicketRequest
+
+// PublishWorkCatalogAssetJSONRequestBody defines body for PublishWorkCatalogAsset for application/json ContentType.
+type PublishWorkCatalogAssetJSONRequestBody = WorkCatalogAssetPublishRequest
+
+// RegisterWorkDeviceJSONRequestBody defines body for RegisterWorkDevice for application/json ContentType.
+type RegisterWorkDeviceJSONRequestBody = WorkDeviceRegisterRequest
+
+// SubmitWorkFeedbackJSONRequestBody defines body for SubmitWorkFeedback for application/json ContentType.
+type SubmitWorkFeedbackJSONRequestBody = WorkFeedbackRequest
+
+// SetWorkMaterialFavoriteJSONRequestBody defines body for SetWorkMaterialFavorite for application/json ContentType.
+type SetWorkMaterialFavoriteJSONRequestBody = WorkMaterialFavoriteRequest
+
+// UpsertWorkMemoryJSONRequestBody defines body for UpsertWorkMemory for application/json ContentType.
+type UpsertWorkMemoryJSONRequestBody = WorkMemoryUpsertRequest
+
+// CreateWorkProjectThreadJSONRequestBody defines body for CreateWorkProjectThread for application/json ContentType.
+type CreateWorkProjectThreadJSONRequestBody = WorkProjectThreadCreateRequest
+
+// ResolveWorkProjectThreadJSONRequestBody defines body for ResolveWorkProjectThread for application/json ContentType.
+type ResolveWorkProjectThreadJSONRequestBody = WorkProjectThreadResolveRequest
+
+// IngestWorkOutboxJSONRequestBody defines body for IngestWorkOutbox for application/json ContentType.
+type IngestWorkOutboxJSONRequestBody = WorkOutboxIngestRequest
+
+// ReconcileWorkSyncJSONRequestBody defines body for ReconcileWorkSync for application/json ContentType.
+type ReconcileWorkSyncJSONRequestBody = WorkSyncReconcileRequest
 
 // CreateWorkflowTemplateJSONRequestBody defines body for CreateWorkflowTemplate for application/json ContentType.
 type CreateWorkflowTemplateJSONRequestBody = WorkflowTemplateInput
@@ -54485,12 +58063,6 @@ type UpdateWorkflowTemplateJSONRequestBody = WorkflowTemplateInput
 
 // PublishWorkflowTemplateJSONRequestBody defines body for PublishWorkflowTemplate for application/json ContentType.
 type PublishWorkflowTemplateJSONRequestBody = TemplatePublishInput
-
-// ApproveWorkflowRunJSONRequestBody defines body for ApproveWorkflowRun for application/json ContentType.
-type ApproveWorkflowRunJSONRequestBody = OperationCommentInput
-
-// RejectWorkflowRunJSONRequestBody defines body for RejectWorkflowRun for application/json ContentType.
-type RejectWorkflowRunJSONRequestBody = OperationCommentInput
 
 // Getter for additional properties for AgentRun. Returns the specified
 // element and whether it was found

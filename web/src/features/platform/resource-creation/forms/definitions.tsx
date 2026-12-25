@@ -1,7 +1,7 @@
 import { ServiceFields } from './service-fields'
-import type { StepFormStep } from '@/components/step-form'
-import { MinusCircleOutlined, PlusOutlined } from '@ant-design/icons'
+import type { ReactNode } from 'react'
 import { Button, Col, Form, Input, InputNumber, Row, Select, Space } from 'antd'
+import { stringify } from 'yaml'
 import { generateWorkloadSnapshot } from '../api'
 import { buildNamespaceManifest, buildServiceAccountManifest } from './builders/access-control'
 import { buildConfigMapManifest, buildSecretManifest } from './builders/configuration'
@@ -10,17 +10,20 @@ import { buildPersistentVolumeClaimManifest } from './builders/storage'
 import {
   buildControllerManifest,
   buildJobManifest,
+  buildPodManifest,
   buildWorkloadSnapshotRequest,
 } from './builders/workloads'
 import {
   BooleanField,
+  ContainerIdentityFields,
   JobPolicyFields,
   KeyValueFields,
   MetadataFields,
+  ResourceIdentityFields,
   PodTemplateFields,
   WorkloadPolicyFields,
 } from './field-sections'
-import { ResourceStepForm } from './resource-step-form'
+import { ResourceInlineForm } from './resource-inline-form'
 import {
   DEFAULT_WORKLOAD_SNAPSHOT_INHERITANCE,
   defineResourceForm,
@@ -29,6 +32,7 @@ import {
   type JobFormValues,
   type NamespaceFormValues,
   type PersistentVolumeClaimFormValues,
+  type PodFormValues,
   type ResourceFormContext,
   type ResourceFormDefinition,
   type ResourceFormKind,
@@ -39,6 +43,7 @@ import {
   type WorkloadFormValues,
 } from './types'
 import { WorkloadSnapshotFields } from './workload-snapshot-fields'
+import { AnimatedIcon } from '@/components/animated-icon'
 
 function metadataDefaults(context: ResourceFormContext) {
   return {
@@ -75,11 +80,38 @@ function podDefaults() {
   }
 }
 
-function renderWithSteps<Values extends object>(
+function renderInlineForm<Values extends object>(
   props: ResourceFormRendererProps<Values>,
-  steps: StepFormStep[],
+  children: ReactNode,
 ) {
-  return <ResourceStepForm {...props} steps={steps} />
+  return <ResourceInlineForm {...props}>{children}</ResourceInlineForm>
+}
+
+function podDefinition() {
+  return defineResourceForm<PodFormValues>({
+    apiVersion: 'v1',
+    kind: 'Pod',
+    label: 'Pod',
+    scopeMode: 'namespace',
+    defaultValues: ({ namespace }) => ({
+      name: '',
+      namespace: namespace || undefined,
+      containerName: 'app',
+      image: '',
+    }),
+    buildManifest: buildPodManifest,
+    renderForm: (props) =>
+      renderInlineForm(
+        props,
+        <>
+          <ResourceIdentityFields
+            namespaceLoading={props.namespaceLoading}
+            namespaceOptions={props.namespaceOptions}
+          />
+          <ContainerIdentityFields />
+        </>,
+      ),
+  })
 }
 
 function workloadDefinition(kind: 'Deployment' | 'StatefulSet' | 'DaemonSet') {
@@ -95,23 +127,14 @@ function workloadDefinition(kind: 'Deployment' | 'StatefulSet' | 'DaemonSet') {
     }),
     buildManifest: (values) => buildControllerManifest(kind, values),
     renderForm: (props) =>
-      renderWithSteps(props, [
-        {
-          title: '基本信息',
-          fieldNames: ['name', 'namespace'],
-          children: <NamespacedMetadataFields {...props} />,
-        },
-        {
-          title: '工作负载',
-          fieldNames: kind === 'DaemonSet' ? [] : ['replicas'],
-          children: <WorkloadPolicyFields kind={kind} />,
-        },
-        {
-          title: 'Pod 模板',
-          fieldNames: ['containerName', 'image'],
-          children: <PodTemplateFields />,
-        },
-      ]),
+      renderInlineForm(
+        props,
+        <>
+          <NamespacedMetadataFields {...props} />
+          <WorkloadPolicyFields kind={kind} />
+          <PodTemplateFields />
+        </>,
+      ),
   })
 }
 
@@ -140,7 +163,7 @@ function jobDefinition(kind: 'Job' | 'CronJob') {
       const followsSource = kind === 'CronJob' && values.imagePolicy === 'follow'
       if (values.runtimeSource !== 'workload') {
         return {
-          content: JSON.stringify(buildJobManifest(kind, values), null, 2),
+          content: stringify(buildJobManifest(kind, values)),
           expectedApiVersion: 'batch/v1',
           expectedKind: kind,
           resourceGroup: 'workloads',
@@ -160,37 +183,18 @@ function jobDefinition(kind: 'Job' | 'CronJob') {
       }
     },
     renderForm: (props) =>
-      renderWithSteps(props, [
-        {
-          title: '基本信息',
-          fieldNames: ['name', 'namespace'],
-          children: <NamespacedMetadataFields {...props} />,
-        },
-        {
-          title: kind === 'CronJob' ? '调度与策略' : '执行策略',
-          fieldNames: kind === 'CronJob' ? ['schedule', 'restartPolicy'] : ['restartPolicy'],
-          children: <JobPolicyFields cron={kind === 'CronJob'} />,
-        },
-        {
-          title: '运行环境',
-          fieldNames: [
-            'runtimeSource',
-            'imagePolicy',
-            'containerName',
-            'image',
-            'inherit',
-            'sourceKind',
-            'sourceName',
-          ],
-          children: (
-            <WorkloadSnapshotFields
-              clusterId={props.clusterId}
-              kind={kind}
-              localeCode={props.localeCode}
-            />
-          ),
-        },
-      ]),
+      renderInlineForm(
+        props,
+        <>
+          <NamespacedMetadataFields {...props} />
+          <JobPolicyFields cron={kind === 'CronJob'} />
+          <WorkloadSnapshotFields
+            clusterId={props.clusterId}
+            kind={kind}
+            localeCode={props.localeCode}
+          />
+        </>,
+      ),
   })
 }
 
@@ -208,18 +212,13 @@ function serviceDefinition() {
     }),
     buildManifest: buildServiceManifest,
     renderForm: (props) =>
-      renderWithSteps(props, [
-        {
-          title: '基本信息',
-          fieldNames: ['name', 'namespace'],
-          children: <NamespacedMetadataFields {...props} />,
-        },
-        {
-          title: '服务配置',
-          fieldNames: ['type', 'externalName', 'ports'],
-          children: <ServiceFields clusterId={props.clusterId} />,
-        },
-      ]),
+      renderInlineForm(
+        props,
+        <>
+          <NamespacedMetadataFields {...props} />
+          <ServiceFields clusterId={props.clusterId} />
+        </>,
+      ),
   })
 }
 
@@ -240,10 +239,16 @@ function IngressPathFields() {
                 <Form.Item name={[field.name, 'servicePort']} noStyle rules={[{ required: true }]}>
                   <InputNumber min={1} max={65535} placeholder="端口" />
                 </Form.Item>
-                <Button icon={<MinusCircleOutlined />} onClick={() => remove(field.name)} />
+                <Button
+                  icon={<AnimatedIcon name="minus-circle" />}
+                  onClick={() => remove(field.name)}
+                />
               </Space>
             ))}
-            <Button icon={<PlusOutlined />} onClick={() => add({ path: '/', servicePort: 80 })}>
+            <Button
+              icon={<AnimatedIcon name="plus" />}
+              onClick={() => add({ path: '/', servicePort: 80 })}
+            >
               添加规则
             </Button>
           </Space>
@@ -265,37 +270,28 @@ function ingressDefinition() {
     }),
     buildManifest: buildIngressManifest,
     renderForm: (props) =>
-      renderWithSteps(props, [
-        {
-          title: '基本信息',
-          fieldNames: ['name', 'namespace'],
-          children: <NamespacedMetadataFields {...props} />,
-        },
-        {
-          title: '路由规则',
-          fieldNames: ['paths'],
-          children: (
-            <>
-              <Row gutter={16}>
-                <Col span={12}>
-                  <Form.Item label="域名" name="host">
-                    <Input />
-                  </Form.Item>
-                </Col>
-                <Col span={12}>
-                  <Form.Item label="IngressClass" name="ingressClassName">
-                    <Input />
-                  </Form.Item>
-                </Col>
-              </Row>
-              <Form.Item label="TLS Secret" name="tlsSecretName">
+      renderInlineForm(
+        props,
+        <>
+          <NamespacedMetadataFields {...props} />
+          <Row gutter={16}>
+            <Col span={12}>
+              <Form.Item label="域名" name="host">
                 <Input />
               </Form.Item>
-              <IngressPathFields />
-            </>
-          ),
-        },
-      ]),
+            </Col>
+            <Col span={12}>
+              <Form.Item label="IngressClass" name="ingressClassName">
+                <Input />
+              </Form.Item>
+            </Col>
+          </Row>
+          <Form.Item label="TLS Secret" name="tlsSecretName">
+            <Input />
+          </Form.Item>
+          <IngressPathFields />
+        </>,
+      ),
   })
 }
 
@@ -308,18 +304,13 @@ function configMapDefinition() {
     defaultValues: (context) => ({ ...metadataDefaults(context), data: [] }),
     buildManifest: buildConfigMapManifest,
     renderForm: (props) =>
-      renderWithSteps(props, [
-        {
-          title: '基本信息',
-          fieldNames: ['name', 'namespace'],
-          children: <NamespacedMetadataFields {...props} />,
-        },
-        {
-          title: '配置数据',
-          fieldNames: ['data'],
-          children: <KeyValueFields label="数据" name="data" />,
-        },
-      ]),
+      renderInlineForm(
+        props,
+        <>
+          <NamespacedMetadataFields {...props} />
+          <KeyValueFields label="数据" name="data" />
+        </>,
+      ),
   })
 }
 
@@ -332,26 +323,17 @@ function secretDefinition() {
     defaultValues: (context) => ({ ...metadataDefaults(context), type: 'Opaque', data: [] }),
     buildManifest: buildSecretManifest,
     renderForm: (props) =>
-      renderWithSteps(props, [
-        {
-          title: '基本信息',
-          fieldNames: ['name', 'namespace'],
-          children: <NamespacedMetadataFields {...props} />,
-        },
-        {
-          title: 'Secret 数据',
-          fieldNames: ['type', 'data'],
-          children: (
-            <>
-              <Form.Item label="类型" name="type" rules={[{ required: true }]}>
-                <Input />
-              </Form.Item>
-              <BooleanField label="创建后不允许修改" name="immutable" />
-              <KeyValueFields label="明文数据（提交时编码）" name="data" />
-            </>
-          ),
-        },
-      ]),
+      renderInlineForm(
+        props,
+        <>
+          <NamespacedMetadataFields {...props} />
+          <Form.Item label="类型" name="type" rules={[{ required: true }]}>
+            <Input />
+          </Form.Item>
+          <BooleanField label="创建后不允许修改" name="immutable" />
+          <KeyValueFields label="明文数据（提交时编码）" name="data" />
+        </>,
+      ),
   })
 }
 
@@ -369,41 +351,29 @@ function pvcDefinition() {
     }),
     buildManifest: buildPersistentVolumeClaimManifest,
     renderForm: (props) =>
-      renderWithSteps(props, [
-        {
-          title: '基本信息',
-          fieldNames: ['name', 'namespace'],
-          children: <NamespacedMetadataFields {...props} />,
-        },
-        {
-          title: '存储配置',
-          fieldNames: ['accessModes', 'storage'],
-          children: (
-            <>
-              <Form.Item label="容量" name="storage" rules={[{ required: true }]}>
-                <Input placeholder="10Gi" />
-              </Form.Item>
-              <Form.Item label="StorageClass" name="storageClassName">
-                <Input />
-              </Form.Item>
-              <Form.Item label="访问模式" name="accessModes" rules={[{ required: true }]}>
-                <Select
-                  mode="multiple"
-                  options={[
-                    'ReadWriteOnce',
-                    'ReadOnlyMany',
-                    'ReadWriteMany',
-                    'ReadWriteOncePod',
-                  ].map((value) => ({ value }))}
-                />
-              </Form.Item>
-              <Form.Item label="卷模式" name="volumeMode">
-                <Select options={[{ value: 'Filesystem' }, { value: 'Block' }]} />
-              </Form.Item>
-            </>
-          ),
-        },
-      ]),
+      renderInlineForm(
+        props,
+        <>
+          <NamespacedMetadataFields {...props} />
+          <Form.Item label="容量" name="storage" rules={[{ required: true }]}>
+            <Input placeholder="10Gi" />
+          </Form.Item>
+          <Form.Item label="StorageClass" name="storageClassName">
+            <Input />
+          </Form.Item>
+          <Form.Item label="访问模式" name="accessModes" rules={[{ required: true }]}>
+            <Select
+              mode="multiple"
+              options={['ReadWriteOnce', 'ReadOnlyMany', 'ReadWriteMany', 'ReadWriteOncePod'].map(
+                (value) => ({ value }),
+              )}
+            />
+          </Form.Item>
+          <Form.Item label="卷模式" name="volumeMode">
+            <Select options={[{ value: 'Filesystem' }, { value: 'Block' }]} />
+          </Form.Item>
+        </>,
+      ),
   })
 }
 
@@ -415,15 +385,7 @@ function namespaceDefinition() {
     scopeMode: 'cluster',
     defaultValues: () => ({ name: '', labels: [], annotations: [] }),
     buildManifest: buildNamespaceManifest,
-    renderForm: (props) =>
-      renderWithSteps(props, [
-        {
-          title: '基本信息',
-          fieldNames: ['name'],
-          children: <MetadataFields namespaced={false} />,
-        },
-        { title: '确认', children: <div>Namespace 是集群级资源，创建前将执行额外权限检查。</div> },
-      ]),
+    renderForm: (props) => renderInlineForm(props, <MetadataFields namespaced={false} />),
   })
 }
 
@@ -440,28 +402,21 @@ function serviceAccountDefinition() {
     }),
     buildManifest: buildServiceAccountManifest,
     renderForm: (props) =>
-      renderWithSteps(props, [
-        {
-          title: '基本信息',
-          fieldNames: ['name', 'namespace'],
-          children: <NamespacedMetadataFields {...props} />,
-        },
-        {
-          title: '账户配置',
-          children: (
-            <>
-              <BooleanField label="自动挂载 API 凭据" name="automountServiceAccountToken" />
-              <Form.Item label="镜像拉取 Secret" name="imagePullSecrets">
-                <Select mode="tags" />
-              </Form.Item>
-            </>
-          ),
-        },
-      ]),
+      renderInlineForm(
+        props,
+        <>
+          <NamespacedMetadataFields {...props} />
+          <BooleanField label="自动挂载 API 凭据" name="automountServiceAccountToken" />
+          <Form.Item label="镜像拉取 Secret" name="imagePullSecrets">
+            <Select mode="tags" />
+          </Form.Item>
+        </>,
+      ),
   })
 }
 
 export const resourceFormDefinitions: Readonly<Record<ResourceFormKind, ResourceFormDefinition>> = {
+  Pod: podDefinition(),
   Deployment: workloadDefinition('Deployment'),
   StatefulSet: workloadDefinition('StatefulSet'),
   DaemonSet: workloadDefinition('DaemonSet'),
@@ -477,5 +432,7 @@ export const resourceFormDefinitions: Readonly<Record<ResourceFormKind, Resource
 }
 
 export function getResourceFormDefinition(kind: string): ResourceFormDefinition | undefined {
-  return resourceFormDefinitions[kind as ResourceFormKind]
+  return Object.hasOwn(resourceFormDefinitions, kind)
+    ? resourceFormDefinitions[kind as ResourceFormKind]
+    : undefined
 }

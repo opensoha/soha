@@ -12,7 +12,7 @@ export type KubernetesResourceStreamStatus =
 
 interface KubernetesResourceStreamOptions {
   clusterId?: string | null
-  namespace?: string | null
+  namespaces?: string | null
   kinds: string[]
   enabled?: boolean
   fallbackIntervalMs?: number | false
@@ -25,7 +25,7 @@ interface KubernetesResourceStreamOptions {
 
 export function useKubernetesResourceStream({
   clusterId,
-  namespace,
+  namespaces,
   kinds,
   enabled = true,
   fallbackIntervalMs = 15_000,
@@ -85,7 +85,7 @@ export function useKubernetesResourceStream({
           `/api/v1/clusters/${encodeURIComponent(normalizedClusterId)}/resources/stream`,
           'ws',
         )
-        if (namespace?.trim()) url.searchParams.set('namespace', namespace.trim())
+        if (namespaces?.trim()) url.searchParams.set('namespaces', namespaces.trim())
         if (kindsKey) url.searchParams.set('kinds', kindsKey)
         const ticketedURL = await withStreamTicket(url)
         if (stopped) return
@@ -147,15 +147,30 @@ export function useKubernetesResourceStream({
           resyncRevision += 1
           if (!stopped) setStatus('degraded')
         }
-        socket.onclose = () => {
+        socket.onclose = (event) => {
           if (stopped) return
+          if (event.code === 4401 || event.code === 4403) {
+            stopped = true
+            setStatus('degraded')
+            return
+          }
           resyncRevision += 1
           attempt += 1
           setStatus(attempt > 3 ? 'polling' : 'reconnecting')
           reconnectTimer = setTimeout(connect, Math.min(15_000, 1000 * 2 ** Math.min(attempt, 4)))
         }
-      } catch {
+      } catch (err) {
         if (stopped) return
+        const httpStatus =
+          err && typeof err === 'object'
+            ? ((err as { status?: number; response?: { status?: number } }).status ??
+              (err as { response?: { status?: number } }).response?.status)
+            : undefined
+        if (httpStatus === 401 || httpStatus === 403) {
+          stopped = true
+          setStatus('degraded')
+          return
+        }
         attempt += 1
         setStatus(attempt > 3 ? 'polling' : 'reconnecting')
         reconnectTimer = setTimeout(connect, Math.min(15_000, 1000 * 2 ** Math.min(attempt, 4)))
@@ -176,7 +191,7 @@ export function useKubernetesResourceStream({
       clearQueuedEvent()
       socket?.close()
     }
-  }, [clusterId, enabled, eventDebounceMs, fallbackIntervalMs, kindsKey, namespace])
+  }, [clusterId, enabled, eventDebounceMs, fallbackIntervalMs, kindsKey, namespaces])
 
   return { status, lastEventAt, live: status === 'live' }
 }

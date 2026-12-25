@@ -1,0 +1,10 @@
+{
+  "data": {
+    "id": "",
+    "domain": "unknown_domain",
+    "providerKey": "pve",
+    "action": "discover",
+    "status": "queued",
+    "extra": true
+  }
+}

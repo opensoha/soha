@@ -1,4 +1,5 @@
 import { AdminTable } from '@/components/admin-table'
+import { operationModalStyles, viewportModalStyle } from '@/components/modal-styles'
 import { ReadFeedback } from '@/components/request-feedback'
 import { BooleanTag, StatusTag } from '@/components/status-tag'
 import { StepForm } from '@/components/step-form'
@@ -9,7 +10,6 @@ import { hasPermission, usePermissionSnapshot } from '@/features/auth'
 import { queryAccessDenied, readableQueryData } from '@/utils/query-feedback'
 import { tableColumnPresets } from '@/utils/table-columns'
 import { formatDateTime } from '@/utils/time'
-import { EditOutlined, PlusOutlined } from '@ant-design/icons'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import type { TableProps } from 'antd'
 import {
@@ -57,6 +57,7 @@ import type {
   OnCallSchedule,
   OnCallScheduleFormValues,
 } from './types'
+import { AnimatedIcon } from '@/components/animated-icon'
 
 const integrationTypeOptions = [
   { value: 'prometheus', label: 'Prometheus' },
@@ -465,7 +466,7 @@ export function OnCallSettingsPage() {
               {
                 key: 'edit',
                 label: '编辑排班',
-                icon: <EditOutlined />,
+                icon: <AnimatedIcon name="pencil" />,
                 disabled: scheduleWriteBlocked || scheduleDenied,
                 onClick: () => openScheduleEditor(record),
               },
@@ -527,7 +528,7 @@ export function OnCallSettingsPage() {
               {
                 key: 'edit',
                 label: '编辑轮值',
-                icon: <EditOutlined />,
+                icon: <AnimatedIcon name="pencil" />,
                 disabled: rotationWriteBlocked || rotationDenied,
                 onClick: () => openRotationEditor(record),
               },
@@ -578,7 +579,7 @@ export function OnCallSettingsPage() {
               {
                 key: 'edit',
                 label: '编辑升级策略',
-                icon: <EditOutlined />,
+                icon: <AnimatedIcon name="pencil" />,
                 disabled: policyWriteBlocked || policyDenied,
                 onClick: () => openEscalationEditor(record),
               },
@@ -680,7 +681,7 @@ export function OnCallSettingsPage() {
               {
                 key: 'edit',
                 label: '编辑分派规则',
-                icon: <EditOutlined />,
+                icon: <AnimatedIcon name="pencil" />,
                 disabled: assignmentWriteBlocked || assignmentDenied,
                 onClick: () => openAssignmentEditor(record),
               },
@@ -735,7 +736,7 @@ export function OnCallSettingsPage() {
                 headerExtra={
                   canCreateOnCall ? (
                     <Button
-                      icon={<PlusOutlined />}
+                      icon={<AnimatedIcon name="plus" />}
                       type="primary"
                       onClick={() => {
                         openAssignmentEditor(null)
@@ -768,7 +769,7 @@ export function OnCallSettingsPage() {
                 headerExtra={
                   canCreateOnCall ? (
                     <Button
-                      icon={<PlusOutlined />}
+                      icon={<AnimatedIcon name="plus" />}
                       type="primary"
                       onClick={() => {
                         if (scheduleWriteBlocked || scheduleDenied) return
@@ -807,7 +808,7 @@ export function OnCallSettingsPage() {
                 headerExtra={
                   canCreateOnCall ? (
                     <Button
-                      icon={<PlusOutlined />}
+                      icon={<AnimatedIcon name="plus" />}
                       type="primary"
                       onClick={() => {
                         if (rotationWriteBlocked || rotationDenied) return
@@ -846,7 +847,7 @@ export function OnCallSettingsPage() {
                 headerExtra={
                   canCreateOnCall ? (
                     <Button
-                      icon={<PlusOutlined />}
+                      icon={<AnimatedIcon name="plus" />}
                       type="primary"
                       onClick={() => {
                         if (policyWriteBlocked || policyDenied) return
@@ -878,7 +879,8 @@ export function OnCallSettingsPage() {
 
       <Modal
         className="soha-observability-modal"
-        style={{ top: 32 }}
+        style={viewportModalStyle}
+        styles={operationModalStyles}
         classNames={{
           body: 'soha-observability-modal-body',
           header: 'soha-observability-modal-header',
@@ -1041,7 +1043,8 @@ export function OnCallSettingsPage() {
 
       <Modal
         className="soha-observability-modal"
-        style={{ top: 32 }}
+        style={viewportModalStyle}
+        styles={operationModalStyles}
         classNames={{
           body: 'soha-observability-modal-body',
           header: 'soha-observability-modal-header',
@@ -1135,7 +1138,8 @@ export function OnCallSettingsPage() {
 
       <Modal
         className="soha-observability-modal"
-        style={{ top: 32 }}
+        style={viewportModalStyle}
+        styles={operationModalStyles}
         classNames={{
           body: 'soha-observability-modal-body',
           header: 'soha-observability-modal-header',
@@ -1238,7 +1242,7 @@ export function OnCallSettingsPage() {
                   type="dashed"
                   disabled={policyBlocked}
                   onClick={() => add(defaultEscalationStep())}
-                  icon={<PlusOutlined />}
+                  icon={<AnimatedIcon name="plus" />}
                   block
                 >
                   新增步骤

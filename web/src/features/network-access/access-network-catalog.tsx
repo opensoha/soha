@@ -8,7 +8,7 @@ import { useOperationMutation } from '@/components/use-operation-mutation'
 import { useI18n } from '@/i18n'
 import { queryAccessDenied, readableQueryData } from '@/utils/query-feedback'
 import { tableColumnPresets } from '@/utils/table-columns'
-import { DeleteOutlined, EditOutlined, PlusOutlined, ReloadOutlined } from '@ant-design/icons'
+import { AnimatedIcon } from '@/components/animated-icon'
 import type {
   NetworkAccessNetwork,
   NetworkAccessNetworkInput,
@@ -186,7 +186,7 @@ export function AccessNetworkCatalog({
                 items={[
                   {
                     key: 'edit',
-                    icon: <EditOutlined />,
+                    icon: <AnimatedIcon name="pencil" />,
                     label: editLabel,
                     disabled: blocked,
                     onClick: () => openEditor(item),
@@ -194,7 +194,7 @@ export function AccessNetworkCatalog({
                   { type: 'divider' },
                   {
                     key: 'delete',
-                    icon: <DeleteOutlined />,
+                    icon: <AnimatedIcon name="trash-2" />,
                     label: deleteLabel,
                     danger: true,
                     disabled: blocked,
@@ -243,7 +243,7 @@ export function AccessNetworkCatalog({
               {canManage && (
                 <Button
                   type="primary"
-                  icon={<PlusOutlined />}
+                  icon={<AnimatedIcon name="plus" />}
                   disabled={blocked}
                   onClick={() => openEditor(null)}
                 >
@@ -255,7 +255,7 @@ export function AccessNetworkCatalog({
               </Button>
               <ManagementIconButton
                 aria-label={refreshLabel}
-                icon={<ReloadOutlined />}
+                icon={<AnimatedIcon name="refresh-cw" />}
                 tooltip={refreshLabel}
                 loading={catalog.isFetching}
                 onClick={() => void catalog.refetch()}

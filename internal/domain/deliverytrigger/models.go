@@ -11,6 +11,19 @@ type Event = sohaapi.DeliveryTriggerEvent
 type Schedule = sohaapi.DeliveryTriggerSchedule
 type Webhook = sohaapi.DeliveryTriggerWebhook
 
+type WebhookHeaders struct {
+	Provider         string
+	WebhookID        string
+	WebhookTimestamp string
+	WebhookSignature string
+	GitHubSignature  string
+	GitHubEvent      string
+	GitHubDelivery   string
+	GiteaSignature   string
+	GiteaEvent       string
+	GiteaDelivery    string
+}
+
 type StoredTrigger struct {
 	Trigger
 	ExecutionTokenID string `json:"-"`

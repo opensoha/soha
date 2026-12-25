@@ -15,7 +15,7 @@ import {
   Switch,
   Typography,
 } from 'antd'
-import { MinusCircleOutlined, PlusOutlined } from '@ant-design/icons'
+import { AnimatedIcon } from '@/components/animated-icon'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { ManagementIconButton } from '@/components/management-list'
 import { StepForm } from '@/components/step-form'
@@ -847,7 +847,7 @@ export function ServiceEditor({
                             </span>
                             <Button
                               size="small"
-                              icon={<PlusOutlined />}
+                              icon={<AnimatedIcon name="plus" />}
                               onClick={() => add({ name: 'main' })}
                             >
                               添加容器
@@ -942,7 +942,7 @@ export function ServiceEditor({
                               <ManagementIconButton
                                 aria-label="移除容器"
                                 danger
-                                icon={<MinusCircleOutlined />}
+                                icon={<AnimatedIcon name="minus-circle" />}
                                 size="small"
                                 tooltip="移除容器"
                                 onClick={() => remove(field.name)}

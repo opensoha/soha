@@ -167,7 +167,7 @@ export async function rotateIdentityProviderSigningKey(
 export async function listIdentityProviderSAMLCertificates(
   providerId: string,
 ): Promise<IdentitySAMLCertificateInfo[]> {
-  const response = await api.get<{ items?: IdentitySAMLCertificateInfo[] }>(
+  const response = await api.getEnvelope<{ items?: IdentitySAMLCertificateInfo[] }>(
     `/identity/providers/${encodeURIComponent(providerId.trim())}/saml/certificates`,
   )
   return response.items ?? []

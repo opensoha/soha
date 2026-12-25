@@ -21,11 +21,13 @@ type VirtualizationAdminTableProps = Omit<
   | 'paginationSummary'
   | 'shellClassName'
   | 'tableSize'
+  | 'toolbarActions'
   | 'toolbarExtra'
 > & {
   actions?: ReactNode
   enableDensity?: boolean
   paginationSummary?: AdminTableProps['paginationSummary']
+  primaryActions?: ReactNode
   refreshing?: boolean
   showColumnSettings?: boolean
   showRefresh?: boolean
@@ -41,6 +43,7 @@ export function VirtualizationAdminTable({
   onRefresh,
   pagination,
   paginationSummary,
+  primaryActions,
   refreshing,
   shellClassName,
   showColumnSettings = true,
@@ -102,6 +105,7 @@ export function VirtualizationAdminTable({
       shellClassName={classNames('soha-management-table-shell', shellClassName)}
       tableSize={tableSize}
       title={title}
+      toolbarActions={primaryActions}
       toolbarExtra={tableControls}
       viewportScroll={viewportScroll ?? showColumnSettings}
     />

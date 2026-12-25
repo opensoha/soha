@@ -31,3 +31,14 @@ func TestKubernetesCreateErrorUsesStructuredCauseWithoutRejectedValue(t *testing
 		t.Fatal("public resource error exposed the rejected value")
 	}
 }
+
+func TestKubernetesCreateErrorOmitsRawStrictDecodingDetails(t *testing.T) {
+	err := kubernetesCreateError("ConfigMap", k8serrors.NewBadRequest(`strict decoding error: unknown field "private-field-example"`))
+	var business *apperrors.BusinessError
+	if !errors.As(err, &business) {
+		t.Fatal("strict decoding errors must map to a public business diagnostic")
+	}
+	if got := business.Message(""); got != "Kubernetes could not validate the ConfigMap resource" {
+		t.Fatalf("unexpected public strict decoding diagnostic: %q", got)
+	}
+}

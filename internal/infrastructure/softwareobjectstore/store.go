@@ -3,6 +3,7 @@ package softwareobjectstore
 import (
 	"context"
 	"crypto/sha256"
+	"crypto/tls"
 	"encoding/hex"
 	"errors"
 	"fmt"
@@ -13,6 +14,7 @@ import (
 	"path"
 	"strconv"
 	"strings"
+	"sync"
 	"time"
 
 	"github.com/aws/aws-sdk-go-v2/aws"
@@ -131,8 +133,8 @@ func buildStore(item domain.Integration, values map[string]string) (*Store, erro
 	if err != nil {
 		return nil, err
 	}
-	httpClient := storageHTTPClient(config.AllowPrivate)
-	if config.BucketEndpoint {
+	httpClient := storageHTTPClient(config.AllowPrivate, config.Insecure)
+	if config.BucketEndpoint || config.Insecure {
 		httpClient.CheckRedirect = s3endpoint.RejectRedirect
 	}
 	client := newS3Client(config, httpClient)
@@ -205,9 +207,27 @@ func parseConnectionFlags(config *Config, fields map[string]string) error {
 }
 
 func validateConnectionConfig(config Config) error {
+	if err := validateConnectionEndpoint(config); err != nil {
+		return err
+	}
+	if config.Bucket == "" || config.Region == "" || config.AccessKeyID == "" || config.SecretKey == "" {
+		return fmt.Errorf("%w: incomplete s3 storage configuration", apperrors.ErrInvalidArgument)
+	}
+	return nil
+}
+
+func validateConnectionEndpoint(config Config) error {
 	if config.BucketEndpoint {
 		if err := s3endpoint.ValidateBucketEndpoint(config.Endpoint, config.PathStyle, config.Insecure); err != nil {
 			return fmt.Errorf("%w: %w", apperrors.ErrInvalidArgument, err)
+		}
+	}
+	if config.Insecure {
+		if config.Endpoint == "" {
+			return fmt.Errorf("%w: insecure s3 mode requires an explicit endpoint", apperrors.ErrInvalidArgument)
+		}
+		if parsed, err := url.Parse(config.Endpoint); err == nil && parsed.Scheme == "https" && !config.AllowPrivate {
+			return fmt.Errorf("%w: insecure HTTPS s3 endpoint requires allow_private=true", apperrors.ErrInvalidArgument)
 		}
 	}
 	if config.Endpoint != "" {
@@ -218,9 +238,6 @@ func validateConnectionConfig(config Config) error {
 		if ip := net.ParseIP(parsed.Hostname()); ip != nil && netguard.BlockedOutboundIP(ip) && !config.AllowPrivate {
 			return fmt.Errorf("%w: private s3 endpoint requires allow_private=true", apperrors.ErrInvalidArgument)
 		}
-	}
-	if config.Bucket == "" || config.Region == "" || config.AccessKeyID == "" || config.SecretKey == "" {
-		return fmt.Errorf("%w: incomplete s3 storage configuration", apperrors.ErrInvalidArgument)
 	}
 	return nil
 }
@@ -292,16 +309,53 @@ func (s *Store) cleanup(ctx context.Context, objectKey string) error {
 	return nil
 }
 
-func storageHTTPClient(allowPrivate bool) *http.Client {
-	return &http.Client{Transport: storageHTTPTransport(allowPrivate)}
+type transportCacheKey struct {
+	allowPrivate bool
+	insecure     bool
+	forDriver    bool
 }
 
-func storageHTTPTransport(allowPrivate bool) *http.Transport {
+var (
+	sharedTransportMu sync.Mutex
+	sharedTransports  = map[transportCacheKey]*http.Transport{}
+)
+
+func storageHTTPClient(allowPrivate, insecure bool) *http.Client {
+	return &http.Client{Transport: storageHTTPTransport(allowPrivate, insecure)}
+}
+
+func storageHTTPTransport(allowPrivate, insecure bool) *http.Transport {
+	return cachedStorageHTTPTransport(allowPrivate, insecure, false)
+}
+
+func storageDriverHTTPTransport(allowPrivate, insecure bool) *http.Transport {
+	return cachedStorageHTTPTransport(allowPrivate, insecure, true)
+}
+
+func cachedStorageHTTPTransport(allowPrivate, insecure, forDriver bool) *http.Transport {
+	key := transportCacheKey{allowPrivate: allowPrivate, insecure: insecure, forDriver: forDriver}
+	sharedTransportMu.Lock()
+	defer sharedTransportMu.Unlock()
+	if existing, ok := sharedTransports[key]; ok {
+		return existing
+	}
 	transport := cloneHTTPTransport(http.DefaultTransport)
 	transport.Proxy = nil
+	if forDriver {
+		// A stored object's bytes and range offsets refer to its encoded form.
+		transport.DisableCompression = true
+		transport.ResponseHeaderTimeout = 30 * time.Second
+	}
 	if !allowPrivate {
 		transport.DialContext = dialPublicAddress
 	}
+	if insecure {
+		transport.TLSClientConfig = &tls.Config{
+			MinVersion:         tls.VersionTLS12,
+			InsecureSkipVerify: true, // #nosec G402 -- explicit opt-in via storage integration insecure=true
+		}
+	}
+	sharedTransports[key] = transport
 	return transport
 }
 

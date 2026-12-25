@@ -15,13 +15,7 @@ import { hasPermission, usePermissionSnapshot } from '@/features/auth'
 import { identityRuntimeQueries } from '@/features/identity'
 import { queryAccessDenied, readableQueryData } from '@/utils/query-feedback'
 import { tableColumnPresets } from '@/utils/table-columns'
-import {
-  DeleteOutlined,
-  DownloadOutlined,
-  EditOutlined,
-  PlusOutlined,
-  StarOutlined,
-} from '@ant-design/icons'
+import { AnimatedIcon } from '@/components/animated-icon'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import type { TableColumnsType } from 'antd'
 import {
@@ -176,7 +170,7 @@ export function LoginSettingsPage({ embedded = false }: SettingsPageProps = {}) 
           shape="square"
           size={24}
           src={record.iconUrl || undefined}
-          style={{ background: '#1677ff', fontSize: 12 }}
+          style={{ background: 'var(--soha-primary)', fontSize: 12 }}
         >
           {Array.from(record.name || record.type || '?')[0]}
         </Avatar>
@@ -276,7 +270,7 @@ export function LoginSettingsPage({ embedded = false }: SettingsPageProps = {}) 
                   {
                     key: 'edit',
                     label: '编辑',
-                    icon: <EditOutlined />,
+                    icon: <AnimatedIcon name="pencil" />,
                     disabled: blocked,
                     onClick: () => {
                       providerForm.resetFields()
@@ -291,7 +285,7 @@ export function LoginSettingsPage({ embedded = false }: SettingsPageProps = {}) 
                         {
                           key: 'default',
                           label: '设为默认',
-                          icon: <StarOutlined />,
+                          icon: <AnimatedIcon name="star" />,
                           disabled: blocked || (record.type === 'saml' && !samlAvailable),
                           onClick: () =>
                             saveIdentity({
@@ -307,7 +301,7 @@ export function LoginSettingsPage({ embedded = false }: SettingsPageProps = {}) 
                   {
                     key: 'delete',
                     label: '删除',
-                    icon: <DeleteOutlined />,
+                    icon: <AnimatedIcon name="trash-2" />,
                     danger: true,
                     disabled: blocked,
                     onClick: () => {
@@ -506,7 +500,7 @@ export function LoginSettingsPage({ embedded = false }: SettingsPageProps = {}) 
                               {samlMetadataDownloadPath(editingProvider.id)}
                             </Text>
                             <Button
-                              icon={<DownloadOutlined />}
+                              icon={<AnimatedIcon name="download" />}
                               size="small"
                               href={samlMetadataDownloadPath(editingProvider.id)}
                               target="_blank"
@@ -730,7 +724,7 @@ export function LoginSettingsPage({ embedded = false }: SettingsPageProps = {}) 
             </Space>
             {canManageLoginSettings ? (
               <Button
-                icon={<PlusOutlined />}
+                icon={<AnimatedIcon name="plus" />}
                 type="primary"
                 disabled={blocked}
                 onClick={() => {

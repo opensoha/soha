@@ -21,7 +21,7 @@
   margin-top: 12px;
   padding: 12px 14px;
   border-radius: var(--soha-radius-control);
-  background: var(--soha-fill-weak);
+  background: var(--soha-slot);
   min-width: 0;
   overflow-wrap: anywhere;
 }
@@ -29,7 +29,7 @@
   padding-inline-start: 20px;
 }
 .soha-clusterrole-detail .soha-clusterrole-selector small {
-  color: var(--soha-text-secondary);
+  color: var(--soha-muted);
 }
 .soha-clusterrole-detail .soha-clusterrole-rule-values {
   display: flex;

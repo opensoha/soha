@@ -138,7 +138,7 @@ func newDAGNodeHandlerRegistry(deps dagNodeHandlerDependencies) *dagNodeHandlerR
 	registry.register([]string{"delete_pod", "evict_pod"}, deletePodDAGNodeHandler{resources: deps.resources})
 	registry.register([]string{"http_callback"}, callbackDAGNodeHandler{client: deps.httpClient})
 	registry.register([]string{"create_silence"}, silenceDAGNodeHandler{alerts: deps.alerts})
-	registry.register([]string{"notify"}, notifyDAGNodeHandler{})
+	registry.register([]string{"notify"}, notifyDAGNodeHandler{notifier: deps.notifier})
 	return registry
 }
 
@@ -165,6 +165,7 @@ type dagNodeHandlerDependencies struct {
 	releases   ReleaseExecutor
 	resources  ResourceExecutor
 	alerts     AlertMutator
+	notifier   WorkflowNotifier
 	taskStore  ExecutionTaskStore
 	httpClient *http.Client
 }

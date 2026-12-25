@@ -7,7 +7,7 @@ import { StepFormModal } from '@/components/step-form-modal'
 import { useOperationMutation } from '@/components/use-operation-mutation'
 import { hasPermission, usePermissionSnapshot } from '@/features/auth'
 import { queryAccessDenied, readableQueryData } from '@/utils/query-feedback'
-import { LinkOutlined, ThunderboltOutlined } from '@ant-design/icons'
+import { AnimatedIcon } from '@/components/animated-icon'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { Button, Form, Input, InputNumber, Segmented, Select, Space, Switch } from 'antd'
 import { useEffect, useRef, useState } from 'react'
@@ -179,7 +179,7 @@ export function SourceConnectionDetailPage() {
               <Space wrap>
                 <Button
                   disabled={blocked || !canTest || !detail.enabled || !connectionReady}
-                  icon={<ThunderboltOutlined />}
+                  icon={<AnimatedIcon name="zap" />}
                   loading={testMutation.isPending}
                   onClick={() => testMutation.mutate(detail!.id)}
                 >
@@ -190,7 +190,7 @@ export function SourceConnectionDetailPage() {
                     disabled={
                       blocked || !canUpdate || !detail.credentialKeys.includes('client_secret')
                     }
-                    icon={<LinkOutlined />}
+                    icon={<AnimatedIcon name="link" />}
                     loading={authorizeOAuthMutation.isPending}
                     onClick={() =>
                       authorizeOAuthMutation.mutate(detail!.id, {

@@ -232,7 +232,7 @@ func TestDockerProjectPlanBindsCreationDeploymentAndAssessment(t *testing.T) {
 		appaccess.PermAIGatewayView, appaccess.PermAIGatewayInvoke,
 		appaccess.ManagedActionPermission(appaccess.PermDockerProjectsManage, "create"),
 		appaccess.PermDockerProjectsView, appaccess.PermDockerProjectsDeploy,
-		appaccess.PermDockerTemplatesView, appaccess.PermDockerServicesView, appaccess.PermDockerOperationsView,
+		appaccess.PermDockerServicesView, appaccess.PermDockerOperationsView,
 	}}}), nil)
 	service.SetCapabilityProviders(provider, BuiltinCapabilityProvider{})
 	projectBinding := sohaapi.CapabilityInputBinding{InputPath: "/projectId", StepID: "project", OutputPath: "/id"}

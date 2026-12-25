@@ -42,7 +42,7 @@ describe('statefulset api', () => {
     })
 
     expect(apiMocks.get.mock.calls[0][0]).toBe(
-      '/clusters/cluster-a/workloads/statefulsets?namespace=team%2Fa',
+      '/clusters/cluster-a/workloads/statefulsets?namespaces=team%2Fa',
     )
     expect(apiMocks.get.mock.calls[1][0]).toContain('/statefulsets/db%2Fserver/detail?')
     expect(apiMocks.get.mock.calls[2][0]).toContain('/statefulsets/db%2Fserver/metrics?')
@@ -59,7 +59,7 @@ describe('statefulset api', () => {
     await expect(listStatefulSetEvents(target)).resolves.toEqual([
       { involvedKind: 'StatefulSet', involvedName: 'db/server' },
     ])
-    expect(apiMocks.get.mock.calls[0][0]).toContain('/events?namespace=team%2Fa&limit=100')
+    expect(apiMocks.get.mock.calls[0][0]).toContain('/events?namespaces=team%2Fa&limit=100')
     expect(apiMocks.get).toHaveBeenCalledTimes(1)
   })
 

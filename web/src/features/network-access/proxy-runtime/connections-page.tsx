@@ -9,6 +9,7 @@ import {
 } from '@/components/management-list'
 import { ReadFeedback } from '@/components/request-feedback'
 import { formatBytes } from '@/components/resource-metrics-format'
+import { SplitInspector } from '@/components/split-card-drawer'
 import { TableRowActionMenu } from '@/components/table-row-action-menu'
 import { useOperationMutation } from '@/components/use-operation-mutation'
 import { hasPermission } from '@/features/auth'
@@ -17,14 +18,14 @@ import { ApiError } from '@/services/api-error'
 import { readableQueryData, writeOutcomeUnknown } from '@/utils/query-feedback'
 import { tableColumnPresets } from '@/utils/table-columns'
 import { formatDateTime } from '@/utils/time'
-import { DisconnectOutlined, ReloadOutlined } from '@ant-design/icons'
+import { AnimatedIcon } from '@/components/animated-icon'
 import type {
   NetworkProxyCloseCommandEnvelope,
   NetworkProxyConnection,
 } from '@opensoha/contracts/gen/ts/sohaapi'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import type { TableColumnsType } from 'antd'
-import { App, Button, Card, Typography } from 'antd'
+import { App, Button, Card, Descriptions, Typography } from 'antd'
 import { useEffect, useState } from 'react'
 import { closeConnection } from './api'
 import { ProxyInstanceHeader, useProxyContext } from './context'
@@ -62,6 +63,7 @@ export default function ProxyConnectionsPage() {
   const [draft, setDraft] = useState('')
   const [keyword, setKeyword] = useState('')
   const [lastCommand, setLastCommand] = useState<CloseTarget>()
+  const [selectedConnection, setSelectedConnection] = useState<NetworkProxyConnection | null>(null)
   const close = useOperationMutation(
     {
       mutationFn: async (target: CloseTarget) => {
@@ -125,7 +127,18 @@ export default function ProxyConnectionsPage() {
       queryClient.removeQueries({ queryKey: proxyKeys.all })
     }
   }, [canView, context.allowed, queryClient])
+  useEffect(() => {
+    setSelectedConnection(null)
+  }, [selected?.id, canView, context.allowed])
   const operationBlocked = close.blocked || Boolean(currentCommand && !terminal) || snapshot.isError
+  const canDisconnect = Boolean(
+    canClose &&
+      selected?.processEpoch &&
+      visibleSnapshotData?.freshness !== 'stale' &&
+      visibleSnapshotData?.freshness !== 'unavailable' &&
+      visibleSnapshotData?.processEpoch === selected.processEpoch &&
+      selected?.capabilities.includes('close_connection'),
+  )
   const rows = (visibleSnapshotData?.connections ?? []).filter(
     (item) =>
       !keyword ||
@@ -158,25 +171,26 @@ export default function ProxyConnectionsPage() {
       width: 185,
       render: (value?: string) => (value ? formatDateTime(value) : '—'),
     },
-    ...(canClose &&
-    selected?.processEpoch &&
-    visibleSnapshotData?.freshness !== 'stale' &&
-    visibleSnapshotData?.freshness !== 'unavailable' &&
-    visibleSnapshotData?.processEpoch === selected.processEpoch &&
-    selected?.capabilities.includes('close_connection')
-      ? [
-          {
-            ...tableColumnPresets.action,
-            title: t('common.actions', '操作'),
-            key: 'actions',
-            render: (_: unknown, record: NetworkProxyConnection) => (
-              <TableRowActionMenu
-                targetLabel={record.destination}
-                loading={close.isPending && close.variables?.connectionId === record.id}
-                items={[
+    {
+      ...tableColumnPresets.action,
+      title: t('common.actions', '操作'),
+      key: 'actions',
+      render: (_: unknown, record: NetworkProxyConnection) => (
+        <TableRowActionMenu
+          targetLabel={record.destination}
+          loading={close.isPending && close.variables?.connectionId === record.id}
+          items={[
+            {
+              key: 'view',
+              icon: <AnimatedIcon name="eye" />,
+              label: t('networkAccess.proxyRuntime.viewConnection', '查看详情'),
+              onClick: () => setSelectedConnection(record),
+            },
+            ...(canDisconnect
+              ? [
                   {
                     key: 'disconnect',
-                    icon: <DisconnectOutlined />,
+                    icon: <AnimatedIcon name="unlink" />,
                     label: t('networkAccess.proxyRuntime.disconnect', '断开'),
                     danger: true,
                     disabled:
@@ -212,12 +226,12 @@ export default function ProxyConnectionsPage() {
                       })
                     },
                   },
-                ]}
-              />
-            ),
-          },
-        ]
-      : []),
+                ]
+              : []),
+          ]}
+        />
+      ),
+    },
   ]
   if (!context.allowed || !canView) {
     return <ManagementState kind={context.permissions.isLoading ? 'loading' : 'no-permission'} />
@@ -303,7 +317,7 @@ export default function ProxyConnectionsPage() {
           </Typography.Text>
         </div>
         <Button
-          icon={<ReloadOutlined />}
+          icon={<AnimatedIcon name="refresh-cw" />}
           loading={snapshot.isFetching}
           onClick={() => void (snapshot.isEnabled === false ? undefined : snapshot.refetch())}
         >
@@ -409,6 +423,92 @@ export default function ProxyConnectionsPage() {
                 : t('networkAccess.proxyRuntime.noConnections', '当前没有活动连接。')
             }
           />
+          <SplitInspector
+            open={Boolean(selectedConnection) && Boolean(selected) && canView && context.allowed}
+            title={selectedConnection?.destination}
+            width={400}
+            destroyOnHidden
+            dataTestId="network-access-proxy-connection-inspector"
+            onClose={() => setSelectedConnection(null)}
+          >
+            {selectedConnection ? (
+              <Descriptions
+                className="soha-network-detail"
+                bordered
+                size="small"
+                column={1}
+                styles={{ content: { overflowWrap: 'anywhere' } }}
+                items={[
+                  {
+                    key: 'id',
+                    label: text('连接 ID', 'Connection ID'),
+                    children: (
+                      <Typography.Text
+                        className="soha-network-long-value"
+                        copyable={!!selectedConnection.id}
+                      >
+                        {selectedConnection.id}
+                      </Typography.Text>
+                    ),
+                  },
+                  {
+                    key: 'destination',
+                    label: t('networkAccess.proxyRuntime.destination', '目的地'),
+                    children: (
+                      <Typography.Text
+                        className="soha-network-long-value"
+                        copyable={!!selectedConnection.destination}
+                      >
+                        {selectedConnection.destination}
+                      </Typography.Text>
+                    ),
+                  },
+                  {
+                    key: 'network',
+                    label: t('networkAccess.proxyRuntime.network', '网络'),
+                    children: selectedConnection.network,
+                  },
+                  {
+                    key: 'uploadBytes',
+                    label: t('networkAccess.proxyRuntime.uploadBytes', '上传'),
+                    children: formatBytes(selectedConnection.uploadBytes),
+                  },
+                  {
+                    key: 'downloadBytes',
+                    label: t('networkAccess.proxyRuntime.downloadBytes', '下载'),
+                    children: formatBytes(selectedConnection.downloadBytes),
+                  },
+                  {
+                    key: 'startedAt',
+                    label: t('networkAccess.proxyRuntime.startedAt', '开始时间'),
+                    children: selectedConnection.startedAt
+                      ? formatDateTime(selectedConnection.startedAt)
+                      : '—',
+                  },
+                  {
+                    key: 'processEpoch',
+                    label: text('进程代次', 'Process epoch'),
+                    children: selectedConnection.processEpoch ? (
+                      <Typography.Text className="soha-network-long-value" copyable>
+                        {selectedConnection.processEpoch}
+                      </Typography.Text>
+                    ) : (
+                      '—'
+                    ),
+                  },
+                  {
+                    key: 'instance',
+                    label: t('networkAccess.proxyRuntime.instance', '代理实例'),
+                    children: (
+                      <Typography.Text className="soha-network-long-value" copyable>
+                        {`${selected.name} · ${selected.id}`}
+                      </Typography.Text>
+                    ),
+                  },
+                ]}
+              />
+            ) : null}
+          </SplitInspector>
         </>
       )}
     </main>

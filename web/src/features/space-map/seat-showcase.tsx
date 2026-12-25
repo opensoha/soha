@@ -1,8 +1,8 @@
-import { ReloadOutlined } from '@ant-design/icons'
 import { useQuery } from '@tanstack/react-query'
-import { Button, Skeleton, Typography } from 'antd'
+import { Skeleton, Typography } from 'antd'
 import { Link } from 'react-router-dom'
 import { ContextFeedback } from '@/components/context-feedback'
+import { ManagementRefreshButton } from '@/components/management-list'
 import { localeText, useI18n } from '@/i18n'
 import { readableQueryData } from '@/utils/query-feedback'
 import { isSafeInternalHref, showcaseSourceLabel } from './labels'
@@ -30,12 +30,10 @@ export function SeatShowcase({
     <section className="soha-space-map-showcase" aria-labelledby="space-map-showcase-title">
       <div className="soha-space-map-section-heading">
         <h3 id="space-map-showcase-title">{text('工位展示', 'Seat showcase')}</h3>
-        <Button
+        <ManagementRefreshButton
           aria-label={text('刷新工位展示', 'Refresh seat showcase')}
-          icon={<ReloadOutlined />}
+          tooltip={text('刷新工位展示', 'Refresh seat showcase')}
           loading={query.isFetching}
-          size="small"
-          type="text"
           onClick={() => void query.refetch()}
         />
       </div>
@@ -92,11 +90,7 @@ export function SeatShowcase({
                   const href = isSafeInternalHref(demo.accessUrl)
                   return (
                     <li key={demo.id}>
-                      {href ? (
-                        <Link to={href}>{demo.title}</Link>
-                      ) : (
-                        <span>{demo.title}</span>
-                      )}
+                      {href ? <Link to={href}>{demo.title}</Link> : <span>{demo.title}</span>}
                     </li>
                   )
                 })}
@@ -124,7 +118,9 @@ function ShowcaseGroup({
         {items.map((item) => (
           <li key={item.id}>
             <span className="soha-space-map-showcase-title">{item.title}</span>
-            {item.summary ? <span className="soha-space-map-showcase-summary">{item.summary}</span> : null}
+            {item.summary ? (
+              <span className="soha-space-map-showcase-summary">{item.summary}</span>
+            ) : null}
           </li>
         ))}
       </ul>

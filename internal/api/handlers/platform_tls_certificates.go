@@ -22,8 +22,12 @@ func (h *networkOverviewResourceHandler) ListTLSCertificates(c *gin.Context) {
 		writeError(c, fmt.Errorf("%w: invalid TLS certificate window or page", apperrors.ErrInvalidArgument))
 		return
 	}
+	namespace, ok := parseListNamespaces(c)
+	if !ok {
+		return
+	}
 	page, err := h.service.ListTLSCertificates(c.Request.Context(), apiMiddleware.PrincipalFromContext(c), appresource.TLSCertificateQuery{
-		ClusterID: c.Param("clusterID"), Namespace: c.Query("namespace"), SourceKind: c.Query("sourceKind"), SourceName: c.Query("sourceName"),
+		ClusterID: c.Param("clusterID"), Namespace: namespace, SourceKind: c.Query("sourceKind"), SourceName: c.Query("sourceName"),
 		State: c.Query("state"), Cursor: c.Query("cursor"), WindowDays: window, Limit: limit,
 	})
 	if err != nil {

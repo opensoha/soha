@@ -189,7 +189,8 @@ func TestOIDCCallbackPropagatesBoundedHTTPClient(t *testing.T) {
 		RedirectURL:  "https://console.example.invalid/callback",
 	}
 	svc := &Service{
-		httpClient: &http.Client{Timeout: 35 * time.Millisecond},
+		httpClient:    &http.Client{Timeout: 5 * time.Second},
+		providerCache: newOIDCProviderCache(),
 		ephemeralTokens: stubOIDCEphemeralStore{
 			token: domainidentity.EphemeralToken{
 				Payload: map[string]any{"providerId": "oidc-test", "nonce": "nonce-1"},
@@ -197,6 +198,10 @@ func TestOIDCCallbackPropagatesBoundedHTTPClient(t *testing.T) {
 		},
 		settings: stubOIDCSettingsReader{provider: loginProvider},
 	}
+	if _, _, _, err := svc.oidcRuntimeWithProvider(t.Context(), loginProvider); err != nil {
+		t.Fatalf("oidc discovery failed before testing the callback timeout: %v", err)
+	}
+	svc.httpClient = &http.Client{Timeout: 35 * time.Millisecond}
 
 	_, err := svc.handleOIDCCallback(context.Background(), "oidc-test", "state-1", "code-1")
 	if err == nil || !strings.Contains(err.Error(), "exchange oidc code") {

@@ -12,6 +12,7 @@ import (
 	"time"
 
 	domainresource "github.com/opensoha/soha/agent/internal/domain/resource"
+	appsv1 "k8s.io/api/apps/v1"
 	batchv1 "k8s.io/api/batch/v1"
 	corev1 "k8s.io/api/core/v1"
 	policyv1 "k8s.io/api/policy/v1"
@@ -108,18 +109,11 @@ func TestBasicResourceMutationsRejectExternalOwnerBeforeWriting(t *testing.T) {
 
 func TestNamespaceLifecycleKeepsIdentityAndDeleteUID(t *testing.T) {
 	ctx := context.Background()
-	typed := fake.NewClientset()
+	typed := fake.NewClientset(&corev1.Namespace{ObjectMeta: metav1.ObjectMeta{
+		Name: "team", UID: "team-uid", ResourceVersion: "7",
+	}})
 	c := &Client{typed: typed}
-	view, err := c.CreateNamespace(ctx, domainresource.NamespaceUpsertInput{Name: "  team  ", Labels: map[string]string{"env": "test"}})
-	if err != nil || view.Name != "team" {
-		t.Fatalf("create: %+v %v", view, err)
-	}
-	ns, _ := typed.CoreV1().Namespaces().Get(ctx, "team", metav1.GetOptions{})
-	ns.UID = "team-uid"
-	ns.ResourceVersion = "7"
-	_, _ = typed.CoreV1().Namespaces().Update(ctx, ns, metav1.UpdateOptions{})
-	typed.ClearActions()
-	_, err = c.UpdateNamespace(ctx, "team", domainresource.NamespaceUpsertInput{Name: "other"})
+	_, err := c.UpdateNamespace(ctx, "team", domainresource.NamespaceUpsertInput{Name: "other"})
 	if !apierrors.IsBadRequest(err) {
 		t.Fatalf("rename: %v", err)
 	}
@@ -305,5 +299,14 @@ func TestPodYAMLIncludesManifestIdentityAfterTypedDecode(t *testing.T) {
 	view, err := client.GetPodYAML(context.Background(), "demo", "sample")
 	if err != nil || !strings.Contains(view.Content, "apiVersion: v1\n") || !strings.Contains(view.Content, "kind: Pod\n") {
 		t.Fatalf("Pod YAML cannot be reapplied: %+v %v", view, err)
+	}
+}
+
+func TestDeploymentYAMLIncludesManifestIdentityAfterTypedDecode(t *testing.T) {
+	typed := fake.NewClientset(&appsv1.Deployment{ObjectMeta: metav1.ObjectMeta{Name: "sample", Namespace: "demo"}})
+	client := &Client{typed: typed}
+	view, err := client.GetDeploymentYAML(t.Context(), "demo", "sample")
+	if err != nil || !strings.HasPrefix(view.Content, "apiVersion: apps/v1\nkind: Deployment\n") {
+		t.Fatalf("Deployment YAML is missing its manifest identity: %+v %v", view, err)
 	}
 }

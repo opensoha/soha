@@ -40,8 +40,8 @@ const consumers = [
     commands: [["go", ["test", "./..."]]],
   },
   {
-    name: "soha-app",
-    path: "soha-app/frontend",
+    name: "soha-connect",
+    path: "soha-connect/frontend",
     kind: "npm",
     commands: npmCommands(),
   },
@@ -519,7 +519,7 @@ function verifyDeclaredGoSDK(dir, env) {
 function internalInputs() {
   const inputs = ["go.work", "go.work.sum", "package.json", "pnpm-workspace.yaml", "pnpm-lock.yaml", "go.mod", "go.sum",
     "contracts/package.json", "contracts/go.mod", "contracts/go.sum", "web/package.json",
-    "cli/go.mod", "cli/go.sum", "agent/go.mod", "agent/go.sum", "cli/npm/cli/package.json", "connectors/package.json", "plugin-sdk/ui/package.json",
+    "cli/go.mod", "cli/go.sum", "agent/go.mod", "agent/go.sum", "cli/npm/cli/package.json", "connectors/package.json", "plugin-sdk/ui/package.json", "packages/chat-ui/package.json",
     "skills/tools/validate_assets.py", "skills/catalog/compatibility-matrix.json",
     "contracts/skills/skill-manifest.schema.json", "contracts/presets/mcp-preset.schema.json",
     "contracts/profiles/agent-profile.schema.json", "contracts/auth/permission-catalog.json",

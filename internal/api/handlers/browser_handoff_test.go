@@ -59,7 +59,7 @@ func TestCompleteBrowserHandoffPreservesCookiesOnAccountConflict(t *testing.T) {
 			"浏览器已登录其他账号",
 		),
 	}
-	handler := NewAuthHandler(service, nil, nil, cfgpkg.AuthConfig{})
+	handler := NewAuthHandler(service, nil, cfgpkg.AuthConfig{})
 	recorder := httptest.NewRecorder()
 	ctx, _ := gin.CreateTestContext(recorder)
 	ctx.Request = httptest.NewRequest(http.MethodPost, "https://soha.example/api/v1/auth/browser-handoffs/handoff-1/complete", nil)
@@ -86,7 +86,7 @@ func TestCompleteBrowserHandoffRequiresExactOriginAndReturnsNoTokens(t *testing.
 			AccessToken: "new-access", RefreshToken: "new-refresh", ExpiresIn: 300, ExpiresAt: time.Now().UTC().Add(5 * time.Minute),
 		}},
 	}
-	handler := NewAuthHandler(service, nil, nil, cfgpkg.AuthConfig{JWT: cfgpkg.JWTConfig{RefreshTTL: time.Hour}})
+	handler := NewAuthHandler(service, nil, cfgpkg.AuthConfig{JWT: cfgpkg.JWTConfig{RefreshTTL: time.Hour}})
 
 	badRecorder := httptest.NewRecorder()
 	badContext, _ := gin.CreateTestContext(badRecorder)
@@ -132,7 +132,7 @@ func TestGetBrowserHandoffReturnsConfirmationData(t *testing.T) {
 		ID: "handoff-1", Status: "pending", AccountName: "Ada",
 		Application: domainportal.BrowserHandoffApplication{ID: "app-1", Name: "Soha Console"}, ExpiresAt: time.Now().UTC().Add(time.Minute),
 	}}
-	handler := NewAuthHandler(service, nil, nil, cfgpkg.AuthConfig{})
+	handler := NewAuthHandler(service, nil, cfgpkg.AuthConfig{})
 	recorder := httptest.NewRecorder()
 	ctx, _ := gin.CreateTestContext(recorder)
 	ctx.Request = httptest.NewRequest(http.MethodGet, "/api/v1/auth/browser-handoffs/handoff-1", nil)

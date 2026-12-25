@@ -16,6 +16,7 @@ import type {
   NetworkAccessNetworkPreviewInput,
 } from '@opensoha/contracts/gen/ts/sohaapi'
 import { useMutation, useQuery } from '@tanstack/react-query'
+import { operationModalStyles, viewportModalStyle } from '@/components/modal-styles'
 import { AutoComplete, Form, Modal, Select, Tag } from 'antd'
 import { authenticationMethods } from './access-network-editor'
 import { networkAccessMutations } from './mutations'
@@ -96,6 +97,9 @@ export function AccessNetworkPreview({
       open
       title={previewTitle}
       width={720}
+      style={viewportModalStyle}
+      styles={operationModalStyles}
+      destroyOnHidden
       okText={text('运行预览', 'Run preview')}
       cancelText={text('关闭', 'Close')}
       confirmLoading={preview.isPending}
@@ -144,7 +148,7 @@ export function AccessNetworkPreview({
               value: user.id,
               label: `${user.displayName || user.username} · ${user.id}`,
             }))}
-            filterOption={filterOption}
+            showSearch={{ filterOption }}
             placeholder={text('选择用户或输入已知 ID', 'Choose a user or enter a known ID')}
             maxLength={128}
           />
@@ -165,7 +169,7 @@ export function AccessNetworkPreview({
                 label: `${device.name} · ${device.id}`,
               }),
             )}
-            filterOption={filterOption}
+            showSearch={{ filterOption }}
             placeholder={text('选择终端或输入已知 ID', 'Choose an endpoint or enter a known ID')}
             maxLength={128}
           />

@@ -3,6 +3,7 @@
 import { act, StrictMode, useEffect, type ComponentProps } from 'react'
 import { createRoot } from 'react-dom/client'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { App } from 'antd'
 import type Editor from '@monaco-editor/react'
 import type { DiffEditor } from '@monaco-editor/react'
 import { K8sYamlEditor } from './k8s-yaml-editor'
@@ -23,13 +24,54 @@ const monaco = vi.hoisted(() => ({
   executeEdits: vi.fn(),
   pushUndoStop: vi.fn(),
   editProps: {} as ComponentProps<typeof Editor>,
+  enabledRuntime: false,
+  setMarkers: vi.fn(),
+  getMarkers: vi.fn(() => [] as unknown[]),
+  format: vi.fn(async () => undefined),
+  focus: vi.fn(),
+  revealPosition: vi.fn(),
+  disposeYaml: vi.fn(),
 }))
+
+const runtime = {
+  MarkerSeverity: { Error: 8, Warning: 4 },
+  editor: {
+    defineTheme: vi.fn(),
+    setTheme: vi.fn(),
+    getModelMarkers: monaco.getMarkers,
+    setModelMarkers: monaco.setMarkers,
+    onDidChangeMarkers: () => ({ dispose: vi.fn() }),
+  },
+}
 
 vi.mock('@monaco-editor/react', () => ({
   loader: { config: vi.fn() },
-  useMonaco: () => null,
-  default: (props: ComponentProps<typeof Editor>) => {
+  useMonaco: () => (monaco.enabledRuntime ? runtime : null),
+  default: function MonacoEditor(props: ComponentProps<typeof Editor>) {
     monaco.editProps = props
+    useEffect(() => {
+      const model = {
+        uri: new URL('file:///k8s/test/standalone.yaml'),
+        isDisposed: () => false,
+        validatePosition: (position: unknown) => position,
+        getLineMaxColumn: () => 80,
+        onDidChangeContent: () => ({ dispose: vi.fn() }),
+      }
+      const editor = {
+        getModel: () => model,
+        getPosition: () => ({ lineNumber: 1, column: 1 }),
+        onDidChangeCursorPosition: () => ({ dispose: vi.fn() }),
+        setModel: vi.fn(),
+        getAction: () => ({ isSupported: () => true, run: monaco.format }),
+        setPosition: monaco.position,
+        revealPositionInCenter: monaco.revealPosition,
+        focus: monaco.focus,
+      }
+      props.onMount?.(
+        editor as unknown as Parameters<NonNullable<typeof props.onMount>>[0],
+        {} as never,
+      )
+    }, [])
     return <div data-testid="plain-editor" />
   },
   DiffEditor: (props: ComponentProps<typeof DiffEditor>) => {
@@ -44,6 +86,7 @@ vi.mock('@monaco-editor/react', () => ({
         original: { dispose: monaco.releaseOriginal },
         modified: {
           dispose: monaco.releaseDraft,
+          getLineCount: () => monaco.modified.split('\n').length,
           getFullModelRange: () => ({
             startLineNumber: 1,
             startColumn: 1,
@@ -57,16 +100,20 @@ vi.mock('@monaco-editor/react', () => ({
         setModel: monaco.detach,
         getLineChanges: () =>
           Array.from({ length: monaco.changes }, () => ({
-            originalStartLineNumber: 1,
-            originalEndLineNumber: 1,
-            modifiedStartLineNumber: 1,
-            modifiedEndLineNumber: 1,
+            originalStartLineNumber: monaco.modified.split('\n').length,
+            originalEndLineNumber: monaco.modified.split('\n').length,
+            modifiedStartLineNumber: monaco.modified.split('\n').length,
+            modifiedEndLineNumber: monaco.modified.split('\n').length,
           })),
         getOriginalEditor: () => ({ getValue: () => monaco.props.original ?? '' }),
         onDidUpdateDiff: (callback: () => void) => subscribe(monaco.diffs, callback),
         getModifiedEditor: () => ({
           getValue: () => monaco.modified,
+          createDecorationsCollection: () => ({ set: vi.fn(), clear: vi.fn() }),
+          onDidChangeCursorPosition: () => ({ dispose: vi.fn() }),
+          getPosition: () => ({ lineNumber: 1, column: 1 }),
           getModel: () => models.modified,
+          getAction: () => ({ isSupported: () => true, run: monaco.format }),
           setValue: (next: string) => {
             monaco.setValue(next)
             monaco.modified = next
@@ -77,7 +124,8 @@ vi.mock('@monaco-editor/react', () => ({
             monaco.edits.forEach((notify) => notify())
           },
           pushUndoStop: monaco.pushUndoStop,
-          onDidChangeModelContent: (callback: () => void) => subscribe(monaco.edits, callback),
+          onDidChangeModelContent: (callback: (event: { changes: never[] }) => void) =>
+            subscribe(monaco.edits, () => callback({ changes: [] })),
           setPosition: monaco.position,
           revealLineInCenter: monaco.reveal,
         }),
@@ -92,8 +140,11 @@ vi.mock('@monaco-editor/react', () => ({
     return <div data-testid="diff-editor" />
   },
 }))
-vi.mock('monaco-yaml', () => ({ configureMonacoYaml: vi.fn() }))
+vi.mock('monaco-yaml', () => ({
+  configureMonacoYaml: vi.fn(() => ({ dispose: monaco.disposeYaml })),
+}))
 vi.mock('monaco-editor', () => ({}))
+vi.mock('./monaco-yaml-language', () => ({ ensureYamlLanguage: vi.fn() }))
 vi.mock('@/i18n', () => ({
   useI18n: () => ({ localeCode: 'en_US', t: (_: string, fallback: string) => fallback }),
 }))
@@ -108,7 +159,9 @@ function render(overrides: Partial<typeof props> = {}) {
   act(() =>
     root.render(
       <StrictMode>
-        <K8sYamlEditor {...props} />
+        <App>
+          <K8sYamlEditor {...props} />
+        </App>
       </StrictMode>,
     ),
   )
@@ -132,6 +185,13 @@ beforeEach(() => {
   monaco.setValue.mockClear()
   monaco.executeEdits.mockClear()
   monaco.pushUndoStop.mockClear()
+  monaco.enabledRuntime = false
+  monaco.setMarkers.mockClear()
+  monaco.getMarkers.mockReset().mockReturnValue([])
+  monaco.format.mockReset().mockResolvedValue(undefined)
+  monaco.focus.mockClear()
+  monaco.revealPosition.mockClear()
+  monaco.disposeYaml.mockClear()
   props = {
     value: 'replicas: 1',
     original: 'replicas: 1',
@@ -172,7 +232,7 @@ describe('Kubernetes YAML diff editor', () => {
   })
 
   it('opens a two-sided read-only comparison without an edit mode or mutation controls', () => {
-    render({ value: 'replicas: 2', readOnly: true, comparisonMode: true })
+    render({ value: 'replicas: 2', readOnly: true, mode: 'comparison' })
     expect(monaco.props.options).toMatchObject({
       readOnly: true,
       originalEditable: false,
@@ -202,8 +262,9 @@ describe('Kubernetes YAML diff editor', () => {
 
   it('keeps the baseline read-only and disallows applying unchanged existing resources', () => {
     render()
-    expect(container.querySelector<HTMLInputElement>('input[type="radio"]')?.checked).toBe(true)
-    expect(container.querySelector('[data-testid="plain-editor"]')).not.toBeNull()
+    expect(container.querySelector('input[type="radio"]')).toBeNull()
+    expect(container.querySelector('[data-testid="plain-editor"]')).toBeNull()
+    expect(container.querySelector('[data-testid="diff-editor"]')).not.toBeNull()
     expect(container.querySelector('.soha-k8s-yaml-change')).toBeNull()
     expect(container.textContent).toContain('No changes')
     expect(button('Apply').disabled).toBe(true)
@@ -214,54 +275,86 @@ describe('Kubernetes YAML diff editor', () => {
     })
   })
 
-  it('keeps StrictMode subscriptions, displays before/after fields and navigates to their lines', () => {
-    render()
-    act(() => container.querySelectorAll<HTMLInputElement>('input[type="radio"]')[2].click())
+  it('waits for the resource baseline without mounting the creation editor or toolbar', () => {
+    render({ value: '', original: undefined, loading: true })
+    expect(container.querySelector('[aria-label="Loading YAML"]')).not.toBeNull()
+    expect(container.querySelector('.soha-k8s-yaml-toolbar')).toBeNull()
+    expect(container.querySelector('[data-testid="plain-editor"]')).toBeNull()
+
+    render({ loading: false })
+    expect(container.querySelector('.soha-k8s-yaml-toolbar')).toBeNull()
+    expect(container.querySelector('[data-testid="plain-editor"]')).toBeNull()
+
+    render({ error: new Error('YAML unavailable') })
+    expect(container.textContent).toContain('YAML unavailable')
+    expect(container.querySelector('[aria-label="Loading YAML"]')).toBeNull()
+
+    render({ original: 'replicas: 1', value: 'replicas: 1', error: null })
+    expect(container.querySelector('.soha-yaml-inline-toolbar')).not.toBeNull()
+    expect(container.querySelector('[data-testid="diff-editor"]')).not.toBeNull()
+  })
+
+  it('keeps the same inline editor, saves the draft and requires approval of the reviewed changes', async () => {
+    const original =
+      'apiVersion: apps/v1\nkind: Deployment\nmetadata: {name: api}\nspec: {replicas: 1}'
+    const edited = original.replace('replicas: 1', 'replicas: 2')
+    render({ original, value: original })
+    const modelPath = monaco.props.modifiedModelPath
+    expect(monaco.props.options).toMatchObject({
+      renderSideBySide: false,
+      ignoreTrimWhitespace: false,
+      occurrencesHighlight: 'off',
+      wordWrap: 'off',
+    })
+    expect(monaco.props.keepCurrentOriginalModel).toBe(true)
+    expect(monaco.props.keepCurrentModifiedModel).toBe(true)
     act(() => {
-      monaco.modified = 'replicas: 2'
+      monaco.modified = edited
       monaco.edits.forEach((notify) => notify())
     })
-    expect(props.onChange).toHaveBeenCalledWith('replicas: 2')
-    render({ value: 'replicas: 2' })
+    expect(props.onChange).toHaveBeenCalledWith(edited)
+    render({ value: edited })
+    expect(button('Apply').disabled).toBe(true)
     act(() => {
       monaco.changes = 1
       monaco.diffs.forEach((notify) => notify())
     })
-    expect(container.textContent).toContain('1 change')
+    expect(container.querySelector('.soha-k8s-yaml-counts')?.textContent).toBe('+1−1')
+    act(() => button('Next').click())
+    expect(monaco.navigate).toHaveBeenCalledWith('next')
+    act(() => button('Save Draft').click())
+    expect(props.onSave).toHaveBeenCalledOnce()
+    expect(monaco.props.modifiedModelPath).toBe(modelPath)
+    await act(async () => button('Apply').click())
+    const review = document.querySelector('.soha-yaml-review-patch')
+    expect(review?.textContent).toContain('replicas: 1')
+    expect(review?.textContent).toContain('replicas: 2')
+    expect(review?.textContent).not.toContain('apiVersion')
+    expect(props.onApply).not.toHaveBeenCalled()
+    render({ serverChanged: true })
+    expect(document.querySelector('.soha-yaml-review-patch')).toBeNull()
+    expect(button('Apply').disabled).toBe(true)
+    render({ serverChanged: false })
+    await act(async () => button('Apply').click())
+    const ok = document.querySelector<HTMLButtonElement>('.ant-modal-footer .ant-btn-primary')
+    await act(async () => ok!.click())
+    expect(props.onApply).toHaveBeenCalledOnce()
+    render({ value: original.replace('replicas: 1', 'replicas: 3') })
+    expect(monaco.executeEdits).toHaveBeenCalledTimes(1)
+    expect(button('Apply').disabled).toBe(true)
+  })
+  it('keeps the directory and field navigation for independent read-only comparisons', () => {
+    monaco.changes = 1
+    render({ value: 'replicas: 2', readOnly: true, mode: 'comparison' })
+    act(() => container.querySelectorAll<HTMLInputElement>('input[type="radio"]')[1].click())
     expect(container.querySelector('.soha-k8s-yaml-change')?.textContent).toContain('replicas')
     expect(container.querySelector('.soha-k8s-yaml-change-value.is-removed')?.textContent).toBe(
       '−1',
     )
     expect(container.querySelector('.soha-k8s-yaml-change-value.is-added')?.textContent).toBe('+2')
-    expect(button('Apply').disabled).toBe(false)
     act(() => button('Next').click())
     expect(monaco.reveal).toHaveBeenCalledWith(1)
     expect(monaco.position).toHaveBeenCalledWith({ lineNumber: 1, column: 1 })
-    act(() => button('Save Draft').click())
-    expect(props.onSave).toHaveBeenCalledOnce()
-    expect(container.textContent).toContain('1 change')
-    const modelPath = monaco.props.modifiedModelPath
-    act(() => container.querySelectorAll<HTMLInputElement>('input[type="radio"]')[1].click())
-    expect(monaco.props.options?.renderSideBySide).toBe(true)
-    act(() => button('Next').click())
-    expect(monaco.navigate).toHaveBeenCalledWith('next')
-    expect(monaco.props.modifiedModelPath).toBe(modelPath)
-    act(() => container.querySelectorAll<HTMLInputElement>('input[type="radio"]')[0].click())
-    expect(monaco.editProps.path).toBe(modelPath)
-    expect(monaco.editProps.keepCurrentModel).toBe(true)
-    expect(monaco.editProps.options?.occurrencesHighlight).toBe('off')
-    expect(monaco.props.keepCurrentOriginalModel).toBe(true)
-    expect(monaco.props.keepCurrentModifiedModel).toBe(true)
-    expect(monaco.props.original).toBe('replicas: 1')
-    expect(container.querySelector('[data-testid="diff-editor"]')).not.toBeNull()
-    act(() => container.querySelectorAll<HTMLInputElement>('input[type="radio"]')[2].click())
-    expect(monaco.modified).toBe('replicas: 2')
-    expect(container.textContent).toContain('1 change')
-    render({ value: 'replicas: 3' })
-    expect(monaco.modified).toBe('replicas: 3')
-    expect(monaco.executeEdits).toHaveBeenCalledTimes(1)
-    expect(container.querySelector('.soha-k8s-yaml-change')).toBeNull()
-    expect(container.textContent).toContain('Comparing…')
   })
 
   it('does not overwrite in-flight local edits when stale value echoes arrive, while still syncing external resets', () => {
@@ -293,7 +386,7 @@ describe('Kubernetes YAML diff editor', () => {
 
   it.each([
     ['busy', { applying: true }, { applying: false }],
-    ['read-only', { readOnly: true, comparisonMode: true }, { readOnly: false }],
+    ['read-only', { readOnly: true, mode: 'comparison' }, { readOnly: false, mode: 'resource' }],
   ] as const)(
     'preserves in-flight edits when %s changes before the value prop updates, then accepts an external reset',
     (_label, changed, restored) => {
@@ -336,8 +429,19 @@ describe('Kubernetes YAML diff editor', () => {
     render({ value: 'edited', applyDisabled: true, applyDisabledReason: 'Read-only cluster' })
     expect(button('Apply').disabled).toBe(true)
     expect(container.textContent).toContain('Read-only cluster')
-    render({ original: undefined, applyDisabled: false, applyDisabledReason: undefined })
+    render({
+      mode: 'create',
+      original: undefined,
+      applyDisabled: false,
+      applyDisabledReason: undefined,
+    })
     expect(container.querySelector('[data-testid="plain-editor"]')).not.toBeNull()
+    expect(monaco.editProps.options).toMatchObject({
+      autoIndent: 'none',
+      autoIndentOnPaste: false,
+      formatOnPaste: false,
+      formatOnType: false,
+    })
     expect(button('Apply').disabled).toBe(false)
     expect(monaco.edits.size).toBe(0)
     act(() => button('Apply').click())
@@ -356,5 +460,104 @@ describe('Kubernetes YAML diff editor', () => {
     expect(monaco.detach.mock.invocationCallOrder[0]).toBeLessThan(
       monaco.releaseOriginal.mock.invocationCallOrder[0],
     )
+  })
+})
+
+describe('Kubernetes YAML diagnostics', () => {
+  it('starts creation in the shared compact layout and runs preflight directly', () => {
+    render({
+      mode: 'create',
+      original: undefined,
+      value: '',
+      onSave: undefined,
+      applyLabel: 'Preflight',
+    })
+    expect(container.querySelector('.soha-yaml-inline-toolbar')).not.toBeNull()
+    expect(container.querySelector('.soha-k8s-yaml-footer')?.textContent).toContain('Ln 1, Col 1')
+    expect(container.textContent).toContain('Awaiting input')
+    expect(monaco.editProps.value).toBe('')
+    expect(container.querySelector('[data-testid="diff-editor"]')).toBeNull()
+    expect(container.querySelector('[aria-label="Next"]')).toBeNull()
+    expect(button('Preflight').disabled).toBe(true)
+
+    render({ value: 'apiVersion: v1\nkind: ConfigMap\nmetadata: {name: example}\n' })
+    act(() => button('Preflight').click())
+    expect(props.onApply).toHaveBeenCalledOnce()
+    expect(document.querySelector('[role="dialog"]')).toBeNull()
+  })
+
+  it('marks a blocking draft issue and opens its location, then allows corrected YAML', () => {
+    monaco.enabledRuntime = true
+    render({
+      mode: 'create',
+      original: undefined,
+      onSave: undefined,
+      value: 'apiVersion: v1\nkind: 42\nmetadata: {name: example}\n',
+      analysis: {
+        resources: [],
+        issues: [{ message: 'kind must be a string.', line: 2, column: 7 }],
+      },
+    })
+    expect(container.querySelector('.soha-k8s-yaml-diagnostics')).toBeNull()
+    act(() => button('1 diagnostics').click())
+    const diagnostic = container.querySelector<HTMLButtonElement>(
+      '.soha-k8s-yaml-diagnostics button',
+    )
+    expect(diagnostic?.textContent).toContain('Line 2, column 7')
+    expect(diagnostic?.textContent).toContain('kind must be a string.')
+    expect(monaco.setMarkers).toHaveBeenLastCalledWith(expect.anything(), 'soha-k8s-yaml', [
+      expect.objectContaining({ startLineNumber: 2, startColumn: 7, severity: 8 }),
+    ])
+    expect(button('Apply').disabled).toBe(true)
+    expect(container.textContent).not.toContain('Save Draft')
+    act(() => diagnostic?.click())
+    expect(monaco.position).toHaveBeenCalledWith({ lineNumber: 2, column: 7 })
+    expect(monaco.revealPosition).toHaveBeenCalledWith({ lineNumber: 2, column: 7 })
+    expect(monaco.focus).toHaveBeenCalledOnce()
+
+    render({
+      value: 'apiVersion: v1\nkind: ConfigMap\nmetadata: {name: example}\n',
+      analysis: { resources: [], issues: [] },
+    })
+    expect(container.querySelector('.soha-k8s-yaml-diagnostics')).toBeNull()
+    expect(monaco.setMarkers).toHaveBeenLastCalledWith(expect.anything(), 'soha-k8s-yaml', [])
+    expect(button('Apply').disabled).toBe(false)
+  })
+
+  it('offers formatting and treats worker schema hints as advisory for a valid draft', async () => {
+    monaco.enabledRuntime = true
+    monaco.getMarkers.mockReturnValue([
+      { startLineNumber: 5, startColumn: 13, message: 'Incorrect type. Expected "integer".' },
+    ])
+    render({
+      mode: 'create',
+      original: undefined,
+      value:
+        'apiVersion: apps/v1\nkind: Deployment\nmetadata: {name: example}\nspec:\n  replicas: "3"\n',
+    })
+    act(() => button('1 diagnostics').click())
+    const diagnostics = container.querySelector('.soha-k8s-yaml-diagnostics')
+    expect(diagnostics?.textContent).toContain('HintLine 5, column 13')
+    expect(button('Apply').disabled).toBe(false)
+    await act(async () => button('Format YAML').click())
+    expect(monaco.format).toHaveBeenCalledOnce()
+
+    render({ value: 'apiVersion: apps/v1\nkind: [\n' })
+    expect(button('Apply').disabled).toBe(true)
+    expect(button('Format YAML').disabled).toBe(true)
+  })
+
+  it('reports inline formatting failures with a message without changing the draft', async () => {
+    const initial = 'apiVersion: v1\nkind:   Pod\nmetadata: {name: example}\n'
+    monaco.format.mockRejectedValueOnce(new Error('worker unavailable'))
+    render({ value: initial, original: initial })
+
+    await act(async () => button('Format YAML').click())
+    expect(document.body.querySelector('.ant-message-error')?.textContent).toContain(
+      'Unable to format YAML.',
+    )
+    expect(container.querySelector('.soha-k8s-yaml-workspace .ant-alert-error')).toBeNull()
+    expect(monaco.modified).toBe(initial)
+    expect(props.onChange).not.toHaveBeenCalled()
   })
 })

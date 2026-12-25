@@ -73,15 +73,3 @@ type AISkillSettings struct {
 	Scopes         []string       `json:"scopes"`
 	Source         string         `json:"source,omitempty"`
 }
-
-type UpdateBrandingSettingsRequest struct {
-	AppTitle             string `json:"appTitle"`
-	SidebarTitle         string `json:"sidebarTitle"`
-	Slogan               string `json:"slogan"`
-	LoginLogoURL         string `json:"loginLogoUrl"`
-	ExpandedLogoURL      string `json:"expandedLogoUrl"`
-	CollapsedLogoURL     string `json:"collapsedLogoUrl"`
-	DarkExpandedLogoURL  string `json:"darkExpandedLogoUrl"`
-	DarkCollapsedLogoURL string `json:"darkCollapsedLogoUrl"`
-	FaviconURL           string `json:"faviconUrl"`
-}

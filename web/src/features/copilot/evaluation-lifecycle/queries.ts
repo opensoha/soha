@@ -7,6 +7,7 @@ export const evaluationLifecycleQueries = {
       queryKey: evaluationLifecycleKeys.replays(),
       queryFn: evaluationLifecycleApi.replays.list,
       refetchInterval: 10_000,
+      refetchIntervalInBackground: false,
     }),
   policies: () =>
     queryOptions({

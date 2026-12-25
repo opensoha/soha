@@ -28,13 +28,16 @@ import (
 const (
 	oidcAccessTokenHeaderTyp = "at+jwt"
 	oidcIDTokenHeaderTyp     = "JWT"
+	oidcLogoutTokenHeaderTyp = "logout+jwt" // #nosec G101 -- JWT type label.
 	oidcJWKSCacheTTL         = 30 * time.Second
+	oidcJWKSForceReloadDelay = 2 * time.Second
 )
 
 type jwksCacheState struct {
-	mu       sync.RWMutex
-	cachedAt time.Time
-	keys     []cachedPublicKey
+	mu               sync.RWMutex
+	cachedAt         time.Time
+	lastForcedReload time.Time
+	keys             []cachedPublicKey
 }
 
 type cachedPublicKey struct {
@@ -102,6 +105,21 @@ func (s *Service) cachedPublicKeys(ctx context.Context) ([]cachedPublicKey, erro
 		s.jwksCache.mu.Unlock()
 	}
 	return append([]cachedPublicKey(nil), parsed...), nil
+}
+
+func (s *Service) forceReloadOIDCPublicKeyMap(ctx context.Context) (map[string]cachedPublicKey, error) {
+	now := time.Now().UTC()
+	if s.jwksCache != nil {
+		s.jwksCache.mu.Lock()
+		if !s.jwksCache.lastForcedReload.IsZero() && now.Sub(s.jwksCache.lastForcedReload) < oidcJWKSForceReloadDelay {
+			s.jwksCache.mu.Unlock()
+			return nil, nil
+		}
+		s.jwksCache.lastForcedReload = now
+		s.jwksCache.cachedAt = time.Time{}
+		s.jwksCache.mu.Unlock()
+	}
+	return s.oidcPublicKeyMap(ctx)
 }
 
 func (s *Service) ensureSigningKey(ctx context.Context, provider domainprovider.Provider) (domainprovider.SigningKey, crypto.Signer, error) {
@@ -241,6 +259,21 @@ func signOIDCToken(alg string, privateKey crypto.Signer, kid, headerTyp string, 
 	value, err := token.SignedString(privateKey)
 	if err != nil {
 		return "", fmt.Errorf("sign oidc token: %w", err)
+	}
+	return value, nil
+}
+
+func signOIDCLogoutToken(alg string, privateKey crypto.Signer, kid string, claims oidcLogoutTokenClaims) (string, error) {
+	var method jwt.SigningMethod = jwt.SigningMethodRS256
+	if strings.EqualFold(alg, domainprovider.OIDCSigningAlgES256) {
+		method = jwt.SigningMethodES256
+	}
+	token := jwt.NewWithClaims(method, claims)
+	token.Header["kid"] = kid
+	token.Header["typ"] = oidcLogoutTokenHeaderTyp
+	value, err := token.SignedString(privateKey)
+	if err != nil {
+		return "", fmt.Errorf("sign oidc logout token: %w", err)
 	}
 	return value, nil
 }

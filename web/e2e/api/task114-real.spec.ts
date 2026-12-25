@@ -67,7 +67,7 @@ test('Task114 real import identity, idempotence and scoped denials', async ({ re
       )
     ).status(),
   ).toBe(403)
-  expect((await api.get(base + '/workloads/pods?namespace=default')).status()).toBe(403)
+  expect((await api.get(base + '/workloads/pods?namespaces=default')).status()).toBe(403)
   const otherMode = target.mode === 'e2e-direct' ? 'agent' : 'direct'
   const apps = await api.get('/api/v1/applications')
   expect(apps.status()).toBe(200)
@@ -102,7 +102,7 @@ test('Task114 real generic CR chain, YAML boundary and Pod UID guard', async ({ 
   if (source.ok())
     expect((await source.json()).data.content.includes('TASK114_SYNTHETIC_ROOT_CANARY')).toBe(true)
   const pods = await api.get(
-    `/api/v1/clusters/${target.clusterId}/workloads/pods?namespace=${env.namespace}`,
+    `/api/v1/clusters/${target.clusterId}/workloads/pods?namespaces=${env.namespace}`,
   )
   expect(pods.status()).toBe(200)
   const pod = (await pods.json()).items.find(

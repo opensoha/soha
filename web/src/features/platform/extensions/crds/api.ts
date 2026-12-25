@@ -2,7 +2,9 @@ import { api } from '@/services/api-client'
 import type { ApiResponse, ResourceYAMLView } from '@/types'
 import {
   buildCRDCatalogPath,
+  buildCustomResourceAccessPath,
   buildCustomResourceCollectionPath,
+  buildCustomResourceCreatePath,
   buildCustomResourceItemPath,
 } from './paths'
 import type {
@@ -63,11 +65,7 @@ export async function applyCustomResource(
   const response =
     variables.mode === 'create'
       ? await api.post<ApiResponse<ResourceYAMLView>>(
-          buildCustomResourceCollectionPath(
-            variables.clusterId,
-            variables.crd,
-            variables.namespace,
-          ),
+          buildCustomResourceCreatePath(variables.clusterId, variables.crd, variables.namespace),
           body,
         )
       : await api.put<ApiResponse<ResourceYAMLView>>(
@@ -101,10 +99,7 @@ export async function getCustomResourceAccess(
   crd: CRD,
   namespace?: string | null,
 ): Promise<{ allowedActions: string[] }> {
-  const path = buildCustomResourceCollectionPath(clusterId, crd, namespace).replace(
-    '/resources',
-    '/access',
-  )
+  const path = buildCustomResourceAccessPath(clusterId, crd, namespace)
   const response = await api.get<ApiResponse<{ allowedActions: string[] }>>(path)
   return response.data
 }

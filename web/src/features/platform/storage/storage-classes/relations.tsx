@@ -1,6 +1,5 @@
 import { ContextFeedback } from '@/components/context-feedback'
 import { useEffect, useState } from 'react'
-import { QuestionCircleOutlined } from '@ant-design/icons'
 import { ManagementTableToolbar, ManagementToolbarSearch } from '@/components/management-list'
 import { Button, Card, Tooltip, type TableColumnsType } from 'antd'
 import { Link } from 'react-router-dom'
@@ -11,6 +10,7 @@ import { hasPermission, usePermissionSnapshot } from '@/features/auth'
 import { useI18n } from '@/i18n'
 import type { PersistentVolume, PersistentVolumeClaim, StorageClassDetail } from '@/types'
 import { readableQueryData } from '@/utils/query-feedback'
+import { AnimatedIcon } from '@/components/animated-icon'
 
 export function ScRelations({
   detail,
@@ -150,7 +150,7 @@ export function ScRelations({
             <Button
               type="text"
               size="small"
-              icon={<QuestionCircleOutlined />}
+              icon={<AnimatedIcon name="circle-help" />}
               aria-label={zh ? '资源范围说明' : 'Resource coverage information'}
             />
           </Tooltip>

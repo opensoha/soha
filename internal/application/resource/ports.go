@@ -466,7 +466,6 @@ type HelmAgent interface {
 }
 
 type NamespaceMutationAgent interface {
-	CreateNamespace(context.Context, domainresource.NamespaceUpsertInput) (domainresource.NamespaceView, error)
 	UpdateNamespace(context.Context, string, domainresource.NamespaceUpsertInput) (domainresource.NamespaceView, error)
 	DeleteNamespace(context.Context, string) error
 }
@@ -487,7 +486,6 @@ type InventoryAgent interface {
 
 type DirectInventory interface {
 	ListNamespaces(context.Context, string) ([]domainresource.NamespaceView, string, error)
-	CreateNamespace(context.Context, string, domainresource.NamespaceUpsertInput) (domainresource.NamespaceView, error)
 	UpdateNamespace(context.Context, string, string, domainresource.NamespaceUpsertInput) (domainresource.NamespaceView, error)
 	DeleteNamespace(context.Context, string, string) error
 	ListNodes(context.Context, string) ([]domainresource.NodeView, string, error)

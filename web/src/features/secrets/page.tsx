@@ -8,8 +8,9 @@ import {
   ManagementState,
   ManagementTableToolbar,
 } from '@/components/management-list'
-import { operationModalStyles } from '@/components/modal-styles'
+import { operationModalStyles, viewportModalStyle } from '@/components/modal-styles'
 import { ReadFeedback } from '@/components/request-feedback'
+import { SplitInspector } from '@/components/split-card-drawer'
 import { MetadataTag, StatusTag } from '@/components/status-tag'
 import { TableRowActionMenu } from '@/components/table-row-action-menu'
 import { useOperationMutation } from '@/components/use-operation-mutation'
@@ -18,18 +19,7 @@ import { isApiError } from '@/services/api-error'
 import { queryAccessDenied, readableQueryData } from '@/utils/query-feedback'
 import { tableColumnPresets } from '@/utils/table-columns'
 import { formatDateTime } from '@/utils/time'
-import {
-  AppstoreOutlined,
-  CopyOutlined,
-  DeleteOutlined,
-  EditOutlined,
-  HistoryOutlined,
-  LinkOutlined,
-  PlusOutlined,
-  ReloadOutlined,
-  RobotOutlined,
-  StopOutlined,
-} from '@ant-design/icons'
+import { AnimatedIcon } from '@/components/animated-icon'
 import type {
   SecretBinding,
   SecretCreateRequest,
@@ -46,7 +36,6 @@ import type { TableColumnsType } from 'antd'
 import {
   App,
   Button,
-  Drawer,
   Form,
   Input,
   InputNumber,
@@ -537,20 +526,20 @@ export function SecretsPage() {
               {
                 key: 'use',
                 label: '使用',
-                icon: <LinkOutlined />,
+                icon: <AnimatedIcon name="link" />,
                 disabled: secret.status !== 'active',
                 onClick: () => setUsageSecret(secret),
               },
               {
                 key: 'versions',
                 label: '版本',
-                icon: <HistoryOutlined />,
+                icon: <AnimatedIcon name="history" />,
                 onClick: () => setVersionSecret(secret),
               },
               {
                 key: 'rotate',
                 label: '轮换',
-                icon: <ReloadOutlined />,
+                icon: <AnimatedIcon name="refresh-cw" />,
                 disabled: operationBlocked || !canRotate || secret.status !== 'active',
                 onClick: () => {
                   rotateForm.resetFields()
@@ -565,7 +554,7 @@ export function SecretsPage() {
               {
                 key: 'edit',
                 label: '编辑',
-                icon: <EditOutlined />,
+                icon: <AnimatedIcon name="pencil" />,
                 disabled: operationBlocked || !canUpdate,
                 onClick: () => openEdit(secret),
               },
@@ -573,7 +562,7 @@ export function SecretsPage() {
               {
                 key: 'disable',
                 label: '停用',
-                icon: <StopOutlined />,
+                icon: <AnimatedIcon name="circle-stop" />,
                 danger: true,
                 disabled: operationBlocked || !canUpdate || secret.status === 'disabled',
                 onClick: () => {
@@ -620,14 +609,14 @@ export function SecretsPage() {
             {
               key: 'copy',
               label: '复制引用',
-              icon: <CopyOutlined />,
+              icon: <AnimatedIcon name="copy" />,
               onClick: () => versionSecret && copyReference(versionSecret, version.version),
             },
             { type: 'divider' },
             {
               key: 'revoke',
               label: '撤销',
-              icon: <DeleteOutlined />,
+              icon: <AnimatedIcon name="trash-2" />,
               danger: true,
               disabled: operationBlocked || !canRevoke || version.status === 'revoked',
               onClick: () => {
@@ -721,7 +710,7 @@ export function SecretsPage() {
             <ManagementTableToolbar>
               <Button
                 disabled={operationBlocked || !canCreate}
-                icon={<PlusOutlined />}
+                icon={<AnimatedIcon name="plus" />}
                 type="primary"
                 onClick={openCreate}
               >
@@ -746,7 +735,7 @@ export function SecretsPage() {
 
       <Modal
         styles={operationModalStyles}
-        style={{ top: 32 }}
+        style={viewportModalStyle}
         confirmLoading={
           createMutation.isPending || updateMutation.isPending || generateMutation.isPending
         }
@@ -934,14 +923,14 @@ export function SecretsPage() {
                       <Button
                         aria-label="删除使用位置"
                         danger
-                        icon={<DeleteOutlined />}
+                        icon={<AnimatedIcon name="trash-2" />}
                         onClick={() => remove(field.name)}
                       />
                     </Space.Compact>
                   ))}
                   <Button
                     block
-                    icon={<PlusOutlined />}
+                    icon={<AnimatedIcon name="plus" />}
                     onClick={() =>
                       add(
                         editorKind === 'opaque'
@@ -967,7 +956,8 @@ export function SecretsPage() {
 
       <Modal
         styles={operationModalStyles}
-        style={{ top: 32 }}
+        style={viewportModalStyle}
+        destroyOnHidden
         footer={null}
         open={
           Boolean(usageSecret) &&
@@ -1000,7 +990,7 @@ export function SecretsPage() {
               <Text type="secondary">Secret 引用</Text>
               <Space.Compact block>
                 <Input readOnly value={buildSecretReference(usageSecret.id)} />
-                <Button icon={<CopyOutlined />} onClick={() => copyReference(usageSecret)}>
+                <Button icon={<AnimatedIcon name="copy" />} onClick={() => copyReference(usageSecret)}>
                   复制
                 </Button>
               </Space.Compact>
@@ -1011,7 +1001,7 @@ export function SecretsPage() {
                 block
                 disabled={!canInvokeWithSecret}
                 href={canInvokeWithSecret ? '/ai-gateway/manifest' : undefined}
-                icon={<RobotOutlined />}
+                icon={<AnimatedIcon name="bot" />}
               >
                 AI 工具调用
               </Button>
@@ -1023,7 +1013,7 @@ export function SecretsPage() {
                     ? '/plugins/marketplace?installation=installed'
                     : undefined
                 }
-                icon={<AppstoreOutlined />}
+                icon={<AnimatedIcon name="layout-grid" />}
               >
                 配置已安装插件
               </Button>
@@ -1065,7 +1055,7 @@ export function SecretsPage() {
 
       <Modal
         styles={operationModalStyles}
-        style={{ top: 32 }}
+        style={viewportModalStyle}
         confirmLoading={rotateMutation.isPending}
         destroyOnHidden
         open={
@@ -1113,16 +1103,20 @@ export function SecretsPage() {
         </Form>
       </Modal>
 
-      <Drawer
+      <SplitInspector
         destroyOnHidden
+        width={400}
+        defaultWide
+        dataTestId="secrets-versions-inspector"
+        ariaLabel={`${versionSecret?.name ?? ''} · Versions`}
         open={
           Boolean(versionSecret) &&
           !(secretsQuery.isEnabled !== false && queryAccessDenied(secretsQuery))
         }
-        size="large"
+        canClose={() => !operationBlocked}
         title={`${versionSecret?.name ?? ''} · Versions`}
         onClose={() => {
-          if (!operationBlocked) (() => setVersionSecret(null))()
+          if (!operationBlocked) setVersionSecret(null)
         }}
       >
         {createMutation.feedback}
@@ -1149,7 +1143,7 @@ export function SecretsPage() {
         ) : (
           <ManagementState kind="empty" title="暂无版本" />
         )}
-      </Drawer>
+      </SplitInspector>
     </>
   )
 }

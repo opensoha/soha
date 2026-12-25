@@ -322,3 +322,29 @@ it('drops a late explicit failure after its Query scope loses active observers',
     client.clear()
   }
 })
+
+it('claims transient failureReason while retrying before query settles into isError', async () => {
+  const retryFailure = failure(500, '/delivery/execution-history?status=approval&limit=12')
+  const detail = {
+    kind: 'server' as const,
+    status: 500,
+    method: 'GET',
+    path: '/delivery/execution-history?status=approval&limit=12',
+    message: retryFailure.message,
+  }
+  await act(async () =>
+    root.render(
+      <ReadFeedback
+        label="待审批执行"
+        query={{
+          isError: false,
+          isFetching: true,
+          error: null,
+          failureReason: retryFailure,
+        }}
+      />,
+    ),
+  )
+  expect(isApiErrorPresented(detail)).toBe(true)
+  expect(floating.innerHTML).toBe('')
+})

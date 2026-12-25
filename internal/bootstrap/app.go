@@ -3,6 +3,7 @@ package bootstrap
 import (
 	"context"
 	"fmt"
+	"time"
 
 	apiHandlers "github.com/opensoha/soha/internal/api/handlers"
 	appaigateway "github.com/opensoha/soha/internal/application/aigateway"
@@ -116,13 +117,17 @@ func New(ctx context.Context) (*App, error) {
 	if core.runtimeConfigService.ModuleEnabled("ai") {
 		delivery.copilotService.Start(infra.lifecycleCtx)
 	}
+	if core.runtimeConfigService.ModuleEnabled("asset") && handlers.collaborationService != nil {
+		handlers.collaborationService.StartReconciler(infra.lifecycleCtx, 15*time.Minute)
+	}
 	optionalRuntimes.Start(infra.lifecycleCtx, infra.logger)
 	backupDone := startBackupScheduler(infra.lifecycleCtx, backupService, infra.logger)
 	hostingDone := startHostedDynamicWorker(infra.lifecycleCtx, core.appHostingService, core.monitoringService, infra.logger)
 	authCleanupDone := startAuthStateCleanup(infra.lifecycleCtx, infra.databaseStore.DB(), infra.logger)
 	initialized = true
-	app := &App{
+	return &App{
 		OptionalRuntimes:      optionalRuntimes,
+		StorageDrivers:        storageDrivers,
 		CopilotService:        delivery.copilotService,
 		PodTerminals:          core.resourceService.PodTerminals(),
 		DockerTerminals:       delivery.dockerTerminals,
@@ -139,11 +144,7 @@ func New(ctx context.Context) (*App, error) {
 		appHostingDone:        hostingDone,
 		backupDone:            backupDone,
 		authCleanupDone:       authCleanupDone,
-	}
-	if storageDrivers != nil {
-		app.StorageDrivers = storageDrivers
-	}
-	return app, nil
+	}, nil
 }
 
 func registerBackupGatewayCapability(gateway *gatewayServices, backupService appaigateway.BackupCapabilityService) error {

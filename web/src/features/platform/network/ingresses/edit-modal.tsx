@@ -1,4 +1,5 @@
 import { ContextFeedback } from '@/components/context-feedback'
+import { operationModalStyles, viewportModalStyle } from '@/components/modal-styles'
 import { OperationalPlanModal } from '@/components/operational-plan-modal'
 import { ReadFeedback } from '@/components/request-feedback'
 import { MetadataTag } from '@/components/status-tag'
@@ -115,8 +116,16 @@ export function IngressEditModal({
         title={zh ? `编辑 Ingress · ${ingress.name}` : `Edit Ingress · ${ingress.name}`}
         className="soha-ingress-editor"
         width="min(1040px, calc(100vw - 32px))"
-        style={{ top: 32 }}
-        styles={{ body: { maxHeight: 'calc(100dvh - 200px)', overflowY: 'auto' } }}
+        style={viewportModalStyle}
+        styles={{
+          ...operationModalStyles,
+          body: {
+            minHeight: 0,
+            overflowY: 'auto',
+            overscrollBehavior: 'contain',
+            maxHeight: 'calc(100dvh - 200px)',
+          },
+        }}
         mask={{ closable: false }}
         keyboard={!blocked}
         closable={!blocked}

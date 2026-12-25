@@ -5,6 +5,7 @@ import (
 	"errors"
 	"sync"
 	"testing"
+	"time"
 
 	sohaapi "github.com/opensoha/soha/contracts/gen/go/sohaapi"
 	appaccess "github.com/opensoha/soha/internal/application/access"
@@ -14,8 +15,10 @@ import (
 	domainplugin "github.com/opensoha/soha/internal/domain/plugin"
 	domainruntimeconfig "github.com/opensoha/soha/internal/domain/runtimeconfig"
 	cfgpkg "github.com/opensoha/soha/internal/infrastructure/config"
+	"github.com/opensoha/soha/internal/platform/appconfig"
 	"github.com/opensoha/soha/internal/platform/apperrors"
 	"go.uber.org/zap"
+	"go.uber.org/zap/zapcore"
 )
 
 type lifecycleTestStore struct{}
@@ -170,4 +173,127 @@ func TestManagedMarketplaceStartupAndReconfiguration(t *testing.T) {
 		t.Fatal(err)
 	}
 	checkSource(managed, context.Canceled)
+}
+
+func TestRuntimeEffectiveConfigAppliesP0P1AndClonesAIFeatures(t *testing.T) {
+	originalFeatures := map[string]any{"memory.long_term": false}
+	base := cfgpkg.Config{
+		Logger: cfgpkg.LoggerConfig{Level: "info"},
+		Modules: appconfig.Modules{
+			AI: appconfig.ModuleToggle{Enabled: true, Features: originalFeatures},
+		},
+		Plugins: cfgpkg.PluginsConfig{
+			Repository: cfgpkg.PluginRepositoryConfig{AllowedHosts: []string{"github.com"}},
+		},
+		AIGateway: cfgpkg.AIGatewayConfig{
+			Relay: cfgpkg.AIGatewayRelayConfig{Enabled: true},
+		},
+		Auth: cfgpkg.AuthConfig{
+			LoginVerification: cfgpkg.LoginVerificationConfig{SliderEnabled: true},
+			JWT:               cfgpkg.JWTConfig{AccessTTL: 15 * time.Minute, RefreshTTL: 168 * time.Hour},
+		},
+	}
+
+	permissions := appaccess.NewPermissionResolver(marketplaceViewerPermissions{})
+	state := map[string]any{
+		appruntimeconfig.KeyLoggerLevel:                         "debug",
+		appruntimeconfig.KeyKubernetesReadCacheMode:             "live",
+		appruntimeconfig.KeySwaggerEnabled:                      false,
+		appruntimeconfig.KeyDocsExternalURL:                     "https://docs.example.com/",
+		appruntimeconfig.KeyCompanionMaxPackageBytes:            int64(16 << 20),
+		appruntimeconfig.KeyCompanionAllowLive2D:                true,
+		appruntimeconfig.KeyCompanionRequireSignature:           false,
+		appruntimeconfig.KeyPluginRepositoryAllowedHosts:        []any{"git.internal.local"},
+		appruntimeconfig.KeyVirtualizationStartupSync:           false,
+		appruntimeconfig.KeyBuildpacksRunnerEndpoint:            "https://runner.internal.local",
+		appruntimeconfig.KeyAIGatewayRelayEnabled:               false,
+		appruntimeconfig.KeyAIGatewayAllowPrivateUpstream:       true,
+		appruntimeconfig.KeyAIGatewayAllowInsecureHTTP:          true,
+		appruntimeconfig.KeyAuthLoginSliderEnabled:              false,
+		appruntimeconfig.KeyAuthLoginAutoRedirectSingleProvider: true,
+		appruntimeconfig.KeyAuthJWTAccessTTL:                    "30m",
+		appruntimeconfig.KeyAuthJWTRefreshTTL:                   "240h",
+		appruntimeconfig.KeyAuthCLIEnabled:                      true,
+		appruntimeconfig.AIFeatureKey("memory.long_term"):       true,
+	}
+	snapshotRegistry := appruntimeconfig.NewRegistry(runtimeRegistryOptions(base))
+	nextSvc, nextErr := appruntimeconfig.New(context.Background(), marketplaceSnapshotStore{overrides: state}, snapshotRegistry, permissions, nil)
+	if nextErr != nil {
+		t.Fatalf("build overridden snapshot: %v", nextErr)
+	}
+	snapshot := nextSvc.Current()
+
+	effective := runtimeEffectiveConfig(base, snapshot)
+	if effective.Logger.Level != "debug" {
+		t.Fatalf("Logger.Level = %q, want debug", effective.Logger.Level)
+	}
+	if effective.Kubernetes.ReadCacheMode != "live" {
+		t.Fatalf("Kubernetes.ReadCacheMode = %q, want live", effective.Kubernetes.ReadCacheMode)
+	}
+	if effective.Swagger.Enabled {
+		t.Fatal("Swagger.Enabled = true, want false")
+	}
+	if effective.Assets.Docs.ExternalURL != "https://docs.example.com/" {
+		t.Fatalf("Docs.ExternalURL = %q", effective.Assets.Docs.ExternalURL)
+	}
+	if effective.Plugins.Companion.MaxPackageBytes != int64(16<<20) || !effective.Plugins.Companion.AllowLive2D {
+		t.Fatalf("Companion = %+v", effective.Plugins.Companion)
+	}
+	if len(effective.Plugins.Repository.AllowedHosts) != 1 || effective.Plugins.Repository.AllowedHosts[0] != "git.internal.local" {
+		t.Fatalf("AllowedHosts = %v", effective.Plugins.Repository.AllowedHosts)
+	}
+	if effective.Runtime.VirtualizationStartupSync || effective.Runtime.BuildpacksRunnerEndpoint != "https://runner.internal.local" {
+		t.Fatalf("Runtime = %+v", effective.Runtime)
+	}
+	assertEffectiveAuthAndRelayConfig(t, effective)
+	if !effective.Modules.AI.FeatureFlags()["memory.long_term"] {
+		t.Fatal("memory.long_term override did not apply")
+	}
+	if enabled, _ := originalFeatures["memory.long_term"].(bool); enabled {
+		t.Fatal("base AI features map was mutated in place")
+	}
+}
+
+func assertEffectiveAuthAndRelayConfig(t *testing.T, effective cfgpkg.Config) {
+	t.Helper()
+	if effective.AIGateway.Relay.Enabled || !effective.AIGateway.Relay.AllowPrivateUpstreamHosts || !effective.AIGateway.Relay.AllowInsecureUpstreamHTTP {
+		t.Fatalf("Relay = %+v", effective.AIGateway.Relay)
+	}
+	if effective.Auth.LoginVerification.SliderEnabled || !effective.Auth.Login.AutoRedirectSingleProvider || effective.Auth.JWT.AccessTTL != 30*time.Minute || effective.Auth.JWT.RefreshTTL != 240*time.Hour || !effective.Auth.CLI.Enabled {
+		t.Fatalf("Auth = %+v", effective.Auth)
+	}
+}
+
+func TestSyncLoggerLevelUpdatesAtomicLevel(t *testing.T) {
+	if err := syncLoggerLevel(zap.AtomicLevel{}, "info"); err != nil {
+		t.Fatalf("zero atomic level error = %v", err)
+	}
+	lvl := zap.NewAtomicLevelAt(zapcore.InfoLevel)
+	if err := syncLoggerLevel(lvl, "DEBUG"); err != nil {
+		t.Fatalf("sync DEBUG error = %v", err)
+	}
+	if lvl.Level() != zapcore.DebugLevel {
+		t.Fatalf("level = %v, want debug", lvl.Level())
+	}
+	if err := syncLoggerLevel(lvl, "invalid-level"); err == nil {
+		t.Fatal("expected error for invalid logger level")
+	}
+}
+
+func TestBootstrapAuthAndRelayAppliers(t *testing.T) {
+	authApplier := authConfigApplier{}
+	if !authApplier.Handles(appruntimeconfig.KeyAuthLoginSliderEnabled) || !authApplier.Handles(appruntimeconfig.KeyAuthLoginAutoRedirectSingleProvider) || !authApplier.Handles(appruntimeconfig.KeyAuthCLIEnabled) {
+		t.Fatal("authConfigApplier missing expected auth keys")
+	}
+	if authApplier.Handles(appruntimeconfig.KeyLoggerLevel) {
+		t.Fatal("authConfigApplier unexpectedly handles logger.level")
+	}
+
+	relayApplier := aiGatewayRelayApplier{}
+	if !relayApplier.Handles(appruntimeconfig.KeyAIGatewayAllowPrivateUpstream) || !relayApplier.Handles(appruntimeconfig.KeyAIGatewayDefaultTimeout) {
+		t.Fatal("aiGatewayRelayApplier missing expected relay keys")
+	}
+	if relayApplier.Handles(appruntimeconfig.KeyModuleAIGateway) {
+		t.Fatal("aiGatewayRelayApplier unexpectedly handles modules.ai_gateway.enabled")
+	}
 }

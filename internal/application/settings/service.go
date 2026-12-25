@@ -164,44 +164,6 @@ func (s *Service) GetAISkillsRegistry(ctx context.Context, principal domainident
 	return s.ResolveAISkillsRegistry(ctx)
 }
 
-func (s *Service) GetBrandingSettings(ctx context.Context, principal domainidentity.Principal) (domainsettings.BrandingSettings, error) {
-	if err := s.authorize(ctx, principal, appaccess.PermSettingsBrandingView); err != nil {
-		return domainsettings.BrandingSettings{}, err
-	}
-	return s.brandingSettings(ctx)
-}
-
-func (s *Service) UpdateBrandingSettings(ctx context.Context, principal domainidentity.Principal, input domainsettings.BrandingSettings) (domainsettings.BrandingSettings, error) {
-	if err := s.authorize(ctx, principal, appaccess.ManagedActionPermission(appaccess.PermSettingsBrandingManage, "update")); err != nil {
-		return domainsettings.BrandingSettings{}, err
-	}
-	input.AppTitle = strings.TrimSpace(input.AppTitle)
-	input.SidebarTitle = strings.TrimSpace(input.SidebarTitle)
-	input.Slogan = strings.TrimSpace(input.Slogan)
-	input.LoginLogoURL = strings.TrimSpace(input.LoginLogoURL)
-	input.ExpandedLogoURL = strings.TrimSpace(input.ExpandedLogoURL)
-	input.CollapsedLogoURL = strings.TrimSpace(input.CollapsedLogoURL)
-	input.DarkExpandedLogoURL = strings.TrimSpace(input.DarkExpandedLogoURL)
-	input.DarkCollapsedLogoURL = strings.TrimSpace(input.DarkCollapsedLogoURL)
-	input.FaviconURL = strings.TrimSpace(input.FaviconURL)
-	value := map[string]any{
-		"appTitle":             input.AppTitle,
-		"sidebarTitle":         input.SidebarTitle,
-		"slogan":               input.Slogan,
-		"loginLogoUrl":         input.LoginLogoURL,
-		"expandedLogoUrl":      input.ExpandedLogoURL,
-		"collapsedLogoUrl":     input.CollapsedLogoURL,
-		"darkExpandedLogoUrl":  input.DarkExpandedLogoURL,
-		"darkCollapsedLogoUrl": input.DarkCollapsedLogoURL,
-		"faviconUrl":           input.FaviconURL,
-	}
-	if err := s.store.Upsert(ctx, domainsettings.BrandingSettingKey, "branding", value, principal.UserID); err != nil {
-		return domainsettings.BrandingSettings{}, err
-	}
-	s.recordMutation(ctx, principal, "settings.branding.update", "BrandingSettings", "branding", "success", "updated branding settings")
-	return s.brandingSettings(ctx)
-}
-
 func (s *Service) UpdateAIWorkbenchModelSettings(ctx context.Context, principal domainidentity.Principal, input domainsettings.AIWorkbenchModelSettings) (domainsettings.AISettings, error) {
 	if err := s.authorize(ctx, principal, appaccess.ManagedActionPermission(appaccess.PermSettingsAIManage, "update")); err != nil {
 		return domainsettings.AISettings{}, err
@@ -257,10 +219,6 @@ func (s *Service) ResolveAISkillsRegistry(ctx context.Context) ([]domainsettings
 		return nil, err
 	}
 	return append([]domainsettings.AISkillSettings(nil), settings.SkillsRegistry...), nil
-}
-
-func (s *Service) ResolveBrandingSettings(ctx context.Context) (domainsettings.BrandingSettings, error) {
-	return s.brandingSettings(ctx)
 }
 
 func (s *Service) ResolveLoginProviders(ctx context.Context) ([]domainsettings.LoginProviderSettings, string, error) {
@@ -939,51 +897,6 @@ func defaultEmailFieldForProviderType(providerType string) string {
 	default:
 		return "email"
 	}
-}
-
-func (s *Service) brandingSettings(ctx context.Context) (domainsettings.BrandingSettings, error) {
-	item := domainsettings.BrandingSettings{
-		AppTitle:         "Soha",
-		SidebarTitle:     "Soha",
-		Slogan:           "让人手有限的团队，更轻松地管理、维护和保障业务运行。",
-		LoginLogoURL:     "/logo.svg",
-		ExpandedLogoURL:  "/logo.svg",
-		CollapsedLogoURL: "/logo.svg",
-		FaviconURL:       "/logo.svg",
-	}
-	if s.store == nil {
-		return item, nil
-	}
-	raw, ok, err := s.store.Get(ctx, domainsettings.BrandingSettingKey)
-	if err != nil || !ok {
-		return item, err
-	}
-	if value, ok := raw["appTitle"].(string); ok && strings.TrimSpace(value) != "" {
-		item.AppTitle = strings.TrimSpace(value)
-	}
-	if value, ok := raw["sidebarTitle"].(string); ok && strings.TrimSpace(value) != "" {
-		item.SidebarTitle = strings.TrimSpace(value)
-	}
-	if value, ok := raw["slogan"].(string); ok && strings.TrimSpace(value) != "" {
-		item.Slogan = strings.TrimSpace(value)
-	}
-	if value, ok := raw["loginLogoUrl"].(string); ok && strings.TrimSpace(value) != "" {
-		item.LoginLogoURL = strings.TrimSpace(value)
-	}
-	if value, ok := raw["expandedLogoUrl"].(string); ok && strings.TrimSpace(value) != "" {
-		item.ExpandedLogoURL = strings.TrimSpace(value)
-	}
-	if value, ok := raw["collapsedLogoUrl"].(string); ok && strings.TrimSpace(value) != "" {
-		item.CollapsedLogoURL = strings.TrimSpace(value)
-	}
-	darkExpanded, _ := raw["darkExpandedLogoUrl"].(string)
-	darkCollapsed, _ := raw["darkCollapsedLogoUrl"].(string)
-	item.DarkExpandedLogoURL = strings.TrimSpace(darkExpanded)
-	item.DarkCollapsedLogoURL = strings.TrimSpace(darkCollapsed)
-	if value, ok := raw["faviconUrl"].(string); ok && strings.TrimSpace(value) != "" {
-		item.FaviconURL = strings.TrimSpace(value)
-	}
-	return item, nil
 }
 
 func boolValue(value any) bool {

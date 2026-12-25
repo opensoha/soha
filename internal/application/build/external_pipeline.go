@@ -57,13 +57,17 @@ func (s *Service) freezeExternalPipeline(ctx context.Context, prepared *domainbu
 	if err != nil {
 		return err
 	}
-	prepared.ProviderKind, prepared.Metadata["externalPipeline"] = domainbuild.ExternalPipelineProvider, spec
+	providerKind := domainbuild.ExternalPipelineProviderKind(configuration.Provider)
+	if providerKind == "" {
+		return apperrors.ErrInvalidArgument
+	}
+	prepared.ProviderKind, prepared.Metadata["externalPipeline"] = providerKind, spec
 	delete(prepared.Metadata, "commands")
 	return nil
 }
 
 func (s *Service) authorizeFrozenExternalPipeline(ctx context.Context, principal domainidentity.Principal, prepared domainbuild.Prepared) error {
-	if prepared.ProviderKind != domainbuild.ExternalPipelineProvider {
+	if !domainbuild.IsExternalPipelineProvider(prepared.ProviderKind) {
 		return nil
 	}
 	var spec sohaapi.ExternalPipelineExecutionSpec

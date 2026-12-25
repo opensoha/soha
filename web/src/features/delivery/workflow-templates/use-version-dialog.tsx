@@ -6,6 +6,7 @@ import { ReadFeedback } from '@/components/request-feedback'
 import { readableQueryData } from '@/utils/query-feedback'
 import { deliveryQueries } from '../queries'
 import type { WorkflowTemplate } from '../types'
+import { operationModalStyles, viewportModalStyle } from '@/components/modal-styles'
 
 export function UseWorkflowTemplateVersion({
   template,
@@ -42,6 +43,8 @@ export function UseWorkflowTemplateVersion({
             `/applications/${encodeURIComponent(applicationId)}/workflows/design?${new URLSearchParams({ bindingId, source: 'template', templateId: template.id, templateVersion: String(template.publishedVersion) })}`,
           )
       }}
+      style={viewportModalStyle}
+      styles={operationModalStyles}
     >
       <ReadFeedback query={applications} label="应用选项" />
       <ReadFeedback query={detail} label="应用环境" />

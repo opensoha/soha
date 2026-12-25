@@ -123,11 +123,24 @@ function hasNonZeroPadding(body) {
 }
 
 function hasNonZeroPhysicalBorder(body) {
-  const declRe = /(?:^|;)\s*border(?:-(?:left|right|inline(?:-(?:start|end))?))?\s*:\s*([^;]+)/gi
+  const declRe =
+    /(?:^|;)\s*(border(?:-(?:left|right|top|bottom|inline(?:-(?:start|end))?|block(?:-(?:start|end))?))?(?:-width)?)\s*:\s*([^;]+)/gi
   let m
   while ((m = declRe.exec(body)) !== null) {
-    const val = m[1].replace(/!important/gi, '').trim().toLowerCase()
-    if (!val || val === 'none' || isZeroLength(val)) continue
+    const prop = m[1].toLowerCase()
+    const val = m[2]
+      .replace(/!important/gi, '')
+      .trim()
+      .toLowerCase()
+    if (!val || val === 'none' || val === 'hidden') continue
+    const tokens = val.split(/\s+/).filter(Boolean)
+    if (prop.endsWith('-width')) {
+      if (tokens.some((token) => !isZeroLength(token))) return true
+      continue
+    }
+    if (tokens.includes('none') || tokens.includes('hidden')) continue
+    const widthToken = tokens.find((token) => /^-?(?:\d+(?:\.\d+)?|\.\d+)(?:px|rem|em|%)?$/i.test(token))
+    if (widthToken !== undefined && isZeroLength(widthToken)) continue
     return true
   }
   return false
@@ -249,7 +262,7 @@ export function lintCssLayoutSource(filePath, rawCss) {
 
     // Rule 5: Prevent double outer inset on full-height embedded/overview/canvas .soha-content panels
     if (
-      /\.soha-content:has\([^)]*(?:\.is-embedded|\.is-full-spatial-dashboard|\.soha-space-map-page|\.soha-assistant-preview)[^)]*\)/.test(
+      /\.soha-content:has\([^)]*(?:\.is-embedded|\.is-full-spatial-dashboard|\.soha-floating-split-page|\.soha-space-map-page|\.soha-assistant-preview)[^)]*\)/.test(
         selector,
       ) &&
       hasNonZeroPadding(body)
@@ -286,6 +299,45 @@ export function lintCssLayoutSource(filePath, rawCss) {
         line,
         rule: 'layout/security-workbench-list-normalization',
         message: `Selector "${selector}" normalizes Settings and AI workbenches without [data-workbench='security']; include [data-workbench='security'] so Internal Workbench shares global 32px list and query chrome.`,
+      })
+    }
+
+    if (
+      /\[data-workbench=['"]settings['"]\]/.test(selector) &&
+      /\[data-workbench=['"]security['"]\]/.test(selector) &&
+      !/\[data-workbench=['"]home['"]\]/.test(selector)
+    ) {
+      violations.push({
+        file: filePath,
+        line,
+        rule: 'layout/home-workbench-list-normalization',
+        message: `Selector "${selector}" normalizes Settings and Security workbenches without [data-workbench='home']; include [data-workbench='home'] so Portal shares global 32px list and query chrome.`,
+      })
+    }
+
+    if (
+      /\[data-workbench=['"]home['"]\]/.test(selector) &&
+      /\[data-workbench=['"]settings['"]\]/.test(selector) &&
+      !/\[data-workbench=['"]space['"]\]/.test(selector)
+    ) {
+      violations.push({
+        file: filePath,
+        line,
+        rule: 'layout/space-workbench-list-normalization',
+        message: `Selector "${selector}" normalizes Home and Settings workbenches without [data-workbench='space']; include [data-workbench='space'] so Space Workbench shares global 32px list and query chrome.`,
+      })
+    }
+
+    if (
+      /\[data-workbench=['"]home['"]\]/.test(selector) &&
+      /\[data-workbench=['"]space['"]\]/.test(selector) &&
+      !/\[data-workbench=['"]asset['"]\]/.test(selector)
+    ) {
+      violations.push({
+        file: filePath,
+        line,
+        rule: 'layout/asset-workbench-list-normalization',
+        message: `Selector "${selector}" normalizes Home and Space workbenches without [data-workbench='asset']; include [data-workbench='asset'] so Asset Workbench shares global 32px list and query chrome.`,
       })
     }
 
@@ -337,7 +389,7 @@ export function lintCssLayoutSource(filePath, rawCss) {
 
     // Rule 10: Ban hardcoded calc(100dvh|100vh - Npx) offsets on full-height overview & canvas page shells
     if (
-      /(?:\.soha-overview-hero-shell|\.soha-overview-hero-card|\.soha-space-map-page|\.soha-assistant-preview|\.soha-ai-workbench-page)\b/.test(
+      /(?:\.soha-overview-hero-shell|\.soha-overview-hero-card|\.soha-floating-split-page|\.soha-inbox-workspace|\.soha-profile-layout|\.soha-space-map-page|\.soha-assistant-preview|\.soha-ai-workbench-page)\b/.test(
         selector,
       ) &&
       /(?:^|;)\s*(?:min-|max-)?height\s*:\s*[^;]*calc\(\s*100d?vh\s*-/i.test(body)
@@ -432,9 +484,50 @@ export function lintCssLayoutSource(filePath, rawCss) {
 export function runLayoutGuards(rootDir = SRC_ROOT) {
   const files = collectCssFiles(rootDir)
   const violations = []
+  let globalSiderBottom = null
+  let globalWorkspaceBottom = null
+  let globalWorkspaceFile = ''
+  let globalWorkspaceLine = 1
   for (const file of files) {
     const rel = relative(WEB_ROOT, file)
-    violations.push(...lintCssLayoutSource(rel, readFileSync(file, 'utf8')))
+    const rawCss = readFileSync(file, 'utf8')
+    const fileViolations = lintCssLayoutSource(rel, rawCss)
+    violations.push(...fileViolations)
+    const topLevelCss = stripAtRuleBlocks(stripComments(rawCss))
+    const topBlockRe = /([^{}@]+)\{([^{}]+)\}/g
+    let match
+    while ((match = topBlockRe.exec(topLevelCss)) !== null) {
+      const selectors = match[1]
+        .split(',')
+        .map((item) => item.trim())
+        .filter(Boolean)
+      const body = match[2]
+      if (selectors.includes('.soha-sider')) {
+        const parsed = extractBottomPadding(body)
+        if (parsed !== null) globalSiderBottom = { value: parsed, file: rel }
+      }
+      if (selectors.includes('.soha-workspace-body')) {
+        const parsed = extractBottomPadding(body)
+        if (parsed !== null) {
+          globalWorkspaceBottom = parsed
+          globalWorkspaceFile = rel
+          globalWorkspaceLine = lineNumberAt(topLevelCss, match.index)
+        }
+      }
+    }
+  }
+  if (
+    globalSiderBottom !== null &&
+    globalWorkspaceBottom !== null &&
+    globalSiderBottom.value !== globalWorkspaceBottom &&
+    globalSiderBottom.file !== globalWorkspaceFile
+  ) {
+    violations.push({
+      file: globalWorkspaceFile,
+      line: globalWorkspaceLine,
+      rule: 'layout/workspace-bottom-align-sider',
+      message: `.soha-workspace-body bottom padding (${globalWorkspaceBottom}) does not match .soha-sider bottom padding (${globalSiderBottom.value} in ${globalSiderBottom.file}); align both so right-hand workspace cards sit flush with the dual-rail sidebar bottom.`,
+    })
   }
   return { filesChecked: files.length, violations }
 }

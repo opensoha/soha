@@ -1,44 +1,34 @@
 import { readableQueryData } from '@/utils/query-feedback'
 import { ReadFeedback } from '@/components/request-feedback'
 import { App, Button, Card, Space, Typography } from 'antd'
-import { ReloadOutlined, SyncOutlined } from '@ant-design/icons'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { useNavigate } from 'react-router-dom'
 import { ManagementRefreshButton, ManagementState } from '@/components/management-list'
 import { StatusTag } from '@/components/status-tag'
 import { formatDateTime } from '@/utils/time'
 import { computeMutations } from '../mutations'
 import { ComputeMutationFeedback } from '../feedback'
 import { computeQueries } from '../queries'
+import { AnimatedIcon } from '@/components/animated-icon'
 
 const { Text } = Typography
 
 export function ProviderInstancesPanel({
-  canViewTask = false,
   canDiscover,
   canTest,
   enabled,
   localeCode,
 }: {
-  canViewTask?: boolean
   canDiscover: boolean
   canTest: boolean
   enabled: boolean
   localeCode: 'zh_CN' | 'en_US'
 }) {
   const { modal } = App.useApp()
-  const navigate = useNavigate()
   const queryClient = useQueryClient()
   const instancesQuery = useQuery(computeQueries.providerInstances({ limit: 50 }, enabled))
   const healthMutation = useMutation(computeMutations.checkProviderHealth(queryClient))
   const discoveryMutation = useMutation(computeMutations.discoverProvider(queryClient))
   const items = readableQueryData(instancesQuery)?.items ?? []
-
-  const openTask = (domain: string, taskId: string) => {
-    navigate(
-      `/compute/tasks/operations?domain=${encodeURIComponent(domain)}&taskId=${encodeURIComponent(taskId)}&view=logs`,
-    )
-  }
 
   return (
     <Card
@@ -81,10 +71,9 @@ export function ProviderInstancesPanel({
             mutation: discoveryMutation,
             target: discoveryMutation.variables?.instanceRef,
             receipt: {
-              message: localeCode === 'zh_CN' ? '发现任务已提交' : 'Discovery task submitted',
+              message: localeCode === 'zh_CN' ? '发现与同步已触发' : 'Resource discovery triggered',
               taskId: discoveryMutation.data?.data.id,
               domain: discoveryMutation.data?.data.domain,
-              canViewTask,
             },
           },
         ]}
@@ -144,7 +133,7 @@ export function ProviderInstancesPanel({
                         aria-label={
                           localeCode === 'zh_CN' ? '检查连接健康' : 'Check connection health'
                         }
-                        icon={<ReloadOutlined />}
+                        icon={<AnimatedIcon name="refresh-cw" />}
                         disabled={healthMutation.isPending || discoveryMutation.isPending}
                         loading={busy}
                         size="small"
@@ -179,7 +168,7 @@ export function ProviderInstancesPanel({
                         aria-label={
                           localeCode === 'zh_CN' ? '发现并同步资源' : 'Discover resources'
                         }
-                        icon={<SyncOutlined />}
+                        icon={<AnimatedIcon name="refresh-cw" />}
                         disabled={healthMutation.isPending || discoveryMutation.isPending}
                         loading={busy}
                         size="small"
@@ -189,17 +178,11 @@ export function ProviderInstancesPanel({
                               domain: instance.snapshot.domain,
                               providerKey: instance.snapshot.providerKey,
                               instanceRef: instance.instanceRef,
-                              input: {
-                                expectedGeneration: instance.snapshot.generation,
-                                maxItems: 1000,
-                              },
+                            input: {
+                              expectedGeneration: instance.snapshot.generation,
+                              maxItems: 1000,
                             },
-                            {
-                              onSuccess: (result) => {
-                                if (canViewTask) openTask(result.data.domain, result.data.id)
-                              },
-                            },
-                          )
+                          })
                         }
                       >
                         {localeCode === 'zh_CN' ? '同步' : 'Sync'}

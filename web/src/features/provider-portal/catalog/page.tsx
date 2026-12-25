@@ -1,3 +1,5 @@
+import { AnimatedIcon } from '@/components/animated-icon'
+import { ManagementRefreshButton } from '@/components/management-list'
 import { ReadFeedback } from '@/components/request-feedback'
 import { StatusTag } from '@/components/status-tag'
 import { useOperationMutation } from '@/components/use-operation-mutation'
@@ -6,28 +8,25 @@ import type { IdentityApplication } from '@/features/identity'
 import { localeText, useI18n } from '@/i18n'
 import { queryAccessDenied, readableQueryData } from '@/utils/query-feedback'
 import {
-  ArrowRightOutlined,
   InfoCircleOutlined,
-  InboxOutlined,
   LoadingOutlined,
   LockOutlined,
   MoreOutlined,
-  ReloadOutlined,
-  SearchOutlined,
   StarFilled,
   StarOutlined,
 } from '@ant-design/icons'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import type { InputRef } from 'antd'
-import { Button, Dropdown, Empty, Input, Spin, Tag, Tooltip, Typography } from 'antd'
-import type { CSSProperties, PointerEvent as ReactPointerEvent } from 'react'
+import { Button, Dropdown, Empty, Input, Spin, Tag, Typography } from 'antd'
 import { useEffect, useMemo, useRef, useState } from 'react'
-import { Link, useNavigate, useSearchParams } from 'react-router-dom'
+import { useNavigate, useSearchParams } from 'react-router-dom'
+import { PortalApplicationInspector } from './application-inspector'
 import { providerPortalMutations } from '../mutations'
 import '../provider-portal-pages.css'
 import { providerPortalQueries } from '../queries'
 import { PortalApplicationAvatar, portalStatusLabels } from '../shared/application-ui'
 import { useAnnouncementInbox } from '@/features/announcements'
+import { PortalMyAssetsCard } from '@/features/asset'
 import { portalApplicationSearchText } from '../shared/formatters'
 import { PortalOnboardingChecklistCard } from '../onboarding/onboarding-checklist-card'
 
@@ -60,45 +59,9 @@ function ApplicationCard({
     : t('providerPortal.home.favorite', 'Favorite')
   const openLabel = t('providerPortal.home.open', 'Open')
   const isEnabled = application.status === 'enabled'
-  const cardRef = useRef<HTMLDivElement>(null)
-
-  const handlePointerMove = (event: ReactPointerEvent<HTMLDivElement>) => {
-    const node = cardRef.current
-    if (!node) return
-    const rect = node.getBoundingClientRect()
-    if (!rect.width || !rect.height) return
-    const px = (event.clientX - rect.left) / rect.width
-    const py = (event.clientY - rect.top) / rect.height
-    const rx = ((0.5 - py) * 9).toFixed(2)
-    const ry = ((px - 0.5) * 9).toFixed(2)
-    node.style.setProperty('--soha-card-rx', `${rx}deg`)
-    node.style.setProperty('--soha-card-ry', `${ry}deg`)
-    node.style.setProperty('--soha-card-gx', `${(px * 100).toFixed(1)}%`)
-    node.style.setProperty('--soha-card-gy', `${(py * 100).toFixed(1)}%`)
-  }
-
-  const handlePointerLeave = () => {
-    const node = cardRef.current
-    if (!node) return
-    node.style.setProperty('--soha-card-rx', '0deg')
-    node.style.setProperty('--soha-card-ry', '0deg')
-    node.style.setProperty('--soha-card-gx', '30%')
-    node.style.setProperty('--soha-card-gy', '18%')
-  }
 
   return (
     <div
-      ref={cardRef}
-      style={
-        {
-          '--soha-card-rx': '0deg',
-          '--soha-card-ry': '0deg',
-          '--soha-card-gx': '30%',
-          '--soha-card-gy': '18%',
-        } as CSSProperties
-      }
-      onPointerMove={handlePointerMove}
-      onPointerLeave={handlePointerLeave}
       className={`soha-portal-app-card is-small${application.favorite ? ' is-favorite' : ''}${!isEnabled ? ' is-unavailable' : ''}`}
     >
       <button
@@ -179,21 +142,16 @@ function ApplicationCard({
 
 export function SohaProviderPortalPage() {
   const navigate = useNavigate()
-  const [searchParams] = useSearchParams()
+  const [searchParams, setSearchParams] = useSearchParams()
   const { t, localeCode } = useI18n()
   const queryClient = useQueryClient()
   const [query, setQuery] = useState('')
-  const [isSearchOpen, setIsSearchOpen] = useState(false)
+  const [inspectedAppId, setInspectedAppId] = useState<string | null>(null)
   const searchInputRef = useRef<InputRef>(null)
 
   const bootstrapQuery = useQuery(providerPortalQueries.bootstrap())
   const permissionSnapshotQuery = usePermissionSnapshot()
   const permissionSnapshot = readableQueryData(permissionSnapshotQuery)?.data
-  const canAccessInbox = hasPermission(permissionSnapshot, 'identity.portal.view')
-  const inboxSummary = useQuery(providerPortalQueries.inboxSummary(canAccessInbox))
-  const inboxCounts =
-    canAccessInbox && !inboxSummary.isError ? inboxSummary.data?.counts : undefined
-  const actionableCount = inboxCounts?.totalActionable ?? 0
   const launchMutation = useOperationMutation(providerPortalMutations.launch(queryClient), {
     label: ['打开应用', 'Open application'],
     target: (v) => v.name,
@@ -222,11 +180,7 @@ export function SohaProviderPortalPage() {
   const announcementQuery = useAnnouncementInbox()
 
   const openSearch = () => {
-    setIsSearchOpen(true)
     searchInputRef.current?.focus({ cursor: 'end' })
-    window.requestAnimationFrame(() => {
-      searchInputRef.current?.focus({ cursor: 'end' })
-    })
   }
 
   useEffect(() => {
@@ -234,9 +188,7 @@ export function SohaProviderPortalPage() {
       const target = event.target as HTMLElement | null
       const inEditable = Boolean(
         target &&
-          (target.tagName === 'INPUT' ||
-            target.tagName === 'TEXTAREA' ||
-            target.isContentEditable),
+        (target.tagName === 'INPUT' || target.tagName === 'TEXTAREA' || target.isContentEditable),
       )
 
       if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === 'f') {
@@ -249,11 +201,6 @@ export function SohaProviderPortalPage() {
         if (event.key === '/') {
           event.preventDefault()
           openSearch()
-          return
-        }
-        if (event.key.length === 1 && /\S/.test(event.key)) {
-          setIsSearchOpen(true)
-          searchInputRef.current?.focus({ cursor: 'end' })
         }
       }
     }
@@ -279,12 +226,35 @@ export function SohaProviderPortalPage() {
     launchMutation.blocked || favoriteMutation.blocked || queryAccessDenied(bootstrapQuery)
   const canViewApplicationDetails = hasPermission(permissionSnapshot, 'identity.applications.view')
   const applications = bootstrap?.applications ?? []
+  const activeInspectedAppId = canViewApplicationDetails ? inspectedAppId : null
+  const inspectedInitialApp = applications.find((item) => item.id === activeInspectedAppId)
 
   const favoritesOnly = searchParams.get('group') === 'favorites'
   const selectedTag = searchParams.get('tag')?.trim() || undefined
-  const activeGroupTitle = favoritesOnly
-    ? t('providerPortal.home.favorites', 'Favorites')
-    : selectedTag || t('providerPortal.home.allTags', 'All')
+  const favoriteCount = useMemo(
+    () => applications.filter((application) => application.favorite).length,
+    [applications],
+  )
+  const tagCounts = useMemo(() => {
+    const counts = new Map<string, number>()
+    for (const application of applications) {
+      for (const rawTag of application.tags ?? []) {
+        const tag = rawTag?.trim()
+        if (!tag) continue
+        counts.set(tag, (counts.get(tag) ?? 0) + 1)
+      }
+    }
+    return Array.from(counts.entries())
+  }, [applications])
+
+  const selectFilter = (filter: { group?: 'favorites'; tag?: string }) => {
+    const next = new URLSearchParams(searchParams)
+    next.delete('group')
+    next.delete('tag')
+    if (filter.group) next.set('group', filter.group)
+    if (filter.tag) next.set('tag', filter.tag)
+    setSearchParams(next, { replace: true })
+  }
 
   const filteredApplications = useMemo(() => {
     const keyword = query.trim().toLowerCase()
@@ -304,8 +274,11 @@ export function SohaProviderPortalPage() {
     )
   }
 
-  const searchExpanded = isSearchOpen || Boolean(query)
-  const searchLabel = t('providerPortal.home.searchApplications', 'Search applications')
+  const searchLabel = localeText(
+    localeCode,
+    '搜索应用、标签或协议',
+    'Search apps, tags, or protocol',
+  )
 
   return (
     <div className="soha-page soha-provider-portal soha-provider-portal-home is-app-shell">
@@ -322,42 +295,6 @@ export function SohaProviderPortalPage() {
         </>
       ) : null}
 
-      {inboxCounts && actionableCount > 0 ? (
-        <section className="soha-portal-inbox-strip" aria-labelledby="portal-inbox-strip-title">
-          <div className="soha-portal-inbox-strip__summary">
-            <InboxOutlined aria-hidden="true" />
-            <strong id="portal-inbox-strip-title">
-              {localeText(
-                localeCode,
-                `${actionableCount} 项待处理`,
-                `${actionableCount} to review`,
-              )}
-            </strong>
-          </div>
-          <ul className="soha-portal-inbox-strip__breakdown">
-            {(
-              [
-                ['发布', 'Releases', inboxCounts.delivery],
-                ['公开', 'Sharing', inboxCounts.appHosting],
-                ['入网', 'Admission', inboxCounts.networkAccess],
-                ['Heya', 'Heya', inboxCounts.heya],
-                ['AI 治理', 'AI governance', inboxCounts.aiGateway],
-              ] as const
-            ).map(([zh, en, count]) =>
-              count > 0 ? (
-                <li key={en}>
-                  {localeText(localeCode, zh, en)} <b>{count}</b>
-                </li>
-              ) : null,
-            )}
-          </ul>
-          <Link className="soha-portal-inbox-link" to="/portal/inbox">
-            {localeText(localeCode, '前往批复', 'Review inbox')}
-            <ArrowRightOutlined aria-hidden="true" />
-          </Link>
-        </section>
-      ) : null}
-
       {!queryAccessDenied(bootstrapQuery) ? <PortalOnboardingChecklistCard /> : null}
 
       <section className="soha-portal-apps">
@@ -365,60 +302,75 @@ export function SohaProviderPortalPage() {
           className="soha-portal-stage-head"
           aria-label={t('providerPortal.home.applications', 'Applications')}
         >
-          <div className="soha-portal-stage-head__title">
-            <span>{activeGroupTitle}</span>
-            <span className="soha-portal-count-pill" aria-hidden="true">
-              {filteredApplications.length}
-            </span>
+          <div
+            className="soha-portal-filter-pills"
+            role="tablist"
+            aria-label={localeText(localeCode, '应用筛选', 'Application filters')}
+          >
+            <button
+              type="button"
+              role="tab"
+              aria-selected={!favoritesOnly && !selectedTag}
+              className={`soha-portal-filter-pill${!favoritesOnly && !selectedTag ? ' is-active' : ''}`}
+              onClick={() => selectFilter({})}
+            >
+              <span>{t('providerPortal.home.allTags', '全部')}</span>
+              <span className="soha-portal-count-pill">{applications.length}</span>
+            </button>
+            <button
+              type="button"
+              role="tab"
+              aria-selected={favoritesOnly}
+              className={`soha-portal-filter-pill${favoritesOnly ? ' is-active' : ''}`}
+              onClick={() => selectFilter({ group: 'favorites' })}
+            >
+              {favoritesOnly ? (
+                <StarFilled aria-hidden="true" />
+              ) : (
+                <StarOutlined aria-hidden="true" />
+              )}
+              <span>{t('providerPortal.home.favorites', '已收藏')}</span>
+              <span className="soha-portal-count-pill">{favoriteCount}</span>
+            </button>
+            {tagCounts.map(([tag, count]) => (
+              <button
+                key={tag}
+                type="button"
+                role="tab"
+                aria-selected={selectedTag === tag}
+                className={`soha-portal-filter-pill${selectedTag === tag ? ' is-active' : ''}`}
+                onClick={() => selectFilter({ tag })}
+              >
+                <span>{tag}</span>
+                <span className="soha-portal-count-pill">{count}</span>
+              </button>
+            ))}
           </div>
 
-          <div className={`soha-portal-expandable-search${searchExpanded ? ' is-expanded' : ''}`}>
-            {!searchExpanded ? (
-              <Tooltip placement="bottomRight" title={`${searchLabel} ( / )`}>
-                <button
-                  type="button"
-                  aria-label={searchLabel}
-                  className="soha-portal-search-trigger"
-                  onClick={openSearch}
-                >
-                  <SearchOutlined />
-                </button>
-              </Tooltip>
-            ) : null}
-            <div className="soha-portal-search-input-wrap" aria-hidden={!searchExpanded}>
-              <Input
-                ref={searchInputRef}
-                allowClear
-                tabIndex={searchExpanded ? 0 : -1}
-                className="soha-portal-search soha-portal-app-search"
-                placeholder={searchLabel}
-                prefix={<SearchOutlined />}
-                value={query}
-                variant="borderless"
-                onBlur={(event) => {
-                  if (!event.currentTarget.value.trim()) setIsSearchOpen(false)
-                }}
-                onKeyDown={(event) => {
-                  if (event.key === 'Escape') {
-                    setQuery('')
-                    setIsSearchOpen(false)
-                    ;(event.currentTarget as HTMLInputElement).blur()
-                  }
-                }}
-                onChange={(event) => setQuery(event.target.value)}
-              />
-            </div>
-          </div>
-          <Tooltip title={t('providerPortal.home.refresh', '刷新应用门户')}>
-            <Button
+          <div className="soha-portal-stage-head__actions">
+            <Input
+              ref={searchInputRef}
+              allowClear
+              aria-label={searchLabel}
+              className="soha-portal-catalog-search soha-workbench-toolbar__search"
+              placeholder={searchLabel}
+              prefix={<AnimatedIcon name="search" />}
+              value={query}
+              onKeyDown={(event) => {
+                if (event.key === 'Escape') {
+                  setQuery('')
+                  ;(event.currentTarget as HTMLInputElement).blur()
+                }
+              }}
+              onChange={(event) => setQuery(event.target.value)}
+            />
+            <ManagementRefreshButton
               aria-label={t('providerPortal.home.refresh', '刷新应用门户')}
-              icon={<ReloadOutlined />}
               loading={bootstrapQuery.isFetching}
-              size="small"
-              type="text"
+              tooltip={t('providerPortal.home.refresh', '刷新应用门户')}
               onClick={() => void bootstrapQuery.refetch()}
             />
-          </Tooltip>
+          </div>
         </div>
 
         <div className="soha-portal-catalog-results">
@@ -430,8 +382,7 @@ export function SohaProviderPortalPage() {
                   blocked={operationBlocked}
                   canViewDetails={canViewApplicationDetails}
                   favoriteLoading={
-                    favoriteMutation.isPending &&
-                    favoriteMutation.variables?.id === application.id
+                    favoriteMutation.isPending && favoriteMutation.variables?.id === application.id
                   }
                   key={application.id}
                   launchLoading={
@@ -439,9 +390,7 @@ export function SohaProviderPortalPage() {
                   }
                   onFavoriteToggle={(item) => favoriteMutation.mutate(item)}
                   onLaunch={launchApplication}
-                  onViewDetails={(item) =>
-                    navigate(`/portal/applications/${encodeURIComponent(item.id)}`)
-                  }
+                  onViewDetails={(item) => setInspectedAppId(item.id)}
                 />
               ))}
             </div>
@@ -459,6 +408,32 @@ export function SohaProviderPortalPage() {
           )}
         </div>
       </section>
+
+      <PortalMyAssetsCard />
+
+      <PortalApplicationInspector
+        applicationId={activeInspectedAppId}
+        blocked={operationBlocked}
+        canViewDetails={canViewApplicationDetails}
+        favoriteLoading={Boolean(
+          activeInspectedAppId &&
+          favoriteMutation.isPending &&
+          favoriteMutation.variables?.id === activeInspectedAppId,
+        )}
+        initialApplication={inspectedInitialApp}
+        launchLoading={Boolean(
+          activeInspectedAppId &&
+          launchMutation.isPending &&
+          launchMutation.variables?.id === activeInspectedAppId,
+        )}
+        onClose={() => setInspectedAppId(null)}
+        onFavoriteToggle={(item) => favoriteMutation.mutate(item)}
+        onLaunch={launchApplication}
+        onOpenFull={(id) => {
+          setInspectedAppId(null)
+          navigate(`/portal/applications/${encodeURIComponent(id)}`)
+        }}
+      />
     </div>
   )
 }

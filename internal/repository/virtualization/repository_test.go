@@ -38,6 +38,16 @@ func TestVMExtraClausesAllowsExplicitDeletedStatus(t *testing.T) {
 	}
 }
 
+func TestVMExtraClausesFiltersSohaAssetLabels(t *testing.T) {
+	clauses, args := vmExtraClauses(domainvirtualization.VMFilter{Owner: "alice", Team: "infra", Environment: "prod"})
+	if len(clauses) != 4 || len(args) != 4 {
+		t.Fatalf("clauses=%#v args=%#v", clauses, args)
+	}
+	if !strings.Contains(clauses[0], "soha.io/owner") || !strings.Contains(clauses[1], "soha.io/team") || !strings.Contains(clauses[2], "soha.io/env") {
+		t.Fatalf("clauses = %#v", clauses)
+	}
+}
+
 func TestImageExtraClausesGroupsCatalogAndStorageKinds(t *testing.T) {
 	tests := []struct {
 		name     string
@@ -86,7 +96,7 @@ func TestSafeTableNameAllowsKnownVirtualizationTables(t *testing.T) {
 }
 
 func TestBuildAssetListQueryRejectsUnknownTable(t *testing.T) {
-	if _, _, _, err := buildAssetListQuery(vmSelect(), "virtualization_vms; DROP TABLE virtualization_vms", "", "", "", "", nil, 0, 0, 0); err == nil {
+	if _, _, _, err := buildAssetListQuery(vmSelect(), "virtualization_vms; DROP TABLE virtualization_vms", "", "", "", "", nil, "", "", 0, 0, 0); err == nil {
 		t.Fatal("buildAssetListQuery accepted unsafe table name")
 	}
 }
@@ -180,5 +190,70 @@ func TestTaskClausesSupportsAllowedTaskKinds(t *testing.T) {
 	}
 	if !reflect.DeepEqual(args, []any{"asset_sync", "vm_action"}) {
 		t.Fatalf("args = %#v", args)
+	}
+}
+
+func TestBuildMultiTokenSearchClausesCoversVMsAndImages(t *testing.T) {
+	vmClauses, vmArgs := buildMultiTokenSearchClauses("运行中 10.20.0.1 alice", vmSearchExpressions(), virtualizationSearchSynonyms)
+	if len(vmClauses) != 3 {
+		t.Fatalf("expected 3 token clauses, got %d: %#v", len(vmClauses), vmClauses)
+	}
+	if !strings.Contains(vmClauses[0], "ip_addresses") || !strings.Contains(vmClauses[0], "labels") || !strings.Contains(vmClauses[0], "virtualization_connections") {
+		t.Fatalf("expected vm clause to include ip_addresses, labels and connection name EXISTS, got %s", vmClauses[0])
+	}
+	if !slices.Contains(vmArgs, any("%running%")) || !slices.Contains(vmArgs, any("%10.20.0.1%")) || !slices.Contains(vmArgs, any("%alice%")) {
+		t.Fatalf("expected synonym and token patterns in vmArgs, got %#v", vmArgs)
+	}
+
+	imgClauses, imgArgs := buildMultiTokenSearchClauses("ubuntu pve-prod", imageSearchExpressions(), virtualizationSearchSynonyms)
+	if len(imgClauses) != 2 || strings.Contains(imgClauses[0], "CAST(config AS TEXT)") || !strings.Contains(imgClauses[0], "virtualization_connections") || !strings.Contains(imgClauses[0], `ESCAPE '\'`) {
+		t.Fatalf("unexpected image clauses: %#v", imgClauses)
+	}
+	if !slices.Contains(imgArgs, any("%ubuntu%")) || !slices.Contains(imgArgs, any("%pve-prod%")) {
+		t.Fatalf("unexpected image args: %#v", imgArgs)
+	}
+}
+
+func TestBuildVirtualizationOrderByWhitelistsColumnsAndSeverity(t *testing.T) {
+	statusOrder := buildVirtualizationOrderBy("virtualization_vms", "powerState", "asc")
+	if !strings.Contains(statusOrder, "CASE") || !strings.Contains(statusOrder, "END ASC") {
+		t.Fatalf("expected semantic CASE ASC for vm powerState, got %s", statusOrder)
+	}
+	if !strings.Contains(statusOrder, "'failed'") || !strings.Contains(statusOrder, "'stale'") {
+		t.Fatalf("expected failed/stale severity rank 0, got %s", statusOrder)
+	}
+	connOrder := buildVirtualizationOrderBy("virtualization_vms", "connectionName", "descend")
+	if !strings.Contains(connOrder, "virtualization_connections") || !strings.Contains(connOrder, "DESC") {
+		t.Fatalf("unexpected connectionName order: %s", connOrder)
+	}
+	fallback := buildVirtualizationOrderBy("virtualization_vms", "name; DROP TABLE virtualization_vms", "asc")
+	if fallback != "virtualization_vms.updated_at DESC" {
+		t.Fatalf("expected safe fallback on unknown sortBy, got %s", fallback)
+	}
+	imgSize := buildVirtualizationOrderBy("virtualization_images", "sizeGiB", "asc")
+	if !strings.Contains(imgSize, "virtualization_images.size_bytes ASC") {
+		t.Fatalf("unexpected image size order: %s", imgSize)
+	}
+	flavorCPU := buildVirtualizationOrderBy("virtualization_flavors", "cpu", "desc")
+	if !strings.Contains(flavorCPU, "virtualization_flavors.cpu_cores DESC") {
+		t.Fatalf("unexpected flavor cpu order: %s", flavorCPU)
+	}
+	vmRes := buildVirtualizationOrderBy("virtualization_vms", "resources", "desc")
+	if !strings.Contains(vmRes, "virtualization_flavors") || !strings.Contains(vmRes, "cpu_cores") {
+		t.Fatalf("unexpected vm resources order: %s", vmRes)
+	}
+	vmIP := buildVirtualizationOrderBy("virtualization_vms", "ipAddresses", "asc")
+	if !strings.Contains(vmIP, "ip_addresses") {
+		t.Fatalf("unexpected vm ipAddresses order: %s", vmIP)
+	}
+	vmImg := buildVirtualizationOrderBy("virtualization_vms", "bootImageName", "asc")
+	if !strings.Contains(vmImg, "virtualization_images") {
+		t.Fatalf("unexpected vm bootImageName order: %s", vmImg)
+	}
+	imgType := buildVirtualizationOrderBy("virtualization_images", "type", "asc")
+	imgRef := buildVirtualizationOrderBy("virtualization_images", "sourceRef", "asc")
+	imgReady := buildVirtualizationOrderBy("virtualization_images", "ready", "desc")
+	if !strings.Contains(imgType, "assetKind") || !strings.Contains(imgRef, "sourceRef") || !strings.Contains(imgReady, "CASE WHEN") {
+		t.Fatalf("unexpected image extra orders: type=%s ref=%s ready=%s", imgType, imgRef, imgReady)
 	}
 }

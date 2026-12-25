@@ -15,7 +15,7 @@ import {
   Typography,
   type FormInstance,
 } from 'antd'
-import { LinkOutlined, MinusCircleOutlined, PlusOutlined } from '@ant-design/icons'
+import { AnimatedIcon } from '@/components/animated-icon'
 import { useQuery } from '@tanstack/react-query'
 import { ManagementIconButton } from '@/components/management-list'
 import { deliveryQueries } from '../queries'
@@ -263,14 +263,14 @@ export function BuildSourceFields({
                   <Space>
                     <Button
                       size="small"
-                      icon={<LinkOutlined />}
+                      icon={<AnimatedIcon name="link" />}
                       onClick={() => onConnectRepository?.(fields[0]?.name ?? 0)}
                     >
                       从代码源接入
                     </Button>
                     <Button
                       size="small"
-                      icon={<PlusOutlined />}
+                      icon={<AnimatedIcon name="plus" />}
                       disabled={buildSourceType === 'external_pipeline' && fields.length >= 1}
                       onClick={() =>
                         add({
@@ -299,7 +299,7 @@ export function BuildSourceFields({
                           <ManagementIconButton
                             aria-label={`移除检出项 ${index + 1}`}
                             danger
-                            icon={<MinusCircleOutlined />}
+                            icon={<AnimatedIcon name="minus-circle" />}
                             size="small"
                             tooltip="移除检出项"
                             onClick={() => remove(field.name)}
@@ -596,7 +596,7 @@ export function BuildSourceFields({
                       <Text strong>非容器构建命令</Text>
                       <Text type="secondary">按顺序执行 Gradle、Xcode、Go、pnpm 等命令</Text>
                     </span>
-                    <Button size="small" icon={<PlusOutlined />} onClick={() => add('')}>
+                    <Button size="small" icon={<AnimatedIcon name="plus" />} onClick={() => add('')}>
                       添加命令
                     </Button>
                   </div>
@@ -613,7 +613,7 @@ export function BuildSourceFields({
                         <ManagementIconButton
                           aria-label={`移除构建命令 ${index + 1}`}
                           danger
-                          icon={<MinusCircleOutlined />}
+                          icon={<AnimatedIcon name="minus-circle" />}
                           tooltip="移除构建命令"
                           onClick={() => remove(field.name)}
                         />

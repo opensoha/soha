@@ -29,6 +29,12 @@ type Adapter struct {
 
 var _ relayport.Transport = (*Adapter)(nil)
 
+func (a *Adapter) CloseIdleConnections() {
+	if a != nil && a.client != nil {
+		a.client.CloseIdleConnections()
+	}
+}
+
 func New(config Config) *Adapter {
 	dialer := &net.Dialer{Timeout: 30 * time.Second, KeepAlive: 30 * time.Second}
 	adapter := &Adapter{

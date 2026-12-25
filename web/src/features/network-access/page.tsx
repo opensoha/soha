@@ -7,8 +7,9 @@ import {
   ManagementQueryPanel,
   ManagementState,
 } from '@/components/management-list'
-import { operationModalStyles } from '@/components/modal-styles'
+import { operationModalStyles, viewportModalStyle } from '@/components/modal-styles'
 import { ReadFeedback } from '@/components/request-feedback'
+import { SplitInspector } from '@/components/split-card-drawer'
 import { BooleanTag, MetadataTag } from '@/components/status-tag'
 import { TableRowActionMenu } from '@/components/table-row-action-menu'
 import { useOperationMutation } from '@/components/use-operation-mutation'
@@ -17,13 +18,7 @@ import { useI18n } from '@/i18n'
 import { queryAccessDenied, readableQueryData } from '@/utils/query-feedback'
 import { tableColumnPresets } from '@/utils/table-columns'
 import { formatDateTime } from '@/utils/time'
-import {
-  DeleteOutlined,
-  EditOutlined,
-  EyeOutlined,
-  PlusOutlined,
-  SafetyCertificateOutlined,
-} from '@ant-design/icons'
+import { AnimatedIcon } from '@/components/animated-icon'
 import type {
   EndpointDevice,
   EndpointDeviceInput,
@@ -51,7 +46,7 @@ import type {
 } from '@opensoha/contracts/gen/ts/sohaapi'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import type { TableColumnsType } from 'antd'
-import { App, Button, Form, Input, InputNumber, Modal, Select, Switch, Tabs } from 'antd'
+import { App, Button, Descriptions, Form, Input, InputNumber, Modal, Select, Switch, Tabs, Typography } from 'antd'
 import { useEffect, useMemo, useState, type ReactNode } from 'react'
 import { useLocation, useSearchParams } from 'react-router-dom'
 import { NetworkStatusTag } from './network-status-tag'
@@ -334,6 +329,7 @@ export function NetworkAccessPage() {
     Boolean(activeRead && queryAccessDenied(activeRead))
   const [editor, setEditor] = useState<Editor | null>(null)
   const [deviceDetail, setDeviceDetail] = useState<EndpointDevice | null>(null)
+  const [gatewayDetail, setGatewayDetail] = useState<NetworkGateway | null>(null)
   const [proofDevice, setProofDevice] = useState<EndpointDevice | null>(null)
   const [editorForm] = Form.useForm<EditorValues>()
   const editorResourceKind = Form.useWatch('kind', editorForm) as NetworkResourceKind | undefined
@@ -348,7 +344,12 @@ export function NetworkAccessPage() {
       editorForm.resetFields()
     }
     if (queryAccessDenied(devices)) setDeviceDetail(null)
-  }, [editorRead?.error, devices.error, editorForm])
+    if (queryAccessDenied(gateways)) setGatewayDetail(null)
+  }, [editorRead?.error, devices.error, gateways.error, editorForm])
+  useEffect(() => {
+    setDeviceDetail(null)
+    setGatewayDetail(null)
+  }, [pathname])
   function openEditor(next: Editor) {
     if (operationBlocked) return
     editorForm.resetFields()
@@ -438,6 +439,21 @@ export function NetworkAccessPage() {
   function closeEditor() {
     setEditor(null)
     editorForm.resetFields()
+  }
+  async function approvePendingDevice(record: EndpointDevice) {
+    if (operationBlocked) return
+    const input: EndpointDeviceInput = {
+      name: record.name,
+      status: 'active',
+      ...(record.deviceType ? { deviceType: record.deviceType } : {}),
+      ...(record.ownershipType ? { ownershipType: record.ownershipType } : {}),
+      ...(record.postureStatus ? { postureStatus: record.postureStatus } : {}),
+      ...(record.siteId ? { siteId: record.siteId } : {}),
+    }
+    await deviceUpdate.mutateAsync({ deviceId: record.id, input })
+    setDeviceDetail((current) =>
+      current && current.id === record.id ? { ...current, status: 'active' } : current,
+    )
   }
   async function submitEditor() {
     if (!editor) return
@@ -610,15 +626,29 @@ export function NetworkAccessPage() {
           items={[
             {
               key: 'view',
-              icon: <EyeOutlined />,
+              icon: <AnimatedIcon name="eye" />,
               label: t('networkAccess.device.view', '查看终端详情'),
-              onClick: () => setDeviceDetail(record),
+              onClick: () => {
+                setGatewayDetail(null)
+                setDeviceDetail(record)
+              },
             },
             ...(canUpdateDevices
               ? [
+                  ...(record.status === 'pending'
+                    ? [
+                        {
+                          key: 'approve',
+                          icon: <AnimatedIcon name="check" />,
+                          label: localeCode === 'zh_CN' ? '批准激活' : 'Approve & Activate',
+                          disabled: operationBlocked || deviceUpdate.isPending,
+                          onClick: () => void approvePendingDevice(record),
+                        },
+                      ]
+                    : []),
                   {
                     key: 'proof',
-                    icon: <SafetyCertificateOutlined />,
+                    icon: <AnimatedIcon name="shield-check" />,
                     label:
                       localeCode === 'zh_CN'
                         ? '提交可信管理证明'
@@ -628,7 +658,7 @@ export function NetworkAccessPage() {
                   },
                   {
                     key: 'edit',
-                    icon: <EditOutlined />,
+                    icon: <AnimatedIcon name="pencil" />,
                     label: t('networkAccess.edit.device', '编辑设备'),
                     disabled: operationBlocked,
                     onClick: () => openEditor({ kind: 'device', record }),
@@ -672,7 +702,7 @@ export function NetworkAccessPage() {
                     ? [
                         {
                           key: 'edit',
-                          icon: <EditOutlined />,
+                          icon: <AnimatedIcon name="pencil" />,
                           label: t('networkAccess.edit.site', '编辑站点'),
                           disabled: operationBlocked,
                           onClick: () => openEditor({ kind: 'site', record }),
@@ -684,7 +714,7 @@ export function NetworkAccessPage() {
                     ? [
                         {
                           key: 'delete',
-                          icon: <DeleteOutlined />,
+                          icon: <AnimatedIcon name="trash-2" />,
                           label: t('networkAccess.delete.site', '删除站点'),
                           danger: true,
                           disabled: operationBlocked,
@@ -728,7 +758,7 @@ export function NetworkAccessPage() {
                     ? [
                         {
                           key: 'edit',
-                          icon: <EditOutlined />,
+                          icon: <AnimatedIcon name="pencil" />,
                           label: t('networkAccess.edit.space', '编辑网络空间'),
                           disabled: operationBlocked,
                           onClick: () => openEditor({ kind: 'space', record }),
@@ -740,7 +770,7 @@ export function NetworkAccessPage() {
                     ? [
                         {
                           key: 'delete',
-                          icon: <DeleteOutlined />,
+                          icon: <AnimatedIcon name="trash-2" />,
                           label: t('networkAccess.delete.space', '删除网络空间'),
                           danger: true,
                           disabled: operationBlocked,
@@ -806,7 +836,7 @@ export function NetworkAccessPage() {
                     ? [
                         {
                           key: 'edit',
-                          icon: <EditOutlined />,
+                          icon: <AnimatedIcon name="pencil" />,
                           label: t('networkAccess.edit.resource', '编辑资源'),
                           disabled: operationBlocked,
                           onClick: () => openEditor({ kind: 'resource', record }),
@@ -818,7 +848,7 @@ export function NetworkAccessPage() {
                     ? [
                         {
                           key: 'delete',
-                          icon: <DeleteOutlined />,
+                          icon: <AnimatedIcon name="trash-2" />,
                           label: t('networkAccess.delete.resource', '删除资源'),
                           danger: true,
                           disabled: operationBlocked,
@@ -897,28 +927,37 @@ export function NetworkAccessPage() {
       width: 200,
       render: (value) => value || '-',
     },
-    ...(canUpdateGateways
-      ? [
-          {
-            ...tableColumnPresets.action,
-            key: 'actions',
-            render: (_: unknown, record: NetworkGateway) => (
-              <TableRowActionMenu
-                targetLabel={record.name}
-                items={[
+    {
+      ...tableColumnPresets.action,
+      key: 'actions',
+      render: (_: unknown, record: NetworkGateway) => (
+        <TableRowActionMenu
+          targetLabel={record.name}
+          items={[
+            {
+              key: 'view',
+              icon: <AnimatedIcon name="eye" />,
+              label: t('networkAccess.gateway.view', '查看网关详情'),
+              onClick: () => {
+                setDeviceDetail(null)
+                setGatewayDetail(record)
+              },
+            },
+            ...(canUpdateGateways
+              ? [
                   {
                     key: 'edit',
-                    icon: <EditOutlined />,
+                    icon: <AnimatedIcon name="pencil" />,
                     label: t('networkAccess.edit.gateway', '编辑网关'),
                     disabled: operationBlocked,
                     onClick: () => openEditor({ kind: 'gateway', record }),
                   },
-                ]}
-              />
-            ),
-          },
-        ]
-      : []),
+                ]
+              : []),
+          ]}
+        />
+      ),
+    },
   ]
   if (!hasAnyView) {
     return (
@@ -1068,7 +1107,7 @@ export function NetworkAccessPage() {
                   <Button
                     size="small"
                     type="primary"
-                    icon={<PlusOutlined />}
+                    icon={<AnimatedIcon name="plus" />}
                     onClick={() => openEditor({ kind: 'site' })}
                     disabled={operationBlocked}
                   >
@@ -1168,7 +1207,7 @@ export function NetworkAccessPage() {
                   <Button
                     size="small"
                     type="primary"
-                    icon={<PlusOutlined />}
+                    icon={<AnimatedIcon name="plus" />}
                     onClick={() => openEditor({ kind: 'space' })}
                     disabled={operationBlocked}
                   >
@@ -1224,7 +1263,7 @@ export function NetworkAccessPage() {
                   <Button
                     size="small"
                     type="primary"
-                    icon={<PlusOutlined />}
+                    icon={<AnimatedIcon name="plus" />}
                     onClick={() => openEditor({ kind: 'resource' })}
                     disabled={operationBlocked}
                   >
@@ -1262,7 +1301,7 @@ export function NetworkAccessPage() {
                   <Button
                     size="small"
                     type="primary"
-                    icon={<PlusOutlined />}
+                    icon={<AnimatedIcon name="plus" />}
                     onClick={() => openEditor({ kind: 'gateway' })}
                     disabled={operationBlocked}
                   >
@@ -1396,11 +1435,209 @@ export function NetworkAccessPage() {
       )}
 
       <EndpointDeviceDetailDrawer
-        device={deviceDetail}
-        onClose={() => {
-          if (!operationBlocked) (() => setDeviceDetail(null))()
+        device={activeSection?.key === 'devices' ? deviceDetail : null}
+        canEdit={canUpdateDevices && !operationBlocked}
+        approving={deviceUpdate.isPending}
+        canClose={() => !operationBlocked}
+        onClose={() => setDeviceDetail(null)}
+        onApprovePending={(record) => void approvePendingDevice(record)}
+        onEdit={(record) => {
+          setDeviceDetail(null)
+          openEditor({ kind: 'device', record })
         }}
       />
+      <SplitInspector
+        open={Boolean(gatewayDetail) && activeSection?.key === 'gateways'}
+        title={gatewayDetail?.name}
+        width={400}
+        destroyOnHidden
+        dataTestId="network-access-gateway-inspector"
+        canClose={() => !operationBlocked}
+        onClose={() => setGatewayDetail(null)}
+      >
+        {gatewayDetail ? (
+          <Descriptions
+            className="soha-network-detail"
+            bordered
+            size="small"
+            column={1}
+            styles={{ content: { overflowWrap: 'anywhere' } }}
+            items={[
+              {
+                key: 'id',
+                label: t('networkAccess.gateway.id', '网关 ID'),
+                children: (
+                  <Typography.Text className="soha-network-long-value" copyable={!!gatewayDetail.id}>
+                    {gatewayDetail.id}
+                  </Typography.Text>
+                ),
+              },
+              {
+                key: 'runtimeId',
+                label: t('networkAccess.gateway.runtimeId', '运行时 ID'),
+                children: (
+                  <Typography.Text
+                    className="soha-network-long-value"
+                    copyable={!!gatewayDetail.runtimeId}
+                  >
+                    {gatewayDetail.runtimeId}
+                  </Typography.Text>
+                ),
+              },
+              {
+                key: 'siteId',
+                label: t('networkAccess.siteId', '站点 ID'),
+                children: (
+                  <Typography.Text
+                    className="soha-network-long-value"
+                    copyable={!!gatewayDetail.siteId}
+                  >
+                    {gatewayDetail.siteId}
+                  </Typography.Text>
+                ),
+              },
+              {
+                key: 'status',
+                label: t('networkAccess.status', '状态'),
+                children: statusTag(gatewayDetail.status),
+              },
+              {
+                key: 'administrativeStatus',
+                label: t('networkAccess.gateway.administrativeStatus', '管理状态'),
+                children: statusTag(gatewayDetail.administrativeStatus),
+              },
+              {
+                key: 'provider',
+                label: t('networkAccess.gateway.provider', '供应商'),
+                children:
+                  [gatewayDetail.providerName, gatewayDetail.providerCode]
+                    .filter(Boolean)
+                    .join(' · ') || '—',
+              },
+              {
+                key: 'region',
+                label: t('networkAccess.gateway.region', '地区'),
+                children: gatewayDetail.region || '—',
+              },
+              {
+                key: 'priority',
+                label: t('networkAccess.gateway.priority', '优先级'),
+                children: gatewayDetail.selectionPriority ?? '—',
+              },
+              {
+                key: 'accepting',
+                label: t('networkAccess.gateway.accepting', '接受新连接'),
+                children: (
+                  <BooleanTag value={gatewayDetail.acceptNewConnections ?? true} />
+                ),
+              },
+              {
+                key: 'maxSessions',
+                label: t('networkAccess.gateway.maxSessions', '会话上限'),
+                children:
+                  gatewayDetail.maxSessions || t('networkAccess.gateway.unlimited', '不限'),
+              },
+              {
+                key: 'hubGatewayId',
+                label: t('networkAccess.gateway.hub', '总部网关'),
+                children: gatewayDetail.hubGatewayId ? (
+                  <Typography.Text className="soha-network-long-value" copyable>
+                    {gatewayDetail.hubGatewayId}
+                  </Typography.Text>
+                ) : (
+                  t('networkAccess.gateway.root', '总部')
+                ),
+              },
+              {
+                key: 'routingMode',
+                label: t('networkAccess.gateway.routingMode', '路由模式'),
+                children: gatewayDetail.routingMode,
+              },
+              {
+                key: 'endpoint',
+                label: t('networkAccess.gateway.publicEndpointHost', '公网地址'),
+                children: (
+                  <Typography.Text className="soha-network-long-value" copyable>
+                    {`${gatewayDetail.publicEndpointHost}:${gatewayDetail.publicEndpointPort}`}
+                  </Typography.Text>
+                ),
+              },
+              {
+                key: 'overlayCidr',
+                label: t('networkAccess.gateway.overlayCidr', 'Overlay CIDR'),
+                children: (
+                  <Typography.Text className="soha-network-long-value" copyable>
+                    {gatewayDetail.overlayCidr}
+                  </Typography.Text>
+                ),
+              },
+              {
+                key: 'advertisedCidrs',
+                label: t('networkAccess.gateway.advertisedCidrs', '发布网段'),
+                children: (
+                  <span className="soha-network-long-value">
+                    {gatewayDetail.advertisedCidrs?.join(', ') || '—'}
+                  </span>
+                ),
+              },
+              {
+                key: 'dnsServers',
+                label: t('networkAccess.gateway.dnsServers', 'DNS 服务器'),
+                children: (
+                  <span className="soha-network-long-value">
+                    {gatewayDetail.dnsServers.join(', ') || '—'}
+                  </span>
+                ),
+              },
+              {
+                key: 'mtu',
+                label: 'MTU',
+                children: gatewayDetail.mtu,
+              },
+              {
+                key: 'keepalive',
+                label: t('networkAccess.gateway.keepalive', 'Keepalive（秒）'),
+                children: gatewayDetail.persistentKeepaliveSeconds,
+              },
+              {
+                key: 'probeURL',
+                label: t('networkAccess.gateway.probeURL', 'HTTPS 探测地址'),
+                children: (
+                  <span className="soha-network-long-value">
+                    {gatewayDetail.probeURL || '—'}
+                  </span>
+                ),
+              },
+              {
+                key: 'capabilities',
+                label: t('networkAccess.capabilities', '能力'),
+                children: (
+                  <span className="soha-network-long-value">
+                    {gatewayDetail.capabilities?.join(', ') || '—'}
+                  </span>
+                ),
+              },
+              {
+                key: 'version',
+                label: t('networkAccess.version', '版本'),
+                children: gatewayDetail.version || '—',
+              },
+              {
+                key: 'policyVersion',
+                label: t('networkAccess.policyVersion', '策略版本'),
+                children: gatewayDetail.policyVersion ?? '—',
+              },
+              {
+                key: 'lastHeartbeatAt',
+                label: t('networkAccess.lastHeartbeat', '最近心跳'),
+                children: gatewayDetail.lastHeartbeatAt
+                  ? formatDateTime(gatewayDetail.lastHeartbeatAt)
+                  : '—',
+              },
+            ]}
+          />
+        ) : null}
+      </SplitInspector>
       <ManagementProofModal
         device={proofDevice}
         disabled={operationBlocked}
@@ -1408,7 +1645,7 @@ export function NetworkAccessPage() {
       />
       <Modal
         styles={operationModalStyles}
-        style={{ top: 32 }}
+        style={viewportModalStyle}
         centered
         destroyOnHidden
         mask={{ closable: false }}
@@ -1523,10 +1760,20 @@ export function NetworkAccessPage() {
                 rules={[{ required: true }]}
               >
                 <Select
-                  options={['pending', 'active', 'quarantined', 'revoked'].map((value) => ({
-                    value,
-                    label: value,
-                  }))}
+                  options={(['pending', 'active', 'quarantined', 'revoked'] as const).map(
+                    (value) => {
+                      const labels: Record<typeof value, [string, string]> = {
+                        pending: ['等待中 (pending)', 'Pending'],
+                        active: ['已激活 (active)', 'Active'],
+                        quarantined: ['已隔离 (quarantined)', 'Quarantined'],
+                        revoked: ['已吊销 (revoked)', 'Revoked'],
+                      }
+                      return {
+                        value,
+                        label: labels[value][localeCode === 'en_US' ? 1 : 0],
+                      }
+                    },
+                  )}
                 />
               </Form.Item>
               <Form.Item

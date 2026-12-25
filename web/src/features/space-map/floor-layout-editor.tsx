@@ -1,4 +1,4 @@
-import { DeleteOutlined, LayoutOutlined, PlusOutlined } from '@ant-design/icons'
+import { AnimatedIcon } from '@/components/animated-icon'
 import type {
   SpaceMapFloor,
   SpaceMapFloorInput,
@@ -11,7 +11,6 @@ import { useMutation, useQuery } from '@tanstack/react-query'
 import {
   App,
   Button,
-  Drawer,
   Dropdown,
   Empty,
   Form,
@@ -20,13 +19,12 @@ import {
   Select,
   Space,
   Tag,
-  Tooltip,
   Typography,
 } from 'antd'
-import { useEffect, useId, useMemo, useRef, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { AdminTable } from '@/components/admin-table'
 import { ContextFeedback } from '@/components/context-feedback'
-import { useSplitCardDrawerStore } from '@/components/split-card-drawer'
+import { SplitInspector } from '@/components/split-card-drawer'
 import { localeText, useI18n } from '@/i18n'
 import { ApiError } from '@/services/api-client'
 import { readableQueryData } from '@/utils/query-feedback'
@@ -206,6 +204,7 @@ export function FloorLayoutEditor({
   const [personSearch, setPersonSearch] = useState('')
   const [personQuery, setPersonQuery] = useState('')
   const initialSnapshot = useRef(JSON.stringify(draft))
+  const confirmingCloseRef = useRef(false)
   const [placementForm] = Form.useForm<PlacementFormValues>()
   const mountedRackId = Form.useWatch('rackId', placementForm)
   const mountedResourceKind = Form.useWatch('resourceKind', placementForm)
@@ -402,6 +401,8 @@ export function FloorLayoutEditor({
       onClose()
       return
     }
+    if (confirmingCloseRef.current) return
+    confirmingCloseRef.current = true
     modal.confirm({
       title: text('放弃未保存的布局修改？', 'Discard unsaved layout changes?'),
       content: text(
@@ -411,8 +412,13 @@ export function FloorLayoutEditor({
       okText: text('放弃修改', 'Discard'),
       cancelText: text('继续编辑', 'Keep editing'),
       okButtonProps: { danger: true },
-      onOk: onClose,
-      onCancel: () => setSplitSyncNonce((n) => n + 1),
+      onOk: () => {
+        confirmingCloseRef.current = false
+        onClose()
+      },
+      onCancel: () => {
+        confirmingCloseRef.current = false
+      },
     })
   }
 
@@ -490,7 +496,7 @@ export function FloorLayoutEditor({
         <Button
           aria-label={text(`移除 ${row.label}`, `Remove ${row.label}`)}
           danger
-          icon={<DeleteOutlined />}
+          icon={<AnimatedIcon name="trash-2" />}
           size="small"
           type="text"
           onClick={(event) => {
@@ -502,18 +508,6 @@ export function FloorLayoutEditor({
     },
   ]
 
-  const drawerOwnerKey = useId()
-  const hostMounted = useSplitCardDrawerStore((state) => state.hostMounted)
-  const openSplitCard = useSplitCardDrawerStore((state) => state.openSplitCard)
-  const resetSplitCard = useSplitCardDrawerStore((state) => state.resetSplitCard)
-  const [floatingMode, setFloatingMode] = useState(false)
-  const [, setSplitSyncNonce] = useState(0)
-
-  useEffect(() => {
-    if (!open) setFloatingMode(false)
-  }, [open])
-
-  const useSplitCard = hostMounted && !floatingMode
   const editorTitle =
     mode === 'create' ? text('新增楼层', 'Create floor') : text('编辑楼层布局', 'Edit floor layout')
 
@@ -646,7 +640,7 @@ export function FloorLayoutEditor({
           }}
           trigger={['click']}
         >
-          <Button icon={<PlusOutlined />} type="primary">
+          <Button icon={<AnimatedIcon name="plus" />} type="primary">
             {text('添加位置', 'Add placement')}
           </Button>
         </Dropdown>
@@ -684,7 +678,6 @@ export function FloorLayoutEditor({
                 <Form.Item label={text('员工', 'Person')} name="userId">
                   <Select
                     allowClear
-                    filterOption={false}
                     options={personOptions}
                     placeholder={text('搜索在职员工', 'Search active employees')}
                     showSearch={{
@@ -778,65 +771,19 @@ export function FloorLayoutEditor({
     </div>
   )
 
-  const requestCloseRef = useRef(requestClose)
-  requestCloseRef.current = requestClose
-
-  useEffect(() => {
-    if (!open || !useSplitCard) {
-      if (useSplitCardDrawerStore.getState().payload?.ownerKey === drawerOwnerKey) {
-        resetSplitCard()
-      }
-      return
-    }
-    openSplitCard({
-      ownerKey: drawerOwnerKey,
-      title: editorTitle,
-      body: editorBody,
-      footer: editorFooter,
-      width: 540,
-      onSwitchToFloating: () => setFloatingMode(true),
-      onClose: () => requestCloseRef.current(),
-    })
-  })
-
-  useEffect(
-    () => () => {
-      if (useSplitCardDrawerStore.getState().payload?.ownerKey === drawerOwnerKey) {
-        resetSplitCard()
-      }
-    },
-    [drawerOwnerKey, resetSplitCard],
-  )
-
-  if (useSplitCard) {
-    return null
-  }
-
   return (
-    <Drawer
-      className="soha-space-map-editor"
+    <SplitInspector
+      ariaLabel={editorTitle}
+      dataTestId="floor-layout-editor-inspector"
+      defaultWide
       destroyOnHidden
-      maskClosable={false}
+      footer={editorFooter}
       open={open}
       title={editorTitle}
-      extra={
-        hostMounted ? (
-          <Tooltip title={text('切换为右侧独立卡片', 'Dock as right card panel')}>
-            <Button
-              type="text"
-              size="small"
-              icon={<LayoutOutlined />}
-              aria-label={text('切换为右侧独立卡片', 'Dock as right card panel')}
-              onClick={() => setFloatingMode(false)}
-            />
-          </Tooltip>
-        ) : undefined
-      }
-      width={760}
+      width={400}
       onClose={requestClose}
-      footer={editorFooter}
     >
       {editorBody}
-    </Drawer>
+    </SplitInspector>
   )
 }

@@ -1,4 +1,7 @@
-import { buildClusterScopedPath } from '@/features/platform/platform-scope-query'
+import {
+  buildClusterListPath,
+  buildClusterScopedPath,
+} from '@/features/platform/platform-scope-query'
 import type { ScopeKey } from '@/types'
 import { normalizeConfigurationScope, requireConfigurationClusterId } from './scope'
 import type { ConfigurationKind } from './types'
@@ -19,7 +22,16 @@ function configurationPath(kind: ConfigurationKind, scope: ScopeKey, suffix = ''
 }
 
 export function buildConfigurationListPath(kind: ConfigurationKind, scope: ScopeKey) {
-  return configurationPath(kind, scope)
+  const normalizedScope = normalizeConfigurationScope(scope)
+  return buildClusterListPath(
+    requireConfigurationClusterId(normalizedScope),
+    `configuration/${kind}`,
+    normalizedScope.namespace,
+  )
+}
+
+export function buildConfigurationCreatePath(kind: ConfigurationKind, scope: ScopeKey) {
+  return configurationPath(kind, scope, '')
 }
 
 export function buildConfigurationItemPath(kind: ConfigurationKind, scope: ScopeKey, name: string) {

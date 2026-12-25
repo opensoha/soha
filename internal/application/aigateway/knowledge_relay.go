@@ -38,7 +38,7 @@ func (s *Service) InvokeKnowledgeModel(
 	principal domainidentity.Principal,
 	input KnowledgeModelRequest,
 ) (KnowledgeModelResponse, error) {
-	if s == nil || !s.relayConfig.Enabled {
+	if s == nil || !s.currentRelayConfig().Enabled {
 		return KnowledgeModelResponse{}, fmt.Errorf("%w: AI Gateway LLM relay is disabled", apperrors.ErrNotFound)
 	}
 	if err := appaccess.AuthorizeRuntimePermission(ctx, s.permissions, principal, appaccess.PermAIGatewayRelayInvoke); err != nil {

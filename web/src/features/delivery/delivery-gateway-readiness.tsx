@@ -1,12 +1,7 @@
 import { ContextFeedback } from '@/components/context-feedback'
 import type { ReactNode } from 'react'
 import { Button, Card, Space, Tag, Tooltip, Typography } from 'antd'
-import {
-  ArrowRightOutlined,
-  QuestionCircleOutlined,
-  RobotOutlined,
-  SafetyCertificateOutlined,
-} from '@ant-design/icons'
+import { AnimatedIcon } from '@/components/animated-icon'
 import { useQuery } from '@tanstack/react-query'
 import { useNavigate } from 'react-router-dom'
 import { ManagementState } from '@/components/management-list'
@@ -171,12 +166,12 @@ export function DeliveryGatewayReadinessPanel({
   return (
     <Card className="soha-delivery-workbench-ai-card" size="small">
       <Space align="start" size={12}>
-        <RobotOutlined className="soha-delivery-workbench-ai-card__icon" />
+        <AnimatedIcon name="bot" className="soha-delivery-workbench-ai-card__icon" />
         <Space className="soha-delivery-gateway-readiness" orientation="vertical" size={10}>
           <Space size={8} wrap>
             <Text strong>{title}</Text>
             <Tooltip title={description} trigger={['hover', 'focus']}>
-              <QuestionCircleOutlined aria-label={`${title}说明`} tabIndex={0} />
+              <span className="soha-icon-trigger" tabIndex={0} aria-label={`${title}说明`} style={{ display: 'inline-flex', alignItems: 'center' }}><AnimatedIcon name="circle-help" /></span>
             </Tooltip>
             <Tag
               color={
@@ -202,7 +197,7 @@ export function DeliveryGatewayReadinessPanel({
               <Space size={8} wrap>
                 <Button
                   size="small"
-                  icon={<SafetyCertificateOutlined />}
+                  icon={<AnimatedIcon name="shield-check" />}
                   onClick={() => navigate('/ai-gateway/manifest')}
                 >
                   能力清单
@@ -210,7 +205,7 @@ export function DeliveryGatewayReadinessPanel({
                 {manualPath ? (
                   <Button
                     size="small"
-                    icon={<ArrowRightOutlined />}
+                    icon={<AnimatedIcon name="arrow-right" />}
                     onClick={() => navigate(manualPath)}
                   >
                     {manualTitle}

@@ -1,10 +1,5 @@
 import { Button, Space } from 'antd'
-import {
-  BulbOutlined,
-  FileSearchOutlined,
-  OrderedListOutlined,
-  ProfileOutlined,
-} from '@ant-design/icons'
+import { AnimatedIcon } from '@/components/animated-icon'
 import type { AIGlobalAssistantAction } from './ai-context'
 
 export interface AISelectionToolbarState {
@@ -20,14 +15,23 @@ interface AISelectionToolbarProps {
   state: AISelectionToolbarState | null
 }
 
-const TOOLBAR_ACTIONS: Array<{ action: AIGlobalAssistantAction; icon: JSX.Element; label: string }> = [
-  { action: 'explain-selection', icon: <BulbOutlined />, label: '解释' },
-  { action: 'troubleshoot-selection', icon: <FileSearchOutlined />, label: '排查' },
-  { action: 'summarize-selection', icon: <ProfileOutlined />, label: '总结' },
-  { action: 'next-steps-selection', icon: <OrderedListOutlined />, label: '下一步' },
+const TOOLBAR_ACTIONS: Array<{
+  action: AIGlobalAssistantAction
+  icon: JSX.Element
+  label: string
+}> = [
+  { action: 'explain-selection', icon: <AnimatedIcon name="lightbulb" />, label: '解释' },
+  { action: 'troubleshoot-selection', icon: <AnimatedIcon name="file-search" />, label: '排查' },
+  { action: 'summarize-selection', icon: <AnimatedIcon name="results" />, label: '总结' },
+  { action: 'next-steps-selection', icon: <AnimatedIcon name="list-ordered" />, label: '下一步' },
 ]
 
-export function AISelectionToolbar({ disabled = false, onAction, onClose, state }: AISelectionToolbarProps) {
+export function AISelectionToolbar({
+  disabled = false,
+  onAction,
+  onClose,
+  state,
+}: AISelectionToolbarProps) {
   if (!state) return null
 
   return (

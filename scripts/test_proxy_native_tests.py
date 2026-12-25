@@ -341,7 +341,7 @@ class ProxyNativeTests(unittest.TestCase):
                    GOPROXY='off', GOSUMDB='off',
                    CGO_ENABLED='1', GOFLAGS='-mod=readonly', GODEBUG='embedfollowsymlinks=0')
         version = subprocess.run([go, 'env', 'GOVERSION'], env=env, capture_output=True, text=True, check=True)
-        self.assertEqual(version.stdout.strip(), 'go1.27.4', 'The embed oracle must use the native gate Go version')
+        self.assertEqual(version.stdout.strip(), 'go1.27.5', 'The embed oracle must use the native gate Go version')
         query = ['-e', '-json=Dir'] if discover else ['-json=Dir,EmbedFiles,TestEmbedFiles,XTestEmbedFiles']
         return subprocess.run([go, 'list', '-deps', '-test', *flags, *query, runner.NATIVE_PACKAGE],
             cwd=root, env=env, capture_output=True, text=True, timeout=120)

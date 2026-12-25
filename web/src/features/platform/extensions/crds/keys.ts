@@ -10,15 +10,10 @@ export const crdKeys = {
   apply: () => [...crdKeys.all, 'apply'] as const,
   catalogs: () => [...crdKeys.all, 'catalog'] as const,
   catalog: (clusterId?: string | null) => [...crdKeys.catalogs(), clusterId ?? null] as const,
+  resourceCollections: (clusterId: string, crd: CRD) =>
+    [...crdKeys.all, 'resources', clusterId, crd.name, crd.version] as const,
   resources: (clusterId: string, crd: CRD, namespace?: string | null) =>
-    [
-      ...crdKeys.all,
-      'resources',
-      clusterId,
-      crd.name,
-      crd.version,
-      resourceScope(crd, namespace),
-    ] as const,
+    [...crdKeys.resourceCollections(clusterId, crd), resourceScope(crd, namespace)] as const,
   access: (clusterId: string, crd: CRD, namespace?: string | null) =>
     [...crdKeys.resources(clusterId, crd, namespace), 'access'] as const,
   yaml: (target: CustomResourceTarget) =>

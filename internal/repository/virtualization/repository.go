@@ -340,21 +340,27 @@ func (r *Repository) GetVM(ctx context.Context, id string) (domainvirtualization
 }
 
 func (r *Repository) ListVMs(ctx context.Context, filter domainvirtualization.VMFilter) ([]domainvirtualization.VM, error) {
-	query, args, limit, err := buildAssetListQuery(vmSelect(), "virtualization_vms", filter.Provider, filter.ConnectionID, filter.Status, filter.Search, []string{"name", "external_id", "namespace", "node_name"}, filter.Limit, filter.Page, filter.PageSize)
+	query, args, limit, err := buildAssetListQuery(vmSelect(), "virtualization_vms", filter.Provider, filter.ConnectionID, filter.Status, "", nil, filter.SortBy, filter.SortOrder, filter.Limit, filter.Page, filter.PageSize)
 	if err != nil {
 		return nil, err
 	}
 	clauses, extraArgs := vmExtraClauses(filter)
+	searchClauses, searchArgs := buildMultiTokenSearchClauses(filter.Search, vmSearchExpressions(), virtualizationSearchSynonyms)
+	clauses = append(clauses, searchClauses...)
+	extraArgs = append(extraArgs, searchArgs...)
 	query, args = injectExtraClauses(query, args, clauses, extraArgs)
 	rows, err := dbtx.DB(ctx, r.db).Raw(query, args...).Rows()
 	return scanVMList(rows, err, limit)
 }
 
 func (r *Repository) CountVMs(ctx context.Context, filter domainvirtualization.VMFilter) (int, error) {
-	clauses, args := assetClauses(filter.Provider, filter.ConnectionID, filter.Status, filter.Search, []string{"name", "external_id", "namespace", "node_name"})
+	clauses, args := assetClauses(filter.Provider, filter.ConnectionID, filter.Status, "", nil)
 	extraClauses, extraArgs := vmExtraClauses(filter)
+	searchClauses, searchArgs := buildMultiTokenSearchClauses(filter.Search, vmSearchExpressions(), virtualizationSearchSynonyms)
 	clauses = append(clauses, extraClauses...)
+	clauses = append(clauses, searchClauses...)
 	args = append(args, extraArgs...)
+	args = append(args, searchArgs...)
 	return r.count(ctx, "virtualization_vms", clauses, args)
 }
 
@@ -407,11 +413,14 @@ func (r *Repository) UpsertImage(ctx context.Context, item domainvirtualization.
 }
 
 func (r *Repository) ListImages(ctx context.Context, filter domainvirtualization.ImageFilter) ([]domainvirtualization.Image, error) {
-	query, args, limit, err := buildAssetListQuery(imageSelect(), "virtualization_images", filter.Provider, filter.ConnectionID, filter.Status, filter.Search, []string{"name", "external_id", "os_type", "architecture"}, filter.Limit, filter.Page, filter.PageSize)
+	query, args, limit, err := buildAssetListQuery(imageSelect(), "virtualization_images", filter.Provider, filter.ConnectionID, filter.Status, "", nil, filter.SortBy, filter.SortOrder, filter.Limit, filter.Page, filter.PageSize)
 	if err != nil {
 		return nil, err
 	}
 	extraClauses, extraArgs := imageExtraClauses(filter)
+	searchClauses, searchArgs := buildMultiTokenSearchClauses(filter.Search, imageSearchExpressions(), virtualizationSearchSynonyms)
+	extraClauses = append(extraClauses, searchClauses...)
+	extraArgs = append(extraArgs, searchArgs...)
 	query, args = injectExtraClauses(query, args, extraClauses, extraArgs)
 	rows, err := dbtx.DB(ctx, r.db).Raw(query, args...).Rows()
 	if err != nil {
@@ -435,10 +444,13 @@ func (r *Repository) GetImage(ctx context.Context, id string) (domainvirtualizat
 }
 
 func (r *Repository) CountImages(ctx context.Context, filter domainvirtualization.ImageFilter) (int, error) {
-	clauses, args := assetClauses(filter.Provider, filter.ConnectionID, filter.Status, filter.Search, []string{"name", "external_id", "os_type", "architecture"})
+	clauses, args := assetClauses(filter.Provider, filter.ConnectionID, filter.Status, "", nil)
 	extraClauses, extraArgs := imageExtraClauses(filter)
+	searchClauses, searchArgs := buildMultiTokenSearchClauses(filter.Search, imageSearchExpressions(), virtualizationSearchSynonyms)
 	clauses = append(clauses, extraClauses...)
+	clauses = append(clauses, searchClauses...)
 	args = append(args, extraArgs...)
+	args = append(args, searchArgs...)
 	return r.count(ctx, "virtualization_images", clauses, args)
 }
 
@@ -510,10 +522,12 @@ func (r *Repository) GetFlavor(ctx context.Context, id string) (domainvirtualiza
 }
 
 func (r *Repository) ListFlavors(ctx context.Context, filter domainvirtualization.FlavorFilter) ([]domainvirtualization.Flavor, error) {
-	query, args, limit, err := buildAssetListQuery(flavorSelect(), "virtualization_flavors", filter.Provider, filter.ConnectionID, filter.Status, filter.Search, []string{"name", "external_id"}, filter.Limit, filter.Page, filter.PageSize)
+	query, args, limit, err := buildAssetListQuery(flavorSelect(), "virtualization_flavors", filter.Provider, filter.ConnectionID, filter.Status, "", nil, filter.SortBy, filter.SortOrder, filter.Limit, filter.Page, filter.PageSize)
 	if err != nil {
 		return nil, err
 	}
+	searchClauses, searchArgs := buildMultiTokenSearchClauses(filter.Search, flavorSearchExpressions(), virtualizationSearchSynonyms)
+	query, args = injectExtraClauses(query, args, searchClauses, searchArgs)
 	rows, err := dbtx.DB(ctx, r.db).Raw(query, args...).Rows()
 	if err != nil {
 		return nil, fmt.Errorf("query virtualization flavors: %w", err)
@@ -531,7 +545,10 @@ func (r *Repository) ListFlavors(ctx context.Context, filter domainvirtualizatio
 }
 
 func (r *Repository) CountFlavors(ctx context.Context, filter domainvirtualization.FlavorFilter) (int, error) {
-	clauses, args := assetClauses(filter.Provider, filter.ConnectionID, filter.Status, filter.Search, []string{"name", "external_id"})
+	clauses, args := assetClauses(filter.Provider, filter.ConnectionID, filter.Status, "", nil)
+	searchClauses, searchArgs := buildMultiTokenSearchClauses(filter.Search, flavorSearchExpressions(), virtualizationSearchSynonyms)
+	clauses = append(clauses, searchClauses...)
+	args = append(args, searchArgs...)
 	return r.count(ctx, "virtualization_flavors", clauses, args)
 }
 
@@ -1263,7 +1280,118 @@ func scanTaskLog(rows *sql.Rows) (domainvirtualization.TaskLog, error) {
 	return item, nil
 }
 
-func buildAssetListQuery(selectSQL, tableName, provider, connectionID, status, search string, searchColumns []string, rawLimit, page, pageSize int) (string, []any, int, error) {
+func normalizeSortDirection(order, defaultDir string) string {
+	switch strings.ToLower(strings.TrimSpace(order)) {
+	case "asc", "ascend":
+		return "ASC"
+	case "desc", "descend":
+		return "DESC"
+	default:
+		if strings.EqualFold(defaultDir, "ASC") {
+			return "ASC"
+		}
+		return "DESC"
+	}
+}
+
+type virtualizationOrderSpec struct {
+	primary    string
+	secondary  string
+	tieBreaker string
+}
+
+func formatVirtualizationOrderSpec(dir string, spec virtualizationOrderSpec) string {
+	order := " DESC"
+	if dir == "ASC" {
+		order = " ASC"
+	}
+	clause := spec.primary + order
+	if spec.secondary != "" {
+		clause += ", " + spec.secondary + order
+	}
+	return clause + spec.tieBreaker
+}
+
+var (
+	virtualizationVMOrderSpecs = map[string]virtualizationOrderSpec{
+		"name": {primary: "LOWER(virtualization_vms.name)", tieBreaker: ", virtualization_vms.updated_at DESC"},
+		"status": {primary: `CASE
+				WHEN LOWER(COALESCE(virtualization_vms.status, '')) IN ('failed', 'error', 'degraded', 'stale', 'unknown')
+					OR LOWER(COALESCE(virtualization_vms.power_state, '')) IN ('failed', 'error', 'degraded', 'stale', 'unknown') THEN 0
+				WHEN LOWER(COALESCE(NULLIF(virtualization_vms.power_state, ''), virtualization_vms.status, '')) IN ('pending', 'creating', 'starting', 'stopping', 'restarting', 'migrating') THEN 1
+				WHEN LOWER(COALESCE(NULLIF(virtualization_vms.power_state, ''), virtualization_vms.status, '')) IN ('stopped', 'shutoff', 'paused') THEN 2
+				WHEN LOWER(COALESCE(NULLIF(virtualization_vms.power_state, ''), virtualization_vms.status, '')) IN ('running', 'ready', 'online') THEN 3
+				ELSE 4
+			END`, tieBreaker: ", LOWER(virtualization_vms.name) ASC"},
+		"powerState": {primary: `CASE
+				WHEN LOWER(COALESCE(virtualization_vms.status, '')) IN ('failed', 'error', 'degraded', 'stale', 'unknown')
+					OR LOWER(COALESCE(virtualization_vms.power_state, '')) IN ('failed', 'error', 'degraded', 'stale', 'unknown') THEN 0
+				WHEN LOWER(COALESCE(NULLIF(virtualization_vms.power_state, ''), virtualization_vms.status, '')) IN ('pending', 'creating', 'starting', 'stopping', 'restarting', 'migrating') THEN 1
+				WHEN LOWER(COALESCE(NULLIF(virtualization_vms.power_state, ''), virtualization_vms.status, '')) IN ('stopped', 'shutoff', 'paused') THEN 2
+				WHEN LOWER(COALESCE(NULLIF(virtualization_vms.power_state, ''), virtualization_vms.status, '')) IN ('running', 'ready', 'online') THEN 3
+				ELSE 4
+			END`, tieBreaker: ", LOWER(virtualization_vms.name) ASC"},
+		"provider":       {primary: "LOWER(virtualization_vms.provider)", tieBreaker: ", LOWER(virtualization_vms.name) ASC"},
+		"nodeName":       {primary: "LOWER(COALESCE(NULLIF(virtualization_vms.node_name, ''), virtualization_vms.namespace, ''))", tieBreaker: ", LOWER(virtualization_vms.name) ASC"},
+		"connectionName": {primary: "COALESCE((SELECT LOWER(c.name) FROM virtualization_connections c WHERE c.id = virtualization_vms.connection_id), '')", tieBreaker: ", LOWER(virtualization_vms.name) ASC"},
+		"resources": {
+			primary:    "COALESCE((SELECT f.cpu_cores FROM virtualization_flavors f WHERE f.id = virtualization_vms.flavor_id), CASE WHEN COALESCE(virtualization_vms.config->>'cpu', '') ~ '^[0-9]{1,9}$' THEN CAST(virtualization_vms.config->>'cpu' AS INTEGER) ELSE 0 END, 0)",
+			secondary:  "COALESCE((SELECT f.memory_mb FROM virtualization_flavors f WHERE f.id = virtualization_vms.flavor_id), CASE WHEN COALESCE(virtualization_vms.config->>'memoryMiB', '') ~ '^[0-9]{1,9}$' THEN CAST(virtualization_vms.config->>'memoryMiB' AS INTEGER) ELSE 0 END, 0)",
+			tieBreaker: ", LOWER(virtualization_vms.name) ASC",
+		},
+		"ipAddresses":   {primary: "LOWER(COALESCE(CAST(virtualization_vms.ip_addresses AS TEXT), ''))", tieBreaker: ", LOWER(virtualization_vms.name) ASC"},
+		"bootImageName": {primary: "COALESCE((SELECT LOWER(i.name) FROM virtualization_images i WHERE i.id = virtualization_vms.image_id), LOWER(COALESCE(virtualization_vms.image_id, '')))", tieBreaker: ", LOWER(virtualization_vms.name) ASC"},
+		"createdAt":     {primary: "virtualization_vms.created_at"},
+		"updatedAt":     {primary: "virtualization_vms.updated_at"},
+	}
+	virtualizationImageOrderSpecs = map[string]virtualizationOrderSpec{
+		"name":           {primary: "LOWER(virtualization_images.name)", tieBreaker: ", virtualization_images.updated_at DESC"},
+		"provider":       {primary: "LOWER(virtualization_images.provider)", tieBreaker: ", LOWER(virtualization_images.name) ASC"},
+		"connectionName": {primary: "COALESCE((SELECT LOWER(c.name) FROM virtualization_connections c WHERE c.id = virtualization_images.connection_id), '')", tieBreaker: ", LOWER(virtualization_images.name) ASC"},
+		"type":           {primary: "LOWER(COALESCE(NULLIF(virtualization_images.config->>'assetKind', ''), NULLIF(virtualization_images.config->>'sourceKind', ''), NULLIF(virtualization_images.config->>'source', ''), ''))", tieBreaker: ", LOWER(virtualization_images.name) ASC"},
+		"sourceRef":      {primary: "LOWER(COALESCE(NULLIF(virtualization_images.config->>'sourceRef', ''), virtualization_images.external_id, ''))", tieBreaker: ", LOWER(virtualization_images.name) ASC"},
+		"ready":          {primary: "CASE WHEN LOWER(COALESCE(virtualization_images.status, '')) IN ('failed', 'error', 'unavailable') OR LOWER(COALESCE(virtualization_images.config->>'active', '')) = 'false' THEN 0 ELSE 1 END", tieBreaker: ", LOWER(virtualization_images.name) ASC"},
+		"sizeGiB":        {primary: "virtualization_images.size_bytes", tieBreaker: ", LOWER(virtualization_images.name) ASC"},
+		"sizeBytes":      {primary: "virtualization_images.size_bytes", tieBreaker: ", LOWER(virtualization_images.name) ASC"},
+		"status": {primary: `CASE
+				WHEN LOWER(COALESCE(virtualization_images.status, '')) IN ('failed', 'error', 'unavailable') THEN 0
+				WHEN LOWER(COALESCE(virtualization_images.status, '')) IN ('pending', 'syncing', 'downloading') THEN 1
+				WHEN LOWER(COALESCE(virtualization_images.status, '')) IN ('active', 'ready', 'available') THEN 2
+				ELSE 3
+			END`, tieBreaker: ", LOWER(virtualization_images.name) ASC"},
+		"updatedAt": {primary: "virtualization_images.updated_at"},
+	}
+	virtualizationFlavorOrderSpecs = map[string]virtualizationOrderSpec{
+		"name":      {primary: "LOWER(virtualization_flavors.name)", tieBreaker: ", virtualization_flavors.updated_at DESC"},
+		"cpu":       {primary: "virtualization_flavors.cpu_cores", tieBreaker: ", LOWER(virtualization_flavors.name) ASC"},
+		"memoryMiB": {primary: "virtualization_flavors.memory_mb", tieBreaker: ", LOWER(virtualization_flavors.name) ASC"},
+		"diskGiB":   {primary: "virtualization_flavors.disk_gb", tieBreaker: ", LOWER(virtualization_flavors.name) ASC"},
+		"status":    {primary: "LOWER(COALESCE(virtualization_flavors.status, ''))", tieBreaker: ", LOWER(virtualization_flavors.name) ASC"},
+		"updatedAt": {primary: "virtualization_flavors.updated_at"},
+	}
+)
+
+func buildVirtualizationOrderBy(tableName, sortBy, sortOrder string) string {
+	dir := normalizeSortDirection(sortOrder, "DESC")
+	key := strings.TrimSpace(sortBy)
+	var specs map[string]virtualizationOrderSpec
+	switch tableName {
+	case "virtualization_vms":
+		specs = virtualizationVMOrderSpecs
+	case "virtualization_images":
+		specs = virtualizationImageOrderSpecs
+	case "virtualization_flavors":
+		specs = virtualizationFlavorOrderSpecs
+	default:
+		return tableName + ".updated_at DESC"
+	}
+	if spec, ok := specs[key]; ok {
+		return formatVirtualizationOrderSpec(dir, spec)
+	}
+	return tableName + ".updated_at DESC"
+}
+
+func buildAssetListQuery(selectSQL, tableName, provider, connectionID, status, search string, searchColumns []string, sortBy, sortOrder string, rawLimit, page, pageSize int) (string, []any, int, error) {
 	tableName, err := safeTableName(tableName)
 	if err != nil {
 		return "", nil, 0, err
@@ -1274,7 +1402,7 @@ func buildAssetListQuery(selectSQL, tableName, provider, connectionID, status, s
 	if len(clauses) > 0 {
 		query += " WHERE " + strings.Join(clauses, " AND ")
 	}
-	query += fmt.Sprintf(" ORDER BY %s.updated_at DESC LIMIT ? OFFSET ?", tableName)
+	query += " ORDER BY " + buildVirtualizationOrderBy(tableName, sortBy, sortOrder) + " LIMIT ? OFFSET ?"
 	args = append(args, limit, offset)
 	return query, args, limit, nil
 }
@@ -1306,6 +1434,109 @@ func assetClauses(provider, connectionID, status, search string, searchColumns [
 	return clauses, args
 }
 
+var virtualizationSearchSynonyms = map[string][]string{
+	"运行中": {"running"},
+	"运行":  {"running"},
+	"已停止": {"stopped"},
+	"停止":  {"stopped"},
+	"异常":  {"failed", "error", "degraded", "unavailable"},
+	"失败":  {"failed", "error"},
+	"健康":  {"healthy"},
+	"降级":  {"degraded"},
+	"启用":  {"enabled", "active"},
+	"禁用":  {"disabled"},
+	"停用":  {"disabled"},
+}
+
+func escapeSQLLike(s string) string {
+	return strings.NewReplacer(`\`, `\\`, `%`, `\%`, `_`, `\_`).Replace(s)
+}
+
+func buildMultiTokenSearchClauses(search string, predicates []string, synonyms map[string][]string) ([]string, []any) {
+	tokens := strings.Fields(strings.ToLower(strings.TrimSpace(search)))
+	if len(tokens) > 6 {
+		tokens = tokens[:6]
+	}
+	if len(tokens) == 0 || len(predicates) == 0 {
+		return nil, nil
+	}
+	clauses := make([]string, 0, len(tokens))
+	args := make([]any, 0, len(tokens)*len(predicates))
+	for _, token := range tokens {
+		expanded := []string{token}
+		for _, alt := range synonyms[token] {
+			if alt != "" && alt != token {
+				expanded = append(expanded, alt)
+				if len(expanded) >= 3 {
+					break
+				}
+			}
+		}
+		parts := make([]string, 0, len(predicates)*len(expanded))
+		for _, candidate := range expanded {
+			pattern := "%" + escapeSQLLike(candidate) + "%"
+			for _, predicate := range predicates {
+				predicate = strings.ReplaceAll(predicate, "LIKE ?", `LIKE ? ESCAPE '\'`)
+				parts = append(parts, predicate)
+				args = append(args, pattern)
+			}
+		}
+		clauses = append(clauses, "("+strings.Join(parts, " OR ")+")")
+	}
+	return clauses, args
+}
+
+func vmSearchExpressions() []string {
+	return []string{
+		"LOWER(COALESCE(name, '')) LIKE ?",
+		"LOWER(COALESCE(external_id, '')) LIKE ?",
+		"LOWER(COALESCE(provider, '')) LIKE ?",
+		"LOWER(COALESCE(connection_id, '')) LIKE ?",
+		"LOWER(COALESCE(namespace, '')) LIKE ?",
+		"LOWER(COALESCE(node_name, '')) LIKE ?",
+		"LOWER(COALESCE(status, '')) LIKE ?",
+		"LOWER(COALESCE(power_state, '')) LIKE ?",
+		"LOWER(COALESCE(CAST(ip_addresses AS TEXT), '')) LIKE ?",
+		"LOWER(COALESCE(CAST(labels AS TEXT), '')) LIKE ?",
+		"EXISTS (SELECT 1 FROM virtualization_connections c WHERE c.id = virtualization_vms.connection_id AND LOWER(c.name) LIKE ?)",
+	}
+}
+
+func imageSearchExpressions() []string {
+	return []string{
+		"LOWER(COALESCE(name, '')) LIKE ?",
+		"LOWER(COALESCE(external_id, '')) LIKE ?",
+		"LOWER(COALESCE(provider, '')) LIKE ?",
+		"LOWER(COALESCE(connection_id, '')) LIKE ?",
+		"LOWER(COALESCE(status, '')) LIKE ?",
+		"LOWER(COALESCE(os_type, '')) LIKE ?",
+		"LOWER(COALESCE(architecture, '')) LIKE ?",
+		"EXISTS (SELECT 1 FROM virtualization_connections c WHERE c.id = virtualization_images.connection_id AND LOWER(c.name) LIKE ?)",
+	}
+}
+
+func flavorSearchExpressions() []string {
+	return []string{
+		"LOWER(COALESCE(name, '')) LIKE ?",
+		"LOWER(COALESCE(external_id, '')) LIKE ?",
+		"LOWER(COALESCE(provider, '')) LIKE ?",
+		"LOWER(COALESCE(status, '')) LIKE ?",
+		"LOWER(CAST(cpu_cores AS TEXT)) LIKE ?",
+		"LOWER(CAST(memory_mb AS TEXT)) LIKE ?",
+		"LOWER(CAST(disk_gb AS TEXT)) LIKE ?",
+	}
+}
+
+func connectionSearchExpressions() []string {
+	return []string{
+		"LOWER(COALESCE(name, '')) LIKE ?",
+		"LOWER(COALESCE(provider, '')) LIKE ?",
+		"LOWER(COALESCE(endpoint, '')) LIKE ?",
+		"LOWER(COALESCE(kubernetes_cluster_id, '')) LIKE ?",
+		"LOWER(COALESCE(status, '')) LIKE ?",
+	}
+}
+
 func connectionClauses(filter domainvirtualization.ConnectionFilter) ([]string, []any) {
 	args := []any{}
 	clauses := []string{}
@@ -1321,11 +1552,9 @@ func connectionClauses(filter domainvirtualization.ConnectionFilter) ([]string, 
 		clauses = append(clauses, "enabled = ?")
 		args = append(args, *filter.Enabled)
 	}
-	if value := strings.TrimSpace(filter.Search); value != "" {
-		search := "%" + strings.ToLower(value) + "%"
-		clauses = append(clauses, "(LOWER(name) LIKE ? OR LOWER(endpoint) LIKE ? OR LOWER(kubernetes_cluster_id) LIKE ?)")
-		args = append(args, search, search, search)
-	}
+	searchClauses, searchArgs := buildMultiTokenSearchClauses(filter.Search, connectionSearchExpressions(), virtualizationSearchSynonyms)
+	clauses = append(clauses, searchClauses...)
+	args = append(args, searchArgs...)
 	return clauses, args
 }
 
@@ -1334,6 +1563,18 @@ func vmExtraClauses(filter domainvirtualization.VMFilter) ([]string, []any) {
 	args := []any{}
 	if value := strings.TrimSpace(filter.Namespace); value != "" {
 		clauses = append(clauses, "namespace = ?")
+		args = append(args, value)
+	}
+	if value := strings.TrimSpace(filter.Owner); value != "" {
+		clauses = append(clauses, "LOWER(COALESCE(labels->>'soha.io/owner', '')) = LOWER(?)")
+		args = append(args, value)
+	}
+	if value := strings.TrimSpace(filter.Team); value != "" {
+		clauses = append(clauses, "LOWER(COALESCE(labels->>'soha.io/team', '')) = LOWER(?)")
+		args = append(args, value)
+	}
+	if value := strings.TrimSpace(filter.Environment); value != "" {
+		clauses = append(clauses, "LOWER(COALESCE(labels->>'soha.io/env', '')) = LOWER(?)")
 		args = append(args, value)
 	}
 	if strings.TrimSpace(filter.Status) == "" {

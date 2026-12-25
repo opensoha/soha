@@ -14,10 +14,10 @@ const scope = { clusterId: ' cluster-a ', namespace: ' team/a ' }
 describe('workload paths', () => {
   it('builds scoped list and event paths through the shared scope encoder', () => {
     expect(buildWorkloadListPath('deployments', scope)).toBe(
-      '/clusters/cluster-a/workloads/deployments?namespace=team%2Fa',
+      '/clusters/cluster-a/workloads/deployments?namespaces=team%2Fa',
     )
     expect(buildWorkloadEventsPath(scope, 100)).toBe(
-      '/clusters/cluster-a/events?namespace=team%2Fa&limit=100',
+      '/clusters/cluster-a/events?namespaces=team%2Fa&limit=100',
     )
   })
 

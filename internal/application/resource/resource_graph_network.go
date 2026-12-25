@@ -146,7 +146,7 @@ func readGraphNetworkRoot(ctx context.Context, network *Network, connection doma
 func readGraphNetworkSources(ctx context.Context, network *Network, principal domainidentity.Principal, connection domaincluster.Connection, clusterID string) (cr.NetworkTopologySnapshot, error) {
 	deadline, _ := ctx.Deadline()
 	authorizationCtx, finishAuthorization := context.WithTimeout(ctx, time.Until(deadline)/2)
-	request, coverage := network.topologySourceQueries(authorizationCtx, principal, connection, "")
+	request, coverage := network.topologySourceQueries(authorizationCtx, principal, connection, namespaceScope{})
 	finishAuthorization()
 	if len(request.Queries) >= cr.NetworkTopologyMaxQueries {
 		omitted := request.Queries[cr.NetworkTopologyMaxQueries-1:]

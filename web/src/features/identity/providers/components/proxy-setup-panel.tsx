@@ -1,5 +1,4 @@
 import { App, Button, Input, Tabs, Typography } from 'antd'
-import { CopyOutlined } from '@ant-design/icons'
 import { MetadataTag } from '@/components/status-tag'
 import { useI18n } from '@/i18n'
 import type { IdentityProvider, IdentityProviderSetup } from '../types'
@@ -9,6 +8,7 @@ import {
   proxySetupTargets,
   type ProxySetupTarget,
 } from '../proxy-setup-model'
+import { AnimatedIcon } from '@/components/animated-icon'
 
 const { Paragraph, Text } = Typography
 
@@ -64,7 +64,7 @@ export function ProxySetupPanel({
         <Input readOnly value={endpoint} />
         <Button
           aria-label={t('identity.proxySetup.copyEndpoint', '复制认证地址')}
-          icon={<CopyOutlined />}
+          icon={<AnimatedIcon name="copy" />}
           onClick={() => copy(endpoint)}
         />
       </div>
@@ -81,7 +81,7 @@ export function ProxySetupPanel({
                     <Text type="secondary">
                       {t('identity.proxySetup.generated', '已按当前 Provider 参数生成')}
                     </Text>
-                    <Button icon={<CopyOutlined />} size="small" onClick={() => copy(snippet)}>
+                    <Button icon={<AnimatedIcon name="copy" />} size="small" onClick={() => copy(snippet)}>
                       {t('common.copy', '复制')}
                     </Button>
                   </div>

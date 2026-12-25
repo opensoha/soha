@@ -31,6 +31,7 @@ export interface NodeResourceSummary {
 export interface ClusterNode {
   labels?: Record<string, string>
   name: string
+  uid?: string
   status: string
   unschedulable: boolean
   taints?: NodeTaint[] | null
@@ -136,11 +137,6 @@ export interface NamespaceInput {
 export interface NamespaceTarget {
   scope: ClusterScope
   name: string
-}
-
-export interface CreateNamespaceVariables {
-  scope: ClusterScope
-  input: NamespaceInput
 }
 
 export interface UpdateNamespaceVariables extends NamespaceTarget {

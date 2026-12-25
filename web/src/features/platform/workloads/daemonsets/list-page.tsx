@@ -14,36 +14,39 @@ import {
   platformResourceTarget,
   usePlatformMutation,
 } from '@/features/platform/shared/use-platform-mutation'
-import {
-  buildWorkloadDetailPath,
-  includesSearch,
-  normalizeSearchKeyword,
-} from '@/features/platform/workloads-model'
+import { buildWorkloadDetailPath } from '@/features/platform/workloads-model'
 import {
   useWorkloadListAIContext,
   useWorkloadTableDensity,
-  WorkloadQueryPanel,
   workloadRowAIContext,
-  WorkloadSearchInput,
   WorkloadTableEmpty,
 } from '@/features/platform/workloads/shared/list-controls'
 import { WorkloadQuickEditModal } from '@/features/platform/workloads/shared/workload-quick-edit-modal'
 import '@/features/platform/workloads/styles.css'
+import { ResourceNamespaceSelect } from '@/features/platform/shared/resource-namespace-select'
+import { ResourceSearchInput } from '@/features/platform/shared/resource-search-input'
+import {
+  matchesCompiledSearch,
+  useResourceSearch,
+} from '@/features/platform/shared/resource-search'
+import {
+  ResourceNamespaceProvider,
+  useResourceNamespaces,
+} from '@/features/platform/shared/use-resource-namespaces'
 import { useI18n } from '@/i18n'
 import { usePlatformScopeStore } from '@/stores/platform-scope-store'
 import { toScopeKey } from '@/types'
 import { readableQueryData } from '@/utils/query-feedback'
 import { tableColumnPresets } from '@/utils/table-columns'
 import { formatAgeSeconds } from '@/utils/time'
-import { DeleteOutlined, FormOutlined, ReloadOutlined } from '@ant-design/icons'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import type { TableColumnsType } from 'antd'
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
-import { WorkloadCreateEntry } from '../shared/create-entry'
 import { daemonSetMutations } from './mutations'
 import { daemonSetQueries } from './queries'
 import type { DaemonSet, DaemonSetTarget } from './types'
+import { AnimatedIcon } from '@/components/animated-icon'
 
 function isTargetMutationPending(
   mutation: { isPending: boolean; variables?: DaemonSetTarget },
@@ -63,7 +66,9 @@ export function WorkloadsDaemonSetsPage() {
   const { localeCode } = useI18n()
   const navigate = useNavigate()
   const queryClient = useQueryClient()
-  const { clusterId, namespace } = usePlatformScopeStore()
+  const { clusterId } = usePlatformScopeStore()
+  const resourceNamespace = useResourceNamespaces('workloads:daemonsets')
+  const namespace = resourceNamespace.namespacesParam
   const listScope = toScopeKey(clusterId, namespace)
   const listRefresh = useWorkloadRefresh()
   const daemonSetsQuery = useQuery({
@@ -81,7 +86,7 @@ export function WorkloadsDaemonSetsPage() {
     target: platformResourceTarget,
   })
   const platformWriteBlocked = restartMutation.blocked || deleteMutation.blocked
-  const [searchKeyword, setSearchKeyword] = useState('')
+  const search = useResourceSearch()
   const [editTarget, setEditTarget] = useState<DaemonSet | null>(null)
   const { densityButton, tableSize } = useWorkloadTableDensity(localeCode)
   const workloadMutationCapability = useClusterCapability('workload.mutations', localeCode)
@@ -91,9 +96,9 @@ export function WorkloadsDaemonSetsPage() {
   const filteredDaemonSets = useMemo(
     () =>
       daemonSets.filter((item) =>
-        includesSearch([item.name, item.namespace], normalizeSearchKeyword(searchKeyword)),
+        matchesCompiledSearch([item.name, item.namespace], search.compiled),
       ),
-    [daemonSets, searchKeyword],
+    [daemonSets, search.compiled],
   )
 
   useWorkloadListAIContext({
@@ -102,7 +107,7 @@ export function WorkloadsDaemonSetsPage() {
     kind: 'daemonsets',
     label: 'DaemonSets',
     namespace,
-    searchKeyword,
+    searchKeyword: search.keyword,
   })
 
   useEffect(() => {
@@ -129,7 +134,7 @@ export function WorkloadsDaemonSetsPage() {
               {
                 key: 'update',
                 label: localeCode === 'zh_CN' ? '编辑' : 'Edit',
-                icon: <FormOutlined aria-hidden />,
+                icon: <AnimatedIcon name="file-pen" />,
                 disabled: platformWriteBlocked || yamlApplyCapability.disabled,
                 reason: yamlApplyCapability.reason,
                 run: () => setEditTarget(record),
@@ -141,7 +146,7 @@ export function WorkloadsDaemonSetsPage() {
               {
                 key: 'restart',
                 label: localeCode === 'zh_CN' ? '重启' : 'Restart',
-                icon: <ReloadOutlined aria-hidden />,
+                icon: <AnimatedIcon name="refresh-cw" />,
                 disabled: platformWriteBlocked || workloadMutationCapability.disabled,
                 reason: workloadMutationCapability.reason,
                 loading: isTargetMutationPending(
@@ -159,7 +164,7 @@ export function WorkloadsDaemonSetsPage() {
               {
                 key: 'delete',
                 label: localeCode === 'zh_CN' ? '删除' : 'Delete',
-                icon: <DeleteOutlined aria-hidden />,
+                icon: <AnimatedIcon name="trash-2" />,
                 danger: true,
                 disabled: platformWriteBlocked || workloadMutationCapability.disabled,
                 reason: workloadMutationCapability.reason,
@@ -215,7 +220,7 @@ export function WorkloadsDaemonSetsPage() {
         render: (name: string, record) => (
           <ResourceNameLink
             name={name}
-            to={buildWorkloadDetailPath('daemonsets', name, namespace, record.namespace, clusterId)}
+            to={buildWorkloadDetailPath('daemonsets', name, record.namespace, clusterId)}
             onNavigate={navigate}
           />
         ),
@@ -251,7 +256,7 @@ export function WorkloadsDaemonSetsPage() {
       },
       resourceActions.column,
     ],
-    [localeCode, namespace, clusterId, navigate, resourceActions.column],
+    [localeCode, clusterId, navigate, resourceActions.column],
   )
 
   const rowProps = useCallback(
@@ -278,70 +283,85 @@ export function WorkloadsDaemonSetsPage() {
   )
 
   return (
-    <div className="soha-page">
-      {restartMutation.feedback}
-      {resourceActions.isConfirming ? null : deleteMutation.feedback}
+    <ResourceNamespaceProvider value={resourceNamespace.contextValue}>
+      <div className="soha-page">
+        {restartMutation.feedback}
+        {resourceActions.isConfirming ? null : deleteMutation.feedback}
 
-      {resourceActions.confirmation}
-      <WorkloadQueryPanel
-        hasActiveFilters={Boolean(searchKeyword.trim())}
-        localeCode={localeCode}
-        onReset={() => setSearchKeyword('')}
-      >
-        <WorkloadSearchInput
-          label={localeCode === 'zh_CN' ? '关键词' : 'Keyword'}
-          value={searchKeyword}
-          onChange={setSearchKeyword}
-          placeholder={
-            localeCode === 'zh_CN' ? '搜索 DaemonSet / Namespace' : 'Search daemon set / namespace'
+        {resourceActions.confirmation}
+        <KubernetesResourceTable
+          resourceKey={'daemonsets'}
+          resourceLabel={'DaemonSets'}
+          allRows={daemonSets}
+          filterKey={search.filterKey}
+          toolbarLeading={
+            <>
+              <ResourceNamespaceSelect
+                bare
+                clusterId={clusterId}
+                selectedList={resourceNamespace.selectedList}
+                isAll={resourceNamespace.isAll}
+                namespaces={resourceNamespace.namespaces}
+                namespacesLoading={resourceNamespace.namespacesLoading}
+                onChange={resourceNamespace.setSelection}
+              />
+              <ResourceSearchInput
+                value={search.keyword}
+                onChange={search.setKeyword}
+                regexMode={search.regexMode}
+                onRegexModeChange={search.setRegexMode}
+                invalid={search.compiled.invalid}
+                invalidMessage={search.compiled.error}
+                placeholder={
+                  localeCode === 'zh_CN'
+                    ? '搜索 DaemonSet / Namespace'
+                    : 'Search daemon set / namespace'
+                }
+              />
+            </>
           }
+          error={daemonSetsQuery.isEnabled === false ? null : daemonSetsQuery.error}
+          hasReadData={daemonSetsQuery.data !== undefined}
+          onRetry={
+            daemonSetsQuery.isEnabled === false ? undefined : () => daemonSetsQuery.refetch()
+          }
+          className="soha-daemonsets-table soha-platform-table"
+          columnSettingIconOnly
+          columnSettingPlacement="header"
+          shellClassName="soha-management-table-shell"
+          headerExtra={
+            <ManagementTableToolbar>
+              {densityButton}
+              <WorkloadRefresh
+                compact
+                settings={listRefresh}
+                queries={[daemonSetsQuery]}
+                resourceLabel="DaemonSets"
+                disabled={!clusterId}
+                label={localeCode === 'zh_CN' ? '刷新' : 'Refresh'}
+                onRefresh={() => daemonSetsQuery.refetch()}
+              />
+            </ManagementTableToolbar>
+          }
+          columns={visibleColumns}
+          dataSource={filteredDaemonSets}
+          rowKey={getNamespacedResourceKey}
+          onRow={rowProps}
+          loading={daemonSetsQuery.isLoading}
+          localSorting
+          empty={tableEmpty}
+          tableSize={tableSize}
+          scroll={{ x: 'max-content' }}
         />
-      </WorkloadQueryPanel>
-      <KubernetesResourceTable
-        resourceKey={'daemonsets'}
-        resourceLabel={'DaemonSets'}
-        allRows={daemonSets}
-        filterKey={searchKeyword}
-        error={daemonSetsQuery.isEnabled === false ? null : daemonSetsQuery.error}
-        hasReadData={daemonSetsQuery.data !== undefined}
-        onRetry={daemonSetsQuery.isEnabled === false ? undefined : () => daemonSetsQuery.refetch()}
-        className="soha-daemonsets-table soha-platform-table"
-        columnSettingIconOnly
-        columnSettingPlacement="header"
-        shellClassName="soha-management-table-shell"
-        headerExtra={
-          <ManagementTableToolbar>
-            <WorkloadCreateEntry kind="DaemonSet" />
-            {densityButton}
-            <WorkloadRefresh
-              compact
-              settings={listRefresh}
-              queries={[daemonSetsQuery]}
-              resourceLabel="DaemonSets"
-              disabled={!clusterId}
-              label={localeCode === 'zh_CN' ? '刷新' : 'Refresh'}
-              onRefresh={() => daemonSetsQuery.refetch()}
-            />
-          </ManagementTableToolbar>
-        }
-        columns={visibleColumns}
-        dataSource={filteredDaemonSets}
-        rowKey={getNamespacedResourceKey}
-        onRow={rowProps}
-        loading={daemonSetsQuery.isLoading}
-        localSorting
-        empty={tableEmpty}
-        tableSize={tableSize}
-        scroll={{ x: 'max-content' }}
-      />
-      {editTarget ? (
-        <WorkloadQuickEditModal
-          kind="daemonsets"
-          name={editTarget.name}
-          namespace={editTarget.namespace}
-          onClose={() => setEditTarget(null)}
-        />
-      ) : null}
-    </div>
+        {editTarget ? (
+          <WorkloadQuickEditModal
+            kind="daemonsets"
+            name={editTarget.name}
+            namespace={editTarget.namespace}
+            onClose={() => setEditTarget(null)}
+          />
+        ) : null}
+      </div>
+    </ResourceNamespaceProvider>
   )
 }

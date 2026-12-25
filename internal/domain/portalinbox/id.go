@@ -15,6 +15,8 @@ const (
 	SubKindHeyaAssetReview      = "heya_asset_review"
 	SubKindHeyaAccess           = "heya_access"
 	SubKindAIGatewayApproval    = "ai_gateway_approval"
+	SubKindAssetRequestApproval = "asset_request_approval"
+	SubKindAssetRequestSignoff  = "asset_request_signoff"
 )
 
 var supportedSubKinds = map[string]Category{
@@ -27,6 +29,8 @@ var supportedSubKinds = map[string]Category{
 	SubKindHeyaAssetReview:      CategoryHeya,
 	SubKindHeyaAccess:           CategoryHeya,
 	SubKindAIGatewayApproval:    CategoryAIGateway,
+	SubKindAssetRequestApproval: CategoryAsset,
+	SubKindAssetRequestSignoff:  CategoryAsset,
 }
 
 // ID is the parsed canonical composite inbox identifier.
@@ -93,6 +97,10 @@ func DefaultTargetPath(subKind string) string {
 		return "/ai/observe/governance"
 	case SubKindAIGatewayApproval:
 		return "/ai/gateway/approvals"
+	case SubKindAssetRequestApproval:
+		return "/assets/requests"
+	case SubKindAssetRequestSignoff:
+		return "/m/assets/signoff"
 	default:
 		return ""
 	}

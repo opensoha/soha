@@ -1,3 +1,4 @@
+import { SplitInspector } from '@/components/split-card-drawer'
 import { ContextFeedback } from '@/components/context-feedback'
 import { readableQueryData } from '@/utils/query-feedback'
 import { ReadFeedback } from '@/components/request-feedback'
@@ -5,7 +6,6 @@ import { ComputeMutationFeedback } from '@/features/compute'
 import {
   App,
   Button,
-  Drawer,
   Form,
   Input,
   InputNumber,
@@ -151,14 +151,12 @@ function PolicyForm({
   )
 }
 
-export function CapacityPolicyDrawer({
+export function CapacityPolicyPanel({
   connection,
   canUpdate,
-  onClose,
 }: {
   connection: VirtualizationCluster
   canUpdate: boolean
-  onClose: () => void
 }) {
   const policy = useQuery(virtualizationQueries.capacityPolicy(connection.id))
   const preview = useMutation(virtualizationMutations.checkCapacity())
@@ -171,110 +169,125 @@ export function CapacityPolicyDrawer({
     })),
   )
   return (
-    <Drawer
+    <Space orientation="vertical" size="large" style={{ width: '100%' }}>
+      <ReadFeedback query={policy} label="容量策略" />
+      {policy.isPending ? (
+        <Spin />
+      ) : readableQueryData(policy) ? (
+        <PolicyForm
+          key={policy.data?.revision}
+          connectionId={connection.id}
+          policy={readableQueryData(policy)!}
+          canUpdate={canUpdate}
+        />
+      ) : null}
+      <ComputeMutationFeedback
+        operations={[{ readOnly: true, label: '创建前预检', mutation: preview }]}
+      />
+      <Typography.Title level={5}>创建前预检</Typography.Title>
+      <Form
+        form={form}
+        layout="vertical"
+        initialValues={{ cpu: 2, memoryMiB: 4096, diskGiB: 40, startAfterCreate: true }}
+        onValuesChange={() => preview.reset()}
+        onFinish={(input) => {
+          preview.reset()
+          preview.mutate({ ...input, connectionId: connection.id })
+        }}
+      >
+        <Space align="start" wrap>
+          <Form.Item name="cpu" label="vCPU" rules={[{ required: true, type: 'number', min: 1 }]}>
+            <InputNumber min={1} precision={0} />
+          </Form.Item>
+          <Form.Item
+            name="memoryMiB"
+            label="内存 (MiB)"
+            rules={[{ required: true, type: 'number', min: 1 }]}
+          >
+            <InputNumber min={1} precision={0} />
+          </Form.Item>
+          <Form.Item
+            name="diskGiB"
+            label="根盘 (GiB)"
+            rules={[{ required: true, type: 'number', min: 1 }]}
+          >
+            <InputNumber min={1} precision={0} />
+          </Form.Item>
+        </Space>
+        <Form.Item name="node" label="节点（可选）">
+          <Input />
+        </Form.Item>
+        <Form.Item name="storage" label="存储（可选）">
+          <Input />
+        </Form.Item>
+        <Form.Item name="startAfterCreate" label="创建后启动" valuePropName="checked">
+          <Switch />
+        </Form.Item>
+        <Button htmlType="submit" loading={preview.isPending}>
+          检查两道准入
+        </Button>
+      </Form>
+      {preview.data ? (
+        <ContextFeedback
+          showIcon
+          type={preview.data.status === 'available' ? 'success' : 'warning'}
+          title={
+            preview.data.status === 'available' ? '预检通过，提交时会重新检查' : '当前容量不满足'
+          }
+          description={preview.data.reason}
+        />
+      ) : null}
+      {rows.length > 0 ? (
+        <VirtualizationAdminTable
+          rowKey="key"
+          dataSource={rows}
+          pagination={false}
+          showRefresh={false}
+          showColumnSettings={false}
+          enableDensity={false}
+          scroll={{ x: 760 }}
+          columns={[
+            { title: '节点', dataIndex: 'node' },
+            {
+              title: '准入',
+              dataIndex: 'check',
+              render: (value: VirtualizationCapacityCheckDiagnostic['check']) =>
+                ({ budget: '配置预算', runtime: '实际容量', storage: '存储' })[value],
+            },
+            { title: '资源', dataIndex: 'dimension' },
+            { title: '状态', dataIndex: 'status' },
+            { title: '上限', dataIndex: 'limit' },
+            { title: '已配置', dataIndex: 'committed' },
+            { title: '预留', dataIndex: 'pending' },
+            { title: '本次', dataIndex: 'demand' },
+            { title: '原因', dataIndex: 'reason', width: 240 },
+          ]}
+        />
+      ) : null}
+    </Space>
+  )
+}
+
+export function CapacityPolicyDrawer({
+  connection,
+  canUpdate,
+  onClose,
+}: {
+  connection: VirtualizationCluster
+  canUpdate: boolean
+  onClose: () => void
+}) {
+  return (
+    <SplitInspector
       open
       title={`${connection.name} · 容量与超分`}
       onClose={onClose}
-      size={760}
-      styles={{ wrapper: { maxWidth: '100vw' } }}
+      width={400}
+      defaultWide
       destroyOnHidden
+      dataTestId="virtualization-capacity-policy-inspector"
     >
-      <Space orientation="vertical" size="large" style={{ width: '100%' }}>
-        <ReadFeedback query={policy} label="容量策略" />
-        {policy.isPending ? (
-          <Spin />
-        ) : readableQueryData(policy) ? (
-          <PolicyForm
-            key={policy.data?.revision}
-            connectionId={connection.id}
-            policy={readableQueryData(policy)!}
-            canUpdate={canUpdate}
-          />
-        ) : null}
-        <ComputeMutationFeedback
-          operations={[{ readOnly: true, label: '创建前预检', mutation: preview }]}
-        />
-        <Typography.Title level={5}>创建前预检</Typography.Title>
-        <Form
-          form={form}
-          layout="vertical"
-          initialValues={{ cpu: 2, memoryMiB: 4096, diskGiB: 40, startAfterCreate: true }}
-          onValuesChange={() => preview.reset()}
-          onFinish={(input) => {
-            preview.reset()
-            preview.mutate({ ...input, connectionId: connection.id })
-          }}
-        >
-          <Space align="start" wrap>
-            <Form.Item name="cpu" label="vCPU" rules={[{ required: true, type: 'number', min: 1 }]}>
-              <InputNumber min={1} precision={0} />
-            </Form.Item>
-            <Form.Item
-              name="memoryMiB"
-              label="内存 (MiB)"
-              rules={[{ required: true, type: 'number', min: 1 }]}
-            >
-              <InputNumber min={1} precision={0} />
-            </Form.Item>
-            <Form.Item
-              name="diskGiB"
-              label="根盘 (GiB)"
-              rules={[{ required: true, type: 'number', min: 1 }]}
-            >
-              <InputNumber min={1} precision={0} />
-            </Form.Item>
-          </Space>
-          <Form.Item name="node" label="节点（可选）">
-            <Input />
-          </Form.Item>
-          <Form.Item name="storage" label="存储（可选）">
-            <Input />
-          </Form.Item>
-          <Form.Item name="startAfterCreate" label="创建后启动" valuePropName="checked">
-            <Switch />
-          </Form.Item>
-          <Button htmlType="submit" loading={preview.isPending}>
-            检查两道准入
-          </Button>
-        </Form>
-        {preview.data ? (
-          <ContextFeedback
-            showIcon
-            type={preview.data.status === 'available' ? 'success' : 'warning'}
-            title={
-              preview.data.status === 'available' ? '预检通过，提交时会重新检查' : '当前容量不满足'
-            }
-            description={preview.data.reason}
-          />
-        ) : null}
-        {rows.length > 0 ? (
-          <VirtualizationAdminTable
-            rowKey="key"
-            dataSource={rows}
-            pagination={false}
-            showRefresh={false}
-            showColumnSettings={false}
-            enableDensity={false}
-            scroll={{ x: 760 }}
-            columns={[
-              { title: '节点', dataIndex: 'node' },
-              {
-                title: '准入',
-                dataIndex: 'check',
-                render: (value: VirtualizationCapacityCheckDiagnostic['check']) =>
-                  ({ budget: '配置预算', runtime: '实际容量', storage: '存储' })[value],
-              },
-              { title: '资源', dataIndex: 'dimension' },
-              { title: '状态', dataIndex: 'status' },
-              { title: '上限', dataIndex: 'limit' },
-              { title: '已配置', dataIndex: 'committed' },
-              { title: '预留', dataIndex: 'pending' },
-              { title: '本次', dataIndex: 'demand' },
-              { title: '原因', dataIndex: 'reason', width: 240 },
-            ]}
-          />
-        ) : null}
-      </Space>
-    </Drawer>
+      <CapacityPolicyPanel connection={connection} canUpdate={canUpdate} />
+    </SplitInspector>
   )
 }

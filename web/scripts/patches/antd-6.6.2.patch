@@ -1,0 +1,30 @@
+diff --git a/es/notification/util.js b/es/notification/util.js
+index 72c5ef6a8ceee381c6297f611db3d00d1c1c5733..9aafbd25f18065a2c21b90795760c539935f3c4d 100644
+--- a/es/notification/util.js
++++ b/es/notification/util.js
+@@ -12,7 +12,9 @@ export function getPlacementOffsetStyle(top, bottom) {
+ }
+ export function getMotion(prefixCls) {
+   return {
+-    motionName: `${prefixCls}-fade`
++    motionName: `${prefixCls}-fade`,
++    // A canceled CSS transition does not fire the end event that removes the notice.
++    motionDeadline: 1000
+   };
+ }
+ export function getCloseIconConfig(closeIcon, notificationConfig, notification) {
+diff --git a/lib/notification/util.js b/lib/notification/util.js
+index c98f4c5d1c3ef42f2868a9482de8964c57029711..88081574431971c700d21442054ccfca6194b4d1 100644
+--- a/lib/notification/util.js
++++ b/lib/notification/util.js
+@@ -20,7 +20,9 @@ function getPlacementOffsetStyle(top, bottom) {
+ }
+ function getMotion(prefixCls) {
+   return {
+-    motionName: `${prefixCls}-fade`
++    motionName: `${prefixCls}-fade`,
++    // A canceled CSS transition does not fire the end event that removes the notice.
++    motionDeadline: 1000
+   };
+ }
+ function getCloseIconConfig(closeIcon, notificationConfig, notification) {

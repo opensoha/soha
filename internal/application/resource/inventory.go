@@ -3,7 +3,6 @@ package resource
 import (
 	"context"
 	"fmt"
-	"strings"
 
 	domainaccess "github.com/opensoha/soha/internal/domain/access"
 	domainidentity "github.com/opensoha/soha/internal/domain/identity"
@@ -89,30 +88,6 @@ func matchesAnyNamespaceSelector(selectors []string, labels map[string]string) b
 		}
 	}
 	return false
-}
-
-func (i *Inventory) CreateNamespace(ctx context.Context, principal domainidentity.Principal, clusterID string, input domainresource.NamespaceUpsertInput) (domainresource.NamespaceView, error) {
-	input.Name = strings.TrimSpace(input.Name)
-	if input.Name == "" {
-		return domainresource.NamespaceView{}, fmt.Errorf("%w: namespace name is required", apperrors.ErrInvalidArgument)
-	}
-	connection, decision, err := i.authorize(ctx, principal, clusterID, input.Name, "Namespace", domainaccess.ActionCreate)
-	if err != nil {
-		return domainresource.NamespaceView{}, err
-	}
-	item, _, err := routeModeValue(connection, i.inventoryAgentClient, i.directInventory,
-		func(a InventoryAgent) (domainresource.NamespaceView, error) { return a.CreateNamespace(ctx, input) },
-		func(d DirectInventory) (domainresource.NamespaceView, error) {
-			return d.CreateNamespace(ctx, clusterID, input)
-		})
-	if err != nil {
-		_ = i.recordAudit(ctx, principal, clusterID, input.Name, "Namespace", input.Name, string(domainaccess.ActionCreate), "failure", err.Error())
-		return domainresource.NamespaceView{}, err
-	}
-	item.AllowedActions = stringifyActions(decision.AllowedActions)
-	_ = i.recordAudit(ctx, principal, clusterID, item.Name, "Namespace", item.Name, string(domainaccess.ActionCreate), "success", "created namespace")
-	i.recordOperation(ctx, principal, "platform.namespace.create", clusterID, item.Name, "Namespace", item.Name, "created namespace", nil)
-	return item, nil
 }
 
 func (i *Inventory) UpdateNamespace(ctx context.Context, principal domainidentity.Principal, clusterID, namespace string, input domainresource.NamespaceUpsertInput) (domainresource.NamespaceView, error) {

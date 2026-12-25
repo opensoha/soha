@@ -2,6 +2,7 @@
 import { act, type ReactNode } from 'react'
 import { createRoot } from 'react-dom/client'
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest'
+import { ResourceAutoRefreshPopover } from '@/features/platform/shared/resource-auto-refresh'
 import { WorkloadRefresh, useWorkloadRefresh } from './workload-refresh'
 
 vi.mock('@/i18n', () => ({ useI18n: () => ({ localeCode: 'zh_CN' }) }))
@@ -43,10 +44,18 @@ async function render(fields: Partial<typeof query> = {}) {
   Object.defineProperty(document, 'hidden', { configurable: true, value: false })
   query = { isFetching: false, isError: false, isEnabled: true, ...fields }
   host = document.createElement('div')
+  document.body.appendChild(host)
   root = createRoot(host)
   await act(async () => root.render(<Harness />))
   return host.querySelector('[role="switch"]') as HTMLButtonElement
 }
+function refreshIntervalOption(seconds: number) {
+  const items = Array.from(document.querySelectorAll('.soha-auto-refresh-popover label'))
+  return items
+    .find((item) => item.textContent === `${seconds}s`)
+    ?.querySelector<HTMLInputElement>('input[type="radio"]')
+}
+
 describe('shared workload refresh', () => {
   it('places status before supplied resource actions in keyboard order and retains both callbacks', async () => {
     await render()
@@ -65,8 +74,8 @@ describe('shared workload refresh', () => {
   })
   it('keeps collection actions compact and disables controls without a readable scope', async () => {
     await render({ isEnabled: false })
-    await act(async () => root.render(<Harness compact disabled />))
-    const toggle = host.querySelector<HTMLButtonElement>('[role="switch"]')!
+    await act(async () => root.render(<Harness compact />))
+    const toggle = host.querySelector<HTMLButtonElement>('.soha-auto-refresh-trigger')!
     const manual = host.querySelector<HTMLButtonElement>('[aria-label="刷新 DaemonSet"]')!
     expect(toggle.disabled).toBe(true)
     expect(manual.disabled).toBe(true)
@@ -77,6 +86,67 @@ describe('shared workload refresh', () => {
     )
     await act(async () => manual.click())
     expect(refresh).not.toHaveBeenCalled()
+  })
+  it('applies the settings popover interval and switch to the compact list cadence', async () => {
+    await render()
+    await act(async () => root.render(<Harness compact />))
+    const trigger = host.querySelector<HTMLButtonElement>('.soha-auto-refresh-trigger')!
+    expect(trigger.getAttribute('aria-label')).toBe('自动刷新设置：每 15 秒自动刷新')
+    expect(host.querySelector('[role="switch"]')).toBeNull()
+    await act(async () => trigger.click())
+    expect(trigger.getAttribute('aria-expanded')).toBe('true')
+    const option = (seconds: number) => refreshIntervalOption(seconds)!
+    const toggle = document.querySelector<HTMLButtonElement>(
+      '.soha-auto-refresh-popover [role="switch"]',
+    )!
+    await act(async () => option(5).click())
+    expect(settings.interval({ state: { status: 'success' } })).toBe(5_000)
+    await act(async () => option(30).click())
+    expect(settings.interval({ state: { status: 'success' } })).toBe(30_000)
+    expect(settings.interval({ state: { status: 'error' } })).toBe(false)
+    await act(async () => toggle.click())
+    expect(trigger.dataset.refreshState).toBe('paused')
+    expect(option(30).disabled).toBe(true)
+    expect(settings.interval({ state: { status: 'success' } })).toBe(false)
+    await act(async () => toggle.click())
+    expect(settings.interval({ state: { status: 'success' } })).toBe(30_000)
+    await act(async () => {
+      Object.defineProperty(document, 'hidden', { configurable: true, value: true })
+      document.dispatchEvent(new Event('visibilitychange'))
+    })
+    expect(trigger.getAttribute('aria-label')).toContain('页面在后台')
+    expect(settings.interval({ state: { status: 'success' } })).toBe(false)
+    await act(async () =>
+      toggle.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true })),
+    )
+    expect(trigger.getAttribute('aria-expanded')).toBe('false')
+    expect(document.activeElement).toBe(trigger)
+  })
+  it('keeps the live stream indicator distinct from polling and locks its unused settings', async () => {
+    await render()
+    await act(async () =>
+      root.render(
+        <ResourceAutoRefreshPopover
+          enabled={false}
+          intervalSeconds={15}
+          localeCode="zh_CN"
+          onEnabledChange={vi.fn()}
+          onIntervalChange={vi.fn()}
+          streamStatus="live"
+          paused
+        />,
+      ),
+    )
+    const trigger = host.querySelector<HTMLButtonElement>('.soha-auto-refresh-trigger')!
+    expect(trigger.getAttribute('aria-label')).toContain('实时流已连接')
+    expect(trigger.getAttribute('aria-label')).not.toContain('每 15 秒')
+    expect(trigger.dataset.refreshState).toBe('live')
+    await act(async () => trigger.click())
+    expect(
+      document.querySelector<HTMLButtonElement>('.soha-auto-refresh-popover [role="switch"]')
+        ?.disabled,
+    ).toBe(true)
+    expect(refreshIntervalOption(15)?.disabled).toBe(true)
   })
   it.each([
     [{}, 'live', 'success'],

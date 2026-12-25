@@ -197,4 +197,60 @@ describe('AnnouncementBell i18n', () => {
       client.clear()
     }
   })
+
+  it('renders markdown and emoji in the announcement detail modal and plain text in popover', async () => {
+    testState.items = [
+      {
+        id: 'notice-md',
+        title: '🎉 Markdown Release',
+        content: '### :sparkles: Highlights\n\nSupports **bold** and `code`.\n\n- [x] Ready',
+        level: 'info',
+        sticky: false,
+        isRead: false,
+        publishedAt: '2026-12-22T00:00:00Z',
+      },
+    ]
+    testState.unreadCount = 1
+    const container = document.createElement('div')
+    document.body.appendChild(container)
+    const root = createRoot(container)
+    const queryClient = new QueryClient({ defaultOptions: { mutations: { retry: false } } })
+
+    try {
+      await act(async () => {
+        root.render(
+          <QueryClientProvider client={queryClient}>
+            <AntdApp>
+              <AnnouncementBell />
+            </AntdApp>
+          </QueryClientProvider>,
+        )
+        await new Promise((resolve) => setTimeout(resolve, 0))
+      })
+
+      expect(document.body.querySelector('.soha-markdown strong')?.textContent).toBe('bold')
+      expect(document.body.querySelector('.soha-markdown code')?.textContent).toBe('code')
+      expect(document.body.textContent).toContain('✨ Highlights')
+      expect(document.body.querySelector('.soha-markdown input[type="checkbox"]')).not.toBeNull()
+
+      const bell = container.querySelector('button[aria-label="Announcements, 1 unread"]')
+      await act(async () => {
+        bell?.dispatchEvent(new MouseEvent('click', { bubbles: true }))
+        await new Promise((resolve) => setTimeout(resolve, 0))
+      })
+      expect(document.body.querySelector('.soha-announcement-center-item')?.textContent).toContain(
+        '✨ Highlights',
+      )
+      expect(document.body.querySelector('.soha-announcement-center-item')?.textContent).not.toContain(
+        '###',
+      )
+    } finally {
+      await act(async () => root.unmount())
+      clientClear(queryClient)
+    }
+  })
 })
+
+function clientClear(client: QueryClient) {
+  client.clear()
+}

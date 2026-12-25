@@ -52,9 +52,24 @@ func TestChatReferencesReadAsUserAndClipAttachments(t *testing.T) {
 	if removed, err := service.buildChatContext(ctx, domainidentity.Principal{UserID: "reader"}, "session", metadata, "next"); err != nil || removed != nil {
 		t.Fatal("removed references inherited")
 	}
-	for _, file := range []domaincopilot.TextAttachment{{ID: "x", Name: "test.pdf"}, {ID: "x", Name: "test.log", Content: "binary\x00data"}, {ID: "x", Name: "test.log", Content: strings.Repeat("x", 65537)}} {
+	for _, file := range []domaincopilot.TextAttachment{
+		{ID: "x", Name: "test.pdf"},
+		{ID: "x", Name: "test.png"},
+		{ID: "x", Name: "test.log", Content: "binary\x00data"},
+		{ID: "x", Name: "test.log", Content: string([]byte{0xff, 0xfe})},
+		{ID: "x", Name: "test.log", Content: strings.Repeat("x", 65537)},
+	} {
 		if validateChatAttachment(file) == nil {
 			t.Fatalf("invalid attachment accepted: %s", file.Name)
+		}
+	}
+	for _, file := range []domaincopilot.TextAttachment{
+		{ID: "code-ts", Name: "src/components/app.tsx", Content: "export const App = () => null\n"},
+		{ID: "code-go", Name: "cmd/main.go", Content: "package main\nfunc main() {}\n"},
+		{ID: "code-py", Name: "scripts/check.py", Content: "print('ok')\n"},
+	} {
+		if err := validateChatAttachment(file); err != nil {
+			t.Fatalf("valid attachment rejected (%s): %v", file.Name, err)
 		}
 	}
 }

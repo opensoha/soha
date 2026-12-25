@@ -98,10 +98,7 @@ func (s *Service) proxyTickets() proxyTicketRepository {
 	if repo, ok := s.repo.(proxyTicketRepository); ok {
 		return repo
 	}
-	if s.proxyMem == nil {
-		s.proxyMem = newProxyMemoryStore()
-	}
-	return s.proxyMem
+	return s.proxyMem()
 }
 
 type proxyAEADClaims struct {

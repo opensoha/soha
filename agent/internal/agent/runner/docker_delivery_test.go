@@ -2,7 +2,9 @@ package runner
 
 import (
 	"context"
-	"errors"
+	"crypto/sha256"
+	"encoding/base64"
+	"encoding/hex"
 	"os"
 	"path/filepath"
 	"reflect"
@@ -10,25 +12,85 @@ import (
 	"testing"
 )
 
-func TestDockerComposePreflightRejectsUnmaterializedConfigFiles(t *testing.T) {
-	runner := &Runner{}
-	for _, test := range []struct {
-		name  string
-		field string
-		value any
-	}{
-		{"mounts", "configFileMounts", []any{map[string]any{"targetRelativePath": "config/site.ini"}}},
-		{"digests", "configFileDigests", map[string]string{"config/site.ini": "digest"}},
-		{"malformed digests", "configFileDigests", "digest"},
-	} {
-		t.Run(test.name, func(t *testing.T) {
-			logs, err := runner.executeComposeAction(t.Context(), DockerOperation{
-				Payload: map[string]any{"action": "validate", test.field: test.value},
-			})
-			if !errors.Is(err, errDeliveryConfigFilesUnsupported) || len(logs) != 0 {
-				t.Fatalf("expected preflight to reject config files before executing Docker, got %v, %v", logs, err)
-			}
-		})
+func TestDockerComposeConfigFileMaterializationSecurity(t *testing.T) {
+	dir := t.TempDir()
+	content := []byte("listen=8080\n")
+	sum := sha256.Sum256(content)
+	digest := "sha256:" + hex.EncodeToString(sum[:])
+
+	// Missing configFiles fails closed when digests or mounts are present.
+	if _, err := materializeDeliveryConfigFiles(dir, map[string]any{
+		"configFileDigests": map[string]string{"config/site.ini": digest},
+	}); err == nil {
+		t.Fatal("expected error when configFiles missing")
+	}
+	// Path traversal rejected.
+	if _, err := materializeDeliveryConfigFiles(dir, map[string]any{
+		"configFiles": []deliveryMaterializedConfigFile{{
+			TargetRelativePath: "../escape.ini", SHA256: digest, ContentBase64: base64.StdEncoding.EncodeToString(content),
+		}},
+	}); err == nil {
+		t.Fatal("expected path traversal rejection")
+	}
+	// Protected file overwrite rejected.
+	if _, err := materializeDeliveryConfigFiles(dir, map[string]any{
+		"configFiles": []deliveryMaterializedConfigFile{{
+			TargetRelativePath: "compose.yaml", SHA256: digest, ContentBase64: base64.StdEncoding.EncodeToString(content),
+		}},
+	}); err == nil {
+		t.Fatal("expected compose.yaml overwrite rejection")
+	}
+	// Digest mismatch rejected.
+	if _, err := materializeDeliveryConfigFiles(dir, map[string]any{
+		"configFileDigests": map[string]string{"config/site.ini": "sha256:" + strings.Repeat("b", 64)},
+		"configFiles": []deliveryMaterializedConfigFile{{
+			TargetRelativePath: "config/site.ini", SHA256: digest, ContentBase64: base64.StdEncoding.EncodeToString(content),
+		}},
+	}); err == nil {
+		t.Fatal("expected digest mismatch rejection")
+	}
+	// External symlink rejected.
+	outside := t.TempDir()
+	if err := os.Symlink(outside, filepath.Join(dir, "linked")); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := materializeDeliveryConfigFiles(dir, map[string]any{
+		"configFiles": []deliveryMaterializedConfigFile{{
+			TargetRelativePath: "linked/site.ini", SHA256: digest, ContentBase64: base64.StdEncoding.EncodeToString(content),
+		}},
+	}); err == nil {
+		t.Fatal("expected symlink escape rejection")
+	}
+	// Valid materialization writes atomically with exact bytes and mode.
+	logs, err := materializeDeliveryConfigFiles(dir, map[string]any{
+		"configFileDigests": map[string]string{"config/site.ini": digest},
+		"configFiles": []deliveryMaterializedConfigFile{{
+			TargetRelativePath: "config/site.ini", SHA256: digest, Mode: "0640",
+			ContentBase64: base64.StdEncoding.EncodeToString(content),
+		}},
+	})
+	if err != nil || len(logs) != 1 {
+		t.Fatalf("expected valid materialization, got logs=%v err=%v", logs, err)
+	}
+	root, err := os.OpenRoot(dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() {
+		if err := root.Close(); err != nil {
+			t.Errorf("close compose workspace: %v", err)
+		}
+	}()
+	got, err := root.ReadFile("config/site.ini")
+	if err != nil || string(got) != string(content) {
+		t.Fatalf("unexpected file content: %q err=%v", got, err)
+	}
+	info, err := root.Stat("config/site.ini")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if info.Mode().Perm() != 0o640 {
+		t.Fatalf("unexpected mode: %v", info.Mode().Perm())
 	}
 }
 

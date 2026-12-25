@@ -44,18 +44,6 @@ export function baselineResponse(path: string) {
       },
     }
   }
-  if (path === '/api/v1/settings/branding') {
-    return {
-      data: {
-        appTitle: 'Soha',
-        sidebarTitle: 'Soha',
-        loginLogoUrl: '',
-        expandedLogoUrl: '',
-        collapsedLogoUrl: '',
-        faviconUrl: '',
-      },
-    }
-  }
   if (path === '/api/v1/modules') {
     return { data: [] }
   }

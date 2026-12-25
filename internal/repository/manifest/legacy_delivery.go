@@ -10,7 +10,7 @@ import (
 
 func (r *Repository) ValidateLegacyManifestDelivery(ctx context.Context, payload domainmanifest.TaskPayload) error {
 	switch payload.Action {
-	case domainmanifest.TaskActionApply, domainmanifest.TaskActionRepair, domainmanifest.TaskActionRollback, domainmanifest.TaskActionAdopt, domainmanifest.TaskActionRolloutControl:
+	case domainmanifest.TaskActionApply, domainmanifest.TaskActionRepair, domainmanifest.TaskActionRollback, domainmanifest.TaskActionAdopt, domainmanifest.TaskActionRolloutControl, domainmanifest.TaskActionDelete:
 	default:
 		return nil
 	}

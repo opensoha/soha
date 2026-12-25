@@ -1,4 +1,3 @@
-import { QuestionCircleOutlined } from '@ant-design/icons'
 import { Button, Card, Tooltip } from 'antd'
 import { BooleanTag, MetadataTag } from '@/components/status-tag'
 import { useI18n } from '@/i18n'
@@ -10,6 +9,7 @@ import {
 } from '../../workloads/shared/workload-overview'
 import type { StorageClassDetail } from './types'
 import type { ScConfiguration } from './detail-model'
+import { AnimatedIcon } from '@/components/animated-icon'
 
 export function ScOverview({
   detail,
@@ -32,7 +32,7 @@ export function ScOverview({
         <Button
           type="text"
           size="small"
-          icon={<QuestionCircleOutlined />}
+          icon={<AnimatedIcon name="circle-help" />}
           aria-label={`${label}${zh ? '说明' : ' information'}`}
         />
       </Tooltip>

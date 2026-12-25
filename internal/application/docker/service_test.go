@@ -209,9 +209,10 @@ func TestRunnerClaimAndCallbackCompletesOperation(t *testing.T) {
 	}
 
 	updated, err := service.RecordOperationCallback(context.Background(), domaindocker.OperationCallbackInput{
-		OperationID: claimed.ID,
-		WorkerID:    "worker-1",
-		Status:      OperationStatusCompleted,
+		OperationID:   claimed.ID,
+		WorkerID:      "worker-1",
+		CallbackToken: claimed.CallbackToken,
+		Status:        OperationStatusCompleted,
 		Payload: map[string]any{
 			"services": []any{
 				map[string]any{"name": "web", "image": "nginx:alpine", "status": "running"},
@@ -497,6 +498,7 @@ func TestRunnerCallbackRejectsInvalidRuntimeEndpoint(t *testing.T) {
 	_, err = service.RecordOperationCallback(context.Background(), domaindocker.OperationCallbackInput{
 		OperationID:   claimed.ID,
 		WorkerID:      "host-1",
+		CallbackToken: claimed.CallbackToken,
 		Authorization: authorization,
 		Status:        OperationStatusCompleted,
 		Payload:       map[string]any{"endpoint": "file:///etc/passwd"},
@@ -638,12 +640,14 @@ func TestRunnerCallbackDoesNotWriteNilRuntimeFields(t *testing.T) {
 		OperationKind:     OperationKindHostSync,
 		Status:            OperationStatusRunning,
 		ClaimedByWorkerID: "host-1",
+		CallbackToken:     "test-callback-token",
 	}
 	service := New(repo, dockerTestPermissions(), nil)
 
 	_, err := service.RecordOperationCallback(context.Background(), domaindocker.OperationCallbackInput{
 		OperationID:   "operation-1",
 		WorkerID:      "host-1",
+		CallbackToken: "test-callback-token",
 		Authorization: domaindocker.RunnerAuthorization{HostID: "host-1", AgentID: "agent-1"},
 		Status:        OperationStatusCompleted,
 		Payload: map[string]any{
@@ -893,11 +897,12 @@ func TestContainerStartFailureMarksRuntimeRecordsFailed(t *testing.T) {
 		t.Fatalf("ClaimOperation() error = %v", err)
 	}
 	_, err = service.RecordOperationCallback(context.Background(), domaindocker.OperationCallbackInput{
-		OperationID: claimed.ID,
-		WorkerID:    "worker-1",
-		Status:      OperationStatusFailed,
-		Payload:     map[string]any{"agentId": "agent-1", "error": "compose failed"},
-		Logs:        []string{"compose failed"},
+		OperationID:   claimed.ID,
+		WorkerID:      "worker-1",
+		CallbackToken: claimed.CallbackToken,
+		Status:        OperationStatusFailed,
+		Payload:       map[string]any{"agentId": "agent-1", "error": "compose failed"},
+		Logs:          []string{"compose failed"},
 	})
 	if err != nil {
 		t.Fatalf("RecordOperationCallback() error = %v", err)
@@ -1247,11 +1252,12 @@ func TestHostProvisionRunnerClaimAndCallbackTracksAgentStages(t *testing.T) {
 	}
 
 	running, err := service.RecordOperationCallback(context.Background(), domaindocker.OperationCallbackInput{
-		OperationID: claimed.ID,
-		WorkerID:    "worker-1",
-		Status:      OperationStatusRunning,
-		Payload:     map[string]any{"agentId": "agent-1", "agentVersion": "0.1.0", "endpoint": "http://10.0.0.21:2375", "ipAddress": "10.0.0.21"},
-		Logs:        []string{"installing docker runtime"},
+		OperationID:   claimed.ID,
+		WorkerID:      "worker-1",
+		CallbackToken: claimed.CallbackToken,
+		Status:        OperationStatusRunning,
+		Payload:       map[string]any{"agentId": "agent-1", "agentVersion": "0.1.0", "endpoint": "http://10.0.0.21:2375", "ipAddress": "10.0.0.21"},
+		Logs:          []string{"installing docker runtime"},
 	})
 	if err != nil {
 		t.Fatalf("RecordOperationCallback(running) error = %v", err)
@@ -1265,11 +1271,12 @@ func TestHostProvisionRunnerClaimAndCallbackTracksAgentStages(t *testing.T) {
 	}
 
 	completed, err := service.RecordOperationCallback(context.Background(), domaindocker.OperationCallbackInput{
-		OperationID: claimed.ID,
-		WorkerID:    "worker-1",
-		Status:      OperationStatusCompleted,
-		Payload:     map[string]any{"agentId": "agent-1", "dockerVersion": "26.1.0", "composeVersion": "v2.27.0", "architecture": "arm64"},
-		Logs:        []string{"docker runtime ready"},
+		OperationID:   claimed.ID,
+		WorkerID:      "worker-1",
+		CallbackToken: claimed.CallbackToken,
+		Status:        OperationStatusCompleted,
+		Payload:       map[string]any{"agentId": "agent-1", "dockerVersion": "26.1.0", "composeVersion": "v2.27.0", "architecture": "arm64"},
+		Logs:          []string{"docker runtime ready"},
 	})
 	if err != nil {
 		t.Fatalf("RecordOperationCallback(completed) error = %v", err)
@@ -1456,10 +1463,6 @@ func dockerTestPermissions() *appaccess.PermissionResolver {
 			appaccess.ManagedActionPermission(appaccess.PermDockerPortsManage, "create"),
 			appaccess.ManagedActionPermission(appaccess.PermDockerPortsManage, "update"),
 			appaccess.ManagedActionPermission(appaccess.PermDockerPortsManage, "delete"),
-			appaccess.PermDockerTemplatesView,
-			appaccess.ManagedActionPermission(appaccess.PermDockerTemplatesManage, "create"),
-			appaccess.ManagedActionPermission(appaccess.PermDockerTemplatesManage, "update"),
-			appaccess.ManagedActionPermission(appaccess.PermDockerTemplatesManage, "delete"),
 			appaccess.PermDockerOperationsView,
 			appaccess.ManagedActionPermission(appaccess.PermDockerOperationsManage, "cancel"),
 			appaccess.ManagedActionPermission(appaccess.PermDockerOperationsManage, "claim"),
@@ -1562,7 +1565,6 @@ type memoryDockerRepo struct {
 	projects            map[string]domaindocker.Project
 	services            map[string]domaindocker.Service
 	ports               map[string]domaindocker.PortMapping
-	templates           map[string]domaindocker.Template
 	operations          map[string]domaindocker.Operation
 	installations       map[string]domaindocker.HostAgentInstallationState
 	logs                map[string][]domaindocker.OperationLog
@@ -1576,7 +1578,6 @@ func newMemoryDockerRepo() *memoryDockerRepo {
 		projects:      map[string]domaindocker.Project{},
 		services:      map[string]domaindocker.Service{},
 		ports:         map[string]domaindocker.PortMapping{},
-		templates:     map[string]domaindocker.Template{},
 		operations:    map[string]domaindocker.Operation{},
 		installations: map[string]domaindocker.HostAgentInstallationState{},
 		logs:          map[string][]domaindocker.OperationLog{},
@@ -1958,50 +1959,6 @@ func (r *memoryDockerRepo) CreateContainerStart(ctx context.Context, input domai
 	return result, nil
 }
 
-func (r *memoryDockerRepo) ListTemplates(context.Context, domaindocker.TemplateFilter) ([]domaindocker.Template, error) {
-	items := make([]domaindocker.Template, 0, len(r.templates))
-	for _, item := range r.templates {
-		items = append(items, item)
-	}
-	return items, nil
-}
-
-func (r *memoryDockerRepo) CountTemplates(ctx context.Context, filter domaindocker.TemplateFilter) (int, error) {
-	items, err := r.ListTemplates(ctx, filter)
-	return len(items), err
-}
-
-func (r *memoryDockerRepo) GetTemplate(_ context.Context, id string) (domaindocker.Template, error) {
-	item, ok := r.templates[id]
-	if !ok {
-		return domaindocker.Template{}, apperrors.ErrNotFound
-	}
-	return item, nil
-}
-
-func (r *memoryDockerRepo) CreateTemplate(_ context.Context, input domaindocker.TemplateInput) (domaindocker.Template, error) {
-	item := domaindocker.Template{ID: nextDockerID("template", len(r.templates)), Name: input.Name, TemplateKind: firstNonEmpty(input.TemplateKind, "compose"), ComposeContent: input.ComposeContent, Enabled: input.Enabled}
-	r.templates[item.ID] = item
-	return item, nil
-}
-
-func (r *memoryDockerRepo) UpdateTemplate(_ context.Context, id string, input domaindocker.TemplateInput) (domaindocker.Template, error) {
-	item, ok := r.templates[id]
-	if !ok {
-		return domaindocker.Template{}, apperrors.ErrNotFound
-	}
-	item.Name = input.Name
-	item.ComposeContent = input.ComposeContent
-	item.Enabled = input.Enabled
-	r.templates[id] = item
-	return item, nil
-}
-
-func (r *memoryDockerRepo) DeleteTemplate(_ context.Context, id string) error {
-	delete(r.templates, id)
-	return nil
-}
-
 func (r *memoryDockerRepo) CreateOperation(_ context.Context, input domaindocker.OperationInput) (domaindocker.Operation, error) {
 	if r.failCreateOperation != nil {
 		return domaindocker.Operation{}, r.failCreateOperation
@@ -2291,4 +2248,106 @@ func (r *memoryDockerRepo) CreateProjectIdempotent(ctx context.Context, input do
 	receipt := domaindocker.Project{ID: item.ID, HostID: item.HostID, Name: item.Name, Slug: item.Slug, Status: item.Status, SourceKind: item.SourceKind, CreatedAt: item.CreatedAt, UpdatedAt: item.UpdatedAt}
 	r.projectReceipts[input.ID], r.projectDigests[input.ID] = receipt, digest
 	return receipt, nil
+}
+
+func TestRecordOperationCallbackEmitsTerminalAuditAndHardwareFingerprint(t *testing.T) {
+	repo := newMemoryDockerRepo()
+	operations := &captureDockerOperations{}
+	service := New(repo, dockerTestPermissions(), operations)
+	host, _ := repo.CreateHost(context.Background(), domaindocker.HostInput{
+		Name:   "docker-node-1",
+		Owner:  "alice",
+		Team:   "platform-core",
+		Status: "online",
+	})
+	op, _ := repo.CreateOperation(context.Background(), domaindocker.OperationInput{
+		ID:            "op-terminal-1",
+		HostID:        host.ID,
+		OperationKind: OperationKindProjectDeploy,
+		Status:        OperationStatusQueued,
+	})
+	claimed, err := service.ClaimOperation(context.Background(), domaindocker.OperationClaimInput{
+		WorkerID:               "worker-fp-1",
+		CallbackTokenSupported: true,
+	})
+	if err != nil {
+		t.Fatalf("ClaimOperation() error = %v", err)
+	}
+
+	payload := map[string]any{
+		"hardwareFingerprint": map[string]any{
+			"productSerial": "SN-12345",
+			"productUuid":   "uuid-abc-123",
+			"productName":   "PowerEdge R750",
+			"sysVendor":     "Dell Inc.",
+			"macAddresses":  []any{"AA:BB:CC:DD:EE:02", "aa:bb:cc:dd:ee:01", "aa:bb:cc:dd:ee:01"},
+			"ignoredField":  "should-not-persist",
+		},
+	}
+	if _, err := service.RecordOperationCallback(context.Background(), domaindocker.OperationCallbackInput{
+		OperationID:   op.ID,
+		WorkerID:      "worker-fp-1",
+		CallbackToken: claimed.CallbackToken,
+		Status:        OperationStatusCompleted,
+		Payload:       payload,
+	}); err != nil {
+		t.Fatalf("RecordOperationCallback(completed) error = %v", err)
+	}
+
+	terminalCount := 0
+	for _, entry := range operations.entries {
+		if entry.OperationType == "docker.operation.terminal" {
+			terminalCount++
+			if entry.Result != "success" || entry.Metadata["operationId"] != op.ID {
+				t.Fatalf("unexpected terminal entry: %#v", entry)
+			}
+		}
+	}
+	if terminalCount != 1 {
+		t.Fatalf("terminal entry count = %d, want 1", terminalCount)
+	}
+
+	// Duplicate terminal callback must not emit another terminal record.
+	if _, err := service.RecordOperationCallback(context.Background(), domaindocker.OperationCallbackInput{
+		OperationID:   op.ID,
+		WorkerID:      "worker-fp-1",
+		CallbackToken: claimed.CallbackToken,
+		Status:        OperationStatusCompleted,
+		Payload:       payload,
+	}); err != nil {
+		t.Fatalf("duplicate RecordOperationCallback error = %v", err)
+	}
+	terminalCountAfter := 0
+	for _, entry := range operations.entries {
+		if entry.OperationType == "docker.operation.terminal" {
+			terminalCountAfter++
+		}
+	}
+	if terminalCountAfter != 1 {
+		t.Fatalf("duplicate callback emitted extra terminal entry: count=%d", terminalCountAfter)
+	}
+
+	assertCallbackHardwareFingerprint(t, repo, host.ID)
+}
+
+func assertCallbackHardwareFingerprint(t *testing.T, repo *memoryDockerRepo, hostID string) {
+	t.Helper()
+	hostAfter, err := repo.GetHost(context.Background(), hostID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if hostAfter.Owner != "alice" || hostAfter.Team != "platform-core" {
+		t.Fatalf("touchHostFromCallback overwrote ownership: owner=%q team=%q", hostAfter.Owner, hostAfter.Team)
+	}
+	fp, ok := hostAfter.Config["hardwareFingerprint"].(map[string]any)
+	if !ok || fp["productSerial"] != "SN-12345" || fp["observedAt"] == "" {
+		t.Fatalf("hardwareFingerprint = %#v", hostAfter.Config["hardwareFingerprint"])
+	}
+	if _, leaked := fp["ignoredField"]; leaked {
+		t.Fatalf("unsanitized field leaked into hardwareFingerprint: %#v", fp)
+	}
+	macs, _ := fp["macAddresses"].([]string)
+	if len(macs) != 2 || macs[0] != "aa:bb:cc:dd:ee:01" || macs[1] != "aa:bb:cc:dd:ee:02" {
+		t.Fatalf("macAddresses = %#v", fp["macAddresses"])
+	}
 }

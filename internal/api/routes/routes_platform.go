@@ -47,10 +47,10 @@ func registerPlatformClusterRoutes(protected gin.IRoutes, deps Dependencies) {
 		protected.POST("/clusters/:clusterID/agent-installation", agentConnectionUnavailable)
 	}
 	protected.GET("/clusters/:clusterID/namespaces", deps.Platform.ListNamespaces)
-	protected.POST("/clusters/:clusterID/namespaces", deps.Platform.CreateNamespace)
 	protected.PUT("/clusters/:clusterID/namespaces/:namespaceName", deps.Platform.UpdateNamespace)
 	protected.DELETE("/clusters/:clusterID/namespaces/:namespaceName", deps.Platform.DeleteNamespace)
 
+	protected.GET("/clusters/:clusterID/infrastructure/node-metrics", deps.Platform.GetNodeMetrics)
 	protected.GET("/clusters/:clusterID/infrastructure/nodes", deps.Platform.ListNodes)
 	protected.GET("/clusters/:clusterID/infrastructure/nodes/:nodeName/detail", deps.Platform.GetNodeDetail)
 	protected.GET("/clusters/:clusterID/infrastructure/nodes/:nodeName/yaml", deps.Platform.GetNodeYAML)
@@ -191,7 +191,6 @@ func registerPlatformNetworkStorageRoutes(protected gin.IRoutes, deps Dependenci
 	protected.GET("/clusters/:clusterID/network/topology", deps.Platform.GetNetworkTopology)
 	protected.GET("/clusters/:clusterID/network/tls-certificates", deps.Platform.ListTLSCertificates)
 	protected.POST("/clusters/:clusterID/network/tls-certificates/:namespace/:name/retry", deps.Platform.RetryTLSCertificate)
-	protected.GET("/clusters/:clusterID/resource-monitoring", deps.Platform.GetResourceMonitoring)
 	protected.GET("/clusters/:clusterID/network/services/:serviceName/metrics", deps.Platform.GetServiceMetrics)
 	protected.GET("/clusters/:clusterID/network/ingresses", deps.Platform.ListIngresses)
 	protected.GET("/clusters/:clusterID/network/ingresses/:name/detail", deps.Platform.GetIngressDetail)

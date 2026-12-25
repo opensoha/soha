@@ -87,16 +87,8 @@ describe('deliveryApi', () => {
 
   it('sends exact definition filters for recent executions', async () => {
     apiMocks.get.mockResolvedValue({ data: [] })
-    await deliveryApi.builds.list({ applicationId: 'app', buildSourceId: ' source/a ', limit: 10 })
-    await deliveryApi.workflows.list({
-      applicationId: 'app',
-      applicationEnvironmentId: ' env/a ',
-      limit: 10,
-    })
     await deliveryApi.batches.list({ workflowId: ' workflow/a ', limit: 10 })
     expect(apiMocks.get.mock.calls.map(([path]) => path)).toEqual([
-      '/builds?applicationId=app&buildSourceId=source%2Fa&limit=10',
-      '/workflows?applicationId=app&applicationEnvironmentId=env%2Fa&limit=10',
       '/delivery-batches?workflowId=workflow%2Fa&limit=10',
     ])
   })
@@ -165,7 +157,6 @@ describe('deliveryApi', () => {
         limit: 200,
       }),
     ).resolves.toEqual({ items: [], truncated: true })
-    await deliveryApi.workflows.list({ applicationId: 'app/a', limit: 200 })
     await deliveryApi.workloads.metrics({
       clusterId: 'cluster/a',
       namespace: 'team dev',
@@ -177,7 +168,6 @@ describe('deliveryApi', () => {
       '/application-environments/target-candidates?clusterId=cluster%2Fa&namespace=team+dev&search=api&limit=200',
     )
     expect(apiMocks.get.mock.calls.map(([path]) => path)).toEqual([
-      '/workflows?applicationId=app%2Fa&limit=200',
       '/clusters/cluster%2Fa/workloads/deployments/api%2Fweb/metrics?namespace=team+dev&rangeMinutes=60',
       '/ai-gateway/capabilities?source=delivery-workbench&skillId=delivery%2Fonboarding',
     ])
@@ -189,9 +179,6 @@ describe('deliveryApi', () => {
     apiMocks.get.mockResolvedValue({ data: [] })
 
     await deliveryApi.applications.list(signal)
-    await deliveryApi.builds.list({}, signal)
-    await deliveryApi.workflows.list({}, signal)
-    await deliveryApi.releases.list({}, signal)
     await deliveryApi.releaseBoard.list(
       { applicationId: 'app-1', environmentId: 'env-1', limit: 100 },
       signal,
@@ -222,9 +209,6 @@ describe('deliveryApi', () => {
 
     expect(apiMocks.get.mock.calls).toEqual([
       ['/applications', { signal }],
-      ['/builds', { signal }],
-      ['/workflows', { signal }],
-      ['/releases', { signal }],
       ['/delivery/release-board?applicationId=app-1&environmentId=env-1&limit=100', { signal }],
       ['/delivery/execution-history?applicationId=app-1&limit=20', { signal }],
       [
@@ -307,7 +291,7 @@ describe('deliveryApi', () => {
     await expect(deliveryApi.environments.importHelmReleases(payload)).resolves.toEqual({
       ownershipMode: 'managed',
     })
-    expect(apiMocks.get).toHaveBeenCalledWith('/clusters/cluster%2Fa/helm/releases?namespace=erp')
+    expect(apiMocks.get).toHaveBeenCalledWith('/clusters/cluster%2Fa/helm/releases?namespaces=erp')
     expect(apiMocks.post).toHaveBeenCalledWith(
       '/application-environments/helm-release-imports',
       payload,
@@ -315,25 +299,34 @@ describe('deliveryApi', () => {
   })
 
   it('uses repository and GitLab project, branch, tag, and commit endpoints', async () => {
-    apiMocks.get
-      .mockResolvedValueOnce({ data: [] })
-      .mockResolvedValueOnce({ items: [] })
-      .mockResolvedValueOnce({ items: [] })
-      .mockResolvedValueOnce({ items: [] })
-      .mockResolvedValueOnce({ items: [], page: 1, limit: 20, hasMore: false })
+    const project = { id: '1', name: 'API', path: 'api', pathWithNamespace: 'group/api' }
+    const branch = { name: 'main', protected: true }
+    const tag = { name: 'v1.0.0', protected: false }
+    const commits = { items: [], page: 1, limit: 20, hasMore: false }
+    apiMocks.get.mockResolvedValueOnce({ data: [] }).mockResolvedValueOnce({ data: commits })
+    apiMocks.getEnvelope
+      .mockResolvedValueOnce({ items: [project] })
+      .mockResolvedValueOnce({ items: [branch] })
+      .mockResolvedValueOnce({ items: [tag] })
 
     await deliveryApi.repositories.list({ applicationId: ' app/1 ', search: ' api ' })
-    await deliveryApi.gitlab.projects({ search: ' api ' })
-    await deliveryApi.gitlab.branches({ projectId: 'group/api', search: 'main' })
-    await deliveryApi.gitlab.tags({ projectId: 'group/api' })
-    await deliveryApi.gitlab.commits({ projectId: 'group/api', page: 1, limit: 20 })
+    await expect(deliveryApi.gitlab.projects({ search: ' api ' })).resolves.toEqual([project])
+    await expect(
+      deliveryApi.gitlab.branches({ projectId: 'group/api', search: 'main' }),
+    ).resolves.toEqual([branch])
+    await expect(deliveryApi.gitlab.tags({ projectId: 'group/api' })).resolves.toEqual([tag])
+    await expect(
+      deliveryApi.gitlab.commits({ projectId: 'group/api', page: 1, limit: 20 }),
+    ).resolves.toEqual(commits)
 
     expect(apiMocks.get.mock.calls.map(([path]) => path)).toEqual([
       '/repositories?applicationId=app%2F1&search=api',
+      '/integrations/gitlab/commits?projectId=group%2Fapi&limit=20&page=1',
+    ])
+    expect(apiMocks.getEnvelope.mock.calls.map(([path]) => path)).toEqual([
       '/integrations/gitlab/projects?search=api',
       '/integrations/gitlab/branches?projectId=group%2Fapi&search=main',
       '/integrations/gitlab/tags?projectId=group%2Fapi',
-      '/integrations/gitlab/commits?projectId=group%2Fapi&limit=20&page=1',
     ])
   })
 
@@ -368,10 +361,10 @@ describe('deliveryApi', () => {
     expect(apiMocks.put).toHaveBeenCalledWith('/registries/registry%2F1', payload)
   })
 
-  it('uses the five canonical runtime detail endpoints and unwraps details', async () => {
+  it('uses the two canonical runtime detail endpoints and unwraps details', async () => {
     apiMocks.get.mockResolvedValue({ data: { id: 'runtime-1', object: { id: 'record-1' } } })
 
-    const kinds = ['build', 'workflow', 'release', 'release_bundle', 'execution_task'] as const
+    const kinds = ['release_bundle', 'execution_task'] as const
     for (const kind of kinds) {
       await expect(deliveryApi.runtime.detail(kind, 'record/1')).resolves.toMatchObject({
         id: 'runtime-1',
@@ -379,9 +372,6 @@ describe('deliveryApi', () => {
     }
 
     expect(kinds.map((kind) => deliveryRuntimeDetailPath(kind, 'record/1'))).toEqual([
-      '/delivery/runtime/builds/record%2F1',
-      '/delivery/runtime/workflows/record%2F1',
-      '/delivery/runtime/releases/record%2F1',
       '/delivery/runtime/release-bundles/record%2F1',
       '/delivery/runtime/execution-tasks/record%2F1',
     ])

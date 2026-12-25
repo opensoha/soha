@@ -2,6 +2,7 @@ import { test, expect, type BrowserContext, type Page } from '@playwright/test'
 import { baselineResponse } from '../fixtures/baseline-data'
 import { installMocks, verifyBrowserEvidence, type MockResolver } from '../fixtures/mock-app'
 import { expectWorkloadDetailFrame } from '../fixtures/workload-detail-geometry'
+import { activeInspector, switchThemeMode } from '../fixtures/shell'
 
 const root = '/api/v1/clusters/cluster-a'
 const controllers = [
@@ -359,7 +360,7 @@ for (const [kind, label, permission] of controllers.filter(
         /init.*app/,
       )
       expect(reads.filter((path) => path.startsWith(`${root}/workloads/pods?`))).toEqual([
-        `${root}/workloads/pods?namespace=monitoring`,
+        `${root}/workloads/pods?namespaces=monitoring`,
       ])
     }
     await expect(panel.locator('.ant-pagination')).toHaveCount(0)
@@ -405,7 +406,7 @@ for (const [kind, label, permission] of controllers.filter(
     await expect(page.getByRole('tabpanel', { name: '事件' })).toContainText(
       'Synthetic controller event',
     )
-    expect(reads.some((path) => path.includes('/events?namespace=monitoring'))).toBe(true)
+    expect(reads.some((path) => path.includes('/events?namespaces=monitoring'))).toBe(true)
     const eventReads = reads.filter((path) => path.startsWith(`${root}/events?`)).length
     await page.getByRole('button', { name: `刷新 ${label} 事件`, exact: true }).click()
     await expect
@@ -459,7 +460,7 @@ for (const [kind, label, permission] of controllers.filter(
     if (kind === 'statefulsets') {
       await page.getByRole('tab', { name: '概览', exact: true }).click()
       await page.setViewportSize({ width: 900, height: 850 })
-      await page.getByLabel('切换到深色模式').click()
+      await switchThemeMode(page, 'dark')
       await expect(overview.locator('aside')).toContainText(detail.currentRevision)
       await expect(overview.locator('aside')).toContainText(detail.updateRevision)
       expect(await page.evaluate(() => document.documentElement.scrollWidth > innerWidth)).toBe(
@@ -541,9 +542,13 @@ test('detail summary auto refresh has truthful colors, pause, failure retry and 
   await expect(toggle).toHaveAttribute('data-refresh-state', 'live')
   await page.getByRole('tab', { name: 'YAML', exact: true }).click()
   const editor = page.getByRole('textbox', { name: 'YAML 草稿编辑器', exact: true })
-  await expect(page.locator('.soha-k8s-yaml-editor .view-lines:visible').first()).toContainText(
-    'apiVersion',
-  )
+  await expect(
+    page
+      .locator(
+        '.soha-k8s-yaml-editor .monaco-editor:not(.original-in-monaco-diff-editor) .view-lines:visible',
+      )
+      .first(),
+  ).toContainText('apiVersion')
   await editor.press('ControlOrMeta+Home')
   await editor.pressSequentially('# preserved-ds-draft')
   await editor.press('Enter')
@@ -554,9 +559,13 @@ test('detail summary auto refresh has truthful colors, pause, failure retry and 
   await expect
     .poll(() => reads.filter((path) => path.includes('/sample/yaml')).length)
     .toBeGreaterThan(yamlBefore)
-  await expect(page.locator('.soha-k8s-yaml-editor .view-lines:visible').first()).toContainText(
-    'preserved-ds-draft',
-  )
+  await expect(
+    page
+      .locator(
+        '.soha-k8s-yaml-editor .monaco-editor:not(.original-in-monaco-diff-editor) .view-lines:visible',
+      )
+      .first(),
+  ).toContainText('preserved-ds-draft')
   await page.getByRole('tab', { name: '概览', exact: true }).click()
   let release!: () => void
   held = new Promise<void>((resolve) => {
@@ -956,7 +965,9 @@ test('Helm Charts keeps server pagination while its actions use the shared menu'
   await actions.press('ArrowDown')
   await expect(page.getByRole('menuitem', { name: '安装 Chart', exact: true })).toBeVisible()
   await page.getByRole('menuitem', { name: '查看详情', exact: true }).click()
-  await expect(page.getByRole('dialog')).toContainText('Chart: example/sample-chart')
+  await expect(activeInspector(page, 'platform-helm-chart-inspector')).toContainText(
+    'Chart: example/sample-chart',
+  )
   expect(reads.some((path) => path.includes('/charts/values'))).toBe(false)
   verifyBrowserEvidence(evidence)
 })
@@ -1004,9 +1015,9 @@ test('Manifests keeps page-scoped totals and opens complete inventory from the s
     },
   })
   const { reads, evidence } = await setup(context, page, ['delivery.applications.view'], {
-    '/api/v1/delivery/manifest-packages?clusterId=cluster-a&namespace=monitoring&page=1&pageSize=15':
+    '/api/v1/delivery/manifest-packages?clusterId=cluster-a&namespaces=monitoring&page=1&pageSize=15':
       { items: [manifest(1)], total: 31, page: 1, pageSize: 15 },
-    '/api/v1/delivery/manifest-packages?clusterId=cluster-a&namespace=monitoring&page=2&pageSize=15':
+    '/api/v1/delivery/manifest-packages?clusterId=cluster-a&namespaces=monitoring&page=2&pageSize=15':
       { items: [manifest(2)], total: 31, page: 2, pageSize: 15 },
     '/api/v1/delivery/manifest-deployments?packageId=manifest-1&page=1&pageSize=100': {
       items: [deployment(1)],
@@ -1021,7 +1032,7 @@ test('Manifests keeps page-scoped totals and opens complete inventory from the s
       pageSize: 100,
     },
   })
-  await page.goto('/manifests')
+  await page.goto('/manifests?namespaces=monitoring')
   await expect(page.getByRole('status').filter({ hasText: '31 份清单' })).toBeVisible()
   await expect(page.locator('main')).toContainText('当前页 1 份清单 / 1 条绑定')
   await page.locator('.ant-pagination-item-2').click()
@@ -1033,7 +1044,7 @@ test('Manifests keeps page-scoped totals and opens complete inventory from the s
   ).toBe(true)
   await page.getByRole('button', { name: '更多操作：sample-manifest-2', exact: true }).click()
   await page.getByRole('menuitem', { name: '查看 YAML', exact: true }).click()
-  const drawer = page.getByRole('dialog')
+  const drawer = activeInspector(page, 'platform-manifest-runtime-inspector')
   await drawer.getByRole('tab', { name: '实际资源 (25)', exact: true }).click()
   const inventory = drawer.getByRole('tabpanel', { name: '实际资源 (25)', exact: true })
   const lastResource = inventory.getByRole('row').filter({ hasText: 'config-24' })

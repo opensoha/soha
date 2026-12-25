@@ -7,6 +7,7 @@ import { createRoot } from 'react-dom/client'
 import { MemoryRouter } from 'react-router-dom'
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 import { App } from 'antd'
+import { SplitCardDrawerHost, useSplitCardDrawerStore } from '@/components/split-card-drawer'
 import { ApiError } from '@/services/api-error'
 import { VirtualizationConnectionStepModal } from './clusters/create-page'
 import { VirtualizationClustersPage } from './clusters/list-page'
@@ -113,7 +114,7 @@ const testState = vi.hoisted(() => ({
         ],
       }
     }
-    if (path === '/virtualization/vms?page=1&pageSize=15') {
+    if (path === '/virtualization/vms?page=1&pageSize=12') {
       return {
         data: {
           items: [
@@ -575,11 +576,17 @@ vi.mock('@/services/api-client', () => ({
   },
 }))
 
-vi.mock('@/stores/preferences-store', () => ({
-  usePreferencesStore: {
-    getState: () => ({ localeCode: 'zh_CN' }),
-  },
-}))
+vi.mock('@/stores/preferences-store', () => {
+  const state = { localeCode: 'zh_CN', drawerPresentation: 'split-card' as const }
+  return {
+    usePreferencesStore: Object.assign(
+      <T,>(selector?: (value: typeof state) => T) => (selector ? selector(state) : state),
+      {
+        getState: () => state,
+      },
+    ),
+  }
+})
 
 let containers: HTMLDivElement[] = []
 let roots: Array<ReturnType<typeof createRoot>> = []
@@ -602,7 +609,12 @@ async function renderWithProviders(node: ReactNode, route = '/virtualization/vms
     root.render(
       <QueryClientProvider client={queryClient}>
         <MemoryRouter initialEntries={[route]}>
-          <App>{node}</App>
+          <App>
+            <div className="soha-workspace-body">
+              <div className="soha-content">{node}</div>
+              <SplitCardDrawerHost />
+            </div>
+          </App>
         </MemoryRouter>
       </QueryClientProvider>,
     )
@@ -703,8 +715,9 @@ async function clickButtonByLabel(container: ParentNode, label: string) {
 }
 
 async function clickButtonByText(container: ParentNode, text: string) {
+  const normalizedTarget = text.replace(/\s+/g, '')
   const button = Array.from(container.querySelectorAll('button')).find((node) =>
-    node.textContent?.includes(text),
+    node.textContent?.replace(/\s+/g, '').includes(normalizedTarget),
   )
   if (!(button instanceof HTMLButtonElement)) {
     throw new Error(`button not found by text: ${text}`)
@@ -749,7 +762,7 @@ describe('virtualization pages', () => {
     vi.unstubAllGlobals()
   })
 
-  it('initializes resize values on first open and after the modal is destroyed', async () => {
+  it('initializes resize values on first open and after the inspector is closed', async () => {
     testState.vmAllowedActions = ['resize']
     const container = await renderWithProviders(
       <StrictMode>
@@ -759,15 +772,17 @@ describe('virtualization pages', () => {
     for (let attempt = 0; attempt < 2; attempt += 1) {
       await chooseVmAction(container, '调整虚拟机规格')
       await waitForGetCall('/virtualization/vms/vm-1/devices')
-      const dialog = document.body.querySelector('[role="dialog"]')!
-      expect(dialog.querySelector<HTMLInputElement>('#cpu')?.value).toBe('2')
-      expect(dialog.querySelector<HTMLInputElement>('#memoryMiB')?.value).toBe('4096')
-      await clickButtonByText(dialog, '下一步')
+      const inspector = document.body.querySelector(
+        '[data-testid="virtualization-vm-resize-inspector"]',
+      )!
+      expect(inspector).not.toBeNull()
+      expect(inspector.querySelector<HTMLInputElement>('#cpu')?.value).toBe('2')
+      expect(inspector.querySelector<HTMLInputElement>('#memoryMiB')?.value).toBe('4096')
       await waitForText('系统盘设备')
-      expect(dialog.querySelector<HTMLInputElement>('#rootDiskSizeGiB')?.value).toBe('40')
-      await clickButtonByText(dialog, '取 消')
+      expect(inspector.querySelector<HTMLInputElement>('#rootDiskSizeGiB')?.value).toBe('40')
+      await clickButtonByText(inspector, '取消')
       await act(async () => {
-        await new Promise((resolve) => setTimeout(resolve, 400))
+        await new Promise((resolve) => setTimeout(resolve, 100))
       })
     }
     expect(testState.apiPost).not.toHaveBeenCalled()
@@ -798,6 +813,8 @@ describe('virtualization pages', () => {
     ).toBe('virtio0')
   })
   beforeEach(() => {
+    window.localStorage.clear()
+    useSplitCardDrawerStore.getState().resetSplitCard()
     testState.modules = {
       docker: true,
       virtualization: true,
@@ -862,6 +879,7 @@ describe('virtualization pages', () => {
       }
     })
     roots = []
+    useSplitCardDrawerStore.getState().resetSplitCard()
     for (const container of containers) {
       container.remove()
     }
@@ -872,7 +890,7 @@ describe('virtualization pages', () => {
   it('loads paginated VMs and creates from flavor plus image with provider fields', async () => {
     const container = await renderWithProviders(<VirtualizationVmsPage />)
 
-    expect(testState.apiGet).toHaveBeenCalledWith('/virtualization/vms?page=1&pageSize=15')
+    expect(testState.apiGet).toHaveBeenCalledWith('/virtualization/vms?page=1&pageSize=12')
     expect(testState.apiGet).toHaveBeenCalledWith('/virtualization/clusters')
     expect(testState.apiGet).toHaveBeenCalledWith('/virtualization/images?pageSize=500')
     expect(testState.apiGet).toHaveBeenCalledWith('/virtualization/flavors')
@@ -888,28 +906,30 @@ describe('virtualization pages', () => {
       await Promise.resolve()
     })
 
-    expect(document.body.textContent).toContain('Cloud-Init')
-    expect(document.body.textContent).toContain('存储网络')
-    expect(document.body.textContent).toContain('规格')
-    expect(document.body.textContent).toContain('启动镜像')
-    expect(document.body.textContent).toContain('StorageClass')
-    expect(document.body.textContent).toContain('DataSource 克隆')
-    expect(document.body.textContent).toContain('DataVolume')
-    expect(document.body.textContent).toContain('KubeVirt 网络类型')
-    expect(document.body.textContent).toContain('Interface Model')
-    expect(document.body.textContent).not.toContain('Raw Cloud-Init user-data')
-    expect(document.body.textContent).not.toContain('raw YAML')
-    expect(document.body.textContent).not.toContain('raw PVE config')
+    const inspector = document.body.querySelector(
+      '[data-testid="virtualization-vm-create-inspector"]',
+    )!
+    expect(inspector).not.toBeNull()
+    expect(inspector.textContent).toContain('Cloud-Init')
+    expect(inspector.textContent).toContain('存储网络')
+    expect(inspector.textContent).toContain('规格')
+    expect(inspector.textContent).toContain('启动镜像')
+    expect(inspector.textContent).toContain('StorageClass')
+    expect(inspector.textContent).toContain('DataSource 克隆')
+    expect(inspector.textContent).toContain('DataVolume')
+    expect(inspector.textContent).toContain('KubeVirt 网络类型')
+    expect(inspector.textContent).toContain('Interface Model')
+    expect(inspector.textContent).not.toContain('Raw Cloud-Init user-data')
+    expect(inspector.textContent).not.toContain('raw YAML')
+    expect(inspector.textContent).not.toContain('raw PVE config')
   })
 
   it('shows stale VM records before their old power state', async () => {
     const listContainer = await renderWithProviders(<VirtualizationVmsPage />)
-    const staleRow = Array.from(listContainer.querySelectorAll('tr')).find((row) =>
-      row.textContent?.includes('stale-vm'),
-    )
+    const staleCard = listContainer.querySelector('[data-testid="vm-card-vm-stale"]')!
 
-    expect(staleRow?.textContent).toContain('stale')
-    expect(staleRow?.textContent).not.toContain('running')
+    expect(staleCard?.textContent).toContain('stale')
+    expect(staleCard?.textContent).not.toContain('running')
 
     const detailContainer = await renderWithProviders(
       <VirtualizationVmDetailPage />,
@@ -937,41 +957,52 @@ describe('virtualization pages', () => {
     })
   })
 
-  it('keeps the VM filter row on the compact aligned query layout', async () => {
+  it('uses the compact ComputeListToolbar without legacy query panel, filter popover, or status segments on VM list', async () => {
     const container = await renderWithProviders(<VirtualizationVmsPage />)
-    const query = container.querySelector('.soha-vrt-query.soha-vrt-vms-query')
-    const fields = Array.from(
-      query?.querySelectorAll<HTMLElement>('.soha-management-query-field') ?? [],
+    const toolbar = container.querySelector('.soha-compute-toolbar')
+    expect(toolbar).not.toBeNull()
+    expect(container.querySelector('.soha-management-query-card')).toBeNull()
+    expect(container.querySelector('.soha-compute-filter-btn')).toBeNull()
+    expect(toolbar?.querySelector('.ant-segmented')).toBeNull()
+    expect(toolbar?.textContent).not.toContain('筛选')
+    expect(toolbar?.textContent).not.toContain('运行中')
+    expect(toolbar?.textContent).not.toContain('已停止')
+    const groupBtn = container.querySelector<HTMLButtonElement>(
+      '.soha-workbench-toolbar__right button[aria-label="按宿主机分组"]',
     )
-
-    expect(query).not.toBeNull()
-    expect(fields).toHaveLength(4)
-    expect(fields.map((field) => field.textContent)).toEqual([
-      expect.stringContaining('关键字'),
-      expect.stringContaining('连接'),
-      expect.stringContaining('状态'),
-      expect.stringContaining('提供方'),
-    ])
-    expect(
-      fields.map((field) => field.style.getPropertyValue('--soha-management-query-field-width')),
-    ).toEqual(['300px', '180px', '136px', '160px'])
-    expect(
-      fields.map((field) =>
-        field.style.getPropertyValue('--soha-management-query-field-min-width'),
-      ),
-    ).toEqual(['', '180px', '136px', '160px'])
+    expect(groupBtn).not.toBeNull()
   })
 
-  it('uses the aligned query shell across virtualization list pages', async () => {
-    const pages: Array<[ReactNode, string]> = [
-      [<VirtualizationClustersPage />, '/virtualization/clusters'],
-      [<VirtualizationImagesPage />, '/virtualization/images'],
-      [<VirtualizationFlavorsPage />, '/virtualization/flavors'],
+  it('merges inline ComputeListToolbar without status segments and enables sorting across virtualization table pages', async () => {
+    const pages: Array<[ReactNode, string, boolean]> = [
+      [<VirtualizationVmsPage />, '/compute/virtualization/vms', false],
+      [<VirtualizationClustersPage />, '/virtualization/clusters', true],
+      [<VirtualizationImagesPage />, '/virtualization/images', true],
+      [<VirtualizationImagesPage category="storage" />, '/compute/virtualization/storage', true],
+      [<VirtualizationFlavorsPage />, '/virtualization/flavors', true],
     ]
 
-    for (const [page, route] of pages) {
+    for (const [page, route, expectInlineInTable] of pages) {
       const container = await renderWithProviders(page, route)
-      expect(container.querySelector('.soha-vrt-query .soha-management-query-card')).not.toBeNull()
+      const toolbar = container.querySelector('.soha-compute-toolbar')
+      expect(toolbar).not.toBeNull()
+      expect(container.querySelector('.soha-management-query-card')).toBeNull()
+      expect(container.querySelector('.soha-compute-filter-btn')).toBeNull()
+      expect(toolbar?.querySelector('.ant-segmented')).toBeNull()
+      if (expectInlineInTable) {
+        expect(toolbar?.classList.contains('is-inline')).toBe(true)
+        expect(
+          container.querySelector('.soha-admin-table-toolbar .soha-compute-toolbar.is-inline'),
+        ).not.toBeNull()
+        const dataHeaders = Array.from(container.querySelectorAll('thead th')).filter(
+          (th) =>
+            !th.classList.contains('ant-table-selection-column') &&
+            !th.classList.contains('soha-table-actions-column') &&
+            !th.classList.contains('ant-table-cell-scrollbar'),
+        )
+        const sorterHeaders = container.querySelectorAll('thead th .ant-table-column-sorters')
+        expect(sorterHeaders.length).toBe(dataHeaders.length)
+      }
     }
   })
 
@@ -1403,10 +1434,12 @@ describe('virtualization pages', () => {
     }
 
     const container = await renderWithProviders(<VirtualizationVmsPage />)
+    const wall = container.querySelector('[data-testid="vm-card-wall"]')!
 
     expect(container.textContent).not.toContain('创建虚拟机')
-    expect(container.textContent).not.toContain('启动')
-    expect(container.textContent).not.toContain('停止')
+    expect(wall.textContent).not.toContain('启动')
+    expect(wall.textContent).not.toContain('停止')
+    expect(wall.textContent).not.toContain('关机')
   })
 
   it('uses exact VM create and metrics permissions', async () => {
@@ -1476,7 +1509,7 @@ describe('virtualization pages', () => {
     const container = await renderWithProviders(<VirtualizationVmsPage />)
 
     expect(testState.apiGet).toHaveBeenCalledWith('/modules')
-    expect(testState.apiGet).not.toHaveBeenCalledWith('/virtualization/vms?page=1&pageSize=15')
+    expect(testState.apiGet).not.toHaveBeenCalledWith('/virtualization/vms?page=1&pageSize=12')
     expect(testState.apiGet).not.toHaveBeenCalledWith('/virtualization/clusters')
     expect(testState.apiGet).not.toHaveBeenCalledWith('/virtualization/images')
     expect(testState.apiGet).not.toHaveBeenCalledWith('/virtualization/flavors')
@@ -1495,7 +1528,14 @@ describe('virtualization pages', () => {
     expect(container.textContent).toContain('build-vm')
     expect(hasButtonByLabel(container, '启动虚拟机')).toBe(false)
     expect(hasButtonByLabel(container, '停止虚拟机')).toBe(false)
-    expect(hasButtonByLabel(container, '更多操作：build-vm')).toBe(false)
+    expect(hasButtonByLabel(container, '重启 build-vm')).toBe(false)
+    expect(hasButtonByLabel(container, '关机 build-vm')).toBe(false)
+    await clickButtonByLabel(container, '更多操作：build-vm')
+    await waitForText('历史操作')
+    const menuItems = Array.from(
+      document.body.querySelectorAll('.ant-dropdown:not(.ant-dropdown-hidden) [role="menuitem"]'),
+    ).map((node) => node.textContent?.trim())
+    expect(menuItems).toEqual(['历史操作'])
   })
 
   it('gates VM metrics query and console tab by dedicated permissions', async () => {
@@ -1534,10 +1574,17 @@ describe('virtualization pages', () => {
     )
 
     expect(testState.apiGet).toHaveBeenCalledWith('/clusters')
-    expect(document.body.textContent).toContain('Kubernetes 集群')
-    expect(document.body.textContent).toContain('Prometheus Bearer Token')
-    expect(document.body.textContent).not.toContain('Other')
-    expect(document.body.textContent).toContain('校验 TLS')
+    const inspector = document.body.querySelector(
+      '[data-testid="virtualization-connection-form-inspector"]',
+    )!
+    expect(inspector.textContent).toContain('Kubernetes 集群')
+    const advancedToggle = inspector.querySelector<HTMLButtonElement>(
+      '.soha-compute-form-section__toggle',
+    )!
+    await act(async () => advancedToggle.click())
+    expect(inspector.textContent).toContain('Prometheus Bearer Token')
+    expect(inspector.textContent).not.toContain('Other')
+    expect(inspector.textContent).toContain('校验 TLS')
   })
 
   it('shows and requires only the selected PVE credential mode', async () => {
@@ -1638,41 +1685,47 @@ describe('virtualization pages', () => {
       '/virtualization/clusters',
     )
     await chooseRowAction(container, '更多操作：pve-a', '编辑连接')
-    expect(document.querySelector<HTMLInputElement>('#name')?.value).toBe('pve-a')
+    const inspector = document.body.querySelector(
+      '[data-testid="virtualization-connection-form-inspector"]',
+    )!
+    expect(inspector.querySelector<HTMLInputElement>('#name')?.value).toBe('pve-a')
     await act(async () => {
-      const name = document.querySelector<HTMLInputElement>('#name')!
+      const name = inspector.querySelector<HTMLInputElement>('#name')!
       Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')?.set?.call(
         name,
         'unsaved name',
       )
       name.dispatchEvent(new Event('input', { bubbles: true }))
     })
-    await clickButtonByText(document.body, '下一步')
-    expect(document.querySelector<HTMLInputElement>('#endpoint')?.value).toBe(
+    expect(inspector.querySelector<HTMLInputElement>('#endpoint')?.value).toBe(
       'https://pve.example:8006',
     )
-    await act(async () => document.querySelector<HTMLButtonElement>('.ant-modal-close')!.click())
-    await act(async () => new Promise((resolve) => setTimeout(resolve, 400)))
-    expect(document.querySelector('.ant-modal')).toBeNull()
+    await clickButtonByText(inspector, '取消')
+    await waitForText('放弃修改')
+    await clickButtonByText(document.body, '放弃修改')
+    await act(async () => new Promise((resolve) => setTimeout(resolve, 100)))
+    expect(
+      document.querySelector('[data-testid="virtualization-connection-form-inspector"]'),
+    ).toBeNull()
 
     await chooseRowAction(container, '更多操作：pve-a', '编辑连接')
-    expect(document.querySelector<HTMLInputElement>('#name')?.value).toBe('pve-a')
-    await clickButtonByText(document.body, '下一步')
-    expect(document.querySelector<HTMLInputElement>('#endpoint')?.value).toBe(
+    const reopened = document.body.querySelector(
+      '[data-testid="virtualization-connection-form-inspector"]',
+    )!
+    expect(reopened.querySelector<HTMLInputElement>('#name')?.value).toBe('pve-a')
+    expect(reopened.querySelector<HTMLInputElement>('#endpoint')?.value).toBe(
       'https://pve.example:8006',
     )
-    expect(document.querySelector('#verifyTls')?.getAttribute('aria-checked')).toBe('true')
-    expect(document.querySelector('#password')).toBeNull()
-    await clickButtonByText(document.body, '上一步')
-    expect(document.querySelector<HTMLInputElement>('#name')?.value).toBe('pve-a')
-    await clickButtonByText(document.body, '下一步')
-    await clickButtonByText(document.body, '下一步')
+    expect(reopened.querySelector('#verifyTls')?.getAttribute('aria-checked')).toBe('true')
+    expect(reopened.querySelector('#password')).toBeNull()
     const defaults = Array.from(
-      document.querySelectorAll<HTMLElement>('.ant-collapse-header'),
-    ).find((element) => element.textContent?.includes('PVE 资源默认值（可选）'))!
+      reopened.querySelectorAll<HTMLButtonElement>('.soha-compute-form-section__toggle'),
+    )[0]!
+    expect(defaults.getAttribute('aria-expanded')).toBe('false')
     await act(async () => defaults.click())
-    expect(document.querySelector<HTMLInputElement>('#defaultNode')?.value).toBe('pve-1')
-    await clickButtonByText(document.body, '保存连接')
+    expect(reopened.querySelector<HTMLInputElement>('#defaultNode')?.value).toBe('pve-1')
+    await clickButtonByText(reopened, '保存连接')
+    await waitForText('pve-a')
     expect(testState.apiPut).toHaveBeenCalledWith(
       '/virtualization/clusters/conn-pve',
       expect.objectContaining({
@@ -1699,7 +1752,8 @@ describe('virtualization pages', () => {
       route: '/virtualization/clusters',
       trigger: '更多操作：pve-a',
       edit: '编辑连接',
-      steps: 2,
+      testId: 'virtualization-connection-form-inspector',
+      submitText: '保存连接',
     },
     {
       label: '镜像',
@@ -1707,7 +1761,8 @@ describe('virtualization pages', () => {
       route: '/virtualization/images',
       trigger: '更多操作：ubuntu-24.04',
       edit: '编辑镜像',
-      steps: 0,
+      testId: 'virtualization-image-form-inspector',
+      submitText: '保存',
     },
     {
       label: '规格',
@@ -1715,11 +1770,12 @@ describe('virtualization pages', () => {
       route: '/virtualization/flavors',
       trigger: '更多操作：standard-2c4g',
       edit: '编辑规格',
-      steps: 0,
+      testId: 'virtualization-flavor-form-inspector',
+      submitText: '保存',
     },
   ])(
     'clears the previous $label save error when opening a fresh editor',
-    async ({ page, route, trigger, edit, steps }) => {
+    async ({ page, route, trigger, edit, testId, submitText }) => {
       testState.permissionSnapshot.permissionKeys.push(
         'virtualization.images.view',
         'virtualization.images.update',
@@ -1730,17 +1786,13 @@ describe('virtualization pages', () => {
       testState.apiPut.mockRejectedValueOnce(new Error('previous save rejected'))
       const container = await renderWithProviders(page, route)
       await chooseRowAction(container, trigger, edit)
-      for (let index = 0; index < steps; index++) await clickButtonByText(document.body, '下一步')
-      if (steps) await clickButtonByText(document.body, '保存连接')
-      else
-        await act(async () =>
-          document.querySelector<HTMLButtonElement>('.ant-modal-footer .ant-btn-primary')!.click(),
-        )
+      const inspector = document.querySelector(`[data-testid="${testId}"]`)!
+      await clickButtonByText(inspector, submitText)
       await waitForText('previous save rejected')
-      await act(async () => document.querySelector<HTMLButtonElement>('.ant-modal-close')!.click())
-      await act(async () => new Promise((resolve) => setTimeout(resolve, 400)))
+      await clickButtonByText(inspector, '取消')
+      await act(async () => new Promise((resolve) => setTimeout(resolve, 100)))
       await chooseRowAction(container, trigger, edit)
-      expect(document.querySelector('.ant-modal')?.textContent).not.toContain(
+      expect(document.querySelector(`[data-testid="${testId}"]`)?.textContent).not.toContain(
         'previous save rejected',
       )
     },
@@ -1754,25 +1806,36 @@ describe('virtualization pages', () => {
       '/virtualization/clusters',
     )
     await chooseRowAction(container, '更多操作：pve-a', '编辑连接')
-    await act(async () => document.querySelector<HTMLButtonElement>('.ant-modal-close')!.click())
-    await act(async () => new Promise((resolve) => setTimeout(resolve, 400)))
+    await clickButtonByText(
+      document.querySelector('[data-testid="virtualization-connection-form-inspector"]')!,
+      '取消',
+    )
+    await act(async () => new Promise((resolve) => setTimeout(resolve, 100)))
 
     await chooseRowAction(container, '更多操作：kubevirt-a', '编辑连接')
-    expect(document.querySelector<HTMLInputElement>('#name')?.value).toBe('kubevirt-a')
-    await clickButtonByText(document.body, '下一步')
-    expect(document.body.textContent).toContain('Kubernetes 集群')
-    expect(document.querySelector<HTMLInputElement>('#backendUrl')?.value).toBe(
+    const kvInspector = document.querySelector(
+      '[data-testid="virtualization-connection-form-inspector"]',
+    )!
+    expect(kvInspector.querySelector<HTMLInputElement>('#name')?.value).toBe('kubevirt-a')
+    expect(kvInspector.textContent).toContain('Kubernetes 集群')
+    const kvAdvanced = kvInspector.querySelector<HTMLButtonElement>(
+      '.soha-compute-form-section__toggle',
+    )!
+    await act(async () => kvAdvanced.click())
+    expect(kvInspector.querySelector<HTMLInputElement>('#backendUrl')?.value).toBe(
       'https://kube.example:6443',
     )
-    expect(document.querySelector('#endpoint')).toBeNull()
-    await act(async () => document.querySelector<HTMLButtonElement>('.ant-modal-close')!.click())
-    await act(async () => new Promise((resolve) => setTimeout(resolve, 400)))
+    expect(kvInspector.querySelector('#endpoint')).toBeNull()
+    await clickButtonByText(kvInspector, '取消')
+    await act(async () => new Promise((resolve) => setTimeout(resolve, 100)))
 
-    await clickButtonByText(container, '新增连接')
-    expect(document.querySelector<HTMLInputElement>('#name')?.value).toBe('')
-    expect(document.querySelector<HTMLInputElement>('#backendUrl')?.value).toBe('')
-    expect(document.querySelector('#verifyTls')?.getAttribute('aria-checked')).toBe('true')
-    expect(document.querySelector('#enabled')?.getAttribute('aria-checked')).toBe('true')
+    await clickButtonByText(container, '新增平台')
+    const newInspector = document.querySelector(
+      '[data-testid="virtualization-connection-form-inspector"]',
+    )!
+    expect(newInspector.querySelector<HTMLInputElement>('#name')?.value).toBe('')
+    expect(newInspector.querySelector('#verifyTls')?.getAttribute('aria-checked')).toBe('true')
+    expect(newInspector.querySelector('#enabled')?.getAttribute('aria-checked')).toBe('true')
     expect(testState.apiPost).not.toHaveBeenCalled()
     expect(testState.apiPut).not.toHaveBeenCalled()
   }, 15_000)
@@ -1791,12 +1854,13 @@ describe('virtualization pages', () => {
       '/virtualization/flavors',
     )
     await chooseRowAction(container, '更多操作：standard-2c4g', '编辑规格')
-    await act(async () =>
-      document.querySelector<HTMLButtonElement>('.ant-modal-footer .ant-btn-primary')!.click(),
-    )
+    const inspector = document.querySelector(
+      '[data-testid="virtualization-flavor-form-inspector"]',
+    )!
+    await clickButtonByText(inspector, '保存')
     await waitForText('pending record verification')
-    await act(async () => document.querySelector<HTMLButtonElement>('.ant-modal-close')!.click())
-    await act(async () => new Promise((resolve) => setTimeout(resolve, 400)))
+    await clickButtonByText(inspector, '取消')
+    await act(async () => new Promise((resolve) => setTimeout(resolve, 100)))
     await chooseRowAction(container, '更多操作：standard-2c4g', '编辑规格')
     await vi.waitFor(() =>
       expect(document.querySelector('.soha-operation-feedback')?.textContent).toContain(
@@ -1806,41 +1870,51 @@ describe('virtualization pages', () => {
     expect(document.querySelector('.soha-operation-feedback')?.textContent).toContain('flavor-1')
   })
 
-  it('keeps optional PVE defaults collapsed while editing a connection', async () => {
+  it('keeps optional PVE defaults collapsed while editing a connection and inspects details in Pane 4', async () => {
     const container = await renderWithProviders(
       <VirtualizationClustersPage />,
       '/virtualization/clusters',
     )
 
     await chooseRowAction(container, '更多操作：pve-a', '编辑连接')
-
-    expect(document.body.textContent).toContain('更新凭证')
-    expect(document.body.textContent).not.toContain('Token Secret')
-    expect(document.body.textContent).toContain('PVE 资源默认值（可选）')
-    const pveDefaults = Array.from(
-      document.querySelectorAll<HTMLElement>('.ant-collapse-item'),
-    ).find((item) => item.textContent?.includes('PVE 资源默认值（可选）'))
-    expect(pveDefaults?.classList.contains('ant-collapse-item-active')).toBe(false)
-    expect(document.body.textContent).not.toContain('raw JSON')
+    const inspector = document.querySelector(
+      '[data-testid="virtualization-connection-form-inspector"]',
+    )!
+    expect(inspector.textContent).toContain('更新凭证')
+    expect(inspector.textContent).not.toContain('Token Secret')
+    expect(inspector.textContent).toContain('PVE 资源默认值（可选）')
+    const defaultsToggle = inspector.querySelector<HTMLButtonElement>(
+      '.soha-compute-form-section__toggle',
+    )!
+    expect(defaultsToggle.getAttribute('aria-expanded')).toBe('false')
+    expect(inspector.textContent).not.toContain('raw JSON')
     expect(container.textContent).toContain('风险')
     expect(container.textContent).not.toContain('最近失败同步')
-    const latestTaskHeader = Array.from(container.querySelectorAll('th')).find(
-      (header) => header.textContent?.trim() === '最近任务',
+    const tableHeaders = Array.from(container.querySelectorAll('thead th')).map((header) =>
+      header.textContent?.trim(),
     )
-    expect(latestTaskHeader?.className).not.toContain('ant-table-cell-fix-end')
+    expect(tableHeaders).not.toContain('最近任务')
+    expect(tableHeaders).not.toContain('最近同步')
 
-    const expandButton = container.querySelector<HTMLButtonElement>(
-      'button.ant-table-row-expand-icon',
+    await clickButtonByText(inspector, '取消')
+    await act(async () => new Promise((resolve) => setTimeout(resolve, 100)))
+
+    const platformLink = Array.from(container.querySelectorAll<HTMLButtonElement>('button')).find(
+      (button) => button.textContent?.trim() === 'pve-a',
     )
-    expect(expandButton).not.toBeNull()
+    expect(platformLink).toBeDefined()
     await act(async () => {
-      expandButton?.click()
+      platformLink!.click()
       await Promise.resolve()
     })
 
-    expect(container.textContent).toContain('风险等级')
-    expect(container.textContent).toContain('最近失败同步')
-    expect(container.textContent).toContain('最近异常任务')
+    const detailInspector = document.querySelector(
+      '[data-testid="virtualization-cluster-inspector"]',
+    )!
+    expect(detailInspector).not.toBeNull()
+    expect(detailInspector.textContent).toContain('风险等级')
+    expect(detailInspector.textContent).toContain('最近失败同步')
+    expect(detailInspector.textContent).toContain('最近异常任务')
   })
 
   it('previews dependencies before force deleting a virtualization connection', async () => {
@@ -1928,21 +2002,24 @@ describe('virtualization pages', () => {
       </StrictMode>,
     )
     await clickButtonByText(container, '新增规格')
+    const inspector = document.querySelector(
+      '[data-testid="virtualization-flavor-form-inspector"]',
+    )!
     expect(document.querySelector('.soha-step-form__steps')).toBeNull()
-    expect(document.querySelector<HTMLInputElement>('#cpu')?.value).toBe('2')
-    expect(document.querySelector<HTMLInputElement>('#memoryMiB')?.value).toBe('4096')
+    expect(inspector.querySelector<HTMLInputElement>('#cpu')?.value).toBe('2')
+    expect(inspector.querySelector<HTMLInputElement>('#memoryMiB')?.value).toBe('4096')
 
     const submit = async () => {
       await act(async () => {
-        document
-          .querySelector('.ant-modal form')
+        inspector
+          .querySelector('form')
           ?.dispatchEvent(new Event('submit', { bubbles: true, cancelable: true }))
         await new Promise((resolve) => setTimeout(resolve, 0))
       })
     }
     const setName = async (value: string) => {
       await act(async () => {
-        const input = document.querySelector<HTMLInputElement>('#name')
+        const input = inspector.querySelector<HTMLInputElement>('#name')
         Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')?.set?.call(
           input,
           value,
@@ -1952,15 +2029,31 @@ describe('virtualization pages', () => {
     }
     await submit()
     expect(testState.apiPost).not.toHaveBeenCalled()
-    expect(document.querySelector('#name')?.getAttribute('aria-invalid')).toBe('true')
+    expect(inspector.querySelector('#name')?.getAttribute('aria-invalid')).toBe('true')
     await setName('cancelled-flavor')
-    await act(async () => {
-      document.querySelector<HTMLButtonElement>('.ant-modal-close')?.click()
-    })
+    await clickButtonByText(inspector, '取消')
+    await waitForText('放弃修改')
+    await clickButtonByText(document.body, '放弃修改')
+    await act(async () => new Promise((resolve) => setTimeout(resolve, 100)))
     await clickButtonByText(container, '新增规格')
-    expect(document.querySelector<HTMLInputElement>('#name')?.value).toBe('')
-    await setName('small-flavor')
-    await submit()
+    const reopened = document.querySelector(
+      '[data-testid="virtualization-flavor-form-inspector"]',
+    )!
+    expect(reopened.querySelector<HTMLInputElement>('#name')?.value).toBe('')
+    await act(async () => {
+      const input = reopened.querySelector<HTMLInputElement>('#name')
+      Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')?.set?.call(
+        input,
+        'small-flavor',
+      )
+      input?.dispatchEvent(new Event('input', { bubbles: true }))
+    })
+    await act(async () => {
+      reopened
+        .querySelector('form')
+        ?.dispatchEvent(new Event('submit', { bubbles: true, cancelable: true }))
+      await new Promise((resolve) => setTimeout(resolve, 0))
+    })
     await waitForPostCall('/virtualization/flavors')
     expect(testState.apiPost).toHaveBeenCalledWith('/virtualization/flavors', {
       name: 'small-flavor',

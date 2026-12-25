@@ -1,6 +1,7 @@
 import { memo } from 'react'
 import { Space, Tag, Typography } from 'antd'
 import { TableCellText } from '@/components/table-cell-content'
+import { armPlatformSplitDetail } from '@/stores/platform-split-detail-store'
 import {
   ResourceNamespaceCell,
   ResourceStatusCell,
@@ -21,7 +22,13 @@ export const PodNameCell = memo(function PodNameCell({
 }) {
   return (
     <div className="soha-pod-table-name-cell">
-      <Link className="soha-pod-table-name-link" onClick={() => onNavigate(to)}>
+      <Link
+        className="soha-pod-table-name-link"
+        onClick={(event) => {
+          armPlatformSplitDetail(to, event)
+          onNavigate(to)
+        }}
+      >
         <TableCellText value={name} />
       </Link>
       {pvcCount > 0 ? (
@@ -39,7 +46,11 @@ export const PodNamespaceCell = ResourceNamespaceCell
 export const PodPhaseCell = ResourceStatusCell
 export const PodRestartCell = memo(function PodRestartCell({ restarts }: { restarts: number }) {
   return (
-    <Tag variant="filled" color={restarts > 0 ? 'warning' : 'default'}>
+    <Tag
+      variant="filled"
+      color={restarts > 0 ? 'warning' : 'default'}
+      className={restarts > 0 ? 'soha-pod-restart-tag is-nonzero' : 'soha-pod-restart-tag is-zero'}
+    >
       {restarts}
     </Tag>
   )

@@ -3,16 +3,15 @@ import { readableQueryData, writeOutcomeUnknown } from '@/utils/query-feedback'
 import { useRef, useState } from 'react'
 import { App, Button, Modal, Space, Tabs, Tag, Typography } from 'antd'
 import type { TableColumnsType } from 'antd'
-import {
-  CloudSyncOutlined,
-  EditOutlined,
-  EyeOutlined,
-  PlusOutlined,
-  SafetyCertificateOutlined,
-} from '@ant-design/icons'
+import { AnimatedIcon } from '@/components/animated-icon'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { ManagementState, useManagementTextFilter } from '@/components/management-list'
-import { visuallyHiddenModalTitleStyle } from '@/components/modal-styles'
+import {
+  hiddenModalHeaderStyle,
+  operationModalStyles,
+  viewportModalStyle,
+  visuallyHiddenModalTitleStyle,
+} from '@/components/modal-styles'
 import { BooleanTag, StatusTag } from '@/components/status-tag'
 import { TableRowActionMenu } from '@/components/table-row-action-menu'
 import { hasPermission, usePermissionSnapshot } from '@/features/auth'
@@ -284,7 +283,7 @@ export function DirectorySyncPage() {
             {
               key: 'records',
               label: '同步记录',
-              icon: <EyeOutlined />,
+              icon: <AnimatedIcon name="eye" />,
               onClick: () => setSelectedId(record.id),
             },
             ...(canSync
@@ -292,7 +291,7 @@ export function DirectorySyncPage() {
                   {
                     key: 'preview',
                     label: '预览变更',
-                    icon: <CloudSyncOutlined />,
+                    icon: <AnimatedIcon name="cloud-sync" />,
                     disabled: previewMutation.isPending,
                     onClick: () => void loadPreview(record),
                   },
@@ -303,7 +302,7 @@ export function DirectorySyncPage() {
                   {
                     key: 'validate',
                     label: '验证连接',
-                    icon: <SafetyCertificateOutlined />,
+                    icon: <AnimatedIcon name="shield-check" />,
                     disabled: validateMutation.isPending,
                     onClick: async () => {
                       if (validating.current) return
@@ -324,7 +323,7 @@ export function DirectorySyncPage() {
                   {
                     key: 'edit',
                     label: '编辑',
-                    icon: <EditOutlined />,
+                    icon: <AnimatedIcon name="pencil" />,
                     onClick: () => openForm(record),
                   },
                 ]
@@ -334,7 +333,7 @@ export function DirectorySyncPage() {
                   {
                     key: 'sync',
                     label: '立即同步',
-                    icon: <CloudSyncOutlined />,
+                    icon: <AnimatedIcon name="cloud-sync" />,
                     disabled: writesBlocked || connectionsQuery.isError,
                     onClick: () => runSync(record),
                   },
@@ -363,7 +362,7 @@ export function DirectorySyncPage() {
             aria-label={saveBlocked ? '查看待核对草稿' : '新增目录连接'}
             size="small"
             type="primary"
-            icon={<PlusOutlined />}
+            icon={<AnimatedIcon name="plus" />}
             disabled={
               (writesBlocked && !saveBlocked) || readableQueryData(connectionsQuery) === undefined
             }
@@ -487,7 +486,13 @@ export function DirectorySyncPage() {
         width={960}
         open={Boolean(selected)}
         footer={null}
-        styles={{ header: { minHeight: 32 }, title: visuallyHiddenModalTitleStyle }}
+        destroyOnHidden
+        style={viewportModalStyle}
+        styles={{
+          ...operationModalStyles,
+          header: hiddenModalHeaderStyle,
+          title: visuallyHiddenModalTitleStyle,
+        }}
         onCancel={() => setSelectedId('')}
       >
         <Space wrap>

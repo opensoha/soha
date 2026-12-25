@@ -24,6 +24,8 @@ type desktopStubIdentityService struct {
 	beginAttemptID    string
 	beginURL          string
 	beginErr          error
+	providerID        string
+	providerIsSAML    bool
 	exchangeAttemptID string
 	exchangeCode      string
 	exchangeVerifier  string
@@ -41,6 +43,10 @@ func (s *desktopStubIdentityService) BeginDesktopAuthAttempt(_ context.Context, 
 	return s.beginURL, s.beginErr
 }
 
+func (s *desktopStubIdentityService) DesktopAuthAttemptProviderKind(_ context.Context, _ string) (string, bool) {
+	return s.providerID, s.providerIsSAML
+}
+
 func (s *desktopStubIdentityService) ConsumeDesktopAuthAttempt(_ context.Context, attemptID, code, verifier string) (domainidentity.AuthResult, error) {
 	s.exchangeAttemptID = attemptID
 	s.exchangeCode = code
@@ -52,7 +58,7 @@ func TestCreateDesktopAuthAttemptUsesRequestHostNotForwardedHost(t *testing.T) {
 	service := &desktopStubIdentityService{createResult: domainidentity.DesktopAuthAttempt{
 		AttemptID: "attempt-1", ExpiresAt: time.Now().UTC().Add(10 * time.Minute),
 	}}
-	handler := NewAuthHandler(service, nil, nil, cfgpkg.AuthConfig{})
+	handler := NewAuthHandler(service, nil, cfgpkg.AuthConfig{})
 	router := gin.New()
 	router.Use(apiMiddleware.TrustedRequestTLS([]string{"127.0.0.1/32"}))
 	router.POST("/api/v1/auth/desktop/attempts", handler.CreateDesktopAuthAttempt)
@@ -90,7 +96,7 @@ func TestCreateDesktopAuthAttemptUsesRequestHostNotForwardedHost(t *testing.T) {
 
 func TestStartDesktopAuthAttemptRedirectsOnceThroughService(t *testing.T) {
 	service := &desktopStubIdentityService{beginURL: "https://idp.example/authorize"}
-	handler := NewAuthHandler(service, nil, nil, cfgpkg.AuthConfig{})
+	handler := NewAuthHandler(service, nil, cfgpkg.AuthConfig{})
 	recorder := httptest.NewRecorder()
 	ctx, _ := gin.CreateTestContext(recorder)
 	ctx.Request = httptest.NewRequest(http.MethodGet, "/api/v1/auth/desktop/attempts/attempt-1/start", nil)
@@ -110,7 +116,7 @@ func TestStartDesktopAuthAttemptReturnsGoneForExpiredAttempt(t *testing.T) {
 		"desktop auth attempt is unknown or expired",
 		"桌面登录尝试不存在或已过期",
 	)}
-	handler := NewAuthHandler(service, nil, nil, cfgpkg.AuthConfig{})
+	handler := NewAuthHandler(service, nil, cfgpkg.AuthConfig{})
 	recorder := httptest.NewRecorder()
 	ctx, _ := gin.CreateTestContext(recorder)
 	ctx.Request = httptest.NewRequest(http.MethodGet, "/api/v1/auth/desktop/attempts/attempt-1/start", nil)
@@ -130,7 +136,7 @@ func TestExchangeDesktopAuthAttemptReturnsGoneForExpiredCode(t *testing.T) {
 		"desktop auth code is unknown, expired, or consumed",
 		"桌面登录代码不存在、已过期或已使用",
 	)}
-	handler := NewAuthHandler(service, nil, nil, cfgpkg.AuthConfig{})
+	handler := NewAuthHandler(service, nil, cfgpkg.AuthConfig{})
 	recorder := httptest.NewRecorder()
 	ctx, _ := gin.CreateTestContext(recorder)
 	ctx.Request = httptest.NewRequest(http.MethodPost, "/api/v1/auth/desktop/attempts/attempt-1/exchange", strings.NewReader(`{"code":"callback-code","codeVerifier":"abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQ"}`))
@@ -178,7 +184,7 @@ func TestDesktopAuthRejectsUnknownAndOversizedJSON(t *testing.T) {
 	for _, test := range tests {
 		t.Run(test.name, func(t *testing.T) {
 			service := &desktopStubIdentityService{}
-			handler := NewAuthHandler(service, nil, nil, cfgpkg.AuthConfig{})
+			handler := NewAuthHandler(service, nil, cfgpkg.AuthConfig{})
 			recorder := httptest.NewRecorder()
 			ctx, _ := gin.CreateTestContext(recorder)
 			ctx.Request = httptest.NewRequest(http.MethodPost, test.path, strings.NewReader(test.body))
@@ -205,7 +211,7 @@ func TestExchangeDesktopAuthAttemptDoesNotSetBrowserAuthCookies(t *testing.T) {
 			AccessToken: "access-token", RefreshToken: "refresh-token", TokenType: "Bearer", ExpiresIn: 300, ExpiresAt: expiresAt,
 		},
 	}}
-	handler := NewAuthHandler(service, nil, nil, cfgpkg.AuthConfig{JWT: cfgpkg.JWTConfig{RefreshTTL: time.Hour}})
+	handler := NewAuthHandler(service, nil, cfgpkg.AuthConfig{JWT: cfgpkg.JWTConfig{RefreshTTL: time.Hour}})
 	router := gin.New()
 	router.Use(apiMiddleware.TrustedRequestTLS([]string{"127.0.0.1/32"}))
 	router.POST("/api/v1/auth/desktop/attempts/:attemptID/exchange", handler.ExchangeDesktopAuthAttempt)
@@ -226,4 +232,63 @@ func TestExchangeDesktopAuthAttemptDoesNotSetBrowserAuthCookies(t *testing.T) {
 	if got := recorder.Header().Get("Cache-Control"); !strings.Contains(got, "no-store") {
 		t.Fatalf("Cache-Control = %q, want no-store", got)
 	}
+}
+
+func TestStartDesktopAuthAttemptCookiePolicyByProviderKind(t *testing.T) {
+	t.Run("saml sets SameSite=None federation cookie", func(t *testing.T) {
+		service := &desktopStubIdentityService{
+			beginURL:       "https://idp.example/sso",
+			providerID:     "saml-corp",
+			providerIsSAML: true,
+		}
+		handler := NewAuthHandler(service, nil, cfgpkg.AuthConfig{})
+		router := gin.New()
+		router.Use(apiMiddleware.TrustedRequestTLS([]string{"127.0.0.1/32"}))
+		router.GET("/api/v1/auth/desktop/attempts/:attemptID/start", handler.StartDesktopAuthAttempt)
+		recorder := httptest.NewRecorder()
+		req := httptest.NewRequest(http.MethodGet, "/api/v1/auth/desktop/attempts/attempt-saml/start", nil)
+		req.RemoteAddr = "127.0.0.1:50000"
+		req.Header.Set("X-Forwarded-Proto", "https")
+
+		router.ServeHTTP(recorder, req)
+
+		if recorder.Code != http.StatusTemporaryRedirect {
+			t.Fatalf("status=%d body=%s", recorder.Code, recorder.Body.String())
+		}
+		var found *http.Cookie
+		for _, ck := range recorder.Result().Cookies() {
+			if ck.Name == hostFederationTxCookieName {
+				found = ck
+				break
+			}
+		}
+		if found == nil {
+			t.Fatalf("expected %s cookie for SAML, got %#v", hostFederationTxCookieName, recorder.Result().Cookies())
+		}
+		if found.SameSite != http.SameSiteNoneMode || !found.Secure {
+			t.Fatalf("SAML federation cookie = %#v, want SameSite=None and Secure", found)
+		}
+	})
+
+	t.Run("soha skips federation tx cookie", func(t *testing.T) {
+		service := &desktopStubIdentityService{
+			beginURL:       "/auth/device?attempt=attempt-soha",
+			providerID:     "soha",
+			providerIsSAML: false,
+		}
+		handler := NewAuthHandler(service, nil, cfgpkg.AuthConfig{})
+		recorder := httptest.NewRecorder()
+		ctx, _ := gin.CreateTestContext(recorder)
+		ctx.Request = httptest.NewRequest(http.MethodGet, "/api/v1/auth/desktop/attempts/attempt-soha/start", nil)
+		ctx.Params = gin.Params{{Key: "attemptID", Value: "attempt-soha"}}
+
+		handler.StartDesktopAuthAttempt(ctx)
+
+		if recorder.Code != http.StatusTemporaryRedirect {
+			t.Fatalf("status=%d body=%s", recorder.Code, recorder.Body.String())
+		}
+		if cookies := recorder.Result().Cookies(); len(cookies) != 0 {
+			t.Fatalf("expected no federation cookie for soha provider, got %#v", cookies)
+		}
+	})
 }

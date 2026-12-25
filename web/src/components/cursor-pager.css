@@ -1,0 +1,43 @@
+.soha-cursor-pager {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 6px;
+  padding: 10px 16px;
+  border-top: 1px solid var(--soha-line);
+  flex: none;
+}
+
+.soha-cursor-pager__btn.ant-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  min-width: 28px;
+  height: 28px;
+  padding: 0;
+  border: 1px solid transparent;
+  border-radius: var(--soha-radius-xs, 6px);
+  color: var(--soha-text-secondary);
+}
+
+.soha-cursor-pager__btn.ant-btn:hover:not(:disabled) {
+  background: var(--soha-slot);
+  color: var(--soha-text-primary);
+}
+
+.soha-cursor-pager__page {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 28px;
+  height: 28px;
+  padding-inline: 8px;
+  border: 1px solid var(--soha-primary);
+  border-radius: var(--soha-radius-xs, 6px);
+  background: var(--soha-paper);
+  color: var(--soha-primary);
+  font-size: 13px;
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
+}

@@ -7,31 +7,41 @@ import enUS from 'antd/locale/en_US'
 import App from './App'
 import { GlobalApiErrorHandler } from './components/global-api-error-handler'
 import { SessionQueryProvider } from './components/session-query-provider'
-import { useBrandingSettings } from '@/features/settings/use-branding-settings'
 import { I18nProvider } from './i18n'
 import { usePreferencesStore } from './stores/preferences-store'
 import {
   applyAppTheme,
   DEFAULT_APP_THEME_ID,
+  DEFAULT_THEME_COLOR_OVERRIDES,
   getAntdTheme,
   readStoredThemePreference,
   resolveThemeMode,
   watchSystemThemeMode,
   watchSystemMotion,
 } from './theme/app-theme'
-import {
-  applyBrandingSettings,
-  persistBrandingSettings,
-  readStoredBrandingSettings,
-} from './utils/branding'
 import { installBrowserPopGuard } from './utils/browser-pop-guard'
+import { getDefaultNotificationPlacement } from './utils/notification-placement'
 import './styles/globals.css'
 import './styles/shared-surfaces.css'
 
 const storedThemePreference = readStoredThemePreference()
+const initialResolvedTheme = resolveThemeMode(storedThemePreference.themeMode)
 
-applyAppTheme(DEFAULT_APP_THEME_ID, storedThemePreference.themeMode)
-applyBrandingSettings(readStoredBrandingSettings())
+applyAppTheme(
+  DEFAULT_APP_THEME_ID,
+  storedThemePreference.themeMode,
+  storedThemePreference.accentColor,
+  initialResolvedTheme === 'dark'
+    ? storedThemePreference.darkCanvasColor
+    : storedThemePreference.lightCanvasColor,
+  {
+    cornerRadius: storedThemePreference.cornerRadius,
+    colors:
+      initialResolvedTheme === 'dark'
+        ? storedThemePreference.themeColors.dark
+        : storedThemePreference.themeColors.light,
+  },
+)
 
 function AppProviders() {
   const localeCode = usePreferencesStore((state) => state.localeCode)
@@ -39,22 +49,23 @@ function AppProviders() {
   const accentColor = usePreferencesStore((state) => state.accentColor)
   const lightCanvasColor = usePreferencesStore((state) => state.lightCanvasColor)
   const darkCanvasColor = usePreferencesStore((state) => state.darkCanvasColor)
-  const paperGrain = usePreferencesStore((state) => state.paperGrain)
-  const overviewHeroStyle = usePreferencesStore((state) => state.overviewHeroStyle)
-  const overviewGradientPreset = usePreferencesStore((state) => state.overviewGradientPreset)
-  const overviewGradientStops = usePreferencesStore((state) => state.overviewGradientStops)
+  const themeColors = usePreferencesStore(
+    (state) => state.themeColors ?? DEFAULT_THEME_COLOR_OVERRIDES,
+  )
   const cornerRadius = usePreferencesStore((state) => state.cornerRadius)
-  const brandingQuery = useBrandingSettings()
   const [systemThemeVersion, setSystemThemeVersion] = React.useState(0)
 
   React.useEffect(() => setSystemThemeVersion((current) => current + 1), [])
 
-  React.useEffect(() => {
-    if (!brandingQuery.isSuccess || !brandingQuery.data?.data) return
-    const branding = brandingQuery.data.data
-    applyBrandingSettings(branding)
-    persistBrandingSettings(branding)
-  }, [brandingQuery.data, brandingQuery.isSuccess])
+  const notificationConfig = React.useMemo(
+    () => ({
+      placement: getDefaultNotificationPlacement(),
+      top: 16,
+      maxCount: 3,
+      stack: false as const,
+    }),
+    [],
+  )
 
   React.useEffect(() => {
     if (themeMode !== 'system') return undefined
@@ -66,36 +77,38 @@ function AppProviders() {
     [themeMode, systemThemeVersion],
   )
   const activeCanvasColor = resolvedThemeMode === 'dark' ? darkCanvasColor : lightCanvasColor
+  const activeModeColors = resolvedThemeMode === 'dark' ? themeColors.dark : themeColors.light
 
   React.useEffect(
     () =>
       watchSystemMotion(() => {
         applyAppTheme(DEFAULT_APP_THEME_ID, themeMode, accentColor, activeCanvasColor, {
-          paperGrain,
-          overviewHeroStyle,
-          overviewGradientPreset,
-          overviewGradientStops,
           cornerRadius,
+          colors: activeModeColors,
         })
         setSystemThemeVersion((current) => current + 1)
       }),
-    [
-      accentColor,
-      activeCanvasColor,
-      cornerRadius,
-      overviewGradientPreset,
-      overviewGradientStops,
-      overviewHeroStyle,
-      paperGrain,
-      themeMode,
-    ],
+    [accentColor, activeCanvasColor, activeModeColors, cornerRadius, themeMode],
   )
 
   const antdTheme = React.useMemo(() => {
-    const theme = getAntdTheme(resolvedThemeMode, accentColor, activeCanvasColor, cornerRadius)
+    const theme = getAntdTheme(
+      resolvedThemeMode,
+      accentColor,
+      activeCanvasColor,
+      cornerRadius,
+      activeModeColors,
+    )
     // Keep Antd's motion provider present from the first render to preserve page state.
     return systemThemeVersion === 0 ? { ...theme, token: { ...theme.token, motion: false } } : theme
-  }, [accentColor, activeCanvasColor, cornerRadius, resolvedThemeMode, systemThemeVersion])
+  }, [
+    accentColor,
+    activeCanvasColor,
+    activeModeColors,
+    cornerRadius,
+    resolvedThemeMode,
+    systemThemeVersion,
+  ])
 
   return (
     <ConfigProvider
@@ -104,13 +117,13 @@ function AppProviders() {
       tooltip={{
         styles: {
           container: {
-            border: '1px solid var(--soha-border-color)',
+            border: '1px solid var(--soha-tip-border)',
             boxShadow: 'var(--soha-shadow-soft)',
           },
         },
       }}
     >
-      <AntdApp>
+      <AntdApp notification={notificationConfig}>
         <GlobalApiErrorHandler />
         <I18nProvider>
           <App />

@@ -1,5 +1,5 @@
 .soha-session-assembly-card.ant-card {
-  border-color: var(--soha-border-color);
+  border-color: var(--soha-line);
   border-radius: var(--soha-radius-panel);
   box-shadow: none;
 }
@@ -17,6 +17,18 @@
 }
 
 @media (max-width: 760px) {
+  .soha-session-assembly-card__select {
+    width: 100%;
+  }
+}
+
+@container soha-stage (max-width: 760px) {
+  .soha-session-assembly-card__select {
+    width: 100%;
+  }
+}
+
+@container soha-inspector (max-width: 480px) {
   .soha-session-assembly-card__select {
     width: 100%;
   }

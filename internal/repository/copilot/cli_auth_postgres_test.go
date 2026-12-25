@@ -59,7 +59,7 @@ func newCLIIdentityFixture(t *testing.T, auditors ...appidentity.AuditRecorder) 
 	if err != nil {
 		t.Fatal(err)
 	}
-	cfg := appconfig.Auth{CLI: appconfig.CLIAuth{Enabled: true, AllowPassword: true, PublicURL: "https://soha.example.test"}, JWT: appconfig.JWT{Secret: uuid.NewString(), Issuer: "task115-cli-test", AccessTTL: time.Minute, RefreshTTL: time.Hour}}
+	cfg := appconfig.Auth{CLI: appconfig.CLIAuth{Enabled: true, PublicURL: "https://soha.example.test"}, JWT: appconfig.JWT{Secret: uuid.NewString(), Issuer: "task115-cli-test", AccessTTL: time.Minute, RefreshTTL: time.Hour}}
 	var auditor appidentity.AuditRecorder
 	if len(auditors) > 0 {
 		auditor = auditors[0]
@@ -143,7 +143,6 @@ func TestCLIAuthenticationWithPostgres(t *testing.T) {
 	t.Run("claim_pkce_and_encrypted_receipt", testCLIClaimPkceAndEncryptedReceipt)
 	t.Run("cancel_claim_race", testCLICancelClaimRace)
 	t.Run("shared_poll_and_admission", testCLISharedPollAndAdmission)
-	t.Run("password_account_admission", testCLIPasswordAccountAdmission)
 	t.Run("active_capacity_hot_requests", testCLIActiveCapacityHotRequests)
 	t.Run("issuance_atomic_rollback", testCLIIssuanceAtomicRollback)
 	t.Run("issued_grant_admission", testCLIIssuedGrantAdmission)
@@ -208,9 +207,6 @@ func testCLILoginDisabledExistingSessions(t *testing.T) {
 	disabled := f.serviceWithConfig(cfg)
 	if _, err := disabled.ExchangeCLIDeviceToken(f.ctx, domainidentity.CLIDeviceTokenRequest{DeviceCode: pending.DeviceCode, CodeVerifier: pendingVerifier, ClaimRequestID: uuid.NewString()}); !errors.Is(err, apperrors.ErrAccessDenied) {
 		t.Fatal("disabled login issued a session from an approved device grant", err)
-	}
-	if _, err := disabled.LoginCLIWithPassword(f.ctx, f.owner, "cli-test-only-password", "127.0.0.1"); !errors.Is(err, apperrors.ErrAccessDenied) {
-		t.Fatal("disabled login issued a password session", err)
 	}
 	recovered, err := disabled.ExchangeCLIDeviceToken(f.ctx, domainidentity.CLIDeviceTokenRequest{DeviceCode: issued.DeviceCode, CodeVerifier: issuedVerifier, ClaimRequestID: claimID})
 	if err != nil || recovered.Tokens.SessionID != first.Tokens.SessionID || recovered.Tokens.RefreshToken != first.Tokens.RefreshToken {
@@ -428,45 +424,29 @@ func testCLISharedPollAndAdmission(t *testing.T) {
 	f.grant(t, "127.0.0.2")
 }
 
-func testCLIPasswordAccountAdmission(t *testing.T) {
-	f := newCLIIdentityFixture(t)
-	for i := 0; i < 10; i++ {
-		login, service := f.owner, f.service
-		if i%2 == 1 {
-			login, service = "  "+strings.ToUpper(f.owner+"@example.test")+"  ", f.replica
-		}
-		if _, err := service.LoginCLIWithPassword(f.ctx, login, "wrong-test-password", fmt.Sprintf("198.18.0.%d", i+1)); !errors.Is(err, apperrors.ErrUnauthorized) {
-			t.Fatal("allowed password attempt did not reach ordinary authentication")
-		}
-	}
-	_, err := f.replica.LoginCLIWithPassword(f.ctx, f.owner, "cli-test-only-password", "198.18.0.100")
-	var limited *appidentity.CLIPollError
-	if !errors.As(err, &limited) || limited.Code != "rate_limited" {
-		t.Fatal("distributed sources or login aliases bypassed account budget")
-	}
-	if _, err := f.service.LoginCLIWithPassword(f.ctx, f.other, "cli-test-only-password", "198.18.0.100"); err != nil {
-		t.Fatal("account rejection blocked an unrelated account")
-	}
-	var before, after int64
-	if err := f.db.Table("cli_auth_budgets").Count(&before).Error; err != nil {
+func (f cliIdentityFixture) issueCLISessionForUser(t *testing.T, userID, source string) domainidentity.AuthResult {
+	t.Helper()
+	verifier := strings.Repeat("v", 43)
+	sum := sha256.Sum256([]byte(verifier))
+	grant, err := f.service.CreateCLIDeviceAuthorization(f.ctx, domainidentity.CLIDeviceCreate{ClientID: "soha-cli", CodeChallenge: base64.RawURLEncoding.EncodeToString(sum[:]), CodeChallengeMethod: "S256", DeviceName: "Isolated terminal", ClientVersion: "test"}, source)
+	if err != nil {
 		t.Fatal(err)
 	}
-	if err := f.db.Exec(`UPDATE cli_auth_budgets SET count=1000 WHERE bucket='password:global'`).Error; err != nil {
+	u, err := url.Parse(grant.VerificationURI)
+	if err != nil {
 		t.Fatal(err)
 	}
-	_, err = f.replica.LoginCLIWithPassword(f.ctx, "unknown-test-account", "wrong-test-password", "198.18.0.101")
-	if !errors.As(err, &limited) || limited.Code != "rate_limited" {
-		t.Fatal("global password admission was bypassed")
-	}
-	if err := f.db.Table("cli_auth_budgets").Count(&after).Error; err != nil || before != after {
-		t.Fatal("global rejection retained new source/account budget rows")
-	}
-	if err := f.db.Exec(`UPDATE cli_auth_budgets SET expires_at=CURRENT_TIMESTAMP - INTERVAL '1 second'`).Error; err != nil {
+	handle := strings.TrimPrefix(u.Fragment, "handle=")
+	p, a, _ := f.browser(t, userID)
+	c, err := f.service.InspectCLIDeviceAuthorization(f.ctx, p, a, "https://soha.example.test", "127.0.0.1", domainidentity.CLIDeviceInspect{VerificationHandle: handle, UserCode: grant.UserCode})
+	if err != nil {
 		t.Fatal(err)
 	}
-	if _, err := f.replica.LoginCLIWithPassword(f.ctx, f.owner+"@example.test", "cli-test-only-password", "198.18.0.1"); err != nil {
-		t.Fatal("expired password budgets did not recover")
+	r, err := f.replica.DecideCLIDeviceAuthorization(f.ctx, p, a, "https://soha.example.test", "127.0.0.1", domainidentity.CLIDeviceDecision{VerificationHandle: handle, UserCode: grant.UserCode, ConfirmationID: c.ConfirmationID, Decision: "approve"})
+	if err != nil || r.Status != "approved" {
+		t.Fatal("device approval failed", err)
 	}
+	return f.claim(t, grant, verifier, uuid.NewString())
 }
 
 func testCLIActiveCapacityHotRequests(t *testing.T) {
@@ -793,11 +773,8 @@ func testCLISessionPolicyAndAuthority(t *testing.T) {
 
 func testCLISlidingIdleRespectsAbsolute(t *testing.T) {
 	f := newCLIIdentityFixture(t)
-	first, err := f.service.LoginCLIWithPassword(f.ctx, f.owner, "cli-test-only-password", "127.0.0.1")
-	if err != nil {
-		t.Fatal(err)
-	}
-	if err = f.db.Exec(`UPDATE sessions SET expires_at=NOW()+INTERVAL '2 minutes' WHERE id=?`, first.Tokens.SessionID).Error; err != nil {
+	first := f.issueCLISessionForUser(t, f.owner, "127.0.0.1")
+	if err := f.db.Exec(`UPDATE sessions SET expires_at=NOW()+INTERVAL '2 minutes' WHERE id=?`, first.Tokens.SessionID).Error; err != nil {
 		t.Fatal(err)
 	}
 	before := readCLISessionIdleDeadline(t, f.db, first.Tokens.SessionID)
@@ -811,7 +788,7 @@ func testCLISlidingIdleRespectsAbsolute(t *testing.T) {
 	}
 	// Move only the persisted absolute deadline to a near-boundary fixture.
 	absolute := time.Now().UTC().Add(time.Minute).Truncate(time.Microsecond)
-	if err = f.db.Exec(`UPDATE sessions SET metadata=jsonb_set(metadata::jsonb,'{cliAbsoluteExpiresAt}',to_jsonb(?::text)) WHERE id=?`, absolute.Format(time.RFC3339Nano), first.Tokens.SessionID).Error; err != nil {
+	if err := f.db.Exec(`UPDATE sessions SET metadata=jsonb_set(metadata::jsonb,'{cliAbsoluteExpiresAt}',to_jsonb(?::text)) WHERE id=?`, absolute.Format(time.RFC3339Nano), first.Tokens.SessionID).Error; err != nil {
 		t.Fatal(err)
 	}
 	bounded, err := f.service.RefreshCLISession(f.ctx, domainidentity.CLIRefreshRequest{RefreshToken: next.Tokens.RefreshToken, RefreshRequestID: uuid.NewString()})
@@ -831,10 +808,7 @@ func readCLISessionIdleDeadline(t *testing.T, db *gorm.DB, sessionID string) tim
 
 func testCLISessionExpiry(t *testing.T, expiry string) {
 	f := newCLIIdentityFixture(t)
-	r, err := f.service.LoginCLIWithPassword(f.ctx, f.owner, "cli-test-only-password", "127.0.0.1")
-	if err != nil {
-		t.Fatal(err)
-	}
+	r := f.issueCLISessionForUser(t, f.owner, "127.0.0.1")
 	if r.Tokens.RefreshExpiresAt == nil || time.Until(*r.Tokens.RefreshExpiresAt) < 7*24*time.Hour-time.Minute || r.Tokens.SessionAbsoluteExpiresAt == nil || time.Until(*r.Tokens.SessionAbsoluteExpiresAt) < 30*24*time.Hour-time.Minute {
 		t.Fatal("default idle/absolute policy was not applied")
 	}
@@ -871,10 +845,7 @@ func testCLICurrentPermissionsAndDisabledUser(t *testing.T) {
 	if err := f.users.ReplaceRoleBindings(f.ctx, f.owner, []string{wide}); err != nil {
 		t.Fatal(err)
 	}
-	r, err := f.service.LoginCLIWithPassword(f.ctx, f.owner, "cli-test-only-password", "127.0.0.1")
-	if err != nil {
-		t.Fatal(err)
-	}
+	r := f.issueCLISessionForUser(t, f.owner, "127.0.0.1")
 	if err := f.users.ReplaceRoleBindings(f.ctx, f.owner, []string{narrow}); err != nil {
 		t.Fatal(err)
 	}
@@ -891,10 +862,7 @@ func testCLICurrentPermissionsAndDisabledUser(t *testing.T) {
 	if _, err := f.service.RefreshCLISession(f.ctx, domainidentity.CLIRefreshRequest{RefreshToken: next.Tokens.RefreshToken, RefreshRequestID: uuid.NewString()}); !errors.Is(err, apperrors.ErrAccessDenied) {
 		t.Fatal("empty permission intersection did not fail closed")
 	}
-	enabled, err := f.service.LoginCLIWithPassword(f.ctx, f.other, "cli-test-only-password", "127.0.0.2")
-	if err != nil {
-		t.Fatal(err)
-	}
+	enabled := f.issueCLISessionForUser(t, f.other, "127.0.0.2")
 	if err := f.db.Exec(`UPDATE users SET status='disabled',authz_version=authz_version+1 WHERE id=?`, f.other).Error; err != nil {
 		t.Fatal(err)
 	}

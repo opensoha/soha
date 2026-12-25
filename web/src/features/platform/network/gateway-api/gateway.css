@@ -67,3 +67,8 @@
     grid-template-columns: minmax(0, 1fr);
   }
 }
+@container soha-stage (max-width: 810px) {
+  .soha-gateway-listener-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}

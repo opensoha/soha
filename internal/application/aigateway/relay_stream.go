@@ -15,7 +15,7 @@ import (
 )
 
 func (s *Service) RelayLLMWebSocket(ctx context.Context, principal domainidentity.Principal, accessCtx domainidentity.AccessContext, req LLMRelayHTTPRequest, upgrade relayport.UpgradeWebSocket) error {
-	if !s.relayConfig.Enabled {
+	if !s.currentRelayConfig().Enabled {
 		return fmt.Errorf("%w: AI Gateway LLM relay is disabled", apperrors.ErrNotFound)
 	}
 	if normalizeRelayProviderKind(req.ProviderKind) != "openai" || strings.TrimSpace(req.Endpoint) != "realtime" {
@@ -129,16 +129,17 @@ func (s *Service) proxyRelayWebSocket(ctx context.Context, principal domainident
 	}
 	defer release()
 
-	if err := s.requireRelayTransport(); err != nil {
+	cfg, transport := s.currentRelayState()
+	if err := validateRelayTransportValue(transport); err != nil {
 		return false, false, err
 	}
 	apiKey, err := s.decryptRelayAPIKey(selection.upstream.APIKeyCiphertext)
 	if err != nil {
 		return false, false, err
 	}
-	result, err := s.relayTransport.WebSocket(ctx, relayProviderRequest(req), relayProviderTarget(selection.upstream, selection.route), relayport.WebSocketOptions{
+	result, err := transport.WebSocket(ctx, relayProviderRequest(req), relayProviderTarget(selection.upstream, selection.route), relayport.WebSocketOptions{
 		APIKey: apiKey, PublicModel: publicModel,
-		DialTimeout: relayWebSocketDialTimeout(s.relayConfig), IdleTimeout: s.relayConfig.StreamIdleTimeout,
+		DialTimeout: relayWebSocketDialTimeout(cfg), IdleTimeout: cfg.StreamIdleTimeout,
 		Upgrade: func(headers http.Header) (relayport.WebSocketConn, error) {
 			writeRelayRouteTraceHeaders(headers, req, selection, publicModel, true, http.StatusSwitchingProtocols, relayCacheBypass)
 			return upgrade(headers)

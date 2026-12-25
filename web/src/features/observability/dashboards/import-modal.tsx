@@ -1,9 +1,8 @@
 import { ContextFeedback } from '@/components/context-feedback'
-import { operationModalStyles } from '@/components/modal-styles'
+import { operationModalStyles, viewportModalStyle } from '@/components/modal-styles'
 import { ReadFeedback } from '@/components/request-feedback'
 import { useOperationMutation } from '@/components/use-operation-mutation'
 import { queryAccessDenied, readableQueryData } from '@/utils/query-feedback'
-import { UploadOutlined } from '@ant-design/icons'
 import type {
   ObservabilityDashboardImportResult,
   ObservabilityGrafanaDashboardImportInput,
@@ -17,6 +16,7 @@ import '../observability-pages.css'
 import { observabilityDashboardMutations } from './mutations'
 import { observabilityDashboardQueries } from './queries'
 import { dashboardTemplateJSON, dashboardTemplates } from './templates'
+import { AnimatedIcon } from '@/components/animated-icon'
 
 const maxDashboardBytes = 2 * 1024 * 1024
 
@@ -114,7 +114,7 @@ export function ImportDashboardModal({
   return (
     <Modal
       className="soha-observability-modal"
-      style={{ top: 32 }}
+      style={viewportModalStyle}
       classNames={{
         body: 'soha-observability-modal-body',
         header: 'soha-observability-modal-header',
@@ -217,7 +217,7 @@ export function ImportDashboardModal({
               maxCount={1}
               onChange={({ fileList: nextFiles }) => setFileList(nextFiles.slice(-1))}
             >
-              <Button icon={<UploadOutlined />}>选择 JSON</Button>
+              <Button icon={<AnimatedIcon name="upload" />}>选择 JSON</Button>
             </Upload>
           </Space>
         )}

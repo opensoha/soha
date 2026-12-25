@@ -7,7 +7,6 @@ import (
 	"net/url"
 	"strconv"
 	"strings"
-	"time"
 
 	"github.com/opensoha/soha/contracts/gen/go/sohaapi"
 	portalinboxhandler "github.com/opensoha/soha/internal/api/handlers/portalinbox"
@@ -15,29 +14,33 @@ import (
 	appaccess "github.com/opensoha/soha/internal/application/access"
 	appaigateway "github.com/opensoha/soha/internal/application/aigateway"
 	appapphosting "github.com/opensoha/soha/internal/application/apphosting"
+	appasset "github.com/opensoha/soha/internal/application/asset"
 	appdelivery "github.com/opensoha/soha/internal/application/delivery"
 	appnetworkaccess "github.com/opensoha/soha/internal/application/networkaccess"
 	appinbox "github.com/opensoha/soha/internal/application/portalinbox"
-	appworkflow "github.com/opensoha/soha/internal/application/workflow"
 	domainaigateway "github.com/opensoha/soha/internal/domain/aigateway"
 	domaindelivery "github.com/opensoha/soha/internal/domain/delivery"
 	identity "github.com/opensoha/soha/internal/domain/identity"
 	domainnetworkaccess "github.com/opensoha/soha/internal/domain/networkaccess"
 	inbox "github.com/opensoha/soha/internal/domain/portalinbox"
+	domainworkflow "github.com/opensoha/soha/internal/domain/workflow"
 	cfgpkg "github.com/opensoha/soha/internal/infrastructure/config"
 	"github.com/opensoha/soha/internal/platform/apperrors"
 )
 
 const portalInboxSourceLimit = 200
 
-func wirePortalInbox(deps *apiroutes.Dependencies, modules cfgpkg.ModulesConfig, repos *repositories, core *coreServices, delivery *deliveryServices, gateway *gatewayServices, heya *portalHeyaSource) {
+func wirePortalInbox(deps *apiroutes.Dependencies, modules cfgpkg.ModulesConfig, repos *repositories, core *coreServices, delivery *deliveryServices, gateway *gatewayServices, heya *portalHeyaSource, assetSource *appasset.Service) {
 	opts := []appinbox.Option{
-		appinbox.WithDeliverySource(portalDeliverySource{delivery.workflowService, repos.workflowRepository, delivery.deliveryService, repos.deliveryRepository}),
+		appinbox.WithDeliverySource(portalDeliverySource{delivery.deliveryService, repos.deliveryRepository}),
 		appinbox.WithAppHostingSource(portalAppHostingSource{core.appHostingService, core.permissionResolver}),
 		appinbox.WithNetworkAccessSource(portalNetworkSource{core.networkEndpointResponseService}),
 		appinbox.WithAIGatewaySource(portalGatewaySource{gateway.aiGatewayService}),
-		appinbox.WithModuleEnabledChecker(portalInboxModules(modules)),
+		appinbox.WithModuleEnabledChecker(portalInboxModules(modules, core.runtimeConfigService)),
 		appinbox.WithAuditRecorder(core.auditService),
+	}
+	if assetSource != nil {
+		opts = append(opts, appinbox.WithAssetSource(assetSource))
 	}
 	if heya != nil {
 		opts = append(opts, appinbox.WithHeyaSource(heya), appinbox.WithHeyaDecisionItems(heya.listDecisionItems))
@@ -51,19 +54,36 @@ func wirePortalInbox(deps *apiroutes.Dependencies, modules cfgpkg.ModulesConfig,
 	deps.PortalInbox = portalinboxhandler.New(inboxService)
 }
 
-func portalInboxModules(modules cfgpkg.ModulesConfig) appinbox.ModuleEnabledChecker {
+func portalInboxModules(modules cfgpkg.ModulesConfig, runtimeCfg interface{ ModuleEnabled(string) bool }) appinbox.ModuleEnabledChecker {
 	return func(key string) (bool, string) {
 		switch key {
 		case appinbox.ModuleKeyDelivery:
+			if runtimeCfg != nil {
+				return runtimeCfg.ModuleEnabled("delivery"), ""
+			}
 			return modules.Delivery.Enabled, ""
 		case appinbox.ModuleKeyAppHosting:
 			return true, "" // App hosting routes have no module toggle.
 		case appinbox.ModuleKeyNetworkAccess:
+			if runtimeCfg != nil {
+				return runtimeCfg.ModuleEnabled("security"), ""
+			}
 			return modules.Security.Enabled, ""
 		case appinbox.ModuleKeyHeya:
+			if runtimeCfg != nil {
+				return runtimeCfg.ModuleEnabled("ai"), ""
+			}
 			return modules.AI.Enabled, ""
 		case appinbox.ModuleKeyAIGateway:
+			if runtimeCfg != nil {
+				return runtimeCfg.ModuleEnabled("ai_gateway") || runtimeCfg.ModuleEnabled("aiGateway"), ""
+			}
 			return modules.AIGateway.Enabled, ""
+		case appinbox.ModuleKeyAsset:
+			if runtimeCfg != nil {
+				return runtimeCfg.ModuleEnabled("asset") || runtimeCfg.ModuleEnabled("cmdb"), ""
+			}
+			return modules.Asset.Enabled || modules.CMDB.Enabled, ""
 		default:
 			return false, ""
 		}
@@ -71,37 +91,27 @@ func portalInboxModules(modules cfgpkg.ModulesConfig) appinbox.ModuleEnabledChec
 }
 
 type portalDeliverySource struct {
-	workflows  *appworkflow.Service
-	runReader  appworkflow.PendingRunApprovalReader
 	plans      *appdelivery.Service
 	planReader appdelivery.PendingPlanApprovalReader
 }
 
 func (s portalDeliverySource) ListDeliveryItems(ctx context.Context, principal identity.Principal) ([]inbox.Item, error) {
-	runs, err := s.workflows.ListPendingRunApprovals(ctx, principal, s.runReader, portalInboxSourceLimit)
-	if err != nil {
-		return nil, err
-	}
-	items := make([]inbox.Item, 0, len(runs))
-	for _, run := range runs {
-		created, _ := time.Parse(time.RFC3339Nano, run.CreatedAt)
-		items = append(items, inbox.Item{
-			SubKind: inbox.SubKindDeliveryWorkflow, SourceID: run.ID, Title: run.WorkflowName, CreatedAt: created,
-			ResourceName: run.DeploymentName, EnvironmentOrScope: run.Namespace, CanApprove: true, CanReject: true,
-			TargetPath: "/workflows/" + url.PathEscape(run.ID),
-		})
-	}
 	plans, err := s.plans.ListPendingPlanApprovals(ctx, principal, s.planReader, portalInboxSourceLimit)
 	if err != nil {
 		return nil, err
 	}
+	items := make([]inbox.Item, 0, len(plans))
 	for _, plan := range plans {
+		targetPath := "/delivery/batches"
+		if plan.Source != domainworkflow.ScopeDeliveryBatch && plan.ApplicationID != "" {
+			targetPath = "/applications/" + url.PathEscape(plan.ApplicationID)
+		}
 		items = append(items, inbox.Item{
 			SubKind: inbox.SubKindDeliveryPlan, SourceID: plan.ID, Title: plan.ApplicationName, Summary: plan.TargetSummary,
 			ResourceName: plan.ApplicationName, EnvironmentOrScope: plan.EnvironmentKey, RequesterUserID: plan.CreatedBy,
 			RiskLevel: inbox.RiskLevel(plan.RiskLevel), CreatedAt: plan.CreatedAt,
 			CanApprove: plan.CreatedBy != principal.UserID, CanReject: plan.CreatedBy != principal.UserID,
-			TargetPath: "/applications/" + url.PathEscape(plan.ApplicationID),
+			TargetPath: targetPath,
 		})
 	}
 	return items, nil
@@ -109,13 +119,6 @@ func (s portalDeliverySource) ListDeliveryItems(ctx context.Context, principal i
 
 func (s portalDeliverySource) DecideDelivery(ctx context.Context, principal identity.Principal, kind, id string, input inbox.DecisionInput) (inbox.DecisionResult, error) {
 	switch kind {
-	case inbox.SubKindDeliveryWorkflow:
-		if input.Decision == inbox.DecisionApprove {
-			_, err := s.workflows.Approve(ctx, principal, id, input.Reason)
-			return inbox.DecisionResult{}, err
-		}
-		_, err := s.workflows.Reject(ctx, principal, id, input.Reason)
-		return inbox.DecisionResult{}, err
 	case inbox.SubKindDeliveryPlan:
 		_, err := s.plans.DecideDeliveryPlanApproval(ctx, principal, id, domaindelivery.DeliveryPlanApprovalInput{Action: string(input.Decision), Comment: input.Reason})
 		return inbox.DecisionResult{}, err

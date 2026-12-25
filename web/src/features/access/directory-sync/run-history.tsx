@@ -1,7 +1,7 @@
 import { Button, Typography } from 'antd'
 import { AdminTable } from '@/components/admin-table'
 import type { TableColumnsType } from 'antd'
-import { StopOutlined } from '@ant-design/icons'
+import { AnimatedIcon } from '@/components/animated-icon'
 import { ManagementState } from '@/components/management-list'
 import { StatusTag } from '@/components/status-tag'
 import { formatDateTime } from '@/utils/time'
@@ -65,7 +65,7 @@ export function DirectoryRunHistory({
   return (
     <>
       {canSync && activeRun ? (
-        <Button danger size="small" icon={<StopOutlined />} onClick={() => onCancel(activeRun.id)}>
+        <Button danger size="small" icon={<AnimatedIcon name="circle-stop" />} onClick={() => onCancel(activeRun.id)}>
           取消当前同步
         </Button>
       ) : null}

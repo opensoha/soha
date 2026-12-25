@@ -70,6 +70,7 @@ function defaultHeyaReads(url: URL, method: string): MockResponse {
 
 export async function installMocks(context: BrowserContext, page: Page, resolve?: MockResolver) {
   const evidence: BrowserEvidence = { fatal: [], failures: [], missing: [], requests: [] }
+  let uiPreferences: unknown = null
   page.on('pageerror', (error) => {
     // Playwright's `serviceWorkers: 'block'` init script touches `navigator.serviceWorker` in every frame,
     // which Chromium forbids inside opaque-origin `<iframe sandbox="allow-scripts">` frames.
@@ -119,7 +120,12 @@ export async function installMocks(context: BrowserContext, page: Page, resolve?
     }
     if (!url.pathname.startsWith('/api/')) return route.continue()
     evidence.requests.push(url.pathname + url.search)
-    const selected = await resolve?.(url, request.method(), request)
+    let selected = await resolve?.(url, request.method(), request)
+    if (!selected && url.pathname === '/api/v1/auth/profile/ui-preferences' && !url.search) {
+      if (request.method() === 'PUT') uiPreferences = request.postDataJSON()
+      if (request.method() === 'GET' || request.method() === 'PUT')
+        selected = { body: { data: uiPreferences } }
+    }
     const body = baselineResponse(url.pathname)
     const scoped =
       url.pathname === '/api/v1/clusters/cluster-a/resources/graph'

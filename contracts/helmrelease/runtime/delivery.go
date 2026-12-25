@@ -21,6 +21,7 @@ import (
 	"helm.sh/helm/v4/pkg/action"
 	"helm.sh/helm/v4/pkg/chart"
 	"helm.sh/helm/v4/pkg/chart/loader"
+	chartv2 "helm.sh/helm/v4/pkg/chart/v2"
 	"helm.sh/helm/v4/pkg/kube"
 	"helm.sh/helm/v4/pkg/release"
 	helmreleasev1 "helm.sh/helm/v4/pkg/release/v1"
@@ -96,7 +97,11 @@ func Prepare(ctx context.Context, cfg *action.Configuration, input sohaapi.HelmE
 		return input, err
 	}
 	input.Snapshot.ValuesDigest = helmrelease.SHA256(values)
-	input.Snapshot.Resources, input.Snapshot.RenderedDigest, err = helmDeliveryResources(cfg, input.Snapshot.Namespace, rendered.Manifest, input.Prepared.Hooks)
+	var crds []string
+	if input.Snapshot.AllowCrds {
+		crds = extractReleaseCRDs(rendered)
+	}
+	input.Snapshot.Resources, input.Snapshot.RenderedDigest, err = helmDeliveryResources(cfg, input.Snapshot.Namespace, rendered.Manifest, input.Prepared.Hooks, input.Snapshot.AllowCrds, crds...)
 	if err == nil {
 		err = helmrelease.ValidateTaskIdentity(input)
 	}
@@ -218,11 +223,12 @@ func runHelmDeliveryAction(ctx context.Context, cfg *action.Configuration, input
 		install := action.NewInstall(cfg)
 		install.ReleaseName, install.Namespace = input.Snapshot.ReleaseName, input.Snapshot.Namespace
 		install.ServerSideApply, install.CreateNamespace = false, false
+		install.SkipCRDs = !input.Snapshot.AllowCrds
 		install.Timeout, install.WaitStrategy, install.WaitForJobs = timeout, kube.LegacyStrategy, true
 		install.Labels, install.Description = labels, "Soha delivery "+input.Snapshot.DeliveryPlanID
 		if dryRun {
 			install.DryRunStrategy = action.DryRunServer
-			install.PostRenderer = helmPreflightScope{cfg: cfg, namespace: input.Snapshot.Namespace}
+			install.PostRenderer = helmPreflightScope{cfg: cfg, namespace: input.Snapshot.Namespace, allowCRDs: input.Snapshot.AllowCrds}
 		}
 		release, err := install.RunWithContext(ctx, ch, values)
 		if err != nil {
@@ -237,7 +243,7 @@ func runHelmDeliveryAction(ctx context.Context, cfg *action.Configuration, input
 	upgrade.Labels, upgrade.Description = labels, "Soha delivery "+input.Snapshot.DeliveryPlanID
 	if dryRun {
 		upgrade.DryRunStrategy = action.DryRunServer
-		upgrade.PostRenderer = helmPreflightScope{cfg: cfg, namespace: input.Snapshot.Namespace}
+		upgrade.PostRenderer = helmPreflightScope{cfg: cfg, namespace: input.Snapshot.Namespace, allowCRDs: input.Snapshot.AllowCrds}
 	}
 	release, err := upgrade.RunWithContext(ctx, input.Snapshot.ReleaseName, ch, values)
 	if err != nil {
@@ -250,10 +256,11 @@ func runHelmDeliveryAction(ctx context.Context, cfg *action.Configuration, input
 type helmPreflightScope struct {
 	cfg       *action.Configuration
 	namespace string
+	allowCRDs bool
 }
 
 func (p helmPreflightScope) Run(manifest *bytes.Buffer) (*bytes.Buffer, error) {
-	_, _, err := helmDeliveryResources(p.cfg, p.namespace, manifest.String(), nil)
+	_, _, err := helmDeliveryResources(p.cfg, p.namespace, manifest.String(), nil, p.allowCRDs)
 	return manifest, err
 }
 
@@ -265,11 +272,12 @@ func preparedHelmChart(input sohaapi.HelmExecutionTaskPayload, frozen bool) (cha
 	if err != nil || helmrelease.SHA256(archive) != input.Snapshot.ChartDigest {
 		return nil, fmt.Errorf("%w: Helm chart snapshot digest mismatch", ErrConflict)
 	}
-	if err := helmrelease.ValidateChartArchive(archive); err != nil {
+	opts := helmrelease.ChartValidationOptions{AllowCRDs: input.Snapshot.AllowCrds}
+	if err := helmrelease.ValidateChartArchiveWithOptions(archive, opts); err != nil {
 		return nil, fmt.Errorf("%w: %v", ErrInvalidArgument, err)
 	}
 	if frozen {
-		archive, err = helmrelease.FrozenChartArchive(archive, input.Prepared.Manifest, input.Prepared.Hooks)
+		archive, err = helmrelease.FrozenChartArchiveWithOptions(archive, input.Prepared.Manifest, input.Prepared.Hooks, opts)
 		if err != nil {
 			return nil, err
 		}
@@ -285,7 +293,22 @@ func validateHelmPrepared(cfg *action.Configuration, input sohaapi.HelmExecution
 	if err != nil || helmrelease.SHA256(values) != input.Snapshot.ValuesDigest {
 		return fmt.Errorf("%w: Helm values snapshot changed", ErrConflict)
 	}
-	_, digest, err := helmDeliveryResources(cfg, input.Snapshot.Namespace, input.Prepared.Manifest, input.Prepared.Hooks)
+	var crds []string
+	if input.Snapshot.AllowCrds {
+		archive, decErr := base64.StdEncoding.DecodeString(input.Prepared.ChartArchive)
+		if decErr != nil {
+			return fmt.Errorf("%w: Helm chart snapshot digest mismatch", ErrConflict)
+		}
+		extracted, extErr := helmrelease.ExtractChartCRDs(archive)
+		if extErr != nil {
+			return fmt.Errorf("%w: %v", ErrInvalidArgument, extErr)
+		}
+		crds = make([]string, 0, len(extracted))
+		for _, item := range extracted {
+			crds = append(crds, item.Content)
+		}
+	}
+	_, digest, err := helmDeliveryResources(cfg, input.Snapshot.Namespace, input.Prepared.Manifest, input.Prepared.Hooks, input.Snapshot.AllowCrds, crds...)
 	if err != nil {
 		return err
 	}
@@ -297,7 +320,11 @@ func validateHelmPrepared(cfg *action.Configuration, input sohaapi.HelmExecution
 		if err != nil || selected == nil || selected.Labels["soha-delivery-owner"] != helmDeliveryOwner(input.Snapshot) {
 			return fmt.Errorf("%w: Helm rollback revision is unavailable", ErrConflict)
 		}
-		_, selectedDigest, err := helmDeliveryResources(cfg, input.Snapshot.Namespace, selected.Manifest, helmDeliveryHooks(selected))
+		var selectedCRDs []string
+		if input.Snapshot.AllowCrds {
+			selectedCRDs = extractReleaseCRDs(selected)
+		}
+		_, selectedDigest, err := helmDeliveryResources(cfg, input.Snapshot.Namespace, selected.Manifest, helmDeliveryHooks(selected), input.Snapshot.AllowCrds, selectedCRDs...)
 		if err != nil || selectedDigest != digest {
 			return fmt.Errorf("%w: Helm rollback revision differs from the approved render", ErrConflict)
 		}
@@ -420,16 +447,46 @@ func helmDeliveryHooks(release *helmreleasev1.Release) []string {
 	return hooks
 }
 
-func helmDeliveryResources(cfg *action.Configuration, namespace, manifest string, hooks []string) ([]sohaapi.HelmDeliveryResource, string, error) {
+func extractReleaseCRDs(release *helmreleasev1.Release) []string {
+	if release == nil || release.Chart == nil {
+		return nil
+	}
+	v2Chart, ok := any(release.Chart).(*chartv2.Chart)
+	if !ok || v2Chart == nil {
+		return nil
+	}
+	crdObjects := v2Chart.CRDObjects()
+	if len(crdObjects) == 0 {
+		return nil
+	}
+	sort.Slice(crdObjects, func(i, j int) bool { return crdObjects[i].Name < crdObjects[j].Name })
+	out := make([]string, 0, len(crdObjects))
+	for _, obj := range crdObjects {
+		if obj.File != nil && len(obj.File.Data) > 0 {
+			out = append(out, string(obj.File.Data))
+		}
+	}
+	return out
+}
+
+func helmDeliveryResources(cfg *action.Configuration, namespace, manifest string, hooks []string, allowCRDs bool, crds ...string) ([]sohaapi.HelmDeliveryResource, string, error) {
 	resources := []sohaapi.HelmDeliveryResource{}
 	objects := map[string]any{}
-	for index, content := range append([]string{manifest}, hooks...) {
+	contents := make([]string, 0, 1+len(hooks)+len(crds))
+	contents = append(contents, manifest)
+	contents = append(contents, hooks...)
+	if allowCRDs {
+		contents = append(contents, crds...)
+	}
+	hookLimit := 1 + len(hooks)
+	for index, content := range contents {
 		items, err := cfg.KubeClient.Build(strings.NewReader(content), true)
 		if err != nil {
 			return nil, "", fmt.Errorf("%w: Helm rendered resource validation failed", ErrInvalidArgument)
 		}
 		for _, item := range items {
-			if len(resources) >= 300 || item.Name == "" || item.Mapping == nil || item.Mapping.Scope.Name() != meta.RESTScopeNameNamespace || item.Namespace != namespace {
+			isAllowedCRD := allowCRDs && item.Mapping != nil && item.Mapping.GroupVersionKind.Group == "apiextensions.k8s.io" && item.Mapping.GroupVersionKind.Kind == "CustomResourceDefinition"
+			if len(resources) >= 300 || item.Name == "" || item.Mapping == nil || (!isAllowedCRD && (item.Mapping.Scope.Name() != meta.RESTScopeNameNamespace || item.Namespace != namespace)) {
 				return nil, "", fmt.Errorf("%w: application Helm charts require namespaced resources within their target and at most 300 resources", ErrInvalidArgument)
 			}
 			accessor, err := meta.Accessor(item.Object)
@@ -440,7 +497,7 @@ func helmDeliveryResources(cfg *action.Configuration, namespace, manifest string
 			if err != nil {
 				return nil, "", err
 			}
-			identity := sohaapi.HelmDeliveryResource{APIVersion: item.Mapping.GroupVersionKind.GroupVersion().String(), Kind: item.Mapping.GroupVersionKind.Kind, Namespace: item.Namespace, Name: item.Name, Hook: index > 0}
+			identity := sohaapi.HelmDeliveryResource{APIVersion: item.Mapping.GroupVersionKind.GroupVersion().String(), Kind: item.Mapping.GroupVersionKind.Kind, Namespace: item.Namespace, Name: item.Name, Hook: index > 0 && index < hookLimit}
 			key := item.Mapping.GroupVersionKind.Group + "/" + identity.Kind + "/" + identity.Namespace + "/" + identity.Name
 			if _, exists := objects[key]; exists {
 				return nil, "", fmt.Errorf("%w: Helm chart contains duplicate resource identities", ErrInvalidArgument)
@@ -467,7 +524,11 @@ func observeHelmDelivery(ctx context.Context, cfg *action.Configuration, snapsho
 	if !helmDeliveryAlreadyApplied(release, snapshot) {
 		return result, fmt.Errorf("%w: expected Helm deployment is not complete", ErrConflict)
 	}
-	_, digest, err := helmDeliveryResources(cfg, snapshot.Namespace, release.Manifest, helmDeliveryHooks(release))
+	var crds []string
+	if snapshot.AllowCrds {
+		crds = extractReleaseCRDs(release)
+	}
+	_, digest, err := helmDeliveryResources(cfg, snapshot.Namespace, release.Manifest, helmDeliveryHooks(release), snapshot.AllowCrds, crds...)
 	if err != nil || digest != snapshot.RenderedDigest {
 		return result, fmt.Errorf("%w: Helm release differs from the approved render", ErrConflict)
 	}

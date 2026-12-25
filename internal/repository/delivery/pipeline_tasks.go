@@ -30,7 +30,7 @@ func (r *Repository) BeginExternalPipelineDispatch(ctx context.Context, taskID s
 		if err != nil {
 			return err
 		}
-		if current.TaskKind != "build" || current.ProviderKind != domainbuild.ExternalPipelineProvider {
+		if current.TaskKind != "build" || !domainbuild.IsExternalPipelineProvider(current.ProviderKind) {
 			return apperrors.ErrInvalidArgument
 		}
 		stored = current

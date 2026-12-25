@@ -7,5 +7,6 @@ export const authKeys = {
   cliSessions: () => ['auth-profile', 'cli-sessions'] as const,
   cliSessionPage: (userId: string, cursor: string) =>
     ['auth-profile', 'cli-sessions', userId, cursor] as const,
+  authorizedApps: () => ['auth-profile', 'authorized-apps'] as const,
   profileGatewayTokens: () => ['ai-gateway', 'personal-access-tokens'] as const,
 }

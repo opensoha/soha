@@ -1,4 +1,5 @@
 import { ContextFeedback } from '@/components/context-feedback'
+import { ManagementRefreshButton } from '@/components/management-list'
 import { ReadFeedback, useInlineApiError } from '@/components/request-feedback'
 import { useOperationMutation } from '@/components/use-operation-mutation'
 import type { IdentityApplication } from '@/features/identity'
@@ -10,7 +11,6 @@ import {
   ArrowLeftOutlined,
   KeyOutlined,
   LinkOutlined,
-  ReloadOutlined,
   StarFilled,
   StarOutlined,
   TagsOutlined,
@@ -176,10 +176,10 @@ export function PortalApplicationDetailPage() {
             </div>
 
             <Space className="soha-portal-detail-hero__actions" size={8} wrap>
-              <Button
+              <ManagementRefreshButton
                 aria-label="刷新应用详情"
-                icon={<ReloadOutlined />}
                 loading={applicationQuery.isFetching}
+                tooltip="刷新应用详情"
                 onClick={() => void applicationQuery.refetch()}
               />
               <Button icon={<ArrowLeftOutlined />} onClick={() => navigate('/portal')}>

@@ -66,7 +66,7 @@ type Filter struct {
 	ApplicationIDs []string
 	ServiceID      string
 	ClusterID      string
-	Namespace      string
+	Namespaces     []string
 	Search         string
 	Page           int
 	PageSize       int

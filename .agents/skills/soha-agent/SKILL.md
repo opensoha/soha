@@ -19,7 +19,7 @@ control plane, and calls back with task, Docker, or Agent Runtime results.
 3. Use `SOHA_AGENT_CONFIG_FILE`, `SOHA_AGENT_*` env overrides, and `configs/agent.config.yaml` as the config path. Keep viper env keys aligned with config struct tags.
 4. When adding a runtime capability, decide whether it belongs to the local HTTP API, Kubernetes adapter, execution or Docker runner, Identity Outpost, environment runtime manager, Agent Runtime provider, or packaging. Put it in the existing owner.
 5. Keep diagnostics safe. `/api/v1/diagnostics` may summarize readiness and counts; it must not expose bearer tokens, kubeconfig contents, command secrets, or raw internal failures.
-6. For broad package or dependency changes, query Root `graphify-out/graph.json`. Refresh it only after source changes are stable and the worktree contents are understood; follow the Graphify workflow in the repository AGENTS.md and run diagnostics. Do not bypass shrink guards with `--force` by default.
+6. For broad package or dependency changes, the Graphify CLI can narrow the search (`graphify importers|callers|explain <target> --graph graphify-out/graph.json` from Root); verify findings in source and never read `graph.json` directly. Refresh it only after source changes are stable and the worktree contents are understood; follow the Graphify workflow in the repository AGENTS.md. Do not bypass shrink guards with `--force` by default.
 
 ## Architecture Rules
 

@@ -41,13 +41,7 @@ func (s *Service) Capabilities(ctx context.Context, principal domainidentity.Pri
 	}
 	read := (s.virtualizationAvailable() && virtualizationDomainVisible(keys)) || (s.runtimeAvailable() && runtimeDomainVisible(keys))
 	write := (s.virtualizationAvailable() && virtualizationWriteVisible(keys)) || (s.runtimeAvailable() && runtimeWriteVisible(keys))
-	taskActions := hasAny(keys,
-		appaccess.ManagedActionPermission(appaccess.PermVirtualizationOperationsManage, "cancel"),
-		appaccess.ManagedActionPermission(appaccess.PermVirtualizationOperationsManage, "retry"),
-		appaccess.ManagedActionPermission(appaccess.PermDockerOperationsManage, "cancel"),
-		appaccess.ManagedActionPermission(appaccess.PermDockerOperationsManage, "retry"),
-	)
-	if !read && !write && !taskActions {
+	if !read && !write {
 		return sohaapi.ComputeCapabilityManifest{}, fmt.Errorf("%w: compute capabilities are not visible", apperrors.ErrAccessDenied)
 	}
 	return sohaapi.ComputeCapabilityManifest{Generation: generation, Features: []sohaapi.ComputeFeatureCapability{
@@ -55,7 +49,6 @@ func (s *Service) Capabilities(ctx context.Context, principal domainidentity.Pri
 		featureCapability(sohaapi.ComputeFeatureProviderRead, read, sohaapi.ComputeProviderActivationLevelRead, "provider reads are not visible"),
 		featureCapability(sohaapi.ComputeFeatureProviderWrite, write, sohaapi.ComputeProviderActivationLevelWrite, "provider writes are not permitted"),
 		featureCapability(sohaapi.ComputeFeatureRelations, read, sohaapi.ComputeProviderActivationLevelRead, "resource relations are not visible"),
-		featureCapability(sohaapi.ComputeFeatureTaskActions, taskActions, sohaapi.ComputeProviderActivationLevelWrite, "task actions are not permitted"),
 		featureCapability(sohaapi.ComputeFeaturePluginProviders, false, sohaapi.ComputeProviderActivationLevelDescriptor, "plugin providers are not configured"),
 	}}, nil
 }
@@ -229,16 +222,42 @@ func (s *Service) ListProviderInstances(ctx context.Context, principal domainide
 }
 
 func (s *Service) GetProviderInstance(ctx context.Context, principal domainidentity.Principal, domain, providerKey, instanceRef string) (sohaapi.ComputeProviderInstance, error) {
-	result, err := s.ListProviderInstances(ctx, principal, ProviderInstanceFilter{Domain: strings.TrimSpace(domain), ProviderKey: strings.TrimSpace(providerKey), Limit: maxReadLimit})
+	keys, err := appaccess.RuntimePermissionKeys(ctx, s.permissions, principal)
 	if err != nil {
 		return sohaapi.ComputeProviderInstance{}, err
 	}
-	for _, item := range result.Items {
-		if item.InstanceRef == strings.TrimSpace(instanceRef) {
-			return item, nil
-		}
+	domain, providerKey, instanceRef = strings.TrimSpace(domain), strings.TrimSpace(providerKey), strings.TrimSpace(instanceRef)
+	if !sohaapi.ComputeProviderDomain(domain).Valid() {
+		return sohaapi.ComputeProviderInstance{}, invalidProviderInput("domain")
 	}
-	return sohaapi.ComputeProviderInstance{}, fmt.Errorf("%w: compute provider instance", apperrors.ErrNotFound)
+	switch domain {
+	case string(sohaapi.ComputeProviderDomainVirtualization):
+		if !s.virtualizationAvailable() || !has(keys, appaccess.PermVirtualizationClustersView) {
+			return sohaapi.ComputeProviderInstance{}, fmt.Errorf("%w: compute provider instance is not visible", apperrors.ErrAccessDenied)
+		}
+		connection, err := s.virtualization.GetConnection(ctx, instanceRef)
+		if err != nil {
+			return sohaapi.ComputeProviderInstance{}, err
+		}
+		if providerKey != "" && !strings.EqualFold(connection.Provider, providerKey) {
+			return sohaapi.ComputeProviderInstance{}, fmt.Errorf("%w: compute provider instance", apperrors.ErrNotFound)
+		}
+		return virtualizationProviderInstance(connection, keys), nil
+	case string(sohaapi.ComputeProviderDomainContainerRuntime):
+		if !s.runtimeAvailable() || !has(keys, appaccess.PermDockerHostsView) {
+			return sohaapi.ComputeProviderInstance{}, fmt.Errorf("%w: compute provider instance is not visible", apperrors.ErrAccessDenied)
+		}
+		if !providerMatches(providerKey, "docker") {
+			return sohaapi.ComputeProviderInstance{}, fmt.Errorf("%w: compute provider instance", apperrors.ErrNotFound)
+		}
+		host, err := s.runtime.GetHost(ctx, instanceRef)
+		if err != nil {
+			return sohaapi.ComputeProviderInstance{}, err
+		}
+		return runtimeProviderInstance(host, keys), nil
+	default:
+		return sohaapi.ComputeProviderInstance{}, fmt.Errorf("%w: compute provider instance", apperrors.ErrNotFound)
+	}
 }
 
 func virtualizationProviderInstance(item domainvirtualization.Connection, keys []string) sohaapi.ComputeProviderInstance {
@@ -259,31 +278,46 @@ func (s *Service) CheckProviderInstanceHealth(ctx context.Context, principal dom
 	if err := validateProviderGeneration(input.ExpectedGeneration); err != nil {
 		return sohaapi.ConnectionCheckResult{}, err
 	}
-	connection, err := s.virtualizationProviderConnection(ctx, domain, providerKey, instanceRef, "health check")
+	connection, err := s.virtualizationProviderConnection(ctx, principal, domain, providerKey, instanceRef, "health check", appaccess.ManagedActionPermission(appaccess.PermVirtualizationClustersManage, "test"))
 	if err != nil {
 		return sohaapi.ConnectionCheckResult{}, err
 	}
 	return s.virtualizationControl.TestConnection(ctx, principal, connection.ID)
 }
 
-func (s *Service) DiscoverProviderInstance(ctx context.Context, principal domainidentity.Principal, domain, providerKey, instanceRef, idempotencyKey string, input sohaapi.ComputeProviderDiscoverRequest) (sohaapi.ComputeTaskView, error) {
+func (s *Service) DiscoverProviderInstance(ctx context.Context, principal domainidentity.Principal, domain, providerKey, instanceRef, idempotencyKey string, input sohaapi.ComputeProviderDiscoverRequest) (sohaapi.ComputeActionReceipt, error) {
 	if err := validateProviderGeneration(input.ExpectedGeneration); err != nil {
-		return sohaapi.ComputeTaskView{}, err
+		return sohaapi.ComputeActionReceipt{}, err
 	}
-	connection, err := s.virtualizationProviderConnection(ctx, domain, providerKey, instanceRef, "discovery")
+	connection, err := s.virtualizationProviderConnection(ctx, principal, domain, providerKey, instanceRef, "discovery", appaccess.ManagedActionPermission(appaccess.PermVirtualizationSyncManage, "sync"))
 	if err != nil {
-		return sohaapi.ComputeTaskView{}, err
+		return sohaapi.ComputeActionReceipt{}, err
 	}
 	task, err := s.virtualizationControl.SyncConnectionIdempotent(ctx, principal, connection.ID, idempotencyKey)
 	if err != nil {
-		return sohaapi.ComputeTaskView{}, err
+		return sohaapi.ComputeActionReceipt{}, err
 	}
-	return s.virtualizationTaskForPrincipal(ctx, principal, task)
+	target := connectionRef(connection)
+	return virtualizationActionReceipt("discover", task, &target), nil
 }
 
-func (s *Service) virtualizationProviderConnection(ctx context.Context, domain, providerKey, instanceRef, operation string) (domainvirtualization.Connection, error) {
+func (s *Service) authorizeVirtualizationAction(ctx context.Context, principal domainidentity.Principal, permission string) error {
+	keys, err := appaccess.RuntimePermissionKeys(ctx, s.permissions, principal)
+	if err != nil {
+		return err
+	}
+	if !has(keys, permission) {
+		return fmt.Errorf("%w: missing permission %s", apperrors.ErrAccessDenied, permission)
+	}
+	return nil
+}
+
+func (s *Service) virtualizationProviderConnection(ctx context.Context, principal domainidentity.Principal, domain, providerKey, instanceRef, operation, requiredPerm string) (domainvirtualization.Connection, error) {
 	if strings.TrimSpace(domain) != string(sohaapi.ComputeProviderDomainVirtualization) || !s.virtualizationAvailable() || s.virtualization == nil || s.virtualizationControl == nil {
 		return domainvirtualization.Connection{}, unsupportedProviderOperation(domain, operation)
+	}
+	if err := s.authorizeVirtualizationAction(ctx, principal, requiredPerm); err != nil {
+		return domainvirtualization.Connection{}, err
 	}
 	connection, err := s.virtualization.GetConnection(ctx, strings.TrimSpace(instanceRef))
 	if err != nil {
@@ -324,50 +358,62 @@ func (s *Service) ListResourceRelations(ctx context.Context, principal domainide
 	return sohaapi.ComputeResourceRelations{Resource: resource, Relations: page, NextCursor: next}, err
 }
 
-func (s *Service) ExecuteResourceAction(ctx context.Context, principal domainidentity.Principal, domain, kind, id, action, idempotencyKey string, input sohaapi.ComputeResourceActionRequest) (sohaapi.ComputeTaskView, error) {
-	domain, kind, action = strings.TrimSpace(domain), strings.TrimSpace(kind), strings.TrimSpace(action)
+func (s *Service) ExecuteResourceAction(ctx context.Context, principal domainidentity.Principal, domain, kind, id, action, idempotencyKey string, input sohaapi.ComputeResourceActionRequest) (sohaapi.ComputeActionReceipt, error) {
+	domain, kind, resourceID, action := strings.TrimSpace(domain), strings.TrimSpace(kind), strings.TrimSpace(id), strings.TrimSpace(action)
 	switch {
 	case domain == string(sohaapi.ComputeDomainVirtualization) && kind == string(sohaapi.ComputeResourceKindVM):
-		if s.virtualizationControl == nil {
-			return sohaapi.ComputeTaskView{}, unsupportedProviderOperation(domain, "resource action")
+		if !s.virtualizationAvailable() || s.virtualizationControl == nil {
+			return sohaapi.ComputeActionReceipt{}, unsupportedProviderOperation(domain, "resource action")
 		}
 		parsed, err := virtualizationActionInput(action, idempotencyKey, input)
 		if err != nil {
-			return sohaapi.ComputeTaskView{}, err
+			return sohaapi.ComputeActionReceipt{}, err
 		}
-		task, err := s.virtualizationControl.ExecuteVMAction(ctx, principal, strings.TrimSpace(id), parsed)
+		task, err := s.virtualizationControl.ExecuteVMAction(ctx, principal, resourceID, parsed)
 		if err != nil {
-			return sohaapi.ComputeTaskView{}, err
+			return sohaapi.ComputeActionReceipt{}, err
 		}
-		return s.virtualizationTaskForPrincipal(ctx, principal, task)
+		target := virtualizationResourceRef(sohaapi.ComputeResourceKindVM, firstNonEmpty(task.VMID, resourceID), firstNonEmpty(task.VMID, resourceID), task.Provider, task.ConnectionID)
+		return virtualizationActionReceipt(action, task, &target), nil
 	case domain == string(sohaapi.ComputeDomainContainerRuntime) && kind == string(sohaapi.ComputeResourceKindService):
-		if s.runtimeControl == nil {
-			return sohaapi.ComputeTaskView{}, unsupportedProviderOperation(domain, "resource action")
+		if !s.runtimeAvailable() || s.runtimeControl == nil {
+			return sohaapi.ComputeActionReceipt{}, unsupportedProviderOperation(domain, "resource action")
 		}
-		task, err := s.runtimeControl.ServiceAction(ctx, principal, strings.TrimSpace(id), domaindocker.ServiceActionInput{Action: action, IdempotencyKey: idempotencyKey})
+		task, err := s.runtimeControl.ServiceAction(ctx, principal, resourceID, domaindocker.ServiceActionInput{Action: action, IdempotencyKey: idempotencyKey})
 		if err != nil {
-			return sohaapi.ComputeTaskView{}, err
+			return sohaapi.ComputeActionReceipt{}, err
 		}
-		return s.runtimeTaskForPrincipal(ctx, principal, task)
+		target := runtimeResourceRef(sohaapi.ComputeResourceKindService, firstNonEmpty(task.ServiceID, resourceID), firstNonEmpty(task.ServiceID, resourceID))
+		return runtimeActionReceipt(action, task, &target), nil
 	default:
-		return sohaapi.ComputeTaskView{}, unsupportedProviderOperation(domain, "resource action")
+		return sohaapi.ComputeActionReceipt{}, unsupportedProviderOperation(domain, "resource action")
 	}
 }
 
-func (s *Service) virtualizationTaskForPrincipal(ctx context.Context, principal domainidentity.Principal, task domainvirtualization.Task) (sohaapi.ComputeTaskView, error) {
-	keys, err := appaccess.RuntimePermissionKeys(ctx, s.permissions, principal)
-	if err != nil {
-		return sohaapi.ComputeTaskView{}, err
+func virtualizationActionReceipt(action string, task domainvirtualization.Task, target *sohaapi.ComputeResourceRef) sohaapi.ComputeActionReceipt {
+	createdAt := task.CreatedAt
+	return sohaapi.ComputeActionReceipt{
+		ID:          task.ID,
+		Domain:      sohaapi.ComputeDomainVirtualization,
+		ProviderKey: firstNonEmpty(task.Provider, "virtualization"),
+		Action:      firstNonEmpty(action, task.TaskKind),
+		Status:      firstNonEmpty(task.Status, "queued"),
+		Target:      target,
+		CreatedAt:   &createdAt,
 	}
-	return virtualizationTaskView(task, has(keys, appaccess.ManagedActionPermission(appaccess.PermVirtualizationOperationsManage, "cancel")), has(keys, appaccess.ManagedActionPermission(appaccess.PermVirtualizationOperationsManage, "retry"))), nil
 }
 
-func (s *Service) runtimeTaskForPrincipal(ctx context.Context, principal domainidentity.Principal, task domaindocker.Operation) (sohaapi.ComputeTaskView, error) {
-	keys, err := appaccess.RuntimePermissionKeys(ctx, s.permissions, principal)
-	if err != nil {
-		return sohaapi.ComputeTaskView{}, err
+func runtimeActionReceipt(action string, task domaindocker.Operation, target *sohaapi.ComputeResourceRef) sohaapi.ComputeActionReceipt {
+	createdAt := task.CreatedAt
+	return sohaapi.ComputeActionReceipt{
+		ID:          task.ID,
+		Domain:      sohaapi.ComputeDomainContainerRuntime,
+		ProviderKey: "docker",
+		Action:      firstNonEmpty(action, task.OperationKind),
+		Status:      firstNonEmpty(task.Status, "queued"),
+		Target:      target,
+		CreatedAt:   &createdAt,
 	}
-	return runtimeTaskView(task, has(keys, appaccess.ManagedActionPermission(appaccess.PermDockerOperationsManage, "cancel")), has(keys, appaccess.ManagedActionPermission(appaccess.PermDockerOperationsManage, "retry"))), nil
 }
 
 func (s *Service) resourceRef(ctx context.Context, keys []string, domain, kind, id string) (sohaapi.ComputeResourceRef, error) {
@@ -381,6 +427,9 @@ func (s *Service) resourceRef(ctx context.Context, keys []string, domain, kind, 
 	case string(sohaapi.ComputeDomainContainerRuntime):
 		return s.runtimeResource(ctx, keys, sohaapi.ComputeResourceKind(kind), id)
 	case string(sohaapi.ComputeDomainAgent):
+		if !s.runtimeAvailable() {
+			return sohaapi.ComputeResourceRef{}, unsupportedProviderOperation(domain, "resource read")
+		}
 		if kind != string(sohaapi.ComputeResourceKindAgentHost) || !has(keys, appaccess.PermDockerHostsView) {
 			return sohaapi.ComputeResourceRef{}, fmt.Errorf("%w: compute resource is not visible", apperrors.ErrAccessDenied)
 		}
@@ -408,6 +457,8 @@ func (s *Service) virtualizationResource(ctx context.Context, keys []string, kin
 			return sohaapi.ComputeResourceRef{}, err
 		}
 		return connectionRef(item), nil
+	case sohaapi.ComputeResourceKindNode:
+		return s.virtualizationNodeResource(ctx, keys, id)
 	case sohaapi.ComputeResourceKindVM:
 		if !s.virtualizationAvailable() || !has(keys, appaccess.PermVirtualizationVMsView) {
 			return sohaapi.ComputeResourceRef{}, fmt.Errorf("%w: compute resource is not visible", apperrors.ErrAccessDenied)
@@ -438,6 +489,21 @@ func (s *Service) virtualizationResource(ctx context.Context, keys []string, kin
 	default:
 		return sohaapi.ComputeResourceRef{}, fmt.Errorf("%w: unsupported virtualization resource kind %q", apperrors.ErrUnsupportedOperation, kind)
 	}
+}
+
+func (s *Service) virtualizationNodeResource(ctx context.Context, keys []string, id string) (sohaapi.ComputeResourceRef, error) {
+	if !s.virtualizationAvailable() || !hasAny(keys, appaccess.PermVirtualizationClustersView, appaccess.PermVirtualizationVMsView) {
+		return sohaapi.ComputeResourceRef{}, fmt.Errorf("%w: compute resource is not visible", apperrors.ErrAccessDenied)
+	}
+	connectionID, nodeName, err := parseVirtualizationNodeID(id)
+	if err != nil {
+		return sohaapi.ComputeResourceRef{}, err
+	}
+	connection, err := s.virtualization.GetConnection(ctx, connectionID)
+	if err != nil {
+		return sohaapi.ComputeResourceRef{}, err
+	}
+	return virtualizationNodeRef(connection.ID, nodeName, connection.Provider), nil
 }
 
 func (s *Service) runtimeResource(ctx context.Context, keys []string, kind sohaapi.ComputeResourceKind, id string) (sohaapi.ComputeResourceRef, error) {
@@ -493,24 +559,8 @@ func (s *Service) derivedRelations(ctx context.Context, keys []string, resource 
 		relations = append(relations, sohaapi.ComputeResourceRelation{From: from, Type: relationType, To: to, Source: sohaapi.ComputeRelationSourceDerived, ObservedAt: now, ProviderGeneration: generation})
 	}
 	if resource.Domain == sohaapi.ComputeDomainVirtualization {
-		if resource.Kind == sohaapi.ComputeResourceKindConnection && has(keys, appaccess.PermVirtualizationVMsView) {
-			items, err := s.virtualization.ListVMs(ctx, domainvirtualization.VMFilter{ConnectionID: resource.ID, Limit: maxReadLimit})
-			if err != nil {
-				return nil, err
-			}
-			for _, item := range items {
-				add(resource, sohaapi.ComputeRelationTypeContains, virtualizationResourceRef(sohaapi.ComputeResourceKindVM, item.ID, item.Name, item.Provider, item.ConnectionID))
-			}
-		}
-		if resource.Kind == sohaapi.ComputeResourceKindVM && has(keys, appaccess.PermVirtualizationClustersView) {
-			item, err := s.virtualization.GetVM(ctx, resource.ID)
-			if err != nil {
-				return nil, err
-			}
-			connection, err := s.virtualization.GetConnection(ctx, item.ConnectionID)
-			if err == nil {
-				add(resource, sohaapi.ComputeRelationTypeRunsOn, connectionRef(connection))
-			}
+		if err := s.appendVirtualizationRelations(ctx, keys, resource, add); err != nil {
+			return nil, err
 		}
 	}
 	if resource.Domain == sohaapi.ComputeDomainContainerRuntime {
@@ -519,6 +569,92 @@ func (s *Service) derivedRelations(ctx context.Context, keys []string, resource 
 		}
 	}
 	return relations, nil
+}
+
+func (s *Service) appendVirtualizationRelations(ctx context.Context, keys []string, resource sohaapi.ComputeResourceRef, add func(sohaapi.ComputeResourceRef, sohaapi.ComputeRelationType, sohaapi.ComputeResourceRef)) error {
+	switch resource.Kind {
+	case sohaapi.ComputeResourceKindConnection:
+		if !has(keys, appaccess.PermVirtualizationVMsView) {
+			return nil
+		}
+		items, err := s.virtualization.ListVMs(ctx, domainvirtualization.VMFilter{ConnectionID: resource.ID, Limit: maxReadLimit})
+		if err != nil {
+			return err
+		}
+		seenNodes := make(map[string]struct{})
+		for _, item := range items {
+			if nodeName := strings.TrimSpace(item.NodeName); nodeName != "" {
+				if _, seen := seenNodes[nodeName]; !seen {
+					seenNodes[nodeName] = struct{}{}
+					add(resource, sohaapi.ComputeRelationTypeContains, virtualizationNodeRef(item.ConnectionID, nodeName, firstNonEmpty(item.Provider, resource.ProviderKey)))
+				}
+			}
+			add(resource, sohaapi.ComputeRelationTypeContains, virtualizationResourceRef(sohaapi.ComputeResourceKindVM, item.ID, item.Name, item.Provider, item.ConnectionID))
+		}
+	case sohaapi.ComputeResourceKindNode:
+		return s.appendVirtualizationNodeRelations(ctx, keys, resource, add)
+	case sohaapi.ComputeResourceKindVM:
+		if !has(keys, appaccess.PermVirtualizationClustersView) {
+			return nil
+		}
+		item, err := s.virtualization.GetVM(ctx, resource.ID)
+		if err != nil {
+			return err
+		}
+		connection, connErr := s.virtualization.GetConnection(ctx, item.ConnectionID)
+		if nodeName := strings.TrimSpace(item.NodeName); nodeName != "" {
+			provider := item.Provider
+			if connErr == nil {
+				provider = firstNonEmpty(provider, connection.Provider)
+			}
+			nodeRef := virtualizationNodeRef(item.ConnectionID, nodeName, provider)
+			add(resource, sohaapi.ComputeRelationTypeRunsOn, nodeRef)
+			if connErr == nil {
+				add(nodeRef, sohaapi.ComputeRelationTypeConnectedBy, connectionRef(connection))
+			}
+		} else if connErr == nil {
+			add(resource, sohaapi.ComputeRelationTypeRunsOn, connectionRef(connection))
+		}
+	}
+	return nil
+}
+
+func (s *Service) appendVirtualizationNodeRelations(ctx context.Context, keys []string, resource sohaapi.ComputeResourceRef, add func(sohaapi.ComputeResourceRef, sohaapi.ComputeRelationType, sohaapi.ComputeResourceRef)) error {
+	connectionID, nodeName, err := parseVirtualizationNodeID(resource.ID)
+	if err != nil {
+		return err
+	}
+	if has(keys, appaccess.PermVirtualizationClustersView) {
+		if connection, err := s.virtualization.GetConnection(ctx, connectionID); err == nil {
+			add(resource, sohaapi.ComputeRelationTypeConnectedBy, connectionRef(connection))
+		}
+	}
+	if !has(keys, appaccess.PermVirtualizationVMsView) {
+		return nil
+	}
+	items, err := s.virtualization.ListVMs(ctx, domainvirtualization.VMFilter{ConnectionID: connectionID, Limit: maxReadLimit})
+	if err != nil {
+		return err
+	}
+	for _, item := range items {
+		if strings.TrimSpace(item.NodeName) == nodeName {
+			add(resource, sohaapi.ComputeRelationTypeContains, virtualizationResourceRef(sohaapi.ComputeResourceKindVM, item.ID, item.Name, item.Provider, item.ConnectionID))
+		}
+	}
+	return nil
+}
+
+func parseVirtualizationNodeID(id string) (string, string, error) {
+	connectionID, nodeName, ok := strings.Cut(strings.TrimSpace(id), "/")
+	connectionID, nodeName = strings.TrimSpace(connectionID), strings.TrimSpace(nodeName)
+	if !ok || connectionID == "" || nodeName == "" {
+		return "", "", invalidProviderInput("node id")
+	}
+	return connectionID, nodeName, nil
+}
+
+func virtualizationNodeRef(connectionID, nodeName, provider string) sohaapi.ComputeResourceRef {
+	return virtualizationResourceRef(sohaapi.ComputeResourceKindNode, connectionID+"/"+nodeName, nodeName, provider, connectionID)
 }
 
 func (s *Service) appendRuntimeRelations(ctx context.Context, keys []string, resource sohaapi.ComputeResourceRef, add func(sohaapi.ComputeResourceRef, sohaapi.ComputeRelationType, sohaapi.ComputeResourceRef)) error {

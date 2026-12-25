@@ -104,7 +104,6 @@ export function WorkloadDetailShell({
   extraOverview,
   activeTabKey,
   onTabChange,
-  yamlLast = false,
   header,
   hideMetadataOverview = false,
   hideRelationshipsTab = false,
@@ -118,7 +117,6 @@ export function WorkloadDetailShell({
   extraOverview?: WorkloadDetailExtraOverview
   activeTabKey?: string
   onTabChange?: (activeKey: string) => void
-  yamlLast?: boolean
   header?: ReactNode
   hideMetadataOverview?: boolean
   hideRelationshipsTab?: boolean
@@ -390,7 +388,7 @@ export function WorkloadDetailShell({
                 },
               ]
             : []),
-          ...(yamlLast ? resolvedExtraTabPanes : []),
+          ...resolvedExtraTabPanes,
           ...(enhanced
             ? [
                 {
@@ -509,7 +507,6 @@ export function WorkloadDetailShell({
               </Suspense>
             ),
           },
-          ...(yamlLast ? [] : resolvedExtraTabPanes),
         ]}
       />
     </div>

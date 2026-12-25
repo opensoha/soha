@@ -1,18 +1,8 @@
+import { operationModalStyles, viewportModalStyle } from '@/components/modal-styles'
 import { ManagementState } from '@/components/management-list'
 import { StatusTag } from '@/components/status-tag'
 import { hasPermission, usePermissionSnapshot } from '@/features/auth'
-import {
-  CheckCircleOutlined,
-  ClockCircleOutlined,
-  EditOutlined,
-  ExclamationCircleOutlined,
-  FileTextOutlined,
-  MinusCircleOutlined,
-  PictureOutlined,
-  SafetyCertificateOutlined,
-  UnorderedListOutlined,
-  UserOutlined,
-} from '@ant-design/icons'
+import { AnimatedIcon } from '@/components/animated-icon'
 import type {
   PersonalEnvironment,
   PersonalEnvironmentActionRequest,
@@ -88,11 +78,11 @@ const environmentNames: Record<PersonalEnvironment['state'], string> = {
 }
 
 function executionIcon(status: string) {
-  if (['failed', 'error'].includes(status)) return <ExclamationCircleOutlined aria-hidden="true" />
-  if (['cancelled', 'canceled'].includes(status)) return <MinusCircleOutlined aria-hidden="true" />
+  if (['failed', 'error'].includes(status)) return <AnimatedIcon name="alert-triangle" />
+  if (['cancelled', 'canceled'].includes(status)) return <AnimatedIcon name="minus-circle" />
   if (['completed', 'success', 'succeeded'].includes(status))
-    return <CheckCircleOutlined aria-hidden="true" />
-  return <ClockCircleOutlined aria-hidden="true" />
+    return <AnimatedIcon name="check-circle" />
+  return <AnimatedIcon name="clock" />
 }
 
 export function AssistantPanel({
@@ -140,6 +130,8 @@ export function AssistantPanel({
   onRetryArtifacts,
   onPersonalArtifact,
   onSource,
+  workspaceDismissSignal,
+  onWorkspaceOpenChange,
 }: {
   tab: AssistantTab
   onTabChange: (tab: AssistantTab) => void
@@ -185,6 +177,8 @@ export function AssistantPanel({
   onRetryArtifacts: () => void
   onPersonalArtifact: (artifact: PersonalArtifact) => void
   onSource: (source: WorkbenchSource) => void
+  workspaceDismissSignal?: number
+  onWorkspaceOpenChange?: (open: boolean) => void
 }) {
   const { message } = App.useApp()
   const personalVMPending = environment?.backend === 'vm' && environment.state === 'pending'
@@ -346,7 +340,7 @@ export function AssistantPanel({
         aria-label={`查看动态：${item.title}`}
         icon={
           item.kind === 'artifact' || (!item.run && item.artifacts.length) ? (
-            <FileTextOutlined />
+            <AnimatedIcon name="results" />
           ) : (
             executionIcon(item.run?.stopReason === 'unknown_outcome' ? 'failed' : item.status)
           )
@@ -514,8 +508,8 @@ export function AssistantPanel({
             disabled={!assistant || renaming}
             menu={{
               items: [
-                { key: 'avatar', label: '更改形象', icon: <PictureOutlined /> },
-                { key: 'name', label: '编辑昵称', icon: <EditOutlined /> },
+                { key: 'avatar', label: '更改形象', icon: <AnimatedIcon name="image" /> },
+                { key: 'name', label: '编辑昵称', icon: <AnimatedIcon name="pencil" /> },
               ],
               onClick: ({ key }) => onProfilePrompt(key === 'avatar' ? 'avatar' : 'name'),
             }}
@@ -527,7 +521,7 @@ export function AssistantPanel({
               className="soha-ai-assistant-profile-edit"
               aria-label="编辑助手资料"
               title="编辑助手资料"
-              icon={<EditOutlined />}
+              icon={<AnimatedIcon name="pencil" />}
               disabled={!assistant || renaming}
             />
           </Dropdown>
@@ -556,31 +550,31 @@ export function AssistantPanel({
         options={[
           {
             value: 'activity',
-            icon: <UnorderedListOutlined />,
+            icon: <AnimatedIcon name="list" />,
             label: <span className="soha-ai-sr-only">任务活动</span>,
             tooltip: '任务活动',
           },
           {
             value: 'results',
-            icon: <FileTextOutlined />,
+            icon: <AnimatedIcon name="results" />,
             label: <span className="soha-ai-sr-only">成果</span>,
             tooltip: '成果',
           },
           {
             value: 'approvals',
-            icon: <SafetyCertificateOutlined />,
+            icon: <AnimatedIcon name="shield-check" />,
             label: <span className="soha-ai-sr-only">批准</span>,
             tooltip: '批准',
           },
           {
             value: 'upcoming',
-            icon: <ClockCircleOutlined />,
+            icon: <AnimatedIcon name="clock" />,
             label: <span className="soha-ai-sr-only">即将到来</span>,
             tooltip: '即将到来',
           },
           {
             value: 'identity',
-            icon: <UserOutlined />,
+            icon: <AnimatedIcon name="user" />,
             label: <span className="soha-ai-sr-only">身份</span>,
             tooltip: '身份',
           },
@@ -633,7 +627,7 @@ export function AssistantPanel({
             ) : null}
             {personalArtifacts.map((item) => (
               <div className="soha-ai-assistant-event" key={item.id}>
-                <FileTextOutlined />
+                <AnimatedIcon name="results" />
                 <span>
                   <strong>{item.artifact.title || item.artifact.kind}</strong>
                   <small>{item.artifact.summary}</small>
@@ -695,7 +689,7 @@ export function AssistantPanel({
             ) : (
               enabledPlans.map((plan) => (
                 <div className="soha-ai-assistant-event" key={plan.id}>
-                  <ClockCircleOutlined />
+                  <AnimatedIcon name="clock" />
                   <span>
                     <strong>{plan.title}</strong>
                     <small>
@@ -728,6 +722,8 @@ export function AssistantPanel({
                 owner={workspaceOwner}
                 environment={environment}
                 onRefresh={() => onRetryEnvironment?.()}
+                dismissSignal={workspaceDismissSignal}
+                onOpenChange={onWorkspaceOpenChange}
               />
             ) : null}
             <Typography.Paragraph>{assistant?.name || 'heya'}</Typography.Paragraph>
@@ -939,6 +935,9 @@ export function AssistantPanel({
             <Modal
               title="删除个人持久数据"
               open={Boolean(deletionTarget)}
+              destroyOnHidden
+              style={viewportModalStyle}
+              styles={operationModalStyles}
               okText="确认删除数据"
               cancelText="取消"
               confirmLoading={environmentChanging}
@@ -1008,8 +1007,16 @@ export function AssistantPanel({
         width={800}
         destroyOnHidden
         closable={{ 'aria-label': '关闭动态详情' }}
+        style={viewportModalStyle}
         styles={{
-          container: { padding: 0, borderRadius: 'var(--soha-radius-lg)' },
+          ...operationModalStyles,
+          container: {
+            display: 'flex',
+            flexDirection: 'column',
+            maxHeight: 'calc(100dvh - 64px)',
+            padding: 0,
+            borderRadius: 'var(--soha-radius-lg)',
+          },
           close: { width: 44, height: 44 },
         }}
         classNames={{
@@ -1060,7 +1067,7 @@ export function AssistantPanel({
                   aria-current={selectedArtifact?.id === artifact.id ? 'step' : undefined}
                   onClick={() => setStepId(`artifact:${artifact.id}`)}
                 >
-                  <FileTextOutlined aria-hidden="true" />
+                  <AnimatedIcon name="results" />
                   <span>{conciseActivityText(artifact.artifact.title || '生成成果', 24)}</span>
                 </button>
               ))}

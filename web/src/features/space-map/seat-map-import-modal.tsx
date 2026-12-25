@@ -1,11 +1,12 @@
-import { CloudUploadOutlined, RobotOutlined } from '@ant-design/icons'
+import { AnimatedIcon } from '@/components/animated-icon'
 import type { SpaceMapSeatMapImportEnvelope } from '@opensoha/contracts/gen/ts/sohaapi'
 import { useMutation } from '@tanstack/react-query'
-import { Button, Input, InputNumber, Modal, Space, Tag, Typography, Upload } from 'antd'
+import { Button, Input, InputNumber, Space, Tag, Typography, Upload } from 'antd'
 import type { UploadProps } from 'antd'
 import { useState } from 'react'
 import { Link } from 'react-router-dom'
 import { ContextFeedback } from '@/components/context-feedback'
+import { SplitInspector } from '@/components/split-card-drawer'
 import { localeText, useI18n } from '@/i18n'
 import { ApiError } from '@/services/api-client'
 import { spaceMapApi } from './api'
@@ -95,7 +96,12 @@ export function SeatMapImportModal({
     setFileError(undefined)
     setPreviewResult(undefined)
     if (!/^image\/(png|jpeg|jpg|webp|svg\+xml)$/.test(file.type)) {
-      setFileError(text('请上传 PNG、JPG、WebP 或 SVG 格式的企业座位图。', 'Upload a PNG, JPG, WebP, or SVG seating chart.'))
+      setFileError(
+        text(
+          '请上传 PNG、JPG、WebP 或 SVG 格式的企业座位图。',
+          'Upload a PNG, JPG, WebP, or SVG seating chart.',
+        ),
+      )
       return Upload.LIST_IGNORE
     }
     void normalizeImageFileToDataUrl(file)
@@ -104,7 +110,9 @@ export function SeatMapImportModal({
         setFileName(file.name)
       })
       .catch(() => {
-        setFileError(text('无法解析所选图片，请检查文件是否损坏。', 'Could not decode the selected image.'))
+        setFileError(
+          text('无法解析所选图片，请检查文件是否损坏。', 'Could not decode the selected image.'),
+        )
       })
     return false
   }
@@ -114,18 +122,18 @@ export function SeatMapImportModal({
     convertMutation.error instanceof ApiError &&
     convertMutation.error.status === 503
 
+  const title = text('AI 导入座位图', 'AI Import Seat Map')
+
   return (
-    <Modal
-      open={open}
-      title={
-        <Space size={8}>
-          <RobotOutlined />
-          <span>{text('导入企业座位图并转化为 3D 图层', 'Import Seating Map to 3D Layer')}</span>
-        </Space>
-      }
-      width={680}
-      onCancel={onClose}
+    <SplitInspector
+      ariaLabel={title}
+      dataTestId="seat-map-import-inspector"
+      defaultWide
       destroyOnHidden
+      open={open}
+      title={title}
+      width={440}
+      onClose={onClose}
       footer={
         <Space>
           <Button onClick={onClose}>{text('取消', 'Cancel')}</Button>
@@ -145,7 +153,7 @@ export function SeatMapImportModal({
           ) : (
             <Button
               type="primary"
-              icon={<RobotOutlined />}
+              icon={<AnimatedIcon name="bot" />}
               disabled={!imageDataUrl}
               loading={convertMutation.isPending}
               onClick={() => convertMutation.mutate()}
@@ -160,7 +168,10 @@ export function SeatMapImportModal({
         <ContextFeedback
           type="info"
           showIcon
-          title={text('基于 AI 工作台已配置的模型进行视觉解析', 'Powered by your configured AI Workbench model')}
+          title={text(
+            '基于 AI 工作台已配置的模型进行视觉解析',
+            'Powered by your configured AI Workbench model',
+          )}
           description={text(
             '上传企业办公区平面图或座位表（PNG/JPG/WebP/SVG）后，后端将通过 AI 网关调用 AI 工作台默认模型提取工位坐标与编号，并在 3D 画布中进入可拖拽微调的草稿状态，确认无误后再保存。',
             'Upload an office floor plan or seating chart (PNG/JPG/WebP/SVG). The server invokes the model configured in AI Workbench through the AI Gateway to extract seat coordinates into a reviewable 3D draft before saving.',
@@ -182,10 +193,18 @@ export function SeatMapImportModal({
             </div>
           ) : (
             <div className="soha-space-map-import-drop">
-              <CloudUploadOutlined style={{ fontSize: 28, color: 'var(--soha-primary)' }} />
-              <p>{text('点击或拖拽上传企业座位图', 'Click or drag an enterprise seating map here')}</p>
+              <AnimatedIcon
+                name="cloud-upload"
+                style={{ fontSize: 28, color: 'var(--soha-primary)' }}
+              />
+              <p>
+                {text('点击或拖拽上传企业座位图', 'Click or drag an enterprise seating map here')}
+              </p>
               <Text type="secondary">
-                {text('支持 PNG / JPG / WebP / SVG，自动适配清晰度', 'Supports PNG / JPG / WebP / SVG')}
+                {text(
+                  '支持 PNG / JPG / WebP / SVG，自动适配清晰度',
+                  'Supports PNG / JPG / WebP / SVG',
+                )}
               </Text>
             </div>
           )}
@@ -249,7 +268,7 @@ export function SeatMapImportModal({
             }
             description={
               isServiceUnavailable ? (
-                <Space direction="vertical" size={4}>
+                <Space orientation="vertical" size={4}>
                   <span>
                     {text(
                       '请先在 AI 工作台配置支持图像理解（Vision）的默认模型路由后再重试。',
@@ -299,6 +318,6 @@ export function SeatMapImportModal({
           />
         )}
       </div>
-    </Modal>
+    </SplitInspector>
   )
 }

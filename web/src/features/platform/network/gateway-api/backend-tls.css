@@ -8,7 +8,7 @@
 
 .soha-backend-tls-reference-summary summary {
   cursor: pointer;
-  color: var(--soha-text-secondary);
+  color: var(--soha-muted);
 }
 
 .soha-backend-tls-validation .soha-workload-overview-config > div {
@@ -23,6 +23,12 @@
 }
 
 @media (max-width: 600px) {
+  .soha-backend-tls-validation .soha-workload-overview-config > div {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 4px;
+  }
+}
+@container soha-stage (max-width: 540px) {
   .soha-backend-tls-validation .soha-workload-overview-config > div {
     grid-template-columns: minmax(0, 1fr);
     gap: 4px;

@@ -5,8 +5,7 @@ describe('providerPortalKeys', () => {
   it('keeps every query under the stable Provider Portal root', () => {
     expect(providerPortalKeys.bootstrap()).toEqual(['provider-portal', 'bootstrap'])
     expect(providerPortalKeys.applications()).toEqual(['provider-portal', 'applications'])
-    expect(providerPortalKeys.security()).toEqual(['provider-portal', 'security'])
-    expect(providerPortalKeys.recent(6)).toEqual(['provider-portal', 'recent', { limit: 6 }])
+    expect(providerPortalKeys.mfaCredentials()).toEqual(['provider-portal', 'mfa-credentials'])
   })
 
   it('normalizes application identifiers before creating detail keys', () => {

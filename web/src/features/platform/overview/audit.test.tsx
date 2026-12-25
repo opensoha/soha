@@ -92,6 +92,8 @@ async function updatePanel(events = true) {
             enabled: true,
             hidden: false,
             setEnabled: vi.fn(),
+            intervalSeconds: 15,
+            setIntervalSeconds: vi.fn(),
             interval: () => false,
           }}
           permissions={{

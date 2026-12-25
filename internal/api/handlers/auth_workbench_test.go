@@ -152,7 +152,7 @@ func TestRefreshApplicationWorkbenchUsesFreshSessionAndScopedReads(t *testing.T)
 				return domainidentity.Principal{UserID: userID, Roles: []string{"current"}},
 					domainidentity.AccessContext{TokenKind: "session_access", SessionID: "session-1"}, tc.parseErr
 			})
-			handler := NewAuthHandler(identity, access, nil, cfgpkg.AuthConfig{}).WithApplicationWorkbench(AuthApplicationWorkbenchServices{
+			handler := NewAuthHandler(identity, access, cfgpkg.AuthConfig{}).WithApplicationWorkbench(AuthApplicationWorkbenchServices{
 				Tokens: parser, Applications: readers, Environments: readers, Modules: workbenchRefreshModule(!tc.disableModule),
 			})
 			recorder := httptest.NewRecorder()
@@ -216,7 +216,7 @@ func TestRefreshApplicationWorkbenchRequiresBrowserCookieAndOrigin(t *testing.T)
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			identity := workbenchRefreshIdentity()
-			handler := NewAuthHandler(identity, nil, nil, cfgpkg.AuthConfig{})
+			handler := NewAuthHandler(identity, nil, cfgpkg.AuthConfig{})
 			recorder := httptest.NewRecorder()
 			c, _ := gin.CreateTestContext(recorder)
 			c.Request = workbenchRefreshRequest(tc.cookie, tc.body)
@@ -235,7 +235,7 @@ func TestRefreshApplicationWorkbenchRequiresBrowserCookieAndOrigin(t *testing.T)
 
 func TestRefreshApplicationWorkbenchAcceptsConfiguredConsoleOrigin(t *testing.T) {
 	identity := workbenchRefreshIdentity()
-	handler := NewAuthHandler(identity, nil, nil, cfgpkg.AuthConfig{})
+	handler := NewAuthHandler(identity, nil, cfgpkg.AuthConfig{})
 	router := gin.New()
 	router.Use(apiMiddleware.CORS([]string{"https://web.example"}))
 	router.POST("/api/v1/auth/refresh/application-workbench", handler.RefreshApplicationWorkbench)

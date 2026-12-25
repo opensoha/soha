@@ -32,6 +32,7 @@ import (
 	appbuild "github.com/opensoha/soha/internal/application/build"
 	appcatalog "github.com/opensoha/soha/internal/application/catalog"
 	appcluster "github.com/opensoha/soha/internal/application/cluster"
+	appcollab "github.com/opensoha/soha/internal/application/collaboration"
 	appcompanion "github.com/opensoha/soha/internal/application/companion"
 	appcompute "github.com/opensoha/soha/internal/application/compute"
 	appcontentdlp "github.com/opensoha/soha/internal/application/contentdlp"
@@ -75,6 +76,7 @@ import (
 	appsystemintegration "github.com/opensoha/soha/internal/application/systemintegration"
 	apptemplateupdate "github.com/opensoha/soha/internal/application/templateupdate"
 	appvirtualization "github.com/opensoha/soha/internal/application/virtualization"
+	appwork "github.com/opensoha/soha/internal/application/work"
 	appworkflow "github.com/opensoha/soha/internal/application/workflow"
 	domaincatalog "github.com/opensoha/soha/internal/domain/catalog"
 	domaincluster "github.com/opensoha/soha/internal/domain/cluster"
@@ -83,7 +85,6 @@ import (
 	domainidentity "github.com/opensoha/soha/internal/domain/identity"
 	domainsettings "github.com/opensoha/soha/internal/domain/settings"
 	agentinfra "github.com/opensoha/soha/internal/infrastructure/agent"
-	"github.com/opensoha/soha/internal/infrastructure/aigatewayrelay"
 	companionartifactinfra "github.com/opensoha/soha/internal/infrastructure/companionartifact"
 	cfgpkg "github.com/opensoha/soha/internal/infrastructure/config"
 	dbinfra "github.com/opensoha/soha/internal/infrastructure/db"
@@ -172,6 +173,7 @@ import (
 	templateupdaterepo "github.com/opensoha/soha/internal/repository/templateupdate"
 	userrepo "github.com/opensoha/soha/internal/repository/user"
 	virtualizationrepo "github.com/opensoha/soha/internal/repository/virtualization"
+	workrepo "github.com/opensoha/soha/internal/repository/work"
 	workflowrepo "github.com/opensoha/soha/internal/repository/workflow"
 	skillscatalog "github.com/opensoha/soha/skills"
 	"go.uber.org/zap"
@@ -179,6 +181,7 @@ import (
 
 type infrastructure struct {
 	logger          *zap.Logger
+	logLevel        zap.AtomicLevel
 	databaseStore   *dbinfra.Store
 	clusterManager  *k8sinfra.Manager
 	informers       *informerinfra.Service
@@ -218,6 +221,7 @@ type repositories struct {
 	aiGatewayRepository           *aigatewayrepo.Repository
 	pluginRepository              *pluginrepo.Repository
 	companionRepository           *companionrepo.Repository
+	workRepository                *workrepo.GORMRepository
 	identityProviderRepository    *identityproviderrepo.Repository
 	identityMFARepository         *identitymfarepo.Repository
 	knowledgeRepository           *knowledgerepo.Repository
@@ -293,6 +297,7 @@ type coreServices struct {
 	appHostingService              *appapphosting.Service
 	contentDLPService              *appcontentdlp.Service
 	companionService               *appcompanion.Service
+	workService                    *appwork.Service
 	identityProviderService        *appidentityprovider.Service
 	identityMFAService             *appmfa.Service
 	providerPortalService          *appproviderportal.Service
@@ -362,13 +367,14 @@ type gatewayServices struct {
 }
 
 type handlerSet struct {
-	deps apiRoutes.Dependencies
+	deps                 apiRoutes.Dependencies
+	collaborationService *appcollab.Service
 }
 
 func newInfrastructure(ctx context.Context, cfg *cfgpkg.Config) (*infrastructure, error) {
 	lifecycleCtx, cancel := context.WithCancel(ctx)
 
-	logger, err := loggerinfra.New(cfg.Logger)
+	logger, logLevel, err := loggerinfra.NewWithAtomicLevel(cfg.Logger)
 	if err != nil {
 		cancel()
 		return nil, fmt.Errorf("build logger: %w", err)
@@ -414,6 +420,7 @@ func newInfrastructure(ctx context.Context, cfg *cfgpkg.Config) (*infrastructure
 
 	return &infrastructure{
 		logger:          logger,
+		logLevel:        logLevel,
 		databaseStore:   databaseStore,
 		clusterManager:  clusterManager,
 		informers:       informers,
@@ -467,6 +474,7 @@ func newRepositories(cfg cfgpkg.Config, databaseStore *dbinfra.Store) *repositor
 		aiGatewayRepository:           aigatewayrepo.New(db),
 		pluginRepository:              pluginrepo.New(db),
 		companionRepository:           companionrepo.New(db),
+		workRepository:                workrepo.New(db),
 		identityProviderRepository:    identityproviderrepo.New(db),
 		identityMFARepository:         identitymfarepo.New(db),
 		knowledgeRepository:           knowledgerepo.New(db),
@@ -510,6 +518,10 @@ func newCoreServices(ctx context.Context, cfg cfgpkg.Config, infra *infrastructu
 		zap.String("event", "system_integration.evidence.record_failed"),
 	))
 	systemIntegrationService.RegisterSourceAdapter("gitlab", gitLabSourceAdapterFactory{})
+	systemIntegrationService.RegisterSourceAdapter("github", gitHubSourceAdapterFactory{})
+	systemIntegrationService.RegisterSourceAdapter("gitea", giteaSourceAdapterFactory{})
+	systemIntegrationService.RegisterExternalPipelineAdapter("webhook", pipelineWebhookAdapterFactory{})
+	systemIntegrationService.RegisterConnectionTester("ci_cd", "webhook", pipelineWebhookTesterFactory{})
 	systemIntegrationService.RegisterOAuthProvider("gitlab", gitlabinfra.NewOAuthProvider())
 	objectStoreFactory := softwareobjectstoreinfra.Factory{}
 	systemIntegrationService.RegisterConnectionTester("storage", "s3", objectStoreFactory)
@@ -519,44 +531,7 @@ func newCoreServices(ctx context.Context, cfg cfgpkg.Config, infra *infrastructu
 		return nil, fmt.Errorf("build software package storage: %w", err)
 	}
 	softwareService := appsoftware.New(softwareStore, infra.softwareFetcher, permissionResolver, auditService, operationService)
-	runtimeConfigService, err := appruntimeconfig.New(ctx, repos.runtimeConfigRepository, appruntimeconfig.NewRegistry(appruntimeconfig.RegistryOptions{
-		AccessURL:                     cfg.HTTP.AccessURL,
-		AssistantGlobal:               cfg.Modules.AI.FeatureFlags()["assistant.global"],
-		ModuleHome:                    cfg.Modules.Home.Enabled,
-		ModuleAI:                      cfg.Modules.AI.Enabled,
-		ModuleMonitoring:              cfg.Modules.Monitoring.Enabled,
-		ModuleVirtualization:          cfg.Modules.Virtualization.Enabled,
-		ModuleDocker:                  cfg.Modules.Docker.Enabled,
-		ModuleAIGateway:               cfg.Modules.AIGateway.Enabled,
-		ModuleDelivery:                cfg.Modules.Delivery.Enabled,
-		ModuleSecurity:                cfg.Modules.Security.Enabled,
-		ModuleCMDB:                    cfg.Modules.CMDB.Enabled,
-		MarketplaceURL:                cfg.Plugins.Marketplace.URL,
-		MarketplaceSourceID:           cfg.Plugins.Marketplace.SourceID,
-		MarketplaceSources:            deploymentMarketplaceSources(cfg.Plugins.Marketplace.Sources),
-		WorkflowWorkers:               cfg.Runtime.WorkflowWorkers,
-		WorkflowQueueSize:             cfg.Runtime.WorkflowQueueSize,
-		WorkflowNodeParallelism:       cfg.Runtime.WorkflowNodeParallelism,
-		ClusterSyncParallelism:        cfg.Runtime.ClusterSyncParallelism,
-		CopilotInspectionParallelism:  cfg.Runtime.CopilotInspectionParallelism,
-		AlertUpsertBatchSize:          cfg.Runtime.AlertUpsertBatchSize,
-		VirtualizationWorkerInterval:  cfg.Runtime.VirtualizationWorkerInterval,
-		VirtualizationSyncConcurrency: cfg.Runtime.VirtualizationSyncConcurrency,
-		ExecutionJobClusterID:         cfg.Runtime.ExecutionJobClusterID,
-		ExecutionJobNamespace:         cfg.Runtime.ExecutionJobNamespace,
-		ExecutionJobImage:             cfg.Runtime.ExecutionJobImage,
-		ExecutionJobGitImage:          cfg.Runtime.ExecutionJobGitImage,
-		ExecutionJobTTLSeconds:        cfg.Runtime.ExecutionJobTTLSeconds,
-		MCPDefaultTimeout:             cfg.MCP.DefaultTimeout,
-		AIGatewayDefaultTimeout:       cfg.AIGateway.Relay.DefaultTimeout,
-		AIGatewayStreamTimeout:        cfg.AIGateway.Relay.StreamTimeout,
-		AIGatewayFirstByteTimeout:     cfg.AIGateway.Relay.FirstByteTimeout,
-		AIGatewayStreamIdleTimeout:    cfg.AIGateway.Relay.StreamIdleTimeout,
-		AIGatewayHealthCheckEnabled:   cfg.AIGateway.Relay.HealthCheckEnabled,
-		AIGatewayHealthCheckInterval:  cfg.AIGateway.Relay.HealthCheckInterval,
-		AIGatewayMaxRequestBodyMB:     cfg.AIGateway.Relay.MaxRequestBodyMB,
-		AIGatewayIncludeStreamUsage:   cfg.AIGateway.Relay.IncludeUsageForOpenAIStream,
-	}), permissionResolver, auditService)
+	runtimeConfigService, err := appruntimeconfig.New(ctx, repos.runtimeConfigRepository, appruntimeconfig.NewRegistry(runtimeRegistryOptions(cfg)), permissionResolver, auditService)
 	if err != nil {
 		return nil, fmt.Errorf("build runtime config service: %w", err)
 	}
@@ -565,6 +540,9 @@ func newCoreServices(ctx context.Context, cfg cfgpkg.Config, infra *infrastructu
 	))
 	runtimeSnapshot := runtimeConfigService.Current()
 	cfg = runtimeEffectiveConfig(cfg, runtimeSnapshot)
+	if err := syncLoggerLevel(infra.logLevel, cfg.Logger.Level); err != nil {
+		return nil, err
+	}
 	repos.alertRepository.SetUpsertBatchSize(cfg.Runtime.AlertUpsertBatchSize)
 	infra.agentRegistry.SetDefaultTimeout(cfg.MCP.DefaultTimeout)
 	announcementService := appannouncement.New(repos.announcementRepository, permissionResolver, auditService, operationService)
@@ -669,12 +647,30 @@ func newCoreServices(ctx context.Context, cfg cfgpkg.Config, infra *infrastructu
 	}
 	networkAccessService.SetMihomoBundleValidator(proxyWorkspace.bundles)
 	deliveryCore.identityProvider.SetPublicAccessURL(runtimeConfigService.AccessURL)
+	deliveryCore.identityProvider.SetBackchannelFallbackIssuer(defaultBackchannelFallbackIssuer(cfg.HTTP))
+	identityService.SetSessionRevocationHook(func(hookCtx context.Context, userID, sessionID string) {
+		deliveryCore.identityProvider.NotifyPlatformSessionRevoked(hookCtx, "", userID, sessionID)
+	})
+	accessManagementService.SetUserSessionRevocationHook(func(hookCtx context.Context, userID string) {
+		deliveryCore.identityProvider.NotifyUserSessionsRevoked(hookCtx, "", userID)
+	})
+	accessManagementService.SetUserDeletionBackchannelHook(func(hookCtx context.Context, userID string) func(context.Context) {
+		return deliveryCore.identityProvider.PrepareUserSessionsRevocation(hookCtx, "", userID)
+	})
 	companionService, err := appcompanion.New(repos.companionRepository, repos.pluginRepository, permissionResolver, auditService)
 	if err != nil {
 		return nil, fmt.Errorf("build companion service: %w", err)
 	}
+	workService, err := appwork.New(repos.workRepository, permissionResolver, auditService, appwork.Options{})
+	if err != nil {
+		return nil, fmt.Errorf("build work service: %w", err)
+	}
 	runtimeConfigService.RegisterApplier(marketplaceConfigApplier{base: cfg.Plugins.Marketplace, plugins: deliveryCore.plugins})
+	runtimeConfigService.RegisterApplier(authConfigApplier{base: cfg.Auth, identity: identityService})
 	runtimeConfigService.RegisterApplier(runtimeValueApplier{handlers: map[string]func(context.Context, appruntimeconfig.Snapshot) error{
+		appruntimeconfig.KeyLoggerLevel: func(_ context.Context, next appruntimeconfig.Snapshot) error {
+			return syncLoggerLevel(infra.logLevel, next.String(appruntimeconfig.KeyLoggerLevel, "info"))
+		},
 		appruntimeconfig.KeyClusterSyncParallelism: func(_ context.Context, next appruntimeconfig.Snapshot) error {
 			platformCore.cluster.SetSyncLimit(next.Int(appruntimeconfig.KeyClusterSyncParallelism, 4))
 			return nil
@@ -766,6 +762,7 @@ func newCoreServices(ctx context.Context, cfg cfgpkg.Config, infra *infrastructu
 		softwareService:                softwareService,
 		contentDLPService:              contentSecurity.content,
 		companionService:               companionService,
+		workService:                    workService,
 		pluginExtensions:               deliveryCore.pluginExtensions,
 		outpostLifecycle:               deliveryCore.outpostLifecycle,
 		outpostExecutor:                deliveryCore.outpostExecutor,
@@ -1093,6 +1090,16 @@ func firstNonEmpty(values ...string) string {
 	return ""
 }
 
+func defaultBackchannelFallbackIssuer(httpCfg cfgpkg.HTTPConfig) string {
+	if value := strings.TrimSpace(httpCfg.AccessURL); value != "" {
+		return value
+	}
+	if addr := strings.TrimSpace(httpCfg.Addr); strings.HasPrefix(addr, ":") {
+		return "http://127.0.0.1" + addr
+	}
+	return ""
+}
+
 func newVirtualizationService(cfg cfgpkg.Config, infra *infrastructure, repos *repositories, core *coreServices) *appvirtualization.Service {
 	virtualizationService := appvirtualization.MustNew(
 		appvirtualization.Dependencies{
@@ -1304,8 +1311,6 @@ func newDeliveryServices(lifecycleCtx context.Context, cfg cfgpkg.Config, infra 
 		VirtualizationEnabled: cfg.Modules.Virtualization.Enabled,
 		RuntimeEnabled:        cfg.Modules.Docker.Enabled,
 		ModuleState:           core.runtimeConfigService,
-		VirtualizationTasks:   computeVirtualizationTaskController{service: virtualizationService},
-		RuntimeTasks:          computeRuntimeTaskController{service: dockerService},
 		VirtualizationControl: computeVirtualizationController{service: virtualizationService},
 		RuntimeControl:        dockerService,
 	})
@@ -1335,6 +1340,7 @@ func newDeliveryServices(lifecycleCtx context.Context, cfg cfgpkg.Config, infra 
 	core.executionService.SetRunnerIdentityReader(repos.deliveryRepository)
 	wireDeliveryObjectStorage(deliveryService, core)
 	wireDeliveryChannelPublishers(deliveryService, core)
+	wireDeliveryNotifications(deliveryService, workflowService, core)
 	deliveryTestService := newDeliveryTestService(infra, repos, core, deliveryService)
 	deliveryTestService.SetGovernanceEvaluator(governanceService)
 	core.executionService.SetTestRunCallbackHandler(deliveryTestService.SettleExecutionTaskCallback)
@@ -1351,7 +1357,7 @@ func newDeliveryServices(lifecycleCtx context.Context, cfg cfgpkg.Config, infra 
 	if err != nil {
 		panic(fmt.Errorf("build memory service: %w", err))
 	}
-	if cfg.Modules.AI.FeatureFlags()["memory.long_term"] {
+	if core.runtimeConfigService.FeatureEnabled("ai", "memory.long_term") {
 		copilotService.SetChatMemoryReader(memoryService)
 	}
 	knowledgeGraphService, err := appknowledgegraph.NewService(repos.knowledgeGraphRepository)
@@ -1385,7 +1391,17 @@ func newDeliveryServices(lifecycleCtx context.Context, cfg cfgpkg.Config, infra 
 		appruntimeconfig.KeyModuleAI:             copilotService,
 		appruntimeconfig.KeyModuleVirtualization: virtualizationService,
 	}))
+	syncCopilotMemoryReader := func(_ context.Context, next appruntimeconfig.Snapshot) error {
+		if next.FeatureEnabled("ai", "memory.long_term") {
+			copilotService.SetChatMemoryReader(memoryService)
+		} else {
+			copilotService.SetChatMemoryReader(nil)
+		}
+		return nil
+	}
 	core.runtimeConfigService.RegisterApplier(runtimeValueApplier{handlers: map[string]func(context.Context, appruntimeconfig.Snapshot) error{
+		appruntimeconfig.KeyModuleAI:                      syncCopilotMemoryReader,
+		appruntimeconfig.AIFeatureKey("memory.long_term"): syncCopilotMemoryReader,
 		appruntimeconfig.KeyWorkflowNodeParallelism: func(_ context.Context, next appruntimeconfig.Snapshot) error {
 			workflowService.SetRuntimeOptions(0, 0, next.Int(appruntimeconfig.KeyWorkflowNodeParallelism, 4))
 			return nil
@@ -1402,6 +1418,7 @@ func newDeliveryServices(lifecycleCtx context.Context, cfg cfgpkg.Config, infra 
 
 func newGatewayServices(ctx context.Context, cfg cfgpkg.Config, repos *repositories, core *coreServices, delivery *deliveryServices) (*gatewayServices, error) {
 	cfg = runtimeEffectiveConfig(cfg, core.runtimeConfigService.Current())
+	relayCfg, relayTransport := buildAIGatewayRelayState(cfg)
 	aiGatewayService := appaigateway.NewWithDeps(appaigateway.ServiceDeps{
 		ProtectedDurableStorage: durableStorageKeys(cfg).Active().ID() != "",
 		Permissions:             core.permissionResolver,
@@ -1419,23 +1436,8 @@ func newGatewayServices(ctx context.Context, cfg cfgpkg.Config, repos *repositor
 		Approvals:               repos.aiGatewayRepository,
 		LLMRelay:                repos.aiGatewayRepository,
 		Secrets:                 core.secretService,
-		RelayTransport: aigatewayrelay.New(aigatewayrelay.Config{
-			AllowInsecureUpstreamHTTP: cfg.AIGateway.Relay.AllowInsecureUpstreamHTTP,
-			AllowPrivateUpstreamHosts: cfg.AIGateway.Relay.AllowPrivateUpstreamHosts,
-		}),
-		RelayConfig: appaigateway.LLMRelayConfig{
-			Enabled:                     cfg.AIGateway.Relay.Enabled,
-			DefaultTimeout:              cfg.AIGateway.Relay.DefaultTimeout,
-			StreamTimeout:               cfg.AIGateway.Relay.StreamTimeout,
-			FirstByteTimeout:            cfg.AIGateway.Relay.FirstByteTimeout,
-			StreamIdleTimeout:           cfg.AIGateway.Relay.StreamIdleTimeout,
-			HealthCheckEnabled:          cfg.AIGateway.Relay.HealthCheckEnabled,
-			HealthCheckInterval:         cfg.AIGateway.Relay.HealthCheckInterval,
-			MaxRequestBodyBytes:         int64(cfg.AIGateway.Relay.MaxRequestBodyMB) << 20,
-			IncludeUsageForOpenAIStream: cfg.AIGateway.Relay.IncludeUsageForOpenAIStream,
-			CredentialEncryptionKey:     cfg.Security.CredentialEncryptionKey,
-			CredentialEncryptionKeys:    cfg.Security.CredentialEncryptionKeys,
-		},
+		RelayTransport:          relayTransport,
+		RelayConfig:             relayCfg,
 	})
 	if err := aiGatewayService.ValidateRelayTransport(); err != nil {
 		return nil, fmt.Errorf("build AI Gateway relay transport: %w", err)
@@ -1520,6 +1522,7 @@ func newGatewayServices(ctx context.Context, cfg cfgpkg.Config, repos *repositor
 		return nil, fmt.Errorf("validate Copilot runtime: %w", err)
 	}
 	aiGatewayService.StartRelayHealthChecks(ctx)
+	core.runtimeConfigService.RegisterApplier(aiGatewayRelayApplier{base: cfg, gateway: aiGatewayService})
 	return &gatewayServices{
 		aiGatewayService: aiGatewayService,
 		rateLimitBackend: rateLimitBackend,
@@ -1542,11 +1545,11 @@ func newHandlers(cfg cfgpkg.Config, infra *infrastructure, repos *repositories, 
 	if err != nil {
 		return nil, fmt.Errorf("build platform handler: %w", err)
 	}
-	deps, err := newRouteDependencies(cfg, infra, repos, core, delivery, gateway, platform)
+	deps, collabService, err := newRouteDependencies(cfg, infra, repos, core, delivery, gateway, platform)
 	if err != nil {
 		return nil, err
 	}
-	return &handlerSet{deps: deps}, nil
+	return &handlerSet{deps: deps, collaborationService: collabService}, nil
 }
 
 func newPlatformResourceServices(service *appresource.Service) apiHandlers.ResourceServices {
@@ -1580,13 +1583,13 @@ func newPlatformResourceServices(service *appresource.Service) apiHandlers.Resou
 
 }
 
-func newRouteDependencies(cfg cfgpkg.Config, infra *infrastructure, repos *repositories, core *coreServices, delivery *deliveryServices, gateway *gatewayServices, platform *apiHandlers.PlatformHandler) (apiRoutes.Dependencies, error) {
+func newRouteDependencies(cfg cfgpkg.Config, infra *infrastructure, repos *repositories, core *coreServices, delivery *deliveryServices, gateway *gatewayServices, platform *apiHandlers.PlatformHandler) (apiRoutes.Dependencies, *appcollab.Service, error) {
 	directorySyncHandler := directorysynchandler.New(repos.directorySyncRepository, core.directorySyncService, core.directorySyncConnectors, core.directoryConnections)
 	directorySyncHandler.SetRecorders(core.auditService, core.operationService)
 	directorySyncHandler.SetPermissionResolver(core.permissionResolver)
 	deliveryRoutes, err := newDeliveryRouteServices(cfg, infra, repos, core, delivery)
 	if err != nil {
-		return apiRoutes.Dependencies{}, err
+		return apiRoutes.Dependencies{}, nil, err
 	}
 	if gateway != nil && gateway.aiGatewayService != nil {
 		deliveryOpsProvider, err := appaigateway.NewDeliveryOpsCapabilityProvider(deliveryOpsGatewayAdapter{
@@ -1594,14 +1597,14 @@ func newRouteDependencies(cfg cfgpkg.Config, infra *infrastructure, repos *repos
 			templateUpdates: deliveryRoutes.templateUpdates,
 		})
 		if err != nil {
-			return apiRoutes.Dependencies{}, fmt.Errorf("build delivery ops capabilities: %w", err)
+			return apiRoutes.Dependencies{}, nil, fmt.Errorf("build delivery ops capabilities: %w", err)
 		}
 		if err := gateway.aiGatewayService.AddCapabilityProviders(deliveryOpsProvider); err != nil {
-			return apiRoutes.Dependencies{}, fmt.Errorf("register delivery ops capabilities: %w", err)
+			return apiRoutes.Dependencies{}, nil, fmt.Errorf("register delivery ops capabilities: %w", err)
 		}
 	}
 	if err := deliveryRoutes.startWorkers(cfg.Modules.Delivery.Enabled, infra.lifecycleCtx); err != nil {
-		return apiRoutes.Dependencies{}, err
+		return apiRoutes.Dependencies{}, nil, err
 	}
 	dependencies := apiRoutes.Dependencies{
 		TemplateUpdates:     apiHandlers.NewTemplateUpdateHandler(deliveryRoutes.templateUpdates),
@@ -1617,20 +1620,28 @@ func newRouteDependencies(cfg cfgpkg.Config, infra *infrastructure, repos *repos
 	}
 	wireAIRouteHandlers(&dependencies, cfg, core, delivery, gateway)
 	if cfg.AIGateway.FeishuMesh.Enabled && (!cfg.Modules.AI.Enabled || !cfg.Modules.AIGateway.Enabled) {
-		return apiRoutes.Dependencies{}, errors.New("the Heya Feishu channel requires AI and AI Gateway modules")
+		return apiRoutes.Dependencies{}, nil, errors.New("the Heya Feishu channel requires AI and AI Gateway modules")
 	}
 	var heya *portalHeyaSource
 	if cfg.Modules.AI.Enabled {
 		heya, err = wireAssistantMeshRoutes(cfg, &dependencies, infra, repos, core, delivery, gateway)
 		if err != nil {
-			return apiRoutes.Dependencies{}, err
+			return apiRoutes.Dependencies{}, nil, err
 		}
 	}
-	wirePortalInbox(&dependencies, cfg.Modules, repos, core, delivery, gateway, heya)
+	collabService, err := wireCollaboration(&dependencies, infra.databaseStore.DB(), repos, core)
+	if err != nil {
+		return apiRoutes.Dependencies{}, nil, err
+	}
+	assetService, err := wireAsset(&dependencies, cfg, infra.databaseStore.DB(), repos, core, collabService)
+	if err != nil {
+		return apiRoutes.Dependencies{}, nil, err
+	}
+	wirePortalInbox(&dependencies, cfg.Modules, repos, core, delivery, gateway, heya, assetService)
 	wirePortalOnboarding(&dependencies, infra.databaseStore.DB(), cfg.Modules, core, heya)
 	wireSpaceMap(&dependencies, infra.databaseStore.DB(), core, delivery, gateway, heya)
 	wirePlatformRouteHandlers(&dependencies, cfg, infra, core, delivery, platform)
-	return dependencies, nil
+	return dependencies, collabService, nil
 }
 
 // deliveryRouteServices holds the bound delivery owners before any of their
@@ -1672,19 +1683,24 @@ func newDeliveryRouteServices(cfg cfgpkg.Config, infra *infrastructure, repos *r
 		Agents: func(connection domaincluster.Connection) (appmanifest.ManifestRuntime, error) {
 			return manifestruntimeinfra.NewAgent(infra.agentRegistry, connection)
 		},
-		DeliveryGit: deliveryGit,
-		Renderer:    manifestRenderer,
-		GitOps:      manifestRenderer,
-		Direct:      manifestruntimeinfra.NewDirect(infra.clusterManager),
-		Git:         manifestGit,
-		Tasks:       core.executionService,
-		Sources:     repos.applicationRepository,
+		DeliveryGit:   deliveryGit,
+		Renderer:      manifestRenderer,
+		GitOps:        manifestRenderer,
+		Direct:        manifestruntimeinfra.NewDirect(infra.clusterManager),
+		Git:           manifestGit,
+		Tasks:         core.executionService,
+		Sources:       repos.applicationRepository,
+		FloorPolicies: manifestFloorPolicyAdapter{catalog: repos.catalogRepository},
 	})
 	manifestDeclarativeService.SetDeploymentTemplateReader(core.catalogService)
 	manifestService.SetRevisionPromoter(manifestDeclarativeService)
 	delivery.deliveryService.SetManifestDelivery(manifestDeclarativeService)
 	delivery.deliveryService.SetHelmDelivery(appdelivery.HelmDeliveryDependencies{
-		Charts: resourcebackendinfra.HelmChartLoader{}, Runtime: core.resourceService.Helm(), Secrets: core.secretService, Keys: cfg.Security.CredentialEncryptionKeys,
+		Charts:      resourcebackendinfra.HelmChartLoader{GitCharts: manifestruntimeinfra.NewHelmGitChartFetcher(deliveryGit, repos.applicationRepository)},
+		Runtime:     core.resourceService.Helm(),
+		Secrets:     core.secretService,
+		Connections: core.registryService,
+		Keys:        cfg.Security.CredentialEncryptionKeys,
 	})
 	core.executionService.SetExecutionTaskHydrator(sshExecutionHydrator{delivery: delivery.deliveryService, virtualization: delivery.virtualizationService})
 	core.secretService.SetReferenceReader(delivery.virtualizationService.ListCredentialReferences)
@@ -1738,8 +1754,14 @@ func wireAIRouteHandlers(dependencies *apiRoutes.Dependencies, cfg cfgpkg.Config
 	}, cfg.Runtime.ExecutionRunnerKeys)
 	dependencies.Knowledge = apiHandlers.NewKnowledgeHandler(delivery.knowledgeService, delivery.contextBuilder)
 	dependencies.Evaluation = apiHandlers.NewEvaluationHandler(delivery.evaluationService, core.permissionResolver)
-	dependencies.AIAdvanced = apiHandlers.NewAIAdvancedHandler(delivery.advancedEvaluationService, delivery.evaluationService, delivery.memoryService, delivery.knowledgeGraphService, delivery.multiAgentService, delivery.knowledgeService, core.permissionResolver, cfg.Modules.AI.FeatureFlags()).WithChatFeedback(delivery.copilotService)
-	dependencies.AIProduction = apiHandlers.NewAIProductionHandler(delivery.aiProductionService, core.permissionResolver, cfg.Modules.AI.FeatureFlags())
+	aiFeatureChecker := func(feature string) bool {
+		return core.runtimeConfigService.FeatureEnabled("ai", feature)
+	}
+	dependencies.AIAdvanced = apiHandlers.NewAIAdvancedHandler(delivery.advancedEvaluationService, delivery.evaluationService, delivery.memoryService, delivery.knowledgeGraphService, delivery.multiAgentService, delivery.knowledgeService, core.permissionResolver, cfg.Modules.AI.FeatureFlags()).
+		WithChatFeedback(delivery.copilotService).
+		WithFeatureChecker(aiFeatureChecker)
+	dependencies.AIProduction = apiHandlers.NewAIProductionHandler(delivery.aiProductionService, core.permissionResolver, cfg.Modules.AI.FeatureFlags()).
+		WithFeatureChecker(aiFeatureChecker)
 	dependencies.AgentProviders = apiHandlers.NewAgentProviderHandler(
 		delivery.agentProviderService,
 		cfg.Runtime.ExecutionRunnerKeys,
@@ -1789,7 +1811,6 @@ func wirePlatformRouteHandlers(dependencies *apiRoutes.Dependencies, cfg cfgpkg.
 	dependencies.Workflows = apiHandlers.NewWorkflowHandler(delivery.workflowService)
 	dependencies.DeliveryBatches = apiHandlers.NewDeliveryBatchHandler(delivery.workflowService)
 	dependencies.Registries = apiHandlers.NewRegistryHandler(core.registryService)
-	dependencies.Releases = apiHandlers.NewReleaseHandler(core.releaseService)
 	dependencies.Plugins = apiHandlers.NewPluginHandlerWithServices(
 		core.pluginService, core.pluginService, core.pluginService, core.pluginService,
 	)
@@ -1807,6 +1828,7 @@ func wirePlatformRouteHandlers(dependencies *apiRoutes.Dependencies, cfg cfgpkg.
 	dependencies.EndpointOnboarding = apiHandlers.NewEndpointOnboardingHandler(core.networkEndpointOnboarding)
 	dependencies.ContentDLPWorkflow = apiHandlers.NewContentDLPWorkflowHandler(core.contentDLPService)
 	dependencies.Companion = apiHandlers.NewCompanionHandler(core.companionService)
+	dependencies.Work = apiHandlers.NewWorkHandler(core.workService)
 	dependencies.Compute = apiHandlers.NewComputeHandler(delivery.computeService)
 	dependencies.Virtualization = newVirtualizationHandler(delivery.virtualizationService)
 	dependencies.Docker = newDockerHandler(delivery.dockerService, delivery.dockerTerminals, cfg.Runtime.ExecutionRunnerKeys)
@@ -1839,7 +1861,8 @@ func wirePlatformRouteHandlers(dependencies *apiRoutes.Dependencies, cfg cfgpkg.
 	)
 	dependencies.SystemIntegrations = apiHandlers.NewSystemIntegrationHandler(core.systemIntegrationService)
 	dependencies.Secrets = apiHandlers.NewSecretHandlerWithRunnerKeys(core.secretService, cfg.Runtime.ExecutionRunnerKeys)
-	dependencies.Auth = newAuthHandler(core.identityService, core.accessConsoleService, core.settingsService, cfg.Auth).
+	dependencies.Auth = newAuthHandler(core.identityService, core.accessConsoleService, cfg.Auth).
+		WithRuntimeAuthConfig(core.identityService.RuntimeAuthConfig).
 		WithApplicationWorkbench(apiHandlers.AuthApplicationWorkbenchServices{
 			Tokens: core.identityService, Applications: core.applicationService,
 			Environments: delivery.deliveryService, Modules: core.runtimeConfigService,
@@ -1858,6 +1881,7 @@ func wirePlatformRouteHandlers(dependencies *apiRoutes.Dependencies, cfg cfgpkg.
 		OIDCClients:            core.identityProviderService,
 		OIDC:                   core.identityProviderService,
 		OIDCLogout:             core.identityProviderService,
+		UIPreferences:          core.identityService,
 		SAML:                   core.identityProviderService,
 		Proxy:                  core.identityProviderService,
 		OutpostContractRuntime: core.identityProviderService,
@@ -1924,18 +1948,18 @@ func newDockerHandler(service *appdocker.Service, terminals *appdocker.NativeTer
 		NativeTerminals:    terminals,
 		Configuration:      service,
 		Hosts:              service, HostInstallation: service, Projects: service, ProjectRuntime: service,
-		ProjectStorage: service, Services: service, PortMappings: service, Templates: service,
+		ProjectStorage: service, Services: service, PortMappings: service,
 		Operations: service, RunnerOperations: service, Planning: service, Identities: service,
 	}, keys)
 }
 
 func newSettingsHandler(service *appsettings.Service, permissions *appaccess.PermissionResolver) *apiHandlers.SettingsHandler {
-	return apiHandlers.NewSettingsHandlerWithServices(service, service, service, permissions)
+	return apiHandlers.NewSettingsHandlerWithServices(service, service, permissions)
 }
 
-func newAuthHandler(identity *appidentity.Service, access *appaccess.ConsoleService, settings *appsettings.Service, cfg cfgpkg.AuthConfig) *apiHandlers.AuthHandler {
+func newAuthHandler(identity *appidentity.Service, access *appaccess.ConsoleService, cfg cfgpkg.AuthConfig) *apiHandlers.AuthHandler {
 	return apiHandlers.NewAuthHandlerWithServices(
-		identity, identity, identity, identity, identity, access, settings, cfg,
+		identity, identity, identity, identity, identity, access, cfg,
 	)
 }
 

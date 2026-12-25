@@ -17,6 +17,7 @@ import (
 	domainaudit "github.com/opensoha/soha/internal/domain/audit"
 	domainidentity "github.com/opensoha/soha/internal/domain/identity"
 	domainruntimeconfig "github.com/opensoha/soha/internal/domain/runtimeconfig"
+	"github.com/opensoha/soha/internal/platform/appconfig"
 	"github.com/opensoha/soha/internal/platform/apperrors"
 	"github.com/opensoha/soha/internal/platform/redaction"
 	"github.com/opensoha/soha/internal/platform/requestctx"
@@ -77,10 +78,7 @@ func (s *Service) ModuleEnabled(id string) bool {
 }
 
 func (s *Service) FeatureEnabled(moduleID, feature string) bool {
-	if strings.TrimSpace(moduleID) != "ai" {
-		return false
-	}
-	return s.Current().Bool("modules.ai.features."+strings.TrimSpace(feature), false)
+	return s.Current().FeatureEnabled(moduleID, feature)
 }
 
 func (s *Service) Get(ctx context.Context, principal domainidentity.Principal) (sohaapi.RuntimeConfigSnapshot, error) {
@@ -227,38 +225,20 @@ func (s *Service) validate(request sohaapi.RuntimeConfigChangeRequest) sohaapi.R
 		result.Issues = append(result.Issues, issue("changes_required", "", "at least one change is required"))
 	}
 	seen := map[string]struct{}{}
+	proposedOverrides := cloneValues(current.Overrides)
 	proposedAIEnabled := current.Bool(KeyModuleAI, false)
 	proposedAssistantEnabled := current.Bool(KeyAssistantGlobal, false)
 	aiHierarchyTouched := false
+	enabledAIFeatures := []string{}
+	jwtTouched := false
+	cliTouched := false
 	for _, change := range request.Changes {
-		key := strings.TrimSpace(change.Key)
-		definition, ok := s.registry.Definition(key)
-		if !ok {
-			result.Issues = append(result.Issues, issue("unknown_key", key, "configuration key is not registered"))
+		change.Key = strings.TrimSpace(change.Key)
+		key := change.Key
+		definition, proposed, problem := s.validateChange(change, seen, proposedOverrides)
+		if problem.Code != "" {
+			result.Issues = append(result.Issues, problem)
 			continue
-		}
-		if _, duplicate := seen[key]; duplicate {
-			result.Issues = append(result.Issues, issue("duplicate_key", key, "configuration key is duplicated"))
-			continue
-		}
-		seen[key] = struct{}{}
-		if !definition.Editable || definition.lockedByEnvironment() {
-			result.Issues = append(result.Issues, issue("not_editable", key, "configuration key is managed by another source"))
-			continue
-		}
-		proposed := definition.BaselineValue
-		if !change.Reset {
-			value, err := normalizeValue(definition.ValueType, change.Value)
-			if err != nil {
-				result.Issues = append(result.Issues, issue("invalid_type", key, err.Error()))
-				continue
-			}
-			value, err = definition.validatedValue(value)
-			if err != nil {
-				result.Issues = append(result.Issues, issue("invalid_value", key, err.Error()))
-				continue
-			}
-			proposed = value
 		}
 		currentValue, _ := current.Value(key)
 		if key == KeyModuleAI || key == KeyAssistantGlobal {
@@ -270,20 +250,88 @@ func (s *Service) validate(request sohaapi.RuntimeConfigChangeRequest) sohaapi.R
 					proposedAssistantEnabled = enabled
 				}
 			}
+		} else if strings.HasPrefix(key, "modules.ai.features.") {
+			if enabled, ok := proposed.(bool); ok && enabled {
+				enabledAIFeatures = append(enabledAIFeatures, key)
+			}
+		}
+		if key == KeyAuthJWTAccessTTL || key == KeyAuthJWTRefreshTTL {
+			jwtTouched = true
+		}
+		if strings.HasPrefix(key, "auth.cli.") {
+			cliTouched = true
 		}
 		result.Changes = append(result.Changes, sohaapi.RuntimeConfigValidatedChange{
 			Key: key, CurrentValue: redacted(definition, currentValue), ProposedValue: redacted(definition, proposed), ApplyMode: definition.ApplyMode,
 		})
 		result.RequiresRestart = result.RequiresRestart || definition.ApplyMode == sohaapi.RuntimeConfigApplyModeRestart
 	}
-	if aiHierarchyTouched && proposedAssistantEnabled && !proposedAIEnabled {
-		result.Issues = append(result.Issues, issue("dependency_required", KeyAssistantGlobal, "global AI assistant requires the AI workbench to be enabled"))
-	}
+	result.Issues = appendAIDependencyIssues(result.Issues, enabledAIFeatures, proposedAIEnabled, aiHierarchyTouched && proposedAssistantEnabled)
+	candidate := Snapshot{registry: s.registry, Overrides: proposedOverrides}
+	result.Issues = appendAuthConfigIssues(result.Issues, candidate, jwtTouched, cliTouched)
 	if err := current.validateMarketplaceChanges(result.Changes); err != nil {
 		result.Issues = append(result.Issues, issue("invalid_value", KeyMarketplaceThirdPartyURLs, err.Error()))
 	}
 	result.Valid = len(result.Issues) == 0
 	return result
+}
+
+func (s *Service) validateChange(change sohaapi.RuntimeConfigChange, seen map[string]struct{}, overrides map[string]any) (Definition, any, sohaapi.RuntimeConfigValidationIssue) {
+	key := change.Key
+	definition, ok := s.registry.Definition(key)
+	if !ok {
+		return definition, nil, issue("unknown_key", key, "configuration key is not registered")
+	}
+	if _, duplicate := seen[key]; duplicate {
+		return definition, nil, issue("duplicate_key", key, "configuration key is duplicated")
+	}
+	seen[key] = struct{}{}
+	if !definition.Editable || definition.lockedByEnvironment() {
+		return definition, nil, issue("not_editable", key, "configuration key is managed by another source")
+	}
+	if change.Reset {
+		delete(overrides, key)
+		return definition, definition.BaselineValue, sohaapi.RuntimeConfigValidationIssue{}
+	}
+	value, err := normalizeValue(definition.ValueType, change.Value)
+	if err != nil {
+		return definition, nil, issue("invalid_type", key, err.Error())
+	}
+	value, err = definition.validatedValue(value)
+	if err != nil {
+		return definition, nil, issue("invalid_value", key, err.Error())
+	}
+	overrides[key] = value
+	return definition, value, sohaapi.RuntimeConfigValidationIssue{}
+}
+
+func appendAIDependencyIssues(issues []sohaapi.RuntimeConfigValidationIssue, enabledFeatures []string, aiEnabled, assistantRequiresAI bool) []sohaapi.RuntimeConfigValidationIssue {
+	if aiEnabled {
+		return issues
+	}
+	if assistantRequiresAI {
+		issues = append(issues, issue("dependency_required", KeyAssistantGlobal, "global AI assistant requires the AI workbench to be enabled"))
+	}
+	for _, featureKey := range enabledFeatures {
+		issues = append(issues, issue("dependency_required", featureKey, "AI features require the AI workbench to be enabled"))
+	}
+	return issues
+}
+
+func appendAuthConfigIssues(issues []sohaapi.RuntimeConfigValidationIssue, candidate Snapshot, jwtTouched, cliTouched bool) []sohaapi.RuntimeConfigValidationIssue {
+	if jwtTouched {
+		accessTTL := candidate.Duration(KeyAuthJWTAccessTTL, 15*time.Minute)
+		refreshTTL := candidate.Duration(KeyAuthJWTRefreshTTL, 168*time.Hour)
+		if refreshTTL < accessTTL {
+			issues = append(issues, issue("invalid_value", KeyAuthJWTRefreshTTL, "JWT refresh TTL must be greater than or equal to access TTL"))
+		}
+	}
+	if cliTouched {
+		if err := candidate.CLIAuthConfig(appconfig.CLIAuth{}).Validate(); err != nil {
+			issues = append(issues, issue("invalid_value", KeyAuthCLIEnabled, err.Error()))
+		}
+	}
+	return issues
 }
 
 func (s *Service) commitAndApply(ctx context.Context, principal domainidentity.Principal, request sohaapi.RuntimeConfigChangeRequest, rollbackRevisionID string, targetVersion int64) (sohaapi.RuntimeConfigApplyResult, error) {

@@ -1,9 +1,10 @@
 import { useEffect, useMemo, useState } from 'react'
-import { App, Badge, Button, Modal, Popover, Space, Tag, Tabs, Typography } from 'antd'
-import { BellOutlined } from '@ant-design/icons'
+import { App, Badge, Button, Modal, Popover, Space, Tag, Tabs, Tooltip, Typography } from 'antd'
 import { useMutation, useQueryClient } from '@tanstack/react-query'
+import { AnimatedIcon } from '@/components/animated-icon'
 import { HeaderActionButton } from '@/components/header-action-button'
 import { ManagementState } from '@/components/management-list'
+import { MarkdownContent, markdownToPlainText } from '@/components/markdown-content'
 import { useAuthStore } from '@/stores/auth-store'
 import { localeText, useI18n } from '@/i18n'
 import type { LocaleCode } from '@/i18n'
@@ -78,14 +79,14 @@ function AnnouncementList({
             </Space>
             <Space orientation="vertical" size={4} style={{ width: '100%' }}>
               <Paragraph
-                style={{ marginBottom: 0, whiteSpace: 'pre-wrap' }}
+                style={{ marginBottom: 0 }}
                 ellipsis={{
                   rows: 2,
                   expandable: true,
                   symbol: localeText(localeCode, '展开', 'Expand'),
                 }}
               >
-                {item.content}
+                {markdownToPlainText(item.content)}
               </Paragraph>
               <Text type="secondary">{formatAnnouncementTime(item)}</Text>
             </Space>
@@ -117,13 +118,13 @@ function AnnouncementList({
   )
 }
 
-export function AnnouncementBell() {
+export function AnnouncementBell({ compact = false }: { compact?: boolean } = {}) {
   const signedIn = useAuthStore((state) => state.isAuthenticated())
   const session = useAuthStore((state) => state.sessionGeneration)
-  return signedIn ? <SessionAnnouncementBell key={session} /> : null
+  return signedIn ? <SessionAnnouncementBell key={session} compact={compact} /> : null
 }
 
-function SessionAnnouncementBell() {
+function SessionAnnouncementBell({ compact = false }: { compact?: boolean }) {
   const { localeCode } = useI18n()
   const { message } = App.useApp()
   const queryClient = useQueryClient()
@@ -167,14 +168,41 @@ function SessionAnnouncementBell() {
   })
 
   const handleMarkRead = async (announcementID: string) => {
-    await markReadMutation.mutateAsync(announcementID)
-    setModalID((current) => (current === announcementID ? null : current))
+    try {
+      await markReadMutation.mutateAsync(announcementID)
+      setModalID((current) => (current === announcementID ? null : current))
+    } catch {
+      // onError already reports the failure via message.error
+    }
   }
+
+  const triggerLabel =
+    unreadCount > 0
+      ? localeCode === 'zh_CN'
+        ? `公告中心，${unreadCount} 条未读`
+        : `Announcements, ${unreadCount} unread`
+      : localeText(localeCode, '公告中心', 'Announcements')
+
+  const triggerButton = (
+    <HeaderActionButton
+      ariaLabel={triggerLabel}
+      className={
+        compact
+          ? 'soha-header-bell soha-dual-rail__wb-btn is-util soha-icon-trigger'
+          : 'soha-header-bell'
+      }
+      icon={
+        <Badge count={unreadCount} size="small" overflowCount={99}>
+          <AnimatedIcon name="bell" />
+        </Badge>
+      }
+    />
+  )
 
   return (
     <>
       <Popover
-        placement="bottomRight"
+        placement={compact ? 'rightBottom' : 'bottomRight'}
         trigger="click"
         content={
           <div style={{ width: 420, maxWidth: 'min(92vw, 420px)' }}>
@@ -228,26 +256,19 @@ function SessionAnnouncementBell() {
           </div>
         }
       >
-        <HeaderActionButton
-          ariaLabel={
-            unreadCount > 0
-              ? localeCode === 'zh_CN'
-                ? `公告中心，${unreadCount} 条未读`
-                : `Announcements, ${unreadCount} unread`
-              : localeText(localeCode, '公告中心', 'Announcements')
-          }
-          className="soha-header-bell"
-          icon={
-            <Badge count={unreadCount} size="small" overflowCount={99}>
-              <BellOutlined />
-            </Badge>
-          }
-        />
+        {compact ? (
+          <Tooltip placement="right" title={triggerLabel}>
+            {triggerButton}
+          </Tooltip>
+        ) : (
+          triggerButton
+        )}
       </Popover>
 
       <Modal
         open={Boolean(modalItem)}
         title={modalItem?.title || localeText(localeCode, '公告', 'Announcement')}
+        width={600}
         onCancel={() => setModalID(null)}
         footer={[
           <Button key="close" onClick={() => setModalID(null)}>
@@ -275,9 +296,7 @@ function SessionAnnouncementBell() {
               {levelTag(modalItem.level, localeCode)}
               <Text type="secondary">{formatAnnouncementTime(modalItem)}</Text>
             </Space>
-            <Paragraph style={{ marginBottom: 0, whiteSpace: 'pre-wrap' }}>
-              {modalItem.content}
-            </Paragraph>
+            <MarkdownContent content={modalItem.content} />
           </Space>
         ) : null}
       </Modal>

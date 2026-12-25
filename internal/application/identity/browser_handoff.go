@@ -86,9 +86,15 @@ func (s *Service) GetBrowserHandoff(ctx context.Context, handoffID string) (doma
 		s.auditBrowserHandoff(ctx, domainidentity.Principal{}, "", "deny", "expired_or_consumed")
 		return domainportal.BrowserHandoff{}, err
 	}
+	var uiPrefs *domainidentity.UIPreferences
+	if s.accounts != nil && strings.TrimSpace(payload.UserID) != "" {
+		if user, userErr := s.accounts.GetByID(ctx, payload.UserID); userErr == nil {
+			uiPrefs = extractUIPreferences(user.Preferences)
+		}
+	}
 	return domainportal.BrowserHandoff{
 		ID: handoffID, Application: browserHandoffApplication(payload), AccountName: payload.AccountName,
-		Status: "pending", ExpiresAt: token.ExpiresAt,
+		Status: "pending", ExpiresAt: token.ExpiresAt, UIPreferences: uiPrefs,
 	}, nil
 }
 

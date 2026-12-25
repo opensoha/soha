@@ -7,6 +7,7 @@ import {
 } from '@/features/platform/shared/resource-detail-header'
 import { AdminTable } from '@/components/admin-table'
 import { ManagementState } from '@/components/management-list'
+import { operationModalStyles, viewportModalStyle } from '@/components/modal-styles'
 import { OperationalPlanModal } from '@/components/operational-plan-modal'
 import { ReadFeedback } from '@/components/request-feedback'
 import { StatusTag } from '@/components/status-tag'
@@ -33,7 +34,6 @@ import '../styles.css'
 import { readableQueryData } from '@/utils/query-feedback'
 import { tableColumnPresets } from '@/utils/table-columns'
 import { formatDateTime } from '@/utils/time'
-import { DiffOutlined, HistoryOutlined, RollbackOutlined } from '@ant-design/icons'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import type { TableColumnsType, TabsProps } from 'antd'
 import { Button, Card, Input, Modal, Space, Spin } from 'antd'
@@ -53,6 +53,7 @@ import type {
   HelmReleaseTarget,
   HelmValues,
 } from '../types'
+import { AnimatedIcon } from '@/components/animated-icon'
 
 const HelmReleaseValuesPanel = lazy(async () => {
   const module = await import('./values-panel')
@@ -371,7 +372,7 @@ function HelmReleaseContent({
                         localeCode === 'zh_CN'
                           ? `比较 revision ${record.revision}`
                           : `Compare revision ${record.revision}`,
-                      icon: <DiffOutlined aria-hidden />,
+                      icon: <AnimatedIcon name="diff" />,
                     },
                   ]
                 : []),
@@ -383,7 +384,7 @@ function HelmReleaseContent({
                         localeCode === 'zh_CN'
                           ? `回滚到 revision ${record.revision}`
                           : `Rollback to revision ${record.revision}`,
-                      icon: <RollbackOutlined aria-hidden />,
+                      icon: <AnimatedIcon name="undo-2" />,
                       disabled:
                         platformWriteBlocked ||
                         mutationsDisabled ||
@@ -420,7 +421,7 @@ function HelmReleaseContent({
       key: 'history',
       label: (
         <Space size={6}>
-          <HistoryOutlined aria-hidden />
+          <AnimatedIcon name="history" />
           <span>{t('page.extensions.helm.historyTitle', 'Revision History')}</span>
         </Space>
       ),
@@ -567,8 +568,16 @@ function HelmReleaseContent({
               : `Manifest comparison · Current ${detail?.revision ?? '—'} / Revision ${selectedRevision ?? '—'}`
           }
           width="min(1440px, calc(100vw - 48px))"
-          style={{ top: 24 }}
-          styles={{ body: { maxHeight: 'calc(100vh - 130px)', overflow: 'auto' } }}
+          style={{ ...viewportModalStyle, top: 24 }}
+          styles={{
+            ...operationModalStyles,
+            body: {
+              minHeight: 0,
+              overflow: 'auto',
+              overscrollBehavior: 'contain',
+              maxHeight: 'calc(100dvh - 130px)',
+            },
+          }}
           footer={null}
           destroyOnHidden
           onCancel={() => setSelectedRevision(null)}
@@ -610,6 +619,7 @@ function HelmReleaseContent({
               : 'Update values · ' + releaseName
           }
           width="min(1200px, calc(100vw - 48px))"
+          style={viewportModalStyle}
           footer={null}
           onCancel={() => {
             if (!updateMutation.blocked) closeEditor()
@@ -617,7 +627,15 @@ function HelmReleaseContent({
           closable={!updateMutation.isPending && !updateMutation.blocked}
           mask={{ closable: false }}
           keyboard={!updateMutation.isPending && !updateMutation.blocked}
-          styles={{ body: { maxHeight: 'calc(100vh - 180px)', overflow: 'auto' } }}
+          styles={{
+            ...operationModalStyles,
+            body: {
+              minHeight: 0,
+              overflow: 'auto',
+              overscrollBehavior: 'contain',
+              maxHeight: 'calc(100dvh - 180px)',
+            },
+          }}
         >
           {updateMutation.feedback}
           {editorOpen && !values && !valuesQuery.isError ? (

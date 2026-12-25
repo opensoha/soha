@@ -53,7 +53,7 @@ func TestPortalInboxModuleToggles(t *testing.T) {
 	var modules cfgpkg.ModulesConfig
 	modules.Delivery.Enabled = true
 	modules.AI.Enabled = true
-	check := portalInboxModules(modules)
+	check := portalInboxModules(modules, nil)
 	for key, want := range map[string]bool{
 		appinbox.ModuleKeyDelivery: true, appinbox.ModuleKeyAppHosting: true,
 		appinbox.ModuleKeyNetworkAccess: false, appinbox.ModuleKeyHeya: true, appinbox.ModuleKeyAIGateway: false,

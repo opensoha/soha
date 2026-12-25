@@ -1,6 +1,7 @@
 import { test, expect, type BrowserContext, type Page } from '@playwright/test'
 import { installMocks, verifyBrowserEvidence } from '../fixtures/mock-app'
 import { verifyGeometry } from '../fixtures/geometry'
+import { activeInspector, closeInspectorButton, switchThemeMode } from '../fixtures/shell'
 
 const stamp = '2026-10-14T00:00:00Z'
 const vm = {
@@ -23,7 +24,18 @@ const host = {
   endpoint: 'http://agent.example.test',
   architecture: 'amd64',
   vmId: vm.id,
+  vmName: vm.name,
   updatedAt: stamp,
+  config: {
+    hardwareFingerprint: {
+      productSerial: 'SN-DEMO-01',
+      productUuid: '11111111-2222-3333-4444-555555555555',
+      sysVendor: 'Dell Inc.',
+      productName: 'PowerEdge R750',
+      macAddresses: ['52:54:00:aa:bb:cc'],
+      observedAt: stamp,
+    },
+  },
 }
 const project = {
   id: 'project-demo',
@@ -45,43 +57,37 @@ const vmRef = resource('virtualization', 'vm', vm.id, vm.name)
 const hostRef = resource('container_runtime', 'runtime_host', host.id, host.name)
 const projectRef = resource('container_runtime', 'project', project.id, project.name)
 const menus = [
-  ['compute-workbench', '/compute'],
-  ['compute-workbench-overview', '/compute/overview'],
-  ['virtualization-workbench', '/compute/virtualization'],
-  ['docker-workbench', '/compute/runtimes'],
-  ...['vms', 'clusters', 'images', 'storage', 'flavors'].map((kind) => [
-    `virtualization-workbench-${kind}`,
-    `/compute/virtualization/${kind}`,
-  ]),
-  ...['hosts', 'projects', 'templates'].map((kind) => [
-    `docker-workbench-${kind}`,
-    `/compute/runtimes/${kind}`,
-  ]),
-  ['compute-workbench-tasks-operations', '/compute/tasks/operations'],
+  ['compute-workbench', '/compute', '计算资源'],
+  ['compute-workbench-overview', '/compute/overview', '总览'],
+  ['virtualization-workbench', '/compute/virtualization', '虚拟化'],
+  ['virtualization-workbench-vms', '/compute/virtualization/vms', '虚拟机'],
+  ['virtualization-workbench-clusters', '/compute/virtualization/clusters', '虚拟化平台'],
+  ['virtualization-workbench-images', '/compute/virtualization/images', '系统镜像'],
+  ['virtualization-workbench-storage', '/compute/virtualization/storage', '虚拟化存储'],
+  ['virtualization-workbench-flavors', '/compute/virtualization/flavors', '实例规格'],
+  ['docker-workbench', '/compute/runtimes', 'Docker'],
+  ['docker-workbench-hosts', '/compute/runtimes/hosts', 'Docker 主机'],
+  ['docker-workbench-projects', '/compute/runtimes/projects', 'Docker 容器'],
 ]
 async function mocks(context: BrowserContext, page: Page) {
   const state = {
     relationPaged: false,
     relationStatus: 200,
     hostStatus: 200,
-    taskStatus: 'running',
-    detailStatus: 'failed',
     writes: [] as string[],
     relationReads: 0,
   }
-  const task = (status: string) => ({
-    id: 'task-demo',
-    domain: 'container_runtime',
-    providerKey: 'docker',
-    kind: 'service_action',
-    category: 'operation',
-    normalizedStatus: status,
-    createdAt: stamp,
-    summary: 'sample task',
-    resources: [projectRef],
-    availableActions: ['logs', 'cancel'],
-    verification: { status: 'unknown', summary: 'waiting for the source task to finish' },
-  })
+  const dockerOp = {
+    id: 'op-demo',
+    operationKind: 'project_deploy',
+    status: 'succeeded',
+    hostId: host.id,
+    projectId: project.id,
+    startedAt: stamp,
+    finishedAt: stamp,
+    requestedBy: 'deployer',
+    operationState: { cancelable: false, retryable: false },
+  }
   const evidence = await installMocks(context, page, (url, method) => {
     const path = url.pathname
     if (path === '/api/v1/access/permission-snapshot')
@@ -90,20 +96,25 @@ async function mocks(context: BrowserContext, page: Page) {
           data: {
             permissionKeys: [
               'workbench.compute.view',
+              'workbench.delivery.view',
+              'delivery.workflows.view',
               ...['vms', 'clusters', 'images', 'storage', 'flavors', 'operations', 'sync'].map(
                 (kind) => `virtualization.${kind}.view`,
               ),
               'virtualization.flavors.create',
               'virtualization.clusters.test',
-              ...['hosts', 'projects', 'templates', 'services', 'ports', 'operations'].map(
+              ...['hosts', 'projects', 'services', 'ports', 'operations'].map(
                 (kind) => `docker.${kind}.view`,
               ),
+              'docker.projects.create',
+              'docker.projects.deploy',
+              'docker.ports.create',
             ],
             visibleMenuIds: menus.map(([id]) => id),
-            visibleMenus: menus.map(([id, path]) => ({
+            visibleMenus: menus.map(([id, path, labelZh]) => ({
               id,
               path,
-              labelZh: id,
+              labelZh,
               parentId: id === 'compute-workbench' ? undefined : 'compute-workbench',
             })),
           },
@@ -127,7 +138,6 @@ async function mocks(context: BrowserContext, page: Page) {
           status: 422,
           body: { error: { code: 'invalid', message: '规格名称已被使用，请修改后保存' } },
         }
-      if (path.endsWith('/cancel')) return { body: { data: task('running') } }
       return undefined
     }
     if (path === '/api/v1/compute/overview')
@@ -150,31 +160,42 @@ async function mocks(context: BrowserContext, page: Page) {
               },
             },
             runtimes: { status: 'ok', summary: { total: 1, available: 1, error: 0 } },
-            tasks: { status: 'ok', summary: { queued: 0, running: 1, failed: 0 } },
             attention: [],
             providerHealth: [],
           },
         },
       }
     if (path === '/api/v1/compute/provider-instances') return { body: { items: [] } }
-    if (path === '/api/v1/compute/tasks') return { body: { items: [task(state.taskStatus)] } }
-    if (path === '/api/v1/compute/tasks/container_runtime/task-demo')
-      return { body: { data: task(state.detailStatus) } }
-    if (path.endsWith('/task-demo/logs'))
+    if (path === '/api/v1/docker/operations/op-demo') return { body: { data: dockerOp } }
+    if (path === '/api/v1/docker/operations/op-demo/logs')
       return {
         body: {
-          items: [
-            { id: 'log-demo', logLevel: 'info', createdAt: stamp, message: 'sample task evidence' },
+          data: [
+            {
+              id: 'log-op-demo',
+              createdAt: stamp,
+              logLevel: 'info',
+              message: 'compose up finished cleanly',
+            },
           ],
         },
       }
-    if (path.endsWith('/task-demo/stream'))
+    if (path === '/api/v1/delivery-batches/batch-demo')
       return {
-        status: 503,
         body: {
-          error: {
-            code: 'unavailable',
-            message: 'Synthetic stream unavailable; polling remains available',
+          data: {
+            id: 'batch-demo',
+            rootRunId: 'run-demo',
+            status: 'completed',
+            definition: { name: 'Docker 发布批次', targets: [] },
+            targets: [],
+            nodes: [],
+            serviceCount: 1,
+            targetCount: 1,
+            buildCount: 0,
+            createdBy: 'deployer',
+            createdAt: stamp,
+            updatedAt: stamp,
           },
         },
       }
@@ -281,16 +302,9 @@ async function mocks(context: BrowserContext, page: Page) {
     const lists: Record<string, unknown[]> = {
       hosts: [host],
       projects: [project],
-      templates: [
-        {
-          id: 'template-demo',
-          name: 'sample-template',
-          templateKind: 'compose',
-          composeContent: 'services: {}',
-        },
-      ],
       services: [],
       ports: [],
+      operations: [],
     }
     const kind = path.replace('/api/v1/docker/', '')
     if (lists[kind])
@@ -318,7 +332,7 @@ const routes = [
     `/virtualization/${kind === 'storage' ? 'images' : kind}`,
   ]),
   ['/compute/runtimes', '/compute/runtimes/hosts', '/docker/hosts'],
-  ...['hosts', 'projects', 'templates'].map((kind) => [
+  ...['hosts', 'projects'].map((kind) => [
     `/compute/runtimes/${kind}`,
     `/compute/runtimes/${kind}`,
     `/docker/${kind}`,
@@ -333,11 +347,6 @@ const routes = [
     '/compute/runtimes/projects/project-demo',
     '/docker/projects/project-demo',
   ],
-  ...['sync', 'build', 'operations'].map((kind) => [
-    `/compute/tasks/${kind}`,
-    '/compute/tasks/operations',
-    '/compute/tasks',
-  ]),
 ]
 for (const [route, target, request] of routes)
   test(`compute entry ${route}`, async ({ page, context }) => {
@@ -410,38 +419,166 @@ test('form rejection keeps input and contextual feedback', async ({ page, contex
   const { state, evidence } = await mocks(context, page)
   await page.goto('/compute/virtualization/flavors')
   await page.getByRole('button', { name: '新增规格' }).click()
-  const dialog = page.getByRole('dialog')
-  await dialog.getByLabel('名称', { exact: true }).fill('sample-flavor')
-  await dialog.getByRole('button', { name: /^保\s*存$/ }).click()
+  const inspector = activeInspector(page, 'virtualization-flavor-form-inspector')
+  await expect(inspector).toBeVisible()
+  await inspector.getByLabel('名称', { exact: true }).fill('sample-flavor')
+  await inspector.getByRole('button', { name: /^保\s*存$/ }).click()
   await expect(
     page.locator('.soha-operation-feedback').getByText('保存规格：操作请求失败'),
   ).toBeVisible()
-  await expect(dialog.getByLabel('名称', { exact: true })).toHaveValue('sample-flavor')
+  await expect(inspector.getByLabel('名称', { exact: true })).toHaveValue('sample-flavor')
   expect(state.writes.filter((path) => path.includes('/flavors'))).toHaveLength(1)
   verifyBrowserEvidence(evidence)
 })
 
-test('task drawer uses fresh task detail and cancellation acceptance remains separate from terminal state', async ({
+test('Docker host opens Pane-4 split detail with fingerprint, multi-hop to project, widen and close', async ({
   page,
   context,
 }) => {
-  const { state, evidence } = await mocks(context, page)
-  await page.goto('/compute/tasks/operations?domain=container_runtime&taskId=task-demo&view=logs')
-  const drawer = page.getByRole('dialog')
-  await expect(drawer.getByText('sample task evidence')).toBeVisible()
-  await expect(drawer.locator('.ant-descriptions')).toContainText('失败')
-  await page.getByRole('button', { name: '关闭', exact: true }).click()
-  state.detailStatus = 'running'
-  await page.getByRole('button', { name: '更多操作：task-demo', exact: true }).click()
-  await page
-    .locator('.ant-dropdown:not(.ant-dropdown-hidden)')
-    .last()
-    .getByRole('menuitem', { name: '取消任务', exact: true })
-    .click()
-  await page.getByRole('button', { name: /^确\s*定$/ }).click()
-  await expect(page.getByText('取消请求已提交，请以任务状态为准')).toBeVisible()
-  await expect(page.locator('.ant-table-tbody')).toContainText('运行中')
-  expect(state.writes.filter((path) => path.endsWith('/cancel'))).toHaveLength(1)
+  const { evidence } = await mocks(context, page)
+  await page.setViewportSize({ width: 1440, height: 1000 })
+  await page.goto('/compute/runtimes/hosts')
+  await expect(
+    page.locator('.soha-admin-table-toolbar .soha-compute-toolbar.is-inline'),
+  ).toBeVisible()
+  await expect(page.locator('.soha-compute-filter-btn')).toHaveCount(0)
+  await expect(page.getByRole('button', { name: '切换表格密度' })).toBeVisible()
+  await expect(page.getByRole('button', { name: '列设置' })).toBeVisible()
+  await expect(page.locator('.soha-vrt-query')).toHaveCount(0)
+  await expect(page.getByText('VM 承载')).toBeVisible()
+  await page.goto('/compute/virtualization/images')
+  await expect(
+    page.locator('.soha-admin-table-toolbar .soha-compute-toolbar.is-inline'),
+  ).toBeVisible()
+  await expect(page.locator('.soha-compute-filter-btn')).toHaveCount(0)
+  await expect(page.getByRole('button', { name: '切换表格密度' })).toBeVisible()
+  await expect(page.getByRole('button', { name: '列设置' })).toBeVisible()
+  await page.screenshot({
+    path: test.info().outputPath('compute-images-toolbar-1440.png'),
+    fullPage: true,
+    animations: 'disabled',
+  })
+  await page.goto('/compute/virtualization/clusters')
+  await expect(
+    page.locator('.soha-admin-table-toolbar .soha-compute-toolbar.is-inline'),
+  ).toBeVisible()
+  await expect(page.locator('.soha-compute-toolbar .ant-segmented')).toHaveCount(0)
+  await expect(page.locator('.ant-table-column-sorters').first()).toBeVisible()
+  await page.screenshot({
+    path: test.info().outputPath('compute-clusters-toolbar-1440.png'),
+    fullPage: true,
+    animations: 'disabled',
+  })
+  await page.goto('/compute/runtimes/projects')
+  await expect(
+    page.locator('.soha-admin-table-toolbar .soha-compute-toolbar.is-inline'),
+  ).toBeVisible()
+  await expect(page.getByRole('button', { name: '快速启动' })).toHaveCount(0)
+  await expect(page.getByRole('button', { name: '创建 Compose' })).toHaveCount(0)
+  await page.getByRole('button', { name: '新建容器' }).click()
+  const createInspector = activeInspector(page, 'docker-container-create-inspector')
+  await expect(createInspector).toBeVisible()
+  await expect(createInspector.getByText('单容器')).toBeVisible()
+  await expect(createInspector.getByText('Compose 编排')).toBeVisible()
+  await expect(createInspector.getByText('应用与目标')).toBeVisible()
+  await page.screenshot({
+    path: test.info().outputPath('compute-projects-create-1440.png'),
+    fullPage: true,
+    animations: 'disabled',
+  })
+  await closeInspectorButton(createInspector).click()
+  await page.goto('/compute/runtimes/hosts')
+  await page.getByRole('link', { name: 'sample-host', exact: true }).click()
+  await expect(page).toHaveURL(/\/compute\/runtimes\/hosts\/host-demo/)
+  const inspector = activeInspector(page)
+  await expect(inspector).toBeVisible()
+  await expect(inspector.locator('[data-testid="docker-host-hardware-fingerprint"]')).toContainText(
+    'SN-DEMO-01',
+  )
+  await inspector.getByRole('tab', { name: '容器项目', exact: true }).click()
+  await inspector.getByRole('link', { name: 'sample-project', exact: true }).click()
+  await expect(page).toHaveURL(/\/compute\/runtimes\/projects\/project-demo/)
+  await expect(inspector.getByRole('button', { name: /返回上一项/ })).toBeVisible()
+  await page.screenshot({
+    path: test.info().outputPath('compute-split-project-1440.png'),
+    fullPage: true,
+    animations: 'disabled',
+  })
+  await closeInspectorButton(inspector).click()
+  await expect(page).toHaveURL(/\/compute\/runtimes\/hosts(?:\?|$)/)
+  verifyBrowserEvidence(evidence)
+})
+
+test('delivery batch evidence inspector renders Docker operation logs inline without task-center links', async ({
+  page,
+  context,
+}) => {
+  const { evidence } = await mocks(context, page)
+  await page.goto('/delivery/batches/batch-demo?evidenceKind=docker_operation&evidenceId=op-demo')
+  const inspector = activeInspector(page, 'delivery-batch-evidence-inspector')
+  await expect(inspector).toBeVisible()
+  await expect(inspector).toContainText('Docker 执行日志')
+  await expect(inspector).toContainText('compose up finished cleanly')
+  await expect(page.locator('a[href^="/compute/tasks"]')).toHaveCount(0)
+  verifyBrowserEvidence(evidence)
+})
+
+for (const theme of ['light', 'dark'] as const)
+  for (const width of [1440, 720, 390] as const)
+    test(`compute hosts and VM wall visual sweep ${theme} ${width}px`, async ({ page, context }) => {
+      await page.addInitScript(
+        (mode) =>
+          localStorage.setItem(
+            'soha-prefs',
+            JSON.stringify({ state: { themeMode: mode, localeCode: 'zh_CN' }, version: 0 }),
+          ),
+        theme,
+      )
+      await page.setViewportSize({ width, height: 960 })
+      const { evidence } = await mocks(context, page)
+      await page.goto('/compute/virtualization/vms')
+      await expect(page.getByTestId('vm-card-vm-demo')).toBeVisible()
+      expect(
+        await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth + 1),
+      ).toBe(true)
+      await verifyGeometry(page, page.getByTestId('vm-card-vm-demo'))
+      await page.screenshot({
+        path: test.info().outputPath(`compute-vm-wall-${theme}-${width}.png`),
+        fullPage: true,
+        animations: 'disabled',
+      })
+      if (width === 1440) {
+        await page.goto('/compute/runtimes/hosts')
+        await expect(page.locator('.soha-compute-toolbar')).toBeVisible()
+        await page.getByRole('link', { name: 'sample-host', exact: true }).click()
+        const inspector = activeInspector(page)
+        await expect(
+          inspector.locator('[data-testid="docker-host-hardware-fingerprint"]'),
+        ).toBeVisible()
+        await page.screenshot({
+          path: test.info().outputPath(`compute-hosts-split-${theme}-1440.png`),
+          fullPage: true,
+          animations: 'disabled',
+        })
+      }
+      verifyBrowserEvidence(evidence)
+    })
+
+test('switching theme inside hosts split keeps toolbar and fingerprint readable', async ({
+  page,
+  context,
+}) => {
+  const { evidence } = await mocks(context, page)
+  await page.setViewportSize({ width: 1440, height: 960 })
+  await page.goto('/compute/runtimes/hosts')
+  await page.getByRole('link', { name: 'sample-host', exact: true }).click()
+  const inspector = activeInspector(page)
+  await expect(inspector.locator('[data-testid="docker-host-hardware-fingerprint"]')).toBeVisible()
+  await switchThemeMode(page, 'dark')
+  await expect(page.locator('html')).toHaveAttribute('data-theme-mode', 'dark')
+  await expect(inspector.locator('[data-testid="docker-host-hardware-fingerprint"]')).toContainText(
+    'SN-DEMO-01',
+  )
   verifyBrowserEvidence(evidence)
 })
 

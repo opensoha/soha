@@ -127,17 +127,6 @@ func TestIdentitySettingsKeepsDeletedLoginProvidersDeleted(t *testing.T) {
 	}
 }
 
-func TestBrandingSettingsRequireViewPermission(t *testing.T) {
-	service := &Service{
-		store:       &captureSettingsStore{},
-		permissions: appaccess.NewPermissionResolver(settingsPermissionReader{}),
-	}
-
-	if _, err := service.GetBrandingSettings(context.Background(), domainidentity.Principal{UserID: "readonly", Roles: []string{"readonly"}}); !errors.Is(err, apperrors.ErrAccessDenied) {
-		t.Fatalf("GetBrandingSettings error = %v, want access denied", err)
-	}
-}
-
 func TestAISkillsRegistryAcceptsDedicatedPermissions(t *testing.T) {
 	reader := fixedSettingsPermissionReader{
 		"skills-reader": {appaccess.ManagedActionPermission(appaccess.PermAIGatewaySkillsManage, "view")},
@@ -153,66 +142,6 @@ func TestAISkillsRegistryAcceptsDedicatedPermissions(t *testing.T) {
 	}
 	if _, err := service.GetAISettings(context.Background(), domainidentity.Principal{Roles: []string{"skills-reader"}}); !errors.Is(err, apperrors.ErrAccessDenied) {
 		t.Fatalf("GetAISettings error = %v, want access denied", err)
-	}
-}
-
-func TestResolveBrandingSettingsRemainsAvailableToAuthBootstrap(t *testing.T) {
-	service := &Service{store: &captureSettingsStore{}}
-
-	item, err := service.ResolveBrandingSettings(context.Background())
-	if err != nil {
-		t.Fatalf("ResolveBrandingSettings returned error: %v", err)
-	}
-	if item.Slogan != "让人手有限的团队，更轻松地管理、维护和保障业务运行。" {
-		t.Fatalf("slogan = %q, want default slogan", item.Slogan)
-	}
-	if item.LoginLogoURL != "/logo.svg" || item.ExpandedLogoURL != "/logo.svg" || item.CollapsedLogoURL != "/logo.svg" || item.FaviconURL != "/logo.svg" {
-		t.Fatalf("default branding logo URLs = %#v, want /logo.svg", item)
-	}
-}
-
-func TestBrandingSettingsPersistSlogan(t *testing.T) {
-	store := &captureSettingsStore{}
-	service := New(store, appaccess.NewPermissionResolver(settingsPermissionReader{}), nil, nil)
-
-	item, err := service.UpdateBrandingSettings(
-		context.Background(),
-		domainidentity.Principal{UserID: "admin", Roles: []string{"admin"}},
-		domainsettings.BrandingSettings{AppTitle: "Soha", SidebarTitle: "Soha", Slogan: "  让平台协作更简单\n一起处理运维问题  "},
-	)
-	if err != nil {
-		t.Fatalf("UpdateBrandingSettings returned error: %v", err)
-	}
-	if item.Slogan != "让平台协作更简单\n一起处理运维问题" {
-		t.Fatalf("slogan = %q, want trimmed slogan", item.Slogan)
-	}
-	persisted, err := service.ResolveBrandingSettings(context.Background())
-	if err != nil || persisted.Slogan != "让平台协作更简单\n一起处理运维问题" {
-		t.Fatalf("resolved custom slogan = %q, err = %v", persisted.Slogan, err)
-	}
-}
-
-func TestBrandingDarkLogosRoundTripAndClear(t *testing.T) {
-	store := &captureSettingsStore{}
-	service := New(store, appaccess.NewPermissionResolver(settingsPermissionReader{}), nil, nil)
-	principal := domainidentity.Principal{UserID: "admin", Roles: []string{"admin"}}
-	ctx := context.Background()
-	input := domainsettings.BrandingSettings{
-		ExpandedLogoURL: "/light.svg", CollapsedLogoURL: "/compact.svg",
-		DarkExpandedLogoURL: " /dark.svg ", DarkCollapsedLogoURL: " /dark-compact.svg ",
-	}
-	if _, err := service.UpdateBrandingSettings(ctx, principal, input); err != nil {
-		t.Fatal(err)
-	}
-	// The public login bootstrap must receive the persisted variants too.
-	item, err := service.ResolveBrandingSettings(ctx)
-	if err != nil || item.DarkExpandedLogoURL != "/dark.svg" || item.DarkCollapsedLogoURL != "/dark-compact.svg" {
-		t.Fatalf("persisted dark logos = %#v, err = %v", item, err)
-	}
-	input.DarkExpandedLogoURL, input.DarkCollapsedLogoURL = "", ""
-	item, err = service.UpdateBrandingSettings(ctx, principal, input)
-	if err != nil || item.DarkExpandedLogoURL != "" || item.DarkCollapsedLogoURL != "" || item.ExpandedLogoURL != "/light.svg" || item.CollapsedLogoURL != "/compact.svg" {
-		t.Fatalf("cleared dark logos = %#v, err = %v", item, err)
 	}
 }
 
@@ -265,9 +194,6 @@ func TestSettingsMutationsRecordRedactedAuditAndOperations(t *testing.T) {
 	if _, err := service.UpdateLoginProvidersSettings(ctx, principal, nil, "", true); err != nil {
 		t.Fatalf("update identity settings: %v", err)
 	}
-	if _, err := service.UpdateBrandingSettings(ctx, principal, domainsettings.BrandingSettings{AppTitle: "Soha"}); err != nil {
-		t.Fatalf("update branding settings: %v", err)
-	}
 	if _, err := service.UpdateAIWorkbenchModelSettings(ctx, principal, domainsettings.AIWorkbenchModelSettings{Enabled: true}); err != nil {
 		t.Fatalf("update AI workbench settings: %v", err)
 	}
@@ -280,7 +206,6 @@ func TestSettingsMutationsRecordRedactedAuditAndOperations(t *testing.T) {
 
 	wantActions := []string{
 		"settings.identity.update",
-		"settings.branding.update",
 		"settings.ai.workbench_model.update",
 		"settings.ai.skills.update",
 		"settings.identity.saml.validate",
@@ -311,14 +236,14 @@ func TestSettingsRecorderFailuresAreObservable(t *testing.T) {
 	core, logs := observer.New(zap.WarnLevel)
 	service.SetInstrumentation(zap.New(core))
 
-	if _, err := service.UpdateBrandingSettings(context.Background(), domainidentity.Principal{UserID: "admin", Roles: []string{"admin"}}, domainsettings.BrandingSettings{AppTitle: "private-brand"}); err != nil {
-		t.Fatalf("UpdateBrandingSettings returned error: %v", err)
+	if _, err := service.UpdateAIWorkbenchModelSettings(context.Background(), domainidentity.Principal{UserID: "admin", Roles: []string{"admin"}}, domainsettings.AIWorkbenchModelSettings{DefaultPublicModel: "private-model", Enabled: true}); err != nil {
+		t.Fatalf("UpdateAIWorkbenchModelSettings returned error: %v", err)
 	}
 	if logs.FilterMessage("settings evidence record failed").Len() != 2 {
 		t.Fatalf("warning logs = %d, want 2", logs.Len())
 	}
 	raw, _ := json.Marshal(logs.All())
-	if strings.Contains(string(raw), "private-brand") {
+	if strings.Contains(string(raw), "private-model") {
 		t.Fatalf("warning logs leaked settings values: %s", raw)
 	}
 }

@@ -2,10 +2,8 @@
 package sohaapi
 
 import (
-	"bufio"
 	"bytes"
 	"context"
-	"crypto/sha256"
 	"encoding/json"
 	"fmt"
 	"io"
@@ -20,10 +18,7 @@ import (
 
 const defaultUserAgent = "opensoha-contracts/0.2.6"
 
-const (
-	maxJSONResponseBytes = 10 << 20
-	maxStreamErrorBytes  = 1 << 20
-)
+const maxJSONResponseBytes = 10 << 20
 
 // ResponseTooLargeError reports a response body that exceeded the SDK's read limit.
 type ResponseTooLargeError struct {
@@ -433,14 +428,6 @@ func (c *Client) CancelCLIDeviceAuthorization(ctx context.Context, req CLIDevice
 	return out.Data, nil
 }
 
-func (c *Client) CLIPasswordLogin(ctx context.Context, req PasswordLoginRequest) (AuthResult, error) {
-	var out AuthResultEnvelope
-	if err := c.doJSON(ctx, http.MethodPost, "/auth/cli/password", false, req, &out); err != nil {
-		return AuthResult{}, err
-	}
-	return out.Data, nil
-}
-
 func (c *Client) RefreshCLISession(ctx context.Context, req CLIRefreshRequest) (AuthResult, error) {
 	var out AuthResultEnvelope
 	if err := c.doJSON(ctx, http.MethodPost, "/auth/cli/refresh", false, req, &out); err != nil {
@@ -798,15 +785,15 @@ func (c *Client) CheckComputeProviderInstanceHealth(ctx context.Context, domain 
 	return out.Data, nil
 }
 
-func (c *Client) DiscoverComputeProviderInstance(ctx context.Context, domain ComputeProviderDomain, providerKey, instanceRef, idempotencyKey string, req ComputeProviderDiscoverRequest) (ComputeTaskView, error) {
+func (c *Client) DiscoverComputeProviderInstance(ctx context.Context, domain ComputeProviderDomain, providerKey, instanceRef, idempotencyKey string, req ComputeProviderDiscoverRequest) (ComputeActionReceipt, error) {
 	return c.mutateComputeProviderInstance(ctx, domain, providerKey, instanceRef, "discoveries", idempotencyKey, req)
 }
 
-func (c *Client) mutateComputeProviderInstance(ctx context.Context, domain ComputeProviderDomain, providerKey, instanceRef, action, idempotencyKey string, req any) (ComputeTaskView, error) {
-	var out ComputeTaskEnvelope
+func (c *Client) mutateComputeProviderInstance(ctx context.Context, domain ComputeProviderDomain, providerKey, instanceRef, action, idempotencyKey string, req any) (ComputeActionReceipt, error) {
+	var out ComputeActionReceiptEnvelope
 	path := computeProviderInstancePath(domain, providerKey, instanceRef) + "/" + action
 	if err := c.doJSONWithHeaders(ctx, http.MethodPost, path, true, req, &out, idempotencyHeader(idempotencyKey)); err != nil {
-		return ComputeTaskView{}, err
+		return ComputeActionReceipt{}, err
 	}
 	return out.Data, nil
 }
@@ -828,136 +815,13 @@ func (c *Client) ListComputeResourceRelations(ctx context.Context, domain Comput
 	return out.Data, nil
 }
 
-func (c *Client) ExecuteComputeResourceAction(ctx context.Context, domain ComputeDomain, kind ComputeResourceKind, resourceID, action, idempotencyKey string, req ComputeResourceActionRequest) (ComputeTaskView, error) {
-	var out ComputeTaskEnvelope
+func (c *Client) ExecuteComputeResourceAction(ctx context.Context, domain ComputeDomain, kind ComputeResourceKind, resourceID, action, idempotencyKey string, req ComputeResourceActionRequest) (ComputeActionReceipt, error) {
+	var out ComputeActionReceiptEnvelope
 	path := computeResourcePath(domain, kind, resourceID) + "/actions/" + url.PathEscape(strings.TrimSpace(action))
 	if err := c.doJSONWithHeaders(ctx, http.MethodPost, path, true, req, &out, idempotencyHeader(idempotencyKey)); err != nil {
-		return ComputeTaskView{}, err
+		return ComputeActionReceipt{}, err
 	}
 	return out.Data, nil
-}
-
-func (c *Client) ListComputeTasks(ctx context.Context, params ListComputeTasksParams) (ComputeTaskListEnvelope, error) {
-	var out ComputeTaskListEnvelope
-	if err := c.doJSON(ctx, http.MethodGet, "/compute/tasks"+computeTaskQuery(params), true, nil, &out); err != nil {
-		return ComputeTaskListEnvelope{}, err
-	}
-	return out, nil
-}
-
-func (c *Client) GetComputeTask(ctx context.Context, domain ComputeTaskDomain, taskID string) (ComputeTaskView, error) {
-	var out ComputeTaskEnvelope
-	if err := c.doJSON(ctx, http.MethodGet, computeTaskPath(domain, taskID), true, nil, &out); err != nil {
-		return ComputeTaskView{}, err
-	}
-	return out.Data, nil
-}
-
-func (c *Client) ListComputeTaskLogs(ctx context.Context, domain ComputeTaskDomain, taskID string) ([]ComputeTaskLog, error) {
-	var out ComputeTaskLogListEnvelope
-	if err := c.doJSON(ctx, http.MethodGet, computeTaskPath(domain, taskID)+"/logs", true, nil, &out); err != nil {
-		return nil, err
-	}
-	return out.Items, nil
-}
-
-func (c *Client) CancelComputeTask(ctx context.Context, domain ComputeTaskDomain, taskID string, req ComputeTaskMutationRequest) (ComputeTaskView, error) {
-	return c.CancelComputeTaskWithKey(ctx, domain, taskID, computeMutationKey(domain, taskID, "cancel", req), req)
-}
-
-func (c *Client) RetryComputeTask(ctx context.Context, domain ComputeTaskDomain, taskID string, req ComputeTaskMutationRequest) (ComputeTaskView, error) {
-	return c.RetryComputeTaskWithKey(ctx, domain, taskID, computeMutationKey(domain, taskID, "retry", req), req)
-}
-
-func (c *Client) CancelComputeTaskWithKey(ctx context.Context, domain ComputeTaskDomain, taskID, idempotencyKey string, req ComputeTaskMutationRequest) (ComputeTaskView, error) {
-	return c.mutateComputeTask(ctx, domain, taskID, "cancel", idempotencyKey, req)
-}
-
-func (c *Client) RetryComputeTaskWithKey(ctx context.Context, domain ComputeTaskDomain, taskID, idempotencyKey string, req ComputeTaskMutationRequest) (ComputeTaskView, error) {
-	return c.mutateComputeTask(ctx, domain, taskID, "retry", idempotencyKey, req)
-}
-
-func (c *Client) mutateComputeTask(ctx context.Context, domain ComputeTaskDomain, taskID, action, idempotencyKey string, req ComputeTaskMutationRequest) (ComputeTaskView, error) {
-	var out ComputeTaskEnvelope
-	path := computeTaskPath(domain, taskID) + "/" + action
-	if err := c.doJSONWithHeaders(ctx, http.MethodPost, path, true, req, &out, idempotencyHeader(idempotencyKey)); err != nil {
-		return ComputeTaskView{}, err
-	}
-	return out.Data, nil
-}
-
-func (c *Client) StreamComputeTask(ctx context.Context, domain ComputeTaskDomain, taskID string, handle func(ComputeTaskStreamEvent) error) error {
-	if handle == nil {
-		return fmt.Errorf("compute task stream handler is required")
-	}
-	endpoint, err := c.endpoint(computeTaskPath(domain, taskID) + "/stream")
-	if err != nil {
-		return err
-	}
-	req, err := http.NewRequestWithContext(ctx, http.MethodGet, endpoint, nil)
-	if err != nil {
-		return err
-	}
-	req.Header.Set("Accept", "text/event-stream")
-	if c.UserAgent != "" {
-		req.Header.Set("User-Agent", c.UserAgent)
-	}
-	if strings.TrimSpace(c.Token) != "" {
-		req.Header.Set("Authorization", "Bearer "+strings.TrimSpace(c.Token))
-	}
-	client := c.HTTPClient
-	if client == nil {
-		client = http.DefaultClient
-	}
-	resp, err := client.Do(req)
-	if err != nil {
-		return err
-	}
-	defer resp.Body.Close()
-	if resp.StatusCode != http.StatusOK {
-		path := computeTaskPath(domain, taskID) + "/stream"
-		raw, err := readResponseBody(resp, maxStreamErrorBytes)
-		if err != nil {
-			return fmt.Errorf("GET %s failed: %w", path, err)
-		}
-		return fmt.Errorf("GET %s failed: %s: %s", path, resp.Status, responseErrorMessage(raw))
-	}
-	scanner := bufio.NewScanner(resp.Body)
-	scanner.Buffer(make([]byte, 64<<10), 1<<20)
-	var dataLines []string
-	flushFrame := func() error {
-		if len(dataLines) == 0 {
-			return nil
-		}
-		payload := strings.TrimSpace(strings.Join(dataLines, "\n"))
-		dataLines = dataLines[:0]
-		if payload == "" {
-			return nil
-		}
-		var event ComputeTaskStreamEvent
-		if err := json.Unmarshal([]byte(payload), &event); err != nil {
-			return fmt.Errorf("decode compute task stream event: %w", err)
-		}
-		return handle(event)
-	}
-	for scanner.Scan() {
-		line := strings.TrimRight(scanner.Text(), "\r")
-		if line == "" {
-			if err := flushFrame(); err != nil {
-				return err
-			}
-			continue
-		}
-		if strings.HasPrefix(line, "data:") {
-			value := strings.TrimPrefix(line, "data:")
-			value = strings.TrimPrefix(value, " ")
-			dataLines = append(dataLines, value)
-		}
-	}
-	if err := scanner.Err(); err != nil {
-		return err
-	}
-	return flushFrame()
 }
 
 func (c *Client) ListAIGatewayAuditLogs(ctx context.Context, params ListAIGatewayAuditLogsParams) ([]AuditLog, error) {
@@ -1873,10 +1737,6 @@ func marketplacePluginQuery(params ListMarketplacePluginsParams) string {
 	return encodeQuery(values)
 }
 
-func computeTaskPath(domain ComputeTaskDomain, taskID string) string {
-	return "/compute/tasks/" + url.PathEscape(string(domain)) + "/" + url.PathEscape(strings.TrimSpace(taskID))
-}
-
 func computeProviderInstancePath(domain ComputeProviderDomain, providerKey, instanceRef string) string {
 	return "/compute/provider-instances/" + url.PathEscape(string(domain)) + "/" + url.PathEscape(strings.TrimSpace(providerKey)) + "/" + url.PathEscape(strings.TrimSpace(instanceRef))
 }
@@ -1919,29 +1779,8 @@ func computeRelationQuery(params ListComputeResourceRelationsParams) string {
 	return encodeQuery(values)
 }
 
-func computeTaskQuery(params ListComputeTasksParams) string {
-	values := url.Values{}
-	addQueryString(values, "domain", string(params.Domain))
-	addQueryString(values, "providerKey", params.ProviderKey)
-	addQueryString(values, "status", string(params.Status))
-	addQueryString(values, "category", string(params.Category))
-	addQueryString(values, "resourceKind", params.ResourceKind)
-	addQueryString(values, "resourceId", params.ResourceID)
-	addQueryString(values, "sortBy", params.SortBy)
-	addQueryString(values, "sortOrder", string(params.SortOrder))
-	addQueryString(values, "cursor", string(params.Cursor))
-	addQueryInt(values, "limit", int(params.Limit))
-	return encodeQuery(values)
-}
-
 func idempotencyHeader(key string) http.Header {
 	return http.Header{"Idempotency-Key": []string{strings.TrimSpace(key)}}
-}
-
-func computeMutationKey(domain ComputeTaskDomain, taskID, action string, req ComputeTaskMutationRequest) string {
-	payload, _ := json.Marshal(req)
-	sum := sha256.Sum256([]byte(string(domain) + "\x00" + strings.TrimSpace(taskID) + "\x00" + action + "\x00" + string(payload)))
-	return fmt.Sprintf("compute-%x", sum)
 }
 
 func addQueryString(values url.Values, key, value string) {

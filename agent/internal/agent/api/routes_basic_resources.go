@@ -95,19 +95,6 @@ func registerBasicConfigurationMutationRoutes(platform *gin.RouterGroup, client 
 }
 
 func registerBasicInventoryMutationRoutes(platform *gin.RouterGroup, client *k8sagent.Client, actions actionPolicy) {
-	platform.POST("/namespaces", actions.Require(actionPlatformResourcesCreate), func(c *gin.Context) {
-		var req domainresource.NamespaceUpsertInput
-		if c.ShouldBindJSON(&req) != nil {
-			apiresponse.Error(c, 400, "invalid_argument", "invalid namespace payload")
-			return
-		}
-		item, err := client.CreateNamespace(c.Request.Context(), req)
-		if err != nil {
-			writeError(c, err)
-			return
-		}
-		apiresponse.Item(c, http.StatusCreated, item)
-	})
 	platform.PUT("/namespaces/:name", actions.Require(actionPlatformResourcesApply), func(c *gin.Context) {
 		var req domainresource.NamespaceUpsertInput
 		if c.ShouldBindJSON(&req) != nil {

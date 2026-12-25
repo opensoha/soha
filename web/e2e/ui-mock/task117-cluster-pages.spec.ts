@@ -1,6 +1,7 @@
 import { test, expect, type Page, type BrowserContext } from '@playwright/test'
 import { baselineResponse } from '../fixtures/baseline-data'
 import { installMocks, verifyBrowserEvidence } from '../fixtures/mock-app'
+import { switchThemeMode } from '../fixtures/shell'
 
 const root = '/api/v1/clusters/cluster-a'
 const detail = '/clusters/cluster-a'
@@ -49,12 +50,15 @@ async function setup(
       const body = baselineResponse(path)!
       if (!body.data || !('permissionKeys' in body.data))
         throw new Error('Missing permission fixture')
-      body.data.permissionKeys!.push(
+      body.data.permissionKeys = (body.data.permissionKeys ?? []).filter(
+        (key) => key !== 'platform.nodes.metrics.view',
+      )
+      body.data.permissionKeys.push(
         'platform.nodes.view',
         ...(readonly
           ? []
           : ['platform.clusters.create', 'platform.clusters.update', 'platform.clusters.delete']),
-        ...(noMetrics ? [] : ['platform.resource-monitoring.overview.view']),
+        ...(noMetrics ? [] : ['platform.nodes.metrics.view']),
       )
       return { body }
     }
@@ -142,7 +146,7 @@ async function setup(
           ],
         },
       }
-    if (path === root + '/resource-monitoring') {
+    if (path === root + '/infrastructure/node-metrics') {
       const valid = dedicated
         ? state.label === '' && state.alias === ''
         : state.label === 'cluster' && state.alias === 'middleware-prod'
@@ -165,7 +169,6 @@ async function setup(
         body: {
           data: {
             clusterId: 'cluster-a',
-            view: 'overview',
             from: now,
             to: now,
             generatedAt: now,
@@ -246,8 +249,7 @@ test('Clusters retain continuous browsing, filtering, row menus and cancelable u
   await page.goto('/clusters')
   await expect(page.getByRole('button', { name: '更多操作：demo-prod', exact: true })).toBeVisible()
   expect(await page.locator('.soha-clusters-page .ant-table-row').count()).toBeLessThan(80)
-  await page.getByRole('textbox', { name: '搜索名称 / 环境 / 版本', exact: true }).fill('demo-prod')
-  await page.getByRole('button', { name: /^查\s*询$/ }).click()
+  await page.getByPlaceholder('搜索名称 / 环境 / 版本 / 状态').fill('demo-prod')
   await expect(page.getByRole('status').filter({ hasText: '80' }).first()).toBeVisible()
   await expect(page.getByRole('button', { name: /^更多操作：/ })).toHaveCount(1)
   await page.getByRole('button', { name: '更多操作：demo-prod', exact: true }).click()
@@ -379,7 +381,7 @@ test('Monitoring query failure never becomes a successful connection or an unsav
     page.waitForResponse(
       (response) =>
         response.request().method() === 'GET' &&
-        new URL(response.url()).pathname === root + '/resource-monitoring',
+        new URL(response.url()).pathname === root + '/infrastructure/node-metrics',
     ),
     page.getByRole('button', { name: '保存并校验', exact: true }).click(),
   ])
@@ -408,7 +410,7 @@ test('Read-only cluster users cannot mutate or check metrics without the exact p
   await expect(page.getByRole('heading', { name: 'demo-prod', exact: true })).toBeVisible()
   await expect(page.getByRole('button', { name: '编辑集群', exact: true })).toHaveCount(0)
   await expect(page.getByRole('button', { name: '校验接入', exact: true })).toBeDisabled()
-  expect(state.reads).not.toContain(root + '/resource-monitoring')
+  expect(state.reads).not.toContain(root + '/infrastructure/node-metrics')
   expect(state.writes).toHaveLength(0)
   await page.goto('/clusters')
   await page.getByRole('button', { name: '更多操作：demo-prod', exact: true }).click()
@@ -438,7 +440,7 @@ test('Cluster edit failures preserve the draft and do not silently save or check
     'middleware-prod',
   )
   expect(updates()).toHaveLength(1)
-  expect(state.reads).not.toContain(root + '/resource-monitoring')
+  expect(state.reads).not.toContain(root + '/infrastructure/node-metrics')
   state.failSave = 0
   await saveAndCheck.click()
   await expect(editor).toContainText('主机指标已接通')
@@ -454,6 +456,7 @@ test('Cluster header, tabs and content align in dark and narrow views', async ({
   const { evidence } = await setup(context, page)
   await page.goto(detail)
   await expect(page.getByRole('heading', { name: 'demo-prod', exact: true })).toBeVisible()
+  await switchThemeMode(page, 'dark')
   for (const width of [1440, 900, 375]) {
     await page.setViewportSize({ width, height: 1100 })
     await expect
@@ -478,7 +481,6 @@ test('Cluster header, tabs and content align in dark and narrow views', async ({
       )
       .toBe(true)
   }
-  await page.getByRole('button', { name: '切换到深色模式', exact: true }).click()
   await page.getByRole('tab', { name: '监控接入', exact: true }).click()
   await expect(page.getByRole('tabpanel')).toContainText('集群标签值')
   verifyBrowserEvidence(evidence)
@@ -522,7 +524,7 @@ test('Cluster editor keeps actions visible in compact, narrow and dark layouts',
     expect(geometry.overflow).toBe(false)
   }
   await dialog.getByRole('button', { name: /^取\s*消$/ }).click()
-  await page.getByRole('button', { name: '切换到深色模式', exact: true }).click()
+  await switchThemeMode(page, 'dark')
   await edit(page)
   await expect(dialog.getByRole('button', { name: '保存并校验', exact: true })).toBeInViewport()
   verifyBrowserEvidence(evidence)
@@ -567,7 +569,7 @@ test('Create keeps required credentials visible and validates before posting', a
 }) => {
   const { state, evidence } = await setup(context, page)
   await page.goto('/clusters')
-  await page.getByRole('button', { name: 'plus 创建', exact: true }).click()
+  await page.getByRole('button', { name: '创建', exact: true }).click()
   const dialog = page.getByRole('dialog', { name: '添加集群', exact: true })
   await expect(dialog.getByRole('textbox', { name: /^\*?\s*Kubeconfig$/ })).toBeVisible()
   await dialog.getByRole('textbox', { name: /集群名称/ }).fill('new-direct-cluster')

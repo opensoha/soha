@@ -176,7 +176,7 @@ describe('api client error handling', () => {
       ),
     )
 
-    await expect(api.getEnvelope('/compute/tasks')).resolves.toEqual({
+    await expect(api.getEnvelope('/compute/provider-instances')).resolves.toEqual({
       items: [{ id: 'task-1' }],
       nextCursor: 'next',
     })

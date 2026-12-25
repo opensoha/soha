@@ -1,15 +1,33 @@
+import {
+  readFolderAttachments as readSharedFolderAttachments,
+  readTextAttachment as readSharedTextAttachment,
+  readTextAttachments as readSharedTextAttachments,
+  TEXT_ATTACHMENT_ACCEPT,
+  type ChatAttachmentBatchResult,
+} from '@opensoha/chat-ui'
 import type { WorkbenchTextAttachment } from '@opensoha/contracts/gen/ts/sohaapi'
 
-export const textAttachmentAccept = '.txt,.log,.md,.json,.yaml,.yml,.toml,.ini,.conf,.cfg,.csv,.xml'
+export const textAttachmentAccept = TEXT_ATTACHMENT_ACCEPT
 
-export async function readTextAttachment(file: File): Promise<WorkbenchTextAttachment> {
-  const extension = file.name.slice(file.name.lastIndexOf('.')).toLowerCase()
-  if (!textAttachmentAccept.split(',').includes(extension) || file.size > 65_536) {
-    throw new Error('请选择不超过 64 KiB 的文本、日志或配置文件。')
-  }
-  const content = new TextDecoder('utf-8', { fatal: true }).decode(await file.arrayBuffer())
-  if (content.includes('\0')) throw new Error('不支持二进制文件。')
-  return { id: crypto.randomUUID(), name: file.name, content }
+export function readTextAttachment(
+  file: File,
+  nameOverride?: string,
+): Promise<WorkbenchTextAttachment> {
+  return readSharedTextAttachment(file, nameOverride)
+}
+
+export function readTextAttachments(
+  files: readonly File[],
+  existingCount = 0,
+): Promise<ChatAttachmentBatchResult> {
+  return readSharedTextAttachments(files, existingCount)
+}
+
+export function readFolderAttachments(
+  files: readonly File[],
+  existingCount = 0,
+): Promise<ChatAttachmentBatchResult> {
+  return readSharedFolderAttachments(files, existingCount)
 }
 
 type ContextRow = { label: string; value: string }

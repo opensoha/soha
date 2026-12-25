@@ -5,6 +5,7 @@ import { hasPermission, usePermissionSnapshot } from '@/features/auth'
 import { useResourceListViewport } from '@/features/platform/shared/use-resource-list-viewport'
 import { buildWorkloadDetailPath } from '@/features/platform/workloads-model'
 import { useI18n } from '@/i18n'
+import { armPlatformSplitDetail } from '@/stores/platform-split-detail-store'
 import type { ScopeKey } from '@/types'
 import { readableQueryData } from '@/utils/query-feedback'
 import { formatDateTime } from '@/utils/time'
@@ -34,6 +35,7 @@ export function CronJobJobsTable({
   const { localeCode } = useI18n(),
     zh = localeCode === 'zh_CN'
   const permissions = readableQueryData(usePermissionSnapshot())?.data
+  const canViewJobs = hasPermission(permissions, 'platform.workloads.jobs.view')
   const [search, setSearch] = useState(''),
     [filter, setFilter] = useState('all')
   const rows = compact
@@ -59,23 +61,15 @@ export function CronJobJobsTable({
       fixed: 'left',
       ellipsis: true,
       sorter: (a, b) => a.name.localeCompare(b.name),
-      render: (name: string, j) =>
-        hasPermission(permissions, 'platform.workloads.jobs.view') ? (
-          <Link
-            title={name}
-            to={buildWorkloadDetailPath(
-              'jobs',
-              name,
-              scope.namespace,
-              j.namespace,
-              scope.clusterId,
-            )}
-          >
+      render: (name: string, j) => {
+        if (!canViewJobs) return name
+        const to = buildWorkloadDetailPath('jobs', name, j.namespace, scope.clusterId)
+        return (
+          <Link title={name} to={to} onClick={(event) => armPlatformSplitDetail(to, event)}>
             {name}
           </Link>
-        ) : (
-          name
-        ),
+        )
+      },
     },
     {
       title: zh ? '执行状态' : 'Execution status',
@@ -227,8 +221,13 @@ export function CronJobJobsTable({
       {!compact && (
         <Typography.Paragraph type="secondary">
           {zh
-            ? '仅当前 CronJob UID 所属、仍保留的执行；失败 Pods 数量不代表 Job 终态失败。进入 Job 查看 Pods 和日志。'
-            : 'Only retained executions owned by this CronJob UID. Failed Pod counts are not a terminal Job failure. Open a Job for Pods and logs.'}
+            ? '仅显示当前 CronJob 所属且仍保留的执行。失败 Pod 数量不代表 Job 终态失败。'
+            : 'Shows retained executions owned by this CronJob. Failed Pod counts do not indicate terminal Job failure.'}{' '}
+          {canViewJobs &&
+            Boolean(jobs?.length) &&
+            (zh
+              ? '打开 Job 查看 Pod 或启动实时会话。'
+              : 'Open a Job to view its Pods or start a live session.')}
         </Typography.Paragraph>
       )}
     </Card>

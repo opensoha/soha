@@ -163,7 +163,7 @@ class SourceArchiveTests(unittest.TestCase):
             if args[1] == 'run':
                 return 'container-id\n'
             if args[-2:] == ['go', 'version']:
-                return 'go version go1.27.3 linux/amd64\n'
+                return 'go version go1.27.5 linux/amd64\n'
             return b''
         with patch.object(native, 'validate_repository'), patch.object(native, 'source_archive', return_value=b'owned source archive'), patch.object(native.subprocess, 'check_output', side_effect=output), patch.object(native.subprocess, 'run', return_value=subprocess.CompletedProcess([], 0)), patch.object(native, 'cleanup') as cleanup:
             native.run(['docker'], 'nonce', Path('/core'), Path('/core/contracts'), ['go', 'version'], {}, io.StringIO(), io.StringIO(), {})

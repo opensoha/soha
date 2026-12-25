@@ -76,8 +76,31 @@ vi.mock('@/features/auth', async (importOriginal) => ({
   }),
 }))
 
+let cachedScopeCacheKey = ''
+let cachedResourceNamespaces: Record<string, string[] | 'all'> = {}
+function getTestScope() {
+  const { clusterId, namespace } = testState.scope
+  const cacheKey = `${clusterId ?? ''}::${namespace ?? ''}`
+  if (cacheKey !== cachedScopeCacheKey) {
+    cachedScopeCacheKey = cacheKey
+    const val: string[] | 'all' = namespace ? [namespace] : 'all'
+    cachedResourceNamespaces = clusterId
+      ? {
+          [`${clusterId}::access-control:roles`]: val,
+          [`${clusterId}::access-control:rolebindings`]: val,
+          [`${clusterId}::access-control:serviceaccounts`]: val,
+        }
+      : {}
+  }
+  return {
+    ...testState.scope,
+    resourceNamespaces: cachedResourceNamespaces,
+    setResourceNamespaces: vi.fn(),
+  }
+}
+
 vi.mock('@/stores/platform-scope-store', () => ({
-  usePlatformScopeStore: () => testState.scope,
+  usePlatformScopeStore: () => getTestScope(),
 }))
 
 vi.mock('@/features/platform/cluster-capabilities', () => ({
@@ -151,14 +174,17 @@ vi.mock('@/components/admin-table', () => ({
     empty,
     headerExtra,
     paginationSummary,
+    title,
   }: {
     columns: Array<Record<string, any>>
     dataSource: Array<Record<string, any>>
     empty?: ReactNode
     headerExtra?: ReactNode
     paginationSummary?: ReactNode
+    title?: ReactNode
   }) => (
     <div data-testid="admin-table">
+      {title ? <div data-testid="table-title">{title}</div> : null}
       {headerExtra ? <div data-testid="header-extra">{headerExtra}</div> : null}
       {paginationSummary ? <div data-testid="pagination-summary">{paginationSummary}</div> : null}
       <div data-testid="row-count">{dataSource.length}</div>
@@ -401,7 +427,7 @@ describe('platform access-control leaf pages', () => {
   })
 
   it('keeps namespaced list controls and canonical wire paths', async () => {
-    testState.responses['/clusters/cluster-a/access-control/serviceaccounts?namespace=team-a'] = [
+    testState.responses['/clusters/cluster-a/access-control/serviceaccounts?namespaces=team-a'] = [
       {
         name: 'builder',
         namespace: 'team-a',
@@ -422,7 +448,7 @@ describe('platform access-control leaf pages', () => {
     expect(container.querySelector('input[placeholder="搜索 ServiceAccounts"]')).not.toBeNull()
     expect(container.querySelector('[data-testid="pagination-summary"]')).toBeNull()
     expect(apiGetMock).toHaveBeenCalledWith(
-      '/clusters/cluster-a/access-control/serviceaccounts?namespace=team-a',
+      '/clusters/cluster-a/access-control/serviceaccounts?namespaces=team-a',
     )
   })
 
@@ -444,7 +470,7 @@ describe('platform access-control leaf pages', () => {
   })
 
   it('renders RoleBinding role without list-only subject details', async () => {
-    testState.responses['/clusters/cluster-a/access-control/rolebindings?namespace=team-a'] = [
+    testState.responses['/clusters/cluster-a/access-control/rolebindings?namespaces=team-a'] = [
       {
         name: 'readers',
         namespace: 'team-a',
@@ -472,7 +498,7 @@ describe('platform access-control leaf pages', () => {
         ruleSummaries: ['get pods'],
         ageSeconds: 60,
       }
-    testState.responses['/clusters/cluster-a/access-control/rolebindings?namespace=team-a'] = [
+    testState.responses['/clusters/cluster-a/access-control/rolebindings?namespaces=team-a'] = [
       {
         name: 'reader-binding',
         namespace: 'team-a',
@@ -524,7 +550,7 @@ rules:
       ),
     ).not.toBeNull()
     expect(requestedPaths()).toContain(
-      '/clusters/cluster-a/access-control/rolebindings?namespace=team-a',
+      '/clusters/cluster-a/access-control/rolebindings?namespaces=team-a',
     )
     expect(requestedPaths()).not.toContain('/clusters/cluster-a/access-control/clusterrolebindings')
     expect(container.querySelector('[data-testid="yaml-editor"]')).toBeNull()
@@ -555,7 +581,7 @@ automountServiceAccountToken: false
 `,
     }
     testState.responses[
-      '/clusters/cluster-a/access-control/rolebindings?namespace=team-a&subjectKind=ServiceAccount&subjectName=builder&subjectNamespace=team-a'
+      '/clusters/cluster-a/access-control/rolebindings?namespaces=team-a&subjectKind=ServiceAccount&subjectName=builder&subjectNamespace=team-a'
     ] = [{ name: 'builder-role', namespace: 'team-a', roleRef: 'Role/editor', ageSeconds: 60 }]
     testState.responses[
       '/clusters/cluster-a/access-control/clusterrolebindings?subjectKind=ServiceAccount&subjectName=builder&subjectNamespace=team-a'
@@ -568,7 +594,7 @@ automountServiceAccountToken: false
     )
     expect(container.querySelector('[data-testid="yaml-editor"]')).toBeNull()
     expect(apiGetMock).not.toHaveBeenCalledWith(
-      '/clusters/cluster-a/access-control/rolebindings?namespace=team-a&subjectKind=ServiceAccount&subjectName=builder&subjectNamespace=team-a',
+      '/clusters/cluster-a/access-control/rolebindings?namespaces=team-a&subjectKind=ServiceAccount&subjectName=builder&subjectNamespace=team-a',
     )
     await clickTab(container, '绑定')
 
@@ -585,7 +611,7 @@ automountServiceAccountToken: false
       ),
     ).not.toBeNull()
     expect(apiGetMock).toHaveBeenCalledWith(
-      '/clusters/cluster-a/access-control/rolebindings?namespace=team-a&subjectKind=ServiceAccount&subjectName=builder&subjectNamespace=team-a',
+      '/clusters/cluster-a/access-control/rolebindings?namespaces=team-a&subjectKind=ServiceAccount&subjectName=builder&subjectNamespace=team-a',
     )
     expect(apiGetMock).toHaveBeenCalledWith(
       '/clusters/cluster-a/access-control/clusterrolebindings?subjectKind=ServiceAccount&subjectName=builder&subjectNamespace=team-a',
@@ -595,7 +621,7 @@ automountServiceAccountToken: false
   it('blocks list mutations and YAML apply while retaining YAML read when unsupported', async () => {
     testState.capability.disabled = true
     testState.capability.reason = 'Agent mode cannot apply RBAC YAML'
-    testState.responses['/clusters/cluster-a/access-control/serviceaccounts?namespace=team-a'] = [
+    testState.responses['/clusters/cluster-a/access-control/serviceaccounts?namespaces=team-a'] = [
       {
         name: 'builder',
         namespace: 'team-a',
@@ -614,7 +640,7 @@ automountServiceAccountToken: false
       (button) => button.textContent?.includes('新增'),
     )
     expect(list.textContent).toContain('Agent mode cannot apply RBAC YAML')
-    expect(createButton?.disabled).toBe(true)
+    expect(createButton).toBeUndefined()
     const actions = list.querySelector<HTMLButtonElement>('button[aria-label="更多操作：builder"]')
     expect(actions).not.toBeNull()
     await act(async () => actions?.dispatchEvent(new MouseEvent('click', { bubbles: true })))

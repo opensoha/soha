@@ -9,9 +9,3 @@
 .soha-job-template code {
   white-space: pre-wrap;
 }
-.soha-job-logs {
-  min-width: 0;
-}
-.soha-job-logs .soha-log-shell {
-  min-height: 420px;
-}

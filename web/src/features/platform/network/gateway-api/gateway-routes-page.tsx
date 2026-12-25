@@ -4,6 +4,7 @@ import { ReadFeedback } from '@/components/request-feedback'
 import { hasPermission, usePermissionSnapshot } from '@/features/auth'
 import { useI18n } from '@/i18n'
 import { usePlatformScopeStore } from '@/stores/platform-scope-store'
+import { useResourceNamespaceParam } from '@/features/platform/shared/use-resource-namespaces'
 import { toScopeKey } from '@/types'
 import { readableQueryData } from '@/utils/query-feedback'
 import { formatAgeSeconds } from '@/utils/time'
@@ -25,7 +26,8 @@ export function GatewayRoutesPage({ kind }: { kind: 'httproutes' | 'grpcroutes' 
   const permissionSegment = kind === 'grpcroutes' ? 'grpc-routes' : 'http-routes'
   const { localeCode } = useI18n(),
     zh = localeCode === 'zh_CN'
-  const { clusterId, namespace } = usePlatformScopeStore(),
+  const { clusterId } = usePlatformScopeStore(),
+    namespace = useResourceNamespaceParam(`network:${kind}`),
     navigate = useNavigate()
   const permissions = readableQueryData(usePermissionSnapshot())?.data
   const permitted = (action: string) =>

@@ -11,8 +11,12 @@ import (
 
 func (h *resourceEventStreamHandler) StreamResourceEvents(c *gin.Context) {
 	principal := apiMiddleware.PrincipalFromContext(c)
+	namespace, ok := parseListNamespaces(c)
+	if !ok {
+		return
+	}
 	events, unsubscribe, err := h.service.SubscribeResourceEvents(
-		c.Request.Context(), principal, c.Param("clusterID"), c.Query("namespace"), splitResourceKinds(c.Query("kinds")),
+		c.Request.Context(), principal, c.Param("clusterID"), namespace, splitResourceKinds(c.Query("kinds")),
 	)
 	if err != nil {
 		writeError(c, err)

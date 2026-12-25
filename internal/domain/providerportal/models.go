@@ -137,11 +137,12 @@ type LaunchDecision struct {
 }
 
 type BrowserHandoff struct {
-	ID          string                    `json:"-"`
-	Application BrowserHandoffApplication `json:"application"`
-	AccountName string                    `json:"accountName"`
-	Status      string                    `json:"status"`
-	ExpiresAt   time.Time                 `json:"expiresAt"`
+	ID            string                        `json:"-"`
+	Application   BrowserHandoffApplication     `json:"application"`
+	AccountName   string                        `json:"accountName"`
+	Status        string                        `json:"status"`
+	ExpiresAt     time.Time                     `json:"expiresAt"`
+	UIPreferences *domainidentity.UIPreferences `json:"uiPreferences,omitempty"`
 }
 
 type BrowserHandoffApplication struct {

@@ -13,6 +13,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/opensoha/soha/contracts/gen/go/sohaapi"
 	appaccess "github.com/opensoha/soha/internal/application/access"
 	domainapp "github.com/opensoha/soha/internal/domain/application"
 	domainbuild "github.com/opensoha/soha/internal/domain/build"
@@ -363,4 +364,147 @@ func TestScheduleTimeZonesDSTCalendarAndExclusions(t *testing.T) {
 			t.Fatalf("invalid schedule accepted: %+v", invalid)
 		}
 	}
+}
+
+type providerRepositories struct{ repo domainapp.SourceRepository }
+
+func (r providerRepositories) GetRepository(context.Context, domainidentity.Principal, string) (domainapp.SourceRepository, error) {
+	return r.repo, nil
+}
+
+func signHexSHA256(secret string, body []byte) string {
+	mac := hmac.New(sha256.New, []byte(secret))
+	_, _ = mac.Write(body)
+	return fmt.Sprintf("%x", mac.Sum(nil))
+}
+
+func TestMultiGitWebhookProvidersVerificationAndEvents(t *testing.T) {
+	commit := strings.Repeat("c", 40)
+	rawSecret := strings.Repeat("s", 32)
+	whsec := "whsec_" + base64.StdEncoding.EncodeToString([]byte(strings.Repeat("w", 32)))
+
+	t.Run("github push create release and rejections", func(t *testing.T) {
+		s, repo, _, sources, _, input := triggerFixture(t)
+		sources.source.RepositoryID = "repo-gh"
+		s.repositories = providerRepositories{repo: domainapp.SourceRepository{ID: "repo-gh", Provider: "github", ProviderRepositoryID: "101", SourceConnectionID: "conn-gh", URL: "https://github.com/acme/demo.git"}}
+		s.git = &triggerGit{head: commit}
+		input.Type, input.Schedule, input.WebhookSigningSecret = "webhook", nil, rawSecret
+		input.Webhook = &domain.Webhook{Provider: "github", RepositoryID: "repo-gh", RefType: "branch", RefValue: "main"}
+		item, err := s.Save(t.Context(), triggerOwner(), "", input)
+		if err != nil {
+			t.Fatalf("save github trigger: %v", err)
+		}
+		pushBody := []byte(fmt.Sprintf(`{"ref":"refs/heads/main","after":"%s","repository":{"id":101,"full_name":"acme/demo"}}`, commit))
+		sig := "sha256=" + signHexSHA256(rawSecret, pushBody)
+		ev, err := s.ReceiveProviderWebhook(t.Context(), item.ID, domain.WebhookHeaders{
+			Provider: "github", GitHubSignature: sig, GitHubEvent: "push", GitHubDelivery: "gh-1",
+		}, pushBody)
+		if err != nil || ev.Status != "queued" || ev.ResolvedCommit != commit {
+			t.Fatalf("github push failed: %+v %v", ev, err)
+		}
+		if _, err := s.ReceiveProviderWebhook(t.Context(), item.ID, domain.WebhookHeaders{
+			Provider: "github", GitHubSignature: "sha256=" + strings.Repeat("0", 64), GitHubEvent: "push", GitHubDelivery: "gh-bad",
+		}, pushBody); !errors.Is(err, apperrors.ErrUnauthorized) {
+			t.Fatalf("expected unauthorized for bad HMAC, got %v", err)
+		}
+		wrongRepoBody := []byte(fmt.Sprintf(`{"ref":"refs/heads/main","after":"%s","repository":{"id":999,"full_name":"evil/demo"}}`, commit))
+		if _, err := s.ReceiveProviderWebhook(t.Context(), item.ID, domain.WebhookHeaders{
+			Provider: "github", GitHubSignature: "sha256=" + signHexSHA256(rawSecret, wrongRepoBody), GitHubEvent: "push", GitHubDelivery: "gh-wrong",
+		}, wrongRepoBody); !errors.Is(err, apperrors.ErrAccessDenied) {
+			t.Fatalf("expected access denied for wrong repo, got %v", err)
+		}
+		createBody := []byte(`{"ref":"main","ref_type":"branch","repository":{"id":101,"full_name":"acme/demo"}}`)
+		evCreate, err := s.ReceiveProviderWebhook(t.Context(), item.ID, domain.WebhookHeaders{
+			Provider: "github", GitHubSignature: "sha256=" + signHexSHA256(rawSecret, createBody), GitHubEvent: "create", GitHubDelivery: "gh-create",
+		}, createBody)
+		if err != nil || evCreate.ResolvedCommit != commit {
+			t.Fatalf("github create failed: %+v %v", evCreate, err)
+		}
+
+		// Tag trigger release event
+		repo.item.Webhook = &domain.Webhook{Provider: "github", RepositoryID: "repo-gh", RefType: "tag", RefValue: "v1.0.0"}
+		releaseBody := []byte(fmt.Sprintf(`{"action":"published","release":{"tag_name":"v1.0.0","target_commitish":"%s"},"repository":{"id":101,"full_name":"acme/demo"}}`, commit))
+		evRel, err := s.ReceiveProviderWebhook(t.Context(), item.ID, domain.WebhookHeaders{
+			Provider: "github", GitHubSignature: "sha256=" + signHexSHA256(rawSecret, releaseBody), GitHubEvent: "release", GitHubDelivery: "gh-rel",
+		}, releaseBody)
+		if err != nil || evRel.ResolvedCommit != commit {
+			t.Fatalf("github release failed: %+v %v", evRel, err)
+		}
+	})
+
+	t.Run("gitea push and create", func(t *testing.T) {
+		s, _, _, sources, _, input := triggerFixture(t)
+		sources.source.RepositoryID = "repo-gt"
+		s.repositories = providerRepositories{repo: domainapp.SourceRepository{ID: "repo-gt", Provider: "gitea", ProviderRepositoryID: "202", SourceConnectionID: "conn-gt", URL: "https://gitea.example/team/svc.git"}}
+		input.Type, input.Schedule, input.WebhookSigningSecret = "webhook", nil, rawSecret
+		input.Webhook = &domain.Webhook{Provider: "gitea", RepositoryID: "repo-gt", RefType: "branch", RefValue: "main"}
+		item, err := s.Save(t.Context(), triggerOwner(), "", input)
+		if err != nil {
+			t.Fatalf("save gitea trigger: %v", err)
+		}
+		body := []byte(fmt.Sprintf(`{"ref":"refs/heads/main","after":"%s","repository":{"id":202,"full_name":"team/svc"}}`, commit))
+		ev, err := s.ReceiveProviderWebhook(t.Context(), item.ID, domain.WebhookHeaders{
+			Provider: "gitea", GiteaSignature: signHexSHA256(rawSecret, body), GiteaEvent: "push", GiteaDelivery: "gt-1",
+		}, body)
+		if err != nil || ev.ResolvedCommit != commit {
+			t.Fatalf("gitea push failed: %+v %v", ev, err)
+		}
+		if _, err := s.ReceiveProviderWebhook(t.Context(), item.ID, domain.WebhookHeaders{
+			Provider: "gitea", GiteaSignature: strings.Repeat("0", 64), GiteaEvent: "push", GiteaDelivery: "gt-bad",
+		}, body); !errors.Is(err, apperrors.ErrUnauthorized) {
+			t.Fatalf("expected unauthorized for bad gitea HMAC, got %v", err)
+		}
+	})
+
+	t.Run("standard_webhook generic event", func(t *testing.T) {
+		s, _, _, _, _, input := triggerFixture(t)
+		input.Type, input.Schedule, input.WebhookSigningSecret = "webhook", nil, whsec
+		input.Webhook = &domain.Webhook{Provider: "standard_webhook", RepositoryID: "repo", RefType: "branch", RefValue: "main"}
+		item, err := s.Save(t.Context(), triggerOwner(), "", input)
+		if err != nil {
+			t.Fatalf("save standard_webhook trigger: %v", err)
+		}
+		body := []byte(fmt.Sprintf(`{"event":"push","repositoryId":"repo","refType":"branch","refName":"main","commit":"%s"}`, commit))
+		ts := strconv.FormatInt(time.Now().Unix(), 10)
+		ev, err := s.ReceiveProviderWebhook(t.Context(), item.ID, domain.WebhookHeaders{
+			Provider: "standard_webhook", WebhookID: "sw-1", WebhookTimestamp: ts, WebhookSignature: signWebhook(whsec, "sw-1", ts, body),
+		}, body)
+		if err != nil || ev.ResolvedCommit != commit {
+			t.Fatalf("standard_webhook failed: %+v %v", ev, err)
+		}
+	})
+}
+
+func TestGitWebhookProvidersVerifyLiteralSecrets(t *testing.T) {
+	commit := strings.Repeat("c", 40)
+	whsec := "whsec_" + base64.StdEncoding.EncodeToString([]byte(strings.Repeat("w", 32)))
+	t.Run("github and gitea verify whsec_ prefixed secrets as literal UTF-8 bytes", func(t *testing.T) {
+		for _, provider := range []struct {
+			name, repoID, repoProvider, extID string
+		}{
+			{name: "github", repoID: "repo-gh", repoProvider: "github", extID: "101"},
+			{name: "gitea", repoID: "repo-gt", repoProvider: "gitea", extID: "202"},
+		} {
+			s, _, _, sources, _, input := triggerFixture(t)
+			sources.source.RepositoryID = provider.repoID
+			s.repositories = providerRepositories{repo: domainapp.SourceRepository{ID: provider.repoID, Provider: provider.repoProvider, ProviderRepositoryID: provider.extID, SourceConnectionID: "conn", URL: "https://git.example/a/b.git"}}
+			input.Type, input.Schedule, input.WebhookSigningSecret = "webhook", nil, whsec
+			input.Webhook = &domain.Webhook{Provider: sohaapi.DeliveryTriggerWebhookProvider(provider.name), RepositoryID: provider.repoID, RefType: "branch", RefValue: "main"}
+			item, err := s.Save(t.Context(), triggerOwner(), "", input)
+			if err != nil {
+				t.Fatalf("save %s trigger: %v", provider.name, err)
+			}
+			body := []byte(fmt.Sprintf(`{"ref":"refs/heads/main","after":"%s","repository":{"id":%s,"full_name":"a/b"}}`, commit, provider.extID))
+			var headers domain.WebhookHeaders
+			if provider.name == "github" {
+				headers = domain.WebhookHeaders{Provider: "github", GitHubSignature: "sha256=" + signHexSHA256(whsec, body), GitHubEvent: "push", GitHubDelivery: "gh-whsec"}
+			} else {
+				headers = domain.WebhookHeaders{Provider: "gitea", GiteaSignature: signHexSHA256(whsec, body), GiteaEvent: "push", GiteaDelivery: "gt-whsec"}
+			}
+			ev, err := s.ReceiveProviderWebhook(t.Context(), item.ID, headers, body)
+			if err != nil || ev.ResolvedCommit != commit {
+				t.Fatalf("%s literal whsec_ verification failed: %+v %v", provider.name, ev, err)
+			}
+		}
+	})
 }

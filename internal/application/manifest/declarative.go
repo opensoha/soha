@@ -9,6 +9,7 @@ import (
 	"time"
 
 	"github.com/google/uuid"
+	"github.com/opensoha/soha/contracts/gen/go/sohaapi"
 	appaccess "github.com/opensoha/soha/internal/application/access"
 	domainaccess "github.com/opensoha/soha/internal/domain/access"
 	domainapp "github.com/opensoha/soha/internal/domain/application"
@@ -76,6 +77,10 @@ type DeliveryTaskReader interface {
 	GetConfirmedDeliveryPlan(context.Context, domainidentity.Principal, string) (domaindelivery.DeliveryPlan, error)
 }
 
+type EnvironmentFloorPolicyReader interface {
+	EffectiveFloorPolicyForBinding(context.Context, string) (sohaapi.DeliveryFloorPolicy, error)
+}
+
 type DeclarativeRuntimeDependencies struct {
 	TemplateMigrations interface {
 		ServiceTemplateMigrationRequired(context.Context, string, string) (bool, error)
@@ -92,9 +97,11 @@ type DeclarativeRuntimeDependencies struct {
 	Git                 ManifestRuntime
 	Tasks               ManifestTaskRuntime
 	Sources             SourceRepositoryReader
+	FloorPolicies       EnvironmentFloorPolicyReader
 }
 
 type DeclarativeService struct {
+	floorPolicies      EnvironmentFloorPolicyReader
 	templateMigrations interface {
 		ServiceTemplateMigrationRequired(context.Context, string, string) (bool, error)
 	}
@@ -130,8 +137,13 @@ func NewDeclarative(base *Service, repository DeclarativeRepository, runtime ...
 		service.git = runtime[0].Git
 		service.tasks = runtime[0].Tasks
 		service.sources = runtime[0].Sources
+		service.floorPolicies = runtime[0].FloorPolicies
 	}
 	return service
+}
+
+func (s *DeclarativeService) SetFloorPolicyReader(reader EnvironmentFloorPolicyReader) {
+	s.floorPolicies = reader
 }
 
 func (s *DeclarativeService) GetSource(ctx context.Context, principal domainidentity.Principal, packageID string) (domainmanifest.Source, error) {

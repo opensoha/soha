@@ -8,6 +8,7 @@ import type {
   ManagedContentAuthorization,
 } from '@opensoha/contracts/gen/ts/sohaapi'
 import { AdminTable } from '@/components/admin-table'
+import { operationModalStyles, viewportModalStyle } from '@/components/modal-styles'
 import { ReadFeedback } from '@/components/request-feedback'
 import { TableRowActionMenu } from '@/components/table-row-action-menu'
 import { useOperationMutation } from '@/components/use-operation-mutation'
@@ -407,6 +408,8 @@ export function Records({ kind }: { kind: 'files' | 'records' | 'cases' }) {
         open={Boolean(copyFile)}
         title={text('复制到批准目的地', 'Copy to an approved destination')}
         footer={null}
+        style={viewportModalStyle}
+        styles={operationModalStyles}
         onCancel={() => {
           if (!operation.isPending) setCopyFile(undefined)
         }}
@@ -507,6 +510,9 @@ function CaseDialog({
           : text('提交内容申诉', 'Submit content appeal')
       }
       footer={null}
+      style={viewportModalStyle}
+      styles={operationModalStyles}
+      destroyOnHidden
       onCancel={() => {
         if (!save.isPending) close()
       }}

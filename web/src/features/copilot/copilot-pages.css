@@ -1,5 +1,29 @@
 /* Styles moved from web/src/styles/globals.css; keep scoped to this component or feature owner. */
 
+.soha-chat-root {
+  --soha-chat-canvas: var(--soha-paper);
+  --soha-chat-elevated: var(--soha-paper);
+  --soha-chat-subtle: var(--soha-slot);
+  --soha-chat-glass-bg: var(--soha-paper);
+  --soha-chat-glass-hover: var(--soha-slot);
+  --soha-chat-text: var(--soha-text);
+  --soha-chat-text-secondary: var(--soha-muted);
+  --soha-chat-text-muted: var(--soha-muted);
+  --soha-chat-border: var(--soha-line);
+  --soha-chat-border-strong: var(--soha-border);
+  --soha-chat-border-glass: var(--soha-border);
+  --soha-chat-primary-bg: var(--soha-primary);
+  --soha-chat-primary-text: var(--soha-inverse);
+  --soha-chat-info: var(--soha-primary);
+}
+
+:root[data-theme-mode='dark'] .soha-chat-root {
+  --soha-chat-glass-hover: var(--soha-slot);
+  --soha-chat-primary-hover: var(--soha-primary-hover);
+  --soha-chat-primary-muted: color-mix(in srgb, var(--soha-primary) 18%, transparent);
+  --soha-chat-overlay: color-mix(in srgb, var(--soha-bg-wash) 72%, transparent);
+}
+
 .soha-workbench-hub {
   display: flex;
   flex-direction: column;
@@ -37,7 +61,7 @@
   height: 100dvh;
   min-height: 0;
   overflow: hidden;
-  background: var(--soha-bg-surface);
+  background: var(--soha-paper);
 }
 
 .soha-ai-workbench__toolbar,
@@ -67,9 +91,9 @@
 .soha-ai-workbench__tools-pane,
 .soha-ai-workbench__conversation-card,
 .soha-ai-workbench__empty-state {
-  border-color: var(--soha-border-color);
+  border-color: var(--soha-line);
   border-radius: var(--soha-radius-panel);
-  background: var(--soha-bg-surface);
+  background: var(--soha-paper);
   box-shadow: none;
 }
 
@@ -81,8 +105,8 @@
   flex-direction: column;
   gap: 10px;
   padding: 10px;
-  border: 1px solid var(--soha-border-color);
-  background: var(--soha-bg-surface);
+  border: 1px solid var(--soha-line);
+  background: var(--soha-paper);
   overflow: hidden;
 }
 
@@ -113,30 +137,31 @@
   overflow: auto;
 }
 
-.soha-ai-workbench__conversations.ant-conversations {
+.soha-ai-workbench__conversations.soha-chat-topics {
+  justify-content: flex-start;
   gap: 5px;
   padding: 0;
 }
 
-.soha-ai-workbench__conversations .ant-conversations-item {
-  min-height: 60px;
+.soha-ai-workbench__conversations .soha-chat-topic-item {
+  flex: 0 0 auto;
+  width: 100%;
+  min-height: 52px;
   align-items: center;
-  padding: 0 8px;
+  padding: 6px 8px;
   border-radius: var(--soha-radius-control);
   border: 1px solid transparent;
 }
 
-.soha-ai-workbench__conversations .ant-conversations-icon {
-  margin-top: 0;
+.soha-ai-workbench__conversations .soha-chat-topic-item:hover,
+.soha-ai-workbench__conversations .soha-chat-topic-item.is-selected {
+  border-color: color-mix(in srgb, var(--soha-line) 65%, var(--soha-primary) 35%);
+  background: color-mix(in srgb, var(--soha-slot) 68%, var(--soha-paper) 32%);
 }
 
-.soha-ai-workbench__conversations .ant-conversations-item:hover,
-.soha-ai-workbench__conversations .ant-conversations-item-active {
-  border-color: color-mix(in srgb, var(--soha-border-color) 65%, var(--soha-primary) 35%);
-  background: color-mix(in srgb, var(--soha-fill-weak) 68%, var(--soha-bg-surface) 32%);
-}
-
-.soha-ai-workbench__conversations .ant-conversations-label {
+.soha-ai-workbench__conversations .soha-chat-topic-label {
+  flex: 1 1 auto;
+  display: flex;
   min-width: 0;
   white-space: nowrap;
 }
@@ -145,9 +170,9 @@
   width: 28px;
   height: 28px;
   padding-inline: 0;
-  border: 1px solid var(--soha-border-color);
-  background: color-mix(in srgb, var(--soha-bg-surface) 88%, var(--soha-fill-weak) 12%);
-  color: var(--soha-text-secondary);
+  border: 1px solid var(--soha-line);
+  background: color-mix(in srgb, var(--soha-paper) 88%, var(--soha-slot) 12%);
+  color: var(--soha-muted);
 }
 
 .soha-ai-workbench__session-mode {
@@ -157,9 +182,9 @@
   flex-direction: column;
   gap: 6px;
   padding: 8px;
-  border: 1px solid var(--soha-border-color);
+  border: 1px solid var(--soha-line);
   border-radius: var(--soha-radius-control);
-  background: color-mix(in srgb, var(--soha-bg-surface) 92%, var(--soha-fill-weak) 8%);
+  background: color-mix(in srgb, var(--soha-paper) 92%, var(--soha-slot) 8%);
 }
 
 .soha-ai-workbench__mode-select {
@@ -176,8 +201,8 @@
 
 .soha-ai-workbench__mode-description.ant-typography {
   margin: 0;
-  color: var(--soha-text-secondary);
-  font-size: 11px;
+  color: var(--soha-muted);
+  font-size: 12px;
   line-height: 16px;
 }
 
@@ -190,7 +215,7 @@
 }
 
 .soha-ai-workbench__mode-option > span {
-  color: var(--soha-text-primary);
+  color: var(--soha-text);
   font-size: 12px;
   font-weight: 600;
   line-height: 18px;
@@ -198,8 +223,8 @@
 
 .soha-ai-workbench__mode-option > small {
   overflow: hidden;
-  color: var(--soha-text-secondary);
-  font-size: 11px;
+  color: var(--soha-muted);
+  font-size: 12px;
   line-height: 16px;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -226,7 +251,7 @@
 .soha-ai-workbench__conversation-label-title,
 .soha-ai-workbench__insight-title {
   overflow: hidden;
-  color: var(--soha-text-primary);
+  color: var(--soha-text);
   font-size: 12px;
   font-weight: 600;
   line-height: 18px;
@@ -242,8 +267,8 @@
 .soha-ai-workbench__conversation-label-scope,
 .soha-ai-workbench__insight-detail {
   overflow: hidden;
-  color: var(--soha-text-secondary);
-  font-size: 11px;
+  color: var(--soha-muted);
+  font-size: 12px;
   line-height: 16px;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -264,10 +289,10 @@
 }
 
 .soha-ai-workbench__conversations
-  .ant-conversations-item:hover
+  .soha-chat-topic-item:hover
   .soha-ai-workbench__conversation-label-actions,
 .soha-ai-workbench__conversations
-  .ant-conversations-item-active
+  .soha-chat-topic-item.is-selected
   .soha-ai-workbench__conversation-label-actions,
 .soha-ai-workbench__conversation-label:focus-within .soha-ai-workbench__conversation-label-actions {
   opacity: 1;
@@ -278,17 +303,17 @@
   min-width: 22px;
   height: 22px;
   padding-inline: 0;
-  color: var(--soha-text-tertiary);
+  color: var(--soha-muted);
 }
 
 .soha-ai-workbench__conversation-action.ant-btn:hover {
-  background: var(--soha-fill-medium);
-  color: var(--soha-text-primary);
+  background: color-mix(in srgb, var(--soha-slot) 72%, var(--soha-border) 28%);
+  color: var(--soha-text);
 }
 
 .soha-ai-workbench__conversation-action--danger.ant-btn:hover {
-  background: color-mix(in srgb, var(--soha-danger) 10%, transparent);
-  color: var(--soha-danger);
+  background: color-mix(in srgb, var(--soha-red) 10%, transparent);
+  color: var(--soha-red);
 }
 
 .soha-ai-workbench__canvas {
@@ -302,10 +327,10 @@
 .soha-ai-workbench__insight-item {
   display: inline-flex;
   align-items: center;
-  border: 1px solid var(--soha-border-color);
+  border: 1px solid var(--soha-line);
   border-radius: var(--soha-radius-control);
-  background: var(--soha-bg-surface);
-  color: var(--soha-text-secondary);
+  background: var(--soha-paper);
+  color: var(--soha-muted);
   cursor: pointer;
   transition:
     border-color 0.18s ease,
@@ -314,9 +339,9 @@
 }
 
 .soha-ai-workbench__insight-item:hover {
-  border-color: color-mix(in srgb, var(--soha-border-color) 68%, var(--soha-primary) 32%);
-  background: var(--soha-fill-weak);
-  color: var(--soha-text-primary);
+  border-color: color-mix(in srgb, var(--soha-line) 68%, var(--soha-primary) 32%);
+  background: var(--soha-slot);
+  color: var(--soha-text);
 }
 
 .soha-ai-workbench__dialog-shell {
@@ -334,8 +359,8 @@
   align-items: center;
   justify-content: center;
   padding: 28px;
-  border: 1px solid var(--soha-border-color);
-  background: color-mix(in srgb, var(--soha-bg-surface) 96%, var(--soha-fill-weak) 4%);
+  border: 1px solid var(--soha-line);
+  background: color-mix(in srgb, var(--soha-paper) 96%, var(--soha-slot) 4%);
 }
 
 .soha-ai-workbench__conversation-card {
@@ -349,12 +374,12 @@
   padding: 16px 28px 20px;
   border: 0;
   border-radius: 0;
-  background: var(--soha-bg-surface);
+  background: var(--soha-paper);
 }
 
 .soha-ai-workbench__conversation-subtitle.ant-typography {
   margin: 6px 0 0;
-  color: var(--soha-text-secondary);
+  color: var(--soha-muted);
 }
 
 .soha-ai-workbench__artifact-strip {
@@ -363,7 +388,7 @@
   flex-direction: column;
   gap: 10px;
   padding: 12px 0;
-  border-bottom: 1px solid var(--soha-border-color);
+  border-bottom: 1px solid var(--soha-line);
 }
 
 .soha-ai-workbench__artifact-strip-head {
@@ -385,18 +410,18 @@
   flex-direction: column;
   gap: 3px;
   padding: 10px;
-  border: 1px solid var(--soha-border-color);
+  border: 1px solid var(--soha-line);
   border-radius: var(--soha-radius-control);
-  background: color-mix(in srgb, var(--soha-bg-surface) 92%, var(--soha-fill-weak) 8%);
-  color: var(--soha-text-secondary);
+  background: color-mix(in srgb, var(--soha-paper) 92%, var(--soha-slot) 8%);
+  color: var(--soha-muted);
   cursor: pointer;
   text-align: left;
 }
 
 .soha-ai-workbench__artifact-item:hover,
 .soha-ai-workbench__artifact-item.is-active {
-  border-color: color-mix(in srgb, var(--soha-border-color) 62%, var(--soha-primary) 38%);
-  background: color-mix(in srgb, var(--soha-bg-surface) 80%, var(--soha-fill-weak) 20%);
+  border-color: color-mix(in srgb, var(--soha-line) 62%, var(--soha-primary) 38%);
+  background: color-mix(in srgb, var(--soha-paper) 80%, var(--soha-slot) 20%);
 }
 
 .soha-ai-workbench__artifact-title,
@@ -408,14 +433,14 @@
 }
 
 .soha-ai-workbench__artifact-title {
-  color: var(--soha-text-primary);
+  color: var(--soha-text);
   font-size: 13px;
   font-weight: 600;
 }
 
 .soha-ai-workbench__artifact-meta,
 .soha-ai-workbench__artifact-counts {
-  color: var(--soha-text-secondary);
+  color: var(--soha-muted);
   font-size: 12px;
   line-height: 1.4;
 }
@@ -433,9 +458,9 @@
   justify-content: space-between;
   gap: 8px;
   padding: 8px 10px;
-  border: 1px solid var(--soha-border-color);
+  border: 1px solid var(--soha-line);
   border-radius: var(--soha-radius-control);
-  background: color-mix(in srgb, var(--soha-bg-surface) 92%, var(--soha-fill-weak) 8%);
+  background: color-mix(in srgb, var(--soha-paper) 92%, var(--soha-slot) 8%);
 }
 
 .soha-ai-workbench__conversation-scroll {
@@ -446,12 +471,12 @@
   padding: 18px 4px 12px 0;
 }
 
-.soha-ai-workbench__conversation-scroll .ant-bubble-list,
-.soha-ai-workbench__conversation-scroll .ant-welcome {
+.soha-ai-workbench__conversation-scroll .soha-chat-stream-wrap,
+.soha-ai-workbench__conversation-scroll .soha-chat-welcome {
   width: 100%;
 }
 
-.soha-ai-workbench__conversation-card .ant-sender {
+.soha-ai-workbench__conversation-card .soha-chat-composer-dock {
   margin-top: 12px;
 }
 
@@ -460,7 +485,7 @@
   flex-direction: column;
   gap: 12px;
   padding: 14px 0 4px;
-  border-bottom: 1px solid var(--soha-border-color);
+  border-bottom: 1px solid var(--soha-line);
 }
 
 .soha-ai-workbench__graph-head {
@@ -499,8 +524,8 @@
   width: 28px;
   height: 28px;
   border-radius: var(--soha-radius-control);
-  background: var(--soha-fill-medium);
-  color: var(--soha-text-primary);
+  background: color-mix(in srgb, var(--soha-slot) 72%, var(--soha-border) 28%);
+  color: var(--soha-text);
 }
 
 .soha-ai-workbench__tool-section {
@@ -508,7 +533,7 @@
   flex-direction: column;
   gap: 8px;
   padding-top: 10px;
-  border-top: 1px solid var(--soha-border-color);
+  border-top: 1px solid var(--soha-line);
 }
 
 .soha-ai-workbench__tool-section--compact {
@@ -540,9 +565,9 @@
   gap: 8px;
   min-width: 0;
   padding: 10px;
-  border: 1px solid var(--soha-border-color);
+  border: 1px solid var(--soha-line);
   border-radius: var(--soha-radius-control);
-  background: color-mix(in srgb, var(--soha-bg-surface) 90%, var(--soha-fill-weak) 10%);
+  background: color-mix(in srgb, var(--soha-paper) 90%, var(--soha-slot) 10%);
 }
 
 .soha-ai-workbench__focus-grid,
@@ -558,10 +583,10 @@
 .soha-ai-workbench__quick-action,
 .soha-ai-workbench__skill-chip {
   min-width: 0;
-  border: 1px solid var(--soha-border-color);
+  border: 1px solid var(--soha-line);
   border-radius: var(--soha-radius-control);
-  background: color-mix(in srgb, var(--soha-bg-surface) 92%, var(--soha-fill-weak) 8%);
-  color: var(--soha-text-primary);
+  background: color-mix(in srgb, var(--soha-paper) 92%, var(--soha-slot) 8%);
+  color: var(--soha-text);
   cursor: pointer;
   transition:
     border-color 0.18s ease,
@@ -574,8 +599,8 @@
 .soha-ai-workbench__quick-action:hover,
 .soha-ai-workbench__skill-chip:hover,
 .soha-ai-workbench__skill-chip.is-selected {
-  border-color: color-mix(in srgb, var(--soha-border-color) 62%, var(--soha-primary) 38%);
-  background: color-mix(in srgb, var(--soha-bg-surface) 78%, var(--soha-fill-weak) 22%);
+  border-color: color-mix(in srgb, var(--soha-line) 62%, var(--soha-primary) 38%);
+  background: color-mix(in srgb, var(--soha-paper) 78%, var(--soha-slot) 22%);
 }
 
 .soha-ai-workbench__focus-tile {
@@ -605,8 +630,8 @@
 
 .soha-ai-workbench__focus-label {
   overflow: hidden;
-  color: var(--soha-text-secondary);
-  font-size: 11px;
+  color: var(--soha-muted);
+  font-size: 12px;
   line-height: 15px;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -629,8 +654,8 @@
   width: 26px;
   height: 26px;
   border-radius: var(--soha-radius-control);
-  background: var(--soha-fill-medium);
-  color: var(--soha-text-primary);
+  background: color-mix(in srgb, var(--soha-slot) 72%, var(--soha-border) 28%);
+  color: var(--soha-text);
 }
 
 .soha-ai-workbench__assembly-main,
@@ -645,8 +670,8 @@
 .soha-ai-workbench__assembly-main > span,
 .soha-ai-workbench__quick-action small {
   overflow: hidden;
-  color: var(--soha-text-secondary);
-  font-size: 11px;
+  color: var(--soha-muted);
+  font-size: 12px;
   line-height: 15px;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -655,7 +680,7 @@
 .soha-ai-workbench__assembly-main > strong,
 .soha-ai-workbench__quick-action strong {
   overflow: hidden;
-  color: var(--soha-text-primary);
+  color: var(--soha-text);
   font-size: 12px;
   line-height: 17px;
   text-overflow: ellipsis;
@@ -714,9 +739,9 @@
 
 .soha-ai-workbench__skill-empty {
   padding: 8px;
-  border: 1px solid var(--soha-border-color);
+  border: 1px solid var(--soha-line);
   border-radius: var(--soha-radius-control);
-  color: var(--soha-text-secondary);
+  color: var(--soha-muted);
   font-size: 12px;
   text-align: center;
 }
@@ -762,8 +787,8 @@
   height: 100%;
   min-height: 0;
   min-width: 0;
-  border-right: 1px solid var(--soha-border-color);
-  background: var(--soha-bg-layout);
+  border-right: 1px solid var(--soha-line);
+  background: var(--soha-bg-wash);
 }
 
 .soha-ai-workbench__session-slot[hidden] {
@@ -775,7 +800,7 @@
   border: 0;
   border-radius: 0;
   padding: 16px;
-  background: var(--soha-bg-layout);
+  background: var(--soha-bg-wash);
 }
 
 .soha-ai-workbench__tools-pane {
@@ -789,17 +814,17 @@
   flex: 0 0 auto;
   gap: 16px;
   padding: 10px 20px;
-  border-bottom: 1px solid var(--soha-border-color);
+  border-bottom: 1px solid var(--soha-line);
 }
 
 .soha-ai-workbench__back {
   padding: 16px;
   flex: 0 0 auto;
-  border-top: 1px solid var(--soha-border-color);
+  border-top: 1px solid var(--soha-line);
   display: inline-flex;
   gap: 8px;
   align-items: center;
-  color: var(--soha-text-secondary);
+  color: var(--soha-muted);
 }
 
 .soha-ai-workbench__toolbar {
@@ -831,8 +856,8 @@
   flex-direction: column;
   min-width: 0;
   min-height: 0;
-  border-left: 1px solid var(--soha-border-color);
-  background: var(--soha-bg-surface);
+  border-left: 1px solid var(--soha-line);
+  background: var(--soha-paper);
 }
 
 .soha-ai-workbench__detail-header,
@@ -842,11 +867,11 @@
 }
 
 .soha-ai-workbench__detail-header {
-  border-bottom: 1px solid var(--soha-border-color);
+  border-bottom: 1px solid var(--soha-line);
 }
 
 .soha-ai-workbench__detail-footer {
-  border-top: 1px solid var(--soha-border-color);
+  border-top: 1px solid var(--soha-line);
 }
 
 .soha-ai-workbench__detail-title,
@@ -877,7 +902,7 @@
 
 .soha-ai-workbench__run-summary {
   flex: 0 0 auto;
-  border-top: 1px solid var(--soha-border-color);
+  border-top: 1px solid var(--soha-line);
   padding-top: 8px;
 }
 
@@ -918,7 +943,7 @@
     color-mix(in srgb, var(--soha-workbench-graph-accent) 42%, var(--soha-workflow-node-border) 58%);
   border-radius: var(--soha-radius-lg, 12px);
   background: var(--soha-workflow-node-bg);
-  box-shadow: var(--soha-shadow-soft);
+  box-shadow: 0 6px 20px -4px color-mix(in srgb, var(--soha-ink) 8%, transparent);
 }
 
 .soha-workbench-graph-node.is-selected .soha-workbench-graph-node__card {
@@ -942,12 +967,12 @@
   border-radius: 999px;
   background: color-mix(in srgb, var(--soha-workbench-graph-accent) 12%, transparent);
   color: var(--soha-workbench-graph-accent);
-  font-size: 11px;
+  font-size: 12px;
   font-weight: 700;
 }
 
 .soha-workbench-graph-node__title {
-  color: var(--soha-text-primary);
+  color: var(--soha-text);
   font-size: 14px;
   font-weight: 700;
   line-height: 1.35;
@@ -957,7 +982,7 @@
 .soha-workbench-graph-node__subtitle,
 .soha-workbench-graph-node__refs {
   margin-top: 6px;
-  color: var(--soha-text-secondary);
+  color: var(--soha-muted);
   font-size: 12px;
   line-height: 1.45;
   word-break: break-word;
@@ -968,19 +993,19 @@
   flex-direction: column;
   gap: 12px;
   padding: 14px;
-  border: 1px solid var(--soha-border-color);
+  border: 1px solid var(--soha-line);
   border-radius: var(--soha-radius-lg, 12px);
-  background: color-mix(in srgb, var(--soha-bg-surface) 94%, var(--soha-fill-weak) 6%);
+  background: color-mix(in srgb, var(--soha-paper) 94%, var(--soha-slot) 6%);
 }
 
 .soha-workbench-graph-json {
   margin: 0;
   padding: 10px 12px;
   overflow: auto;
-  border-radius: var(--soha-radius-md, 10px);
-  background: var(--soha-bg-surface-muted);
-  color: var(--soha-text-secondary);
-  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, 'Liberation Mono', monospace;
+  border-radius: var(--soha-radius-panel);
+  background: var(--soha-slot);
+  color: var(--soha-muted);
+  font-family: var(--soha-font-mono);
   font-size: 12px;
   line-height: 1.5;
   white-space: pre-wrap;
@@ -1008,7 +1033,7 @@
 .soha-ai-workbench__advanced > summary {
   cursor: pointer;
   padding-block: 12px;
-  color: var(--soha-text-secondary);
+  color: var(--soha-muted);
 }
 
 .soha-ai-workbench__advanced > .soha-ai-workbench__session-mode {
@@ -1055,7 +1080,7 @@
 }
 
 .soha-ai-workbench__composer-context > .ant-btn:not(:disabled) {
-  color: var(--soha-text-secondary);
+  color: var(--soha-muted);
 }
 
 .soha-ai-workbench__composer-context > .ant-tag {
@@ -1075,20 +1100,28 @@
   }
 }
 
-.soha-ai-workbench__conversations .ant-conversations-icon {
-  font-size: 16px;
-}
-
 .soha-ai-workbench__welcome .soha-ai-workbench__welcome-list {
+  display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+  width: 100%;
 }
 
 .soha-ai-workbench__welcome .soha-ai-workbench__welcome-item {
   min-width: 0;
+  justify-content: flex-start;
+  text-align: left;
 }
 
 .soha-ai-workbench__starter-icon {
-  font-size: 20px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: 0 0 auto;
+  width: 20px;
+  height: 20px;
+  margin-top: 1px;
+  font-size: 16px;
   color: var(--soha-primary);
 }
 
@@ -1099,14 +1132,14 @@
 }
 
 .soha-ai-workbench__reference-preview {
-  max-height: 45vh;
+  max-height: 45dvh;
   overflow: auto;
   white-space: pre-wrap;
   overflow-wrap: anywhere;
   padding: 12px;
-  border: 1px solid var(--soha-border-color);
+  border: 1px solid var(--soha-line);
   border-radius: var(--soha-radius-control);
-  background: var(--soha-bg-surface-muted);
+  background: var(--soha-slot);
   font-size: 12px;
   line-height: 1.6;
 }
@@ -1116,28 +1149,23 @@
   gap: 12px;
 }
 
-/* The sender surface owns focus, so the nested textarea does not draw a second ring. */
-.soha-ai-workbench__composer .ant-sender textarea:focus,
-.soha-ai-workbench__composer .ant-sender textarea:focus-visible {
+/* The composer surface owns focus, so the nested textarea does not draw a second ring. */
+.soha-ai-workbench__composer .soha-chat-textarea:focus,
+.soha-ai-workbench__composer .soha-chat-textarea:focus-visible {
   outline: none;
   box-shadow: none;
 }
 
-.soha-ai-workbench__composer .ant-sender:focus-within {
-  border-color: color-mix(in srgb, var(--soha-primary) 35%, var(--soha-border-color));
+.soha-ai-workbench__composer .soha-chat-composer:focus-within {
+  border-color: color-mix(in srgb, var(--soha-primary) 35%, var(--soha-line));
   box-shadow: 0 0 0 2px color-mix(in srgb, var(--soha-primary) 10%, transparent);
 }
 
-.soha-ai-workbench__composer .ant-sender {
+.soha-ai-workbench__composer .soha-chat-composer {
   border-radius: calc(var(--soha-radius-lg, 12px) + 8px);
 }
-.soha-ai-workbench__composer .ant-sender-content {
-  padding: 8px;
-  align-items: flex-end;
-  gap: 8px;
-}
-.soha-ai-workbench__composer .ant-sender-input {
-  min-width: 0;
+.soha-ai-workbench__composer .soha-chat-composer-bar {
+  padding: 6px 8px 8px;
 }
 .soha-ai-workbench__composer-context:empty {
   display: none;
@@ -1149,7 +1177,7 @@
 }
 .soha-ai-workbench__model-trigger {
   max-width: 240px;
-  color: var(--soha-text-secondary);
+  color: var(--soha-muted);
   gap: 6px;
   padding-inline: 8px;
 }
@@ -1161,19 +1189,19 @@
 }
 .soha-ai-workbench__model-effort {
   flex: none;
-  color: var(--soha-text-secondary);
+  color: var(--soha-muted);
   font-size: 12px;
 }
 .soha-ai-workbench__model-trigger > .anticon-down {
   flex: none;
-  font-size: 9px;
+  font-size: 12px;
 }
 .soha-ai-workbench__context-trigger {
   flex: none;
   width: 28px;
   min-width: 28px;
   padding: 0;
-  color: var(--soha-text-secondary);
+  color: var(--soha-muted);
 }
 .soha-ai-workbench__context-trigger .ant-progress {
   display: flex;
@@ -1189,7 +1217,7 @@
 }
 .soha-ai-workbench__menu-label {
   font-size: 12px;
-  color: var(--soha-text-secondary);
+  color: var(--soha-muted);
 }
 .soha-ai-workbench__menu-label:not(:first-child) {
   margin-top: 6px;
@@ -1216,11 +1244,12 @@
   font-size: 14px;
 }
 @media (max-width: 640px) {
-  .soha-ai-workbench__composer .ant-sender-content {
+  .soha-ai-workbench__composer .soha-chat-composer-bar {
     gap: 4px;
     padding: 6px;
   }
-  .soha-ai-workbench__composer .ant-sender-prefix .ant-btn,
+  .soha-ai-workbench__composer .soha-chat-tool-btn,
+  .soha-ai-workbench__composer .soha-chat-send-btn,
   .soha-ai-workbench__model-trigger,
   .soha-ai-workbench__composer-actions > .ant-btn {
     min-width: 44px;
@@ -1246,7 +1275,7 @@
 }
 .soha-ai-workbench__context-popover {
   width: min(320px, 75vw);
-  max-height: min(640px, 75vh);
+  max-height: min(640px, 75dvh);
   overflow-y: auto;
 }
 .soha-ai-context-rows {
@@ -1259,7 +1288,7 @@
   margin: 10px 0;
 }
 .soha-ai-context-rows dt {
-  color: var(--soha-text-secondary);
+  color: var(--soha-muted);
   flex-shrink: 0;
 }
 .soha-ai-context-rows dd {
@@ -1268,7 +1297,7 @@
   text-align: right;
 }
 .soha-ai-workbench__context-popover p {
-  color: var(--soha-text-secondary);
+  color: var(--soha-muted);
   font-size: 12px;
 }
 
@@ -1287,8 +1316,8 @@
   padding: 0 4px;
   border: 0;
   border-radius: var(--soha-radius-xs, 4px);
-  color: var(--soha-text-primary);
-  background: var(--light-bg);
+  color: var(--soha-text);
+  background: var(--soha-slot);
   font: inherit;
   font-size: 12px;
   cursor: pointer;
@@ -1300,7 +1329,7 @@
 .soha-ai-tool-activity {
   margin-top: 8px;
   padding: 8px 12px;
-  border-left: 2px solid var(--soha-border-color);
+  border-left: 2px solid var(--soha-line);
   font-size: 12px;
 }
 .soha-ai-tool-activity summary {
@@ -1321,13 +1350,13 @@
   height: auto;
 }
 .soha-ai-static-artifact .soha-yaml-pane + .soha-yaml-pane {
-  border-top: 1px solid var(--soha-border-color);
+  border-top: 1px solid var(--soha-line);
   border-left: 0;
 }
 
 .soha-ai-context-usage p,
 .soha-ai-task-usage p {
-  color: var(--soha-text-secondary);
+  color: var(--soha-muted);
   font-size: 12px;
   line-height: 1.6;
 }
@@ -1346,9 +1375,9 @@
   display: flex;
   flex-direction: column;
   height: 100%;
-  border: 1px solid var(--soha-border-color);
+  border: 1px solid var(--soha-line);
   border-radius: var(--soha-radius-panel);
-  background: var(--soha-bg-surface);
+  background: var(--soha-paper);
   box-shadow: none;
 }
 
@@ -1371,7 +1400,7 @@
   gap: 12px;
   padding: 10px 12px;
   border-radius: var(--soha-radius-control);
-  background: color-mix(in srgb, var(--soha-fill-weak) 55%, var(--soha-bg-surface) 45%);
+  background: color-mix(in srgb, var(--soha-slot) 55%, var(--soha-paper) 45%);
 }
 
 .soha-ai-overview-row__main {
@@ -1383,7 +1412,7 @@
 
 .soha-ai-overview-row__main > strong {
   overflow: hidden;
-  color: var(--soha-text-primary);
+  color: var(--soha-text);
   font-size: 13px;
   font-weight: 600;
   line-height: 1.4;
@@ -1393,7 +1422,7 @@
 
 .soha-ai-overview-row__main > span {
   overflow: hidden;
-  color: var(--soha-text-secondary);
+  color: var(--soha-muted);
   font-size: 12px;
   line-height: 1.4;
   text-overflow: ellipsis;
@@ -1407,11 +1436,12 @@
 .soha-page .soha-resource-tabs.ant-tabs > .ant-tabs-nav,
 .soha-management-data-page .soha-resource-tabs.ant-tabs > .ant-tabs-nav,
 .soha-workbench-hub .soha-resource-tabs.ant-tabs > .ant-tabs-nav {
-  padding: 0 18px;
-  min-height: 44px;
-  border: 1px solid var(--soha-border-color);
-  border-radius: var(--soha-radius-panel, var(--soha-radius-lg, 12px));
-  background: var(--soha-bg-surface);
+  padding: 0 var(--soha-band-px, 0px);
+  min-height: 42px;
+  border: 0;
+  border-bottom: 1px solid var(--soha-line);
+  border-radius: 0;
+  background: transparent;
   margin-bottom: 0;
 }
 
@@ -1474,15 +1504,15 @@
   flex-direction: column;
   gap: 4px;
   padding: 14px 16px;
-  border: 1px solid var(--soha-border-color);
+  border: 1px solid var(--soha-line);
   border-radius: var(--soha-radius-panel, var(--soha-radius-lg, 12px));
-  background: var(--soha-bg-surface);
+  background: var(--soha-paper);
   min-width: 0;
 }
 
 .soha-gateway-kpi-card__label {
   font-size: 12px;
-  color: var(--soha-text-secondary);
+  color: var(--soha-muted);
 }
 
 .soha-gateway-kpi-card__value {
@@ -1490,12 +1520,12 @@
   font-weight: 600;
   line-height: 1.25;
   font-variant-numeric: tabular-nums;
-  color: var(--soha-text-primary);
+  color: var(--soha-text);
 }
 
 .soha-gateway-kpi-card__meta {
   font-size: 12px;
-  color: var(--soha-text-tertiary);
+  color: var(--soha-muted);
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -1506,9 +1536,9 @@
   flex-direction: column;
   gap: 12px;
   padding: 14px 16px;
-  border: 1px solid var(--soha-border-color);
+  border: 1px solid var(--soha-line);
   border-radius: var(--soha-radius-panel, var(--soha-radius-lg, 12px));
-  background: var(--soha-bg-surface);
+  background: var(--soha-paper);
 }
 
 .soha-gateway-ranking-card__head {
@@ -1541,14 +1571,14 @@
   font-size: 12px;
   font-weight: 600;
   font-variant-numeric: tabular-nums;
-  color: var(--soha-text-tertiary);
+  color: var(--soha-muted);
   text-align: center;
 }
 
 .soha-gateway-ranking-row__track {
   height: 6px;
   border-radius: 999px;
-  background: var(--soha-fill-weak);
+  background: var(--soha-slot);
   overflow: hidden;
 }
 
@@ -1562,7 +1592,7 @@
 .soha-gateway-ranking-row__count {
   font-size: 12px;
   font-variant-numeric: tabular-nums;
-  color: var(--soha-text-secondary);
+  color: var(--soha-muted);
   white-space: nowrap;
 }
 
@@ -1578,5 +1608,34 @@
 @media (max-width: 640px) {
   .soha-gateway-kpi-grid {
     grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+@container soha-stage (max-width: 960px) {
+  .soha-ai-context-inspector .soha-copilot-context-grid,
+  .soha-ai-overview-bottom-grid,
+  .soha-gateway-ranking-list {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .soha-gateway-kpi-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@container soha-stage (max-width: 640px) {
+  .soha-gateway-kpi-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+@container soha-inspector (max-width: 480px) {
+  .soha-ai-workbench__focus-grid,
+  .soha-ai-workbench__assembly-grid,
+  .soha-gateway-kpi-grid,
+  .soha-gateway-ranking-list {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .soha-gateway-ranking-row {
+    grid-template-columns: 20px minmax(0, 1fr) auto;
   }
 }

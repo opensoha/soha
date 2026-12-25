@@ -5,22 +5,22 @@ import {
 import { useI18n } from '@/i18n'
 import { formatAgeSeconds } from '@/utils/time'
 import { tableColumnPresets } from '@/utils/table-columns'
-import type { TableColumnsType } from 'antd'
+import { type TableColumnsType } from 'antd'
 import { AccessControlResourceListPage } from '../shared/list-page'
 import { useNavigate } from 'react-router-dom'
 import { usePlatformScopeStore } from '@/stores/platform-scope-store'
-import { ROLE_DEFAULT_TEMPLATE } from '../shared/templates'
 import type { RoleResource } from './types'
 
 export function PlatformAccessControlRolesPage() {
   const { localeCode } = useI18n()
+  const zh = localeCode === 'zh_CN'
   const navigate = useNavigate()
   const { clusterId } = usePlatformScopeStore()
   const path = (record: RoleResource, edit = false) =>
     `/platform-access-control/roles/${encodeURIComponent(record.name)}?${new URLSearchParams({ clusterId: clusterId || '', namespace: record.namespace, ...(edit ? { tab: 'yaml', edit: 'true' } : {}) })}`
   const columns: TableColumnsType<RoleResource> = [
     {
-      title: localeCode === 'zh_CN' ? '名称' : 'Name',
+      title: zh ? '名称' : 'Name',
       dataIndex: 'name',
       width: 280,
       sorter: (a, b) => a.name.localeCompare(b.name),
@@ -50,7 +50,6 @@ export function PlatformAccessControlRolesPage() {
       permissionKey="platform.access-control.roles"
       onEdit={(record) => navigate(path(record, true))}
       columns={columns}
-      defaultTemplate={ROLE_DEFAULT_TEMPLATE}
       emptyDescription={{
         zh_CN: '当前范围没有 Roles',
         en_US: 'No roles in the current scope',

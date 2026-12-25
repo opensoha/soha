@@ -254,3 +254,59 @@ func TestNormalizeWriteErrorPreservesNotFound(t *testing.T) {
 		t.Fatalf("normalizeWriteError should wrap repository not found into app error")
 	}
 }
+
+type deleteBackchannelUserManager struct {
+	stubUserManager
+	deleteErr error
+	events    *[]string
+}
+
+func (m *deleteBackchannelUserManager) DeleteUser(_ context.Context, _ string) error {
+	*m.events = append(*m.events, "delete")
+	return m.deleteErr
+}
+
+func TestManagementServiceDeleteUserDispatchesBackchannelAfterCommit(t *testing.T) {
+	t.Run("success dispatches after delete", func(t *testing.T) {
+		events := []string{}
+		users := &deleteBackchannelUserManager{events: &events}
+		service := NewManagement(users, &capturePolicyManager{}, NewPermissionResolver(stubRolePermissionReader{
+			matrix: map[string][]string{"delegated": {ManagedActionPermission(PermAccessUsersManage, "delete")}},
+		}), nil, nil)
+		service.SetUserDeletionBackchannelHook(func(_ context.Context, userID string) func(context.Context) {
+			events = append(events, "snapshot:"+userID)
+			return func(_ context.Context) {
+				events = append(events, "dispatch:"+userID)
+			}
+		})
+
+		if err := service.DeleteUser(context.Background(), domainidentity.Principal{Roles: []string{"delegated"}}, "user-1"); err != nil {
+			t.Fatalf("DeleteUser failed: %v", err)
+		}
+		want := []string{"snapshot:user-1", "delete", "dispatch:user-1"}
+		if len(events) != len(want) || events[0] != want[0] || events[1] != want[1] || events[2] != want[2] {
+			t.Fatalf("events = %v, want %v", events, want)
+		}
+	})
+
+	t.Run("failed delete does not dispatch", func(t *testing.T) {
+		events := []string{}
+		users := &deleteBackchannelUserManager{events: &events, deleteErr: errors.New("boom")}
+		service := NewManagement(users, &capturePolicyManager{}, NewPermissionResolver(stubRolePermissionReader{
+			matrix: map[string][]string{"delegated": {ManagedActionPermission(PermAccessUsersManage, "delete")}},
+		}), nil, nil)
+		service.SetUserDeletionBackchannelHook(func(_ context.Context, userID string) func(context.Context) {
+			events = append(events, "snapshot:"+userID)
+			return func(_ context.Context) {
+				events = append(events, "dispatch:"+userID)
+			}
+		})
+
+		if err := service.DeleteUser(context.Background(), domainidentity.Principal{Roles: []string{"delegated"}}, "user-1"); err == nil {
+			t.Fatal("expected DeleteUser error")
+		}
+		if len(events) != 2 || events[0] != "snapshot:user-1" || events[1] != "delete" {
+			t.Fatalf("events = %v, want snapshot and delete only", events)
+		}
+	})
+}

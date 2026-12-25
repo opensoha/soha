@@ -2,7 +2,6 @@ import { readableQueryData } from '@/utils/query-feedback'
 import { ReadFeedback } from '@/components/request-feedback'
 
 import { useEffect, useState } from 'react'
-import { FileOutlined, FolderOutlined, ReloadOutlined } from '@ant-design/icons'
 import { Button, Card, Input, Select, Space, Spin, Typography } from 'antd'
 import { useQuery } from '@tanstack/react-query'
 import { ManagementState } from '@/components/management-list'
@@ -18,6 +17,7 @@ import { localeText, useI18n } from '@/i18n'
 import type { DockerProjectVolumeFileEntry } from '../docker-types'
 import { runtimeServiceSelector, type DockerRuntimePanelProps } from './shared'
 import './styles.css'
+import { AnimatedIcon } from '@/components/animated-icon'
 
 const { Text } = Typography
 
@@ -29,7 +29,12 @@ export function DockerProjectVolumesPanel({
   servicesLoading,
   servicesError,
   onServiceChange,
-}: DockerRuntimePanelProps) {
+  activeDlpPanel: activeDlpPanelProp,
+  onActiveDlpPanelChange,
+}: DockerRuntimePanelProps & {
+  activeDlpPanel?: 'dlp-policy' | 'dlp-activity' | null
+  onActiveDlpPanelChange?: (next: 'dlp-policy' | 'dlp-activity' | null) => void
+}) {
   const { localeCode } = useI18n()
   const viewer = useAuthStore((s) => s.user?.userId ?? '')
   const permissions = usePermissionSnapshot()
@@ -37,6 +42,13 @@ export function DockerProjectVolumesPanel({
   const [target, setTarget] = useState('')
   const [currentPath, setCurrentPath] = useState('/')
   const [previewPath, setPreviewPath] = useState('')
+  const [internalDlpPanel, setInternalDlpPanel] = useState<'dlp-policy' | 'dlp-activity' | null>(null)
+  const activeDlpPanel =
+    activeDlpPanelProp !== undefined ? activeDlpPanelProp : internalDlpPanel
+  const setActiveDlpPanel = (next: 'dlp-policy' | 'dlp-activity' | null) => {
+    onActiveDlpPanelChange?.(next)
+    if (activeDlpPanelProp === undefined) setInternalDlpPanel(next)
+  }
   const canBrowseRuntime =
     enabled &&
     Boolean(projectId && serviceName) &&
@@ -84,7 +96,13 @@ export function DockerProjectVolumesPanel({
   if (!enabled) {
     return (
       <Card className="soha-detail-card" size="small">
-        <DockerDLPActivity projectId={projectId} />
+        <DockerDLPActivity
+          projectId={projectId}
+          open={activeDlpPanel === 'dlp-activity'}
+          onOpenChange={(open) =>
+            setActiveDlpPanel(open ? 'dlp-activity' : activeDlpPanel === 'dlp-activity' ? null : activeDlpPanel)
+          }
+        />
         <ManagementState
           compact
           kind="no-permission"
@@ -102,7 +120,13 @@ export function DockerProjectVolumesPanel({
   if (serviceOptions.length === 0) {
     return (
       <Card className="soha-detail-card" size="small">
-        <DockerDLPActivity projectId={projectId} />
+        <DockerDLPActivity
+          projectId={projectId}
+          open={activeDlpPanel === 'dlp-activity'}
+          onOpenChange={(open) =>
+            setActiveDlpPanel(open ? 'dlp-activity' : activeDlpPanel === 'dlp-activity' ? null : activeDlpPanel)
+          }
+        />
         <ManagementState
           compact
           kind={servicesLoading ? 'loading' : servicesError ? 'error' : 'empty'}
@@ -163,7 +187,7 @@ export function DockerProjectVolumesPanel({
           />
           <Button
             disabled={!canBrowseRuntime}
-            icon={<ReloadOutlined />}
+            icon={<AnimatedIcon name="refresh-cw" />}
             loading={filesQuery.isFetching || volumesQuery.isFetching}
             size="small"
             onClick={() => {
@@ -251,7 +275,7 @@ export function DockerProjectVolumesPanel({
                     onClick={() => openEntry(entry)}
                   >
                     <Space size={8}>
-                      {entry.kind === 'directory' ? <FolderOutlined /> : <FileOutlined />}
+                      {entry.kind === 'directory' ? <AnimatedIcon name="folder" /> : <AnimatedIcon name="file" />}
                       <Text>{entry.name}</Text>
                     </Space>
                     <Text type="secondary">
@@ -262,7 +286,15 @@ export function DockerProjectVolumesPanel({
               )}
             </div>
             <div className="soha-docker-volume-preview">
-              <DockerContentDLP projectId={projectId} />
+              <DockerContentDLP
+                projectId={projectId}
+                open={activeDlpPanel === 'dlp-policy'}
+                onOpenChange={(open) =>
+                  setActiveDlpPanel(
+                    open ? 'dlp-policy' : activeDlpPanel === 'dlp-policy' ? null : activeDlpPanel,
+                  )
+                }
+              />
               <VolumeContentPreview
                 key={`${projectId}:${serviceName}:${target}:${previewPath}:${viewer}:${permissionScope}:${canBrowseRuntime}`}
                 projectId={projectId}
@@ -273,6 +305,16 @@ export function DockerProjectVolumesPanel({
                   Boolean(target && previewPath) &&
                   permissions.isSuccess &&
                   !permissions.isFetching
+                }
+                activityOpen={activeDlpPanel === 'dlp-activity'}
+                onActivityOpenChange={(open) =>
+                  setActiveDlpPanel(
+                    open
+                      ? 'dlp-activity'
+                      : activeDlpPanel === 'dlp-activity'
+                        ? null
+                        : activeDlpPanel,
+                  )
                 }
               />
             </div>

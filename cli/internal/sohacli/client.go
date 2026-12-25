@@ -268,14 +268,6 @@ type LogQuery = sohaapi.LogQuery
 
 type LogSourceSelector = sohaapi.LogSourceSelector
 
-type ComputeTaskDomain = sohaapi.ComputeTaskDomain
-
-type ComputeTaskMutationRequest = sohaapi.ComputeTaskMutationRequest
-
-type ComputeTaskStatus = sohaapi.ComputeTaskStatus
-
-type ComputeTaskView = sohaapi.ComputeTaskView
-
 type CloudFleetCapabilityDiagnosticsEnvelope struct {
 	Diagnostics CloudFleetCapabilityDiagnostics `json:"diagnostics"`
 }
@@ -387,23 +379,6 @@ func (c APIClient) queryLogs(ctx context.Context, path string, query LogQuery) (
 		return LogPage{}, err
 	}
 	return out.Data, nil
-}
-
-func (c APIClient) GetComputeTask(ctx context.Context, domain ComputeTaskDomain, taskID string) (ComputeTaskView, error) {
-	var out itemResponse[ComputeTaskView]
-	path := computeTaskPath(domain, taskID)
-	if err := c.doJSON(ctx, http.MethodGet, path, c.Token, nil, nil, &out); err != nil {
-		return ComputeTaskView{}, err
-	}
-	return out.Data, nil
-}
-
-func (c APIClient) CancelComputeTask(ctx context.Context, domain ComputeTaskDomain, taskID string, input ComputeTaskMutationRequest) (ComputeTaskView, error) {
-	return c.CancelComputeTaskWithKey(ctx, domain, taskID, computeIdempotencyKey(string(domain), taskID, "cancel", input), input)
-}
-
-func computeTaskPath(domain ComputeTaskDomain, taskID string) string {
-	return "/api/v1/compute/tasks/" + url.PathEscape(string(domain)) + "/" + url.PathEscape(strings.TrimSpace(taskID))
 }
 
 func (c APIClient) CloudFleetDiagnostics(ctx context.Context, tenantID, fleetID string) (CloudFleetCapabilityDiagnostics, error) {

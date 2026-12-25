@@ -1,11 +1,12 @@
 import { ReadFeedback } from '@/components/request-feedback'
+import { SplitInspector } from '@/components/split-card-drawer'
 import { MetadataTag, StatusTag } from '@/components/status-tag'
 import { readableQueryData } from '@/utils/query-feedback'
 import { formatDateTime } from '@/utils/time'
-import { ReloadOutlined, RollbackOutlined } from '@ant-design/icons'
+import { AnimatedIcon } from '@/components/animated-icon'
 import { useQuery } from '@tanstack/react-query'
 import type { TableColumnsType } from 'antd'
-import { Button, Card, Descriptions, Drawer, Space, Typography } from 'antd'
+import { Button, Card, Descriptions, Space, Typography } from 'antd'
 import { SettingsAdminTable } from '../../shared/components'
 import { runtimeConfigurationQueries } from '../queries'
 import type { RuntimeConfigItem, RuntimeConfigRevision } from '../types'
@@ -70,16 +71,19 @@ export function RuntimeConfigurationHistoryDrawer({
   ]
 
   return (
-    <Drawer
+    <SplitInspector
       destroyOnHidden
+      width={400}
+      defaultWide
+      dataTestId="settings-runtime-config-history-inspector"
+      ariaLabel={revision ? `配置版本 v${revision.version}` : '配置版本'}
       open={open}
-      size={680}
       title={revision ? `配置版本 v${revision.version}` : '配置版本'}
       extra={
         revision && canRollback ? (
           <Button
             danger
-            icon={<RollbackOutlined />}
+            icon={<AnimatedIcon name="rotate-ccw" />}
             loading={rollingBack}
             onClick={() => onRollback(revision)}
           >
@@ -99,7 +103,7 @@ export function RuntimeConfigurationHistoryDrawer({
                 <Button
                   aria-label="刷新配置应用记录"
                   size="small"
-                  icon={<ReloadOutlined />}
+                  icon={<AnimatedIcon name="refresh-cw" />}
                   loading={applicationQuery.isFetching}
                   onClick={() => void applicationQuery.refetch()}
                 />
@@ -145,6 +149,6 @@ export function RuntimeConfigurationHistoryDrawer({
           </Card>
         </Space>
       ) : null}
-    </Drawer>
+    </SplitInspector>
   )
 }

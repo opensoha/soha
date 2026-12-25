@@ -18,7 +18,7 @@ import uuid
 from urllib.parse import urlsplit
 
 ROOT = Path(__file__).resolve().parents[1]
-IMAGE = 'golang:1.27.4'
+IMAGE = 'golang:1.27.5'
 SDK = 'github.com/opensoha/soha/contracts'
 PACKAGE = 'github.com/opensoha/soha/internal/networkproxyruntime'
 NATIVE_PACKAGE = './internal/networkproxyruntime'
@@ -633,7 +633,7 @@ def execute(args, report):
             base['Id'], 'sleep', '3600'], base['Id'], 'bridge')
         resources.call(['start', prep])
         version = resources.call(['exec', prep, 'go', 'version'], text=True).strip()
-        if version != 'go version go1.27.4 linux/amd64':
+        if version != 'go version go1.27.5 linux/amd64':
             raise ValueError('Native Go toolchain mismatch')
         report['toolchain'] = version
         resources.call(['cp', '-', prep + ':/'], input=base_archive)

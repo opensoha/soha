@@ -1,5 +1,6 @@
 import { test, expect, type BrowserContext, type Page } from '@playwright/test'
 import { installMocks, verifyBrowserEvidence } from '../fixtures/mock-app'
+import { activeInspectorByTitle, closeInspectorButton } from '../fixtures/shell'
 import { task114Response } from '../fixtures/task114-delivery'
 
 const target = '/applications/retail?applicationEnvironmentId=retail-test&serviceId=order-api'
@@ -264,9 +265,12 @@ for (const [width, theme] of [
     const state = page.getByRole('region', { name: '交付记录与运行状态', exact: true })
     await expect(state).toContainText('资源已就绪')
     await expect(state).toContainText('voting-db')
-    const stateBox = (await state.boundingBox())!
-    expect(stateBox.x).toBeGreaterThanOrEqual(0)
-    expect(stateBox.x + stateBox.width).toBeLessThanOrEqual(width)
+    await expect
+      .poll(async () => {
+        const box = await state.boundingBox()
+        return box !== null && box.x >= 0 && box.x + box.width <= width
+      })
+      .toBe(true)
     await expect(state.getByRole('link', { name: /查看最近执行任务/ })).toHaveAttribute(
       'href',
       '/delivery/execution-tasks/observe-task',
@@ -308,7 +312,7 @@ for (const [width, theme] of [
     }
     const pod = page.locator('.soha-pod-card').filter({ hasText: 'order-api-pod-0' })
     await pod.getByRole('button', { name: '事件', exact: true }).click()
-    const drawer = page.locator('.ant-drawer-open')
+    const drawer = activeInspectorByTitle(page, /^Pod事件/)
     const records = drawer.locator('.soha-pod-detail-timeline-item')
     await expect(records).toHaveCount(2)
     await expect(records.first()).toContainText('Unhealthy')
@@ -349,7 +353,7 @@ for (const [width, theme] of [
     await drawer.getByRole('button', { name: '刷新 Pod 事件', exact: true }).click()
     await expect(drawer).toContainText('Pod 事件无访问权限')
     await expect(records).toHaveCount(0)
-    await drawer.locator('.ant-drawer-close').click()
+    await closeInspectorButton(drawer).click()
     await expect(drawer).toHaveCount(0)
     await expect(page).not.toHaveURL(/tool=events/)
     verifyBrowserEvidence(evidence)

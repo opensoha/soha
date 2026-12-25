@@ -29,6 +29,9 @@ func (s *Service) AssessDeliveryTarget(ctx context.Context, principal domainiden
 		return result, err
 	}
 	node := batchStageNode(run, target.Target.ID, "deploy")
+	if node.NodeID == "" {
+		node = batchStageNode(run, target.Target.ID, "publish")
+	}
 	result.DeliveryPlanID = node.DeliveryPlanID
 	if node.DeliveryPlanID == "" || node.Status != "completed" {
 		return result, nil
@@ -52,6 +55,12 @@ func (s *Service) AssessDeliveryTarget(ctx context.Context, principal domainiden
 		candidates, err = s.assessManifestTarget(ctx, principal, plan, target, input, &result)
 	case len(plan.HelmSnapshots) == 1:
 		candidates, err = s.assessHelmTarget(ctx, principal, plan, target, &result)
+	case isPackageBatchTarget(target):
+		if target.FrozenReleaseTarget.ExecutorKind == vmPackageExecutor {
+			err = s.assessVMTarget(ctx, node, &result)
+		} else {
+			err = s.assessChannelTarget(ctx, node, &result)
+		}
 	}
 	if err != nil {
 		return result, err
@@ -64,7 +73,76 @@ func (s *Service) AssessDeliveryTarget(ctx context.Context, principal domainiden
 }
 
 func assessmentPlanMatches(plan domaindelivery.DeliveryPlan, run domainworkflow.Run, target domainworkflow.DeliveryTargetSnapshot) bool {
-	return plan.Source == domainworkflow.ScopeDeliveryBatch && plan.ApplicationID == target.Target.ApplicationID && plan.ApplicationEnvironmentID == target.Target.ApplicationEnvironmentID && plan.Impact["workflowRunId"] == run.ID && plan.Impact["workflowTargetId"] == target.Target.ID && len(plan.DockerSnapshots)+len(plan.ManifestSnapshots)+len(plan.HelmSnapshots) == 1
+	if plan.Source != domainworkflow.ScopeDeliveryBatch || plan.ApplicationID != target.Target.ApplicationID || plan.ApplicationEnvironmentID != target.Target.ApplicationEnvironmentID || plan.Impact["workflowRunId"] != run.ID || plan.Impact["workflowTargetId"] != target.Target.ID {
+		return false
+	}
+	if len(plan.DockerSnapshots)+len(plan.ManifestSnapshots)+len(plan.HelmSnapshots) == 1 {
+		return true
+	}
+	if len(plan.DockerSnapshots)+len(plan.ManifestSnapshots)+len(plan.HelmSnapshots) == 0 {
+		snapshots, err := frozenPackagePreflights(plan)
+		return err == nil && len(snapshots) == 1
+	}
+	return false
+}
+
+func (s *Service) assessVMTarget(ctx context.Context, node domainworkflow.NodeRun, result *sohaapi.DeliveryBatchAssessment) error {
+	repo, err := s.vmDeploymentRepo()
+	if err != nil || node.VMDeploymentID == "" {
+		return err
+	}
+	dep, err := repo.GetVMDeployment(ctx, node.VMDeploymentID)
+	if err != nil {
+		return err
+	}
+	hosts, err := repo.ListVMHostExecutions(ctx, dep.ID)
+	if err != nil {
+		return err
+	}
+	dep.Hosts = hosts
+	dep = projectVMDeployment(dep)
+	now := time.Now().UTC()
+	complete := dep.Status == domaindelivery.VMDeployStatusCompleted && len(hosts) > 0 && !slices.ContainsFunc(hosts, func(h domaindelivery.VMHostExecution) bool {
+		return h.TargetEffectiveStatus != domaindelivery.VMEffectiveSwitched || h.VerificationStatus != domaindelivery.VMVerifyPassed
+	})
+	result.Verdict = "unsatisfied"
+	if complete {
+		result.Verdict = "satisfied"
+	} else if dep.Status == domaindelivery.VMDeployStatusQueued || dep.Status == domaindelivery.VMDeployStatusRunning {
+		result.Verdict = "inconclusive"
+	}
+	result.DeployedAt = dep.FinishedAt
+	result.Evidence = append(result.Evidence, sohaapi.CapabilityEvidence{
+		Kind: "runtime_inventory", Source: "delivery.vm_deployment", ObservedAt: now, DataThrough: dep.FinishedAt,
+		Incomplete: result.Verdict == "inconclusive", Summary: fmt.Sprintf("VM deployment %s status is %s", dep.ID, dep.Status),
+		Resource: &sohaapi.CapabilityResourceRef{Kind: "delivery.vm_deployment", ID: dep.ID, Scope: map[string]string{"applicationId": dep.ApplicationID, "applicationEnvironmentId": dep.ApplicationEnvironmentID}},
+	})
+	return nil
+}
+
+func (s *Service) assessChannelTarget(ctx context.Context, node domainworkflow.NodeRun, result *sohaapi.DeliveryBatchAssessment) error {
+	repo, err := s.channelPublicationRepo()
+	if err != nil || node.ChannelPublicationID == "" {
+		return err
+	}
+	pub, err := repo.GetChannelPublication(ctx, node.ChannelPublicationID)
+	if err != nil {
+		return err
+	}
+	now := time.Now().UTC()
+	result.Verdict = "unsatisfied"
+	if pub.TargetEffectiveStatus == domaindelivery.ChannelEffectivePublishedVisible && pub.VerificationStatus == domaindelivery.ChannelVerificationPassed {
+		result.Verdict = "satisfied"
+	} else if pub.TargetEffectiveStatus == domaindelivery.ChannelEffectivePendingAck || pub.ExecutionStatus == domaindelivery.ChannelExecutionRunning {
+		result.Verdict = "inconclusive"
+	}
+	result.DeployedAt = pub.PublishedAt
+	result.Evidence = append(result.Evidence, sohaapi.CapabilityEvidence{
+		Kind: "runtime_inventory", Source: "delivery.channel_publication", ObservedAt: now, DataThrough: pub.PublishedAt,
+		Incomplete: result.Verdict == "inconclusive", Summary: fmt.Sprintf("channel publication %s effective status is %s", pub.ID, pub.TargetEffectiveStatus),
+		Resource: &sohaapi.CapabilityResourceRef{Kind: "delivery.channel_publication", ID: pub.ID, Scope: map[string]string{"applicationId": pub.ApplicationID, "applicationEnvironmentId": pub.ApplicationEnvironmentID}},
+	})
+	return nil
 }
 
 func (s *Service) assessDockerTarget(ctx context.Context, principal domainidentity.Principal, plan domaindelivery.DeliveryPlan, target domainworkflow.DeliveryTargetSnapshot, input sohaapi.DeliveryBatchAssessmentInput, result *sohaapi.DeliveryBatchAssessment) ([]domaindelivery.AccessCandidate, error) {

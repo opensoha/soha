@@ -13,7 +13,6 @@ import type { TableColumnsType } from 'antd'
 import { useNavigate } from 'react-router-dom'
 import { AccessControlResourceListPage } from '../shared/list-page'
 import { splitAccessControlRoleRef } from '../shared/relationships'
-import { ROLE_BINDING_DEFAULT_TEMPLATE } from '../shared/templates'
 import type { RoleBindingResource } from './types'
 
 export function PlatformAccessControlRoleBindingsPage() {
@@ -85,7 +84,6 @@ export function PlatformAccessControlRoleBindingsPage() {
       permissionKey="platform.access-control.role-bindings"
       onEdit={(record) => navigate(path(record, true))}
       columns={columns}
-      defaultTemplate={ROLE_BINDING_DEFAULT_TEMPLATE}
       emptyDescription={{
         zh_CN: '当前范围没有 RoleBindings',
         en_US: 'No role bindings in the current scope',

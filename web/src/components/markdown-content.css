@@ -1,0 +1,164 @@
+.soha-markdown {
+  color: var(--soha-text-primary);
+  font-size: 14px;
+  line-height: 1.65;
+  overflow-wrap: anywhere;
+}
+
+.soha-markdown > :first-child {
+  margin-top: 0;
+}
+
+.soha-markdown > :last-child {
+  margin-bottom: 0;
+}
+
+.soha-markdown-h1,
+.soha-markdown-h2,
+.soha-markdown-h3,
+.soha-markdown-h4 {
+  margin: 14px 0 8px;
+  color: var(--soha-text-primary);
+  font-weight: 600;
+  line-height: 1.35;
+}
+
+.soha-markdown-h1 {
+  font-size: 17px;
+}
+
+.soha-markdown-h2 {
+  font-size: 15px;
+}
+
+.soha-markdown-h3 {
+  font-size: 14px;
+}
+
+.soha-markdown-h4 {
+  font-size: 13px;
+}
+
+.soha-markdown-p {
+  margin: 0 0 10px;
+}
+
+.soha-markdown-list {
+  margin: 0 0 10px;
+  padding-left: 20px;
+}
+
+.soha-markdown-list li {
+  margin: 4px 0;
+}
+
+.soha-markdown-task {
+  list-style: none;
+  margin-left: -18px;
+}
+
+.soha-markdown-task-check {
+  margin-right: 6px;
+  vertical-align: middle;
+}
+
+.soha-markdown-quote {
+  margin: 10px 0;
+  padding: 6px 12px;
+  border-left: 3px solid var(--soha-accent, #1677ff);
+  border-radius: 0 6px 6px 0;
+  background: var(--soha-bg-surface-muted);
+  color: var(--soha-text-secondary);
+}
+
+.soha-markdown-quote p {
+  margin: 4px 0;
+}
+
+.soha-markdown-hr {
+  margin: 12px 0;
+  border: 0;
+  border-top: 1px solid var(--soha-border-color);
+}
+
+.soha-markdown-code {
+  padding: 1px 5px;
+  border: 1px solid var(--soha-border-color);
+  border-radius: 4px;
+  background: var(--soha-bg-surface-muted);
+  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, 'Liberation Mono', monospace;
+  font-size: 0.88em;
+}
+
+.soha-markdown-pre-wrap {
+  margin: 10px 0;
+  border: 1px solid var(--soha-border-color);
+  border-radius: 8px;
+  background: var(--soha-bg-surface-muted);
+  overflow: hidden;
+}
+
+.soha-markdown-code-lang {
+  padding: 4px 10px;
+  border-bottom: 1px solid var(--soha-border-color);
+  color: var(--soha-text-secondary);
+  font-size: 11px;
+  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, 'Liberation Mono', monospace;
+}
+
+.soha-markdown-pre {
+  margin: 0;
+  padding: 10px 12px;
+  overflow-x: auto;
+  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, 'Liberation Mono', monospace;
+  font-size: 12px;
+  line-height: 1.55;
+}
+
+.soha-markdown-table-wrap {
+  margin: 10px 0;
+  overflow-x: auto;
+}
+
+.soha-markdown-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 13px;
+}
+
+.soha-markdown-table th,
+.soha-markdown-table td {
+  padding: 6px 10px;
+  border: 1px solid var(--soha-border-color);
+  text-align: left;
+  vertical-align: top;
+}
+
+.soha-markdown-table th {
+  background: var(--soha-bg-surface-muted);
+  font-weight: 600;
+}
+
+.soha-markdown-link {
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--soha-accent, #1677ff);
+  font: inherit;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+  cursor: pointer;
+}
+
+.soha-markdown-link:hover {
+  opacity: 0.85;
+}
+
+.soha-markdown-image {
+  display: block;
+  max-width: 100%;
+  height: auto;
+  margin: 8px 0;
+  border: 1px solid var(--soha-border-color);
+  border-radius: 6px;
+}

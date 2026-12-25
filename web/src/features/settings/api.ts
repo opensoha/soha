@@ -1,7 +1,7 @@
 import { api } from '@/services/api-client'
 import { ApiError } from '@/services/api-error'
 import type { AssistantMeshSettings } from '@opensoha/contracts/gen/ts/sohaapi'
-import type { ApiResponse, BrandingSettings } from '@/types'
+import type { ApiResponse } from '@/types'
 import type { LLMModelRoute, WorkbenchAgentRun, WorkbenchCatalog } from '@/features/copilot'
 import type { WorkbenchRuntimeProfile, WorkbenchRuntimeProfileUpdate } from '@/features/copilot'
 import type {
@@ -37,12 +37,6 @@ function runtimeAssetPath({ kind, id, version }: RuntimeAssetIdentity) {
 }
 
 export const settingsApi = {
-  branding: {
-    get: () => unwrap(api.get<ApiResponse<BrandingSettings>>('/settings/branding')),
-    save: (values: BrandingSettings) => api.put<void>('/settings/branding', values),
-    upload: (formData: FormData) =>
-      unwrap(api.upload<ApiResponse<{ url: string }>>('/settings/branding/upload', formData)),
-  },
   identity: {
     get: () => unwrap(api.get<ApiResponse<IdentitySettingsResponse>>('/settings/identity')),
     save: (input: SaveIdentitySettingsInput) =>

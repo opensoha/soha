@@ -1,4 +1,4 @@
-import { operationModalStyles } from '@/components/modal-styles'
+import { operationModalStyles, viewportModalStyle } from '@/components/modal-styles'
 import { BooleanTag } from '@/components/status-tag'
 import { TableRowActionMenu } from '@/components/table-row-action-menu'
 import { useOperationMutation } from '@/components/use-operation-mutation'
@@ -6,7 +6,7 @@ import { useI18n } from '@/i18n'
 import { queryAccessDenied, readableQueryData } from '@/utils/query-feedback'
 import { tableColumnPresets } from '@/utils/table-columns'
 import { formatDateTime } from '@/utils/time'
-import { EditOutlined, PlusOutlined } from '@ant-design/icons'
+import { AnimatedIcon } from '@/components/animated-icon'
 import type { NetworkWorkloadBinding } from '@opensoha/contracts/gen/ts/sohaapi'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { Button, Form, Input, Modal, Switch, Typography, type TableColumnsType } from 'antd'
@@ -118,7 +118,7 @@ export function NetworkWorkloadsPane({ canUpdate }: { canUpdate: boolean }) {
                 items={[
                   {
                     key: 'edit',
-                    icon: <EditOutlined />,
+                    icon: <AnimatedIcon name="pencil" />,
                     label: t('common.edit', '编辑'),
                     disabled: blocked,
                     onClick: () => edit(item),
@@ -157,7 +157,7 @@ export function NetworkWorkloadsPane({ canUpdate }: { canUpdate: boolean }) {
           canUpdate ? (
             <Button
               type="primary"
-              icon={<PlusOutlined />}
+              icon={<AnimatedIcon name="plus" />}
               disabled={blocked}
               onClick={() => edit(null)}
             >
@@ -167,6 +167,7 @@ export function NetworkWorkloadsPane({ canUpdate }: { canUpdate: boolean }) {
         }
       />
       <Modal
+        style={viewportModalStyle}
         styles={operationModalStyles}
         destroyOnHidden
         open={open}

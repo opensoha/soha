@@ -1,6 +1,8 @@
 import { AdminTable } from '@/components/admin-table'
+import { AnimatedIcon } from '@/components/animated-icon'
 import { ManagementQueryField, ManagementState } from '@/components/management-list'
 import { ReadFeedback } from '@/components/request-feedback'
+import { SplitInspector } from '@/components/split-card-drawer'
 import { StatusTag } from '@/components/status-tag'
 import { TableRowActionMenu } from '@/components/table-row-action-menu'
 import { useAIPageContext } from '@/features/copilot'
@@ -9,15 +11,14 @@ import { usePlatformScopeStore } from '@/stores/platform-scope-store'
 import { readableQueryData } from '@/utils/query-feedback'
 import { tableColumnPresets } from '@/utils/table-columns'
 import { formatDateTime } from '@/utils/time'
-import { FileSearchOutlined } from '@ant-design/icons'
 import type {
   ObservabilityTraceQueryInput,
   ObservabilityTraceSpan,
 } from '@opensoha/contracts/gen/ts/sohaapi'
 import { useQuery } from '@tanstack/react-query'
 import type { TableColumnsType } from 'antd'
-import { Form, Input, InputNumber, Typography } from 'antd'
-import { useCallback, useEffect, useRef, useState } from 'react'
+import { Button, Card, Descriptions, Form, Input, InputNumber, Space, Typography } from 'antd'
+import { memo, useCallback, useEffect, useRef, useState } from 'react'
 import { useNavigate, useSearchParams } from 'react-router-dom'
 import { signalSearchParams, traceWaterfallRows } from './model'
 import { observabilitySignalQueries } from './queries'
@@ -25,7 +26,13 @@ import { SignalQueryForm, SignalState, traceInput, type SignalFilters } from './
 
 const { Text } = Typography
 
-function TraceWaterfall({ spans, traceId }: { spans: ObservabilityTraceSpan[]; traceId: string }) {
+const TraceWaterfall = memo(function TraceWaterfall({
+  spans,
+  traceId,
+}: {
+  spans: ObservabilityTraceSpan[]
+  traceId: string
+}) {
   const rows = traceWaterfallRows(spans, traceId)
   return (
     <div aria-label={`Trace ${traceId} Span 瀑布`} className="soha-trace-waterfall" role="list">
@@ -55,7 +62,7 @@ function TraceWaterfall({ spans, traceId }: { spans: ObservabilityTraceSpan[]; t
       ))}
     </div>
   )
-}
+})
 
 export function ObservabilityTracesPage({ embedded = false }: { embedded?: boolean } = {}) {
   const navigate = useNavigate()
@@ -65,14 +72,32 @@ export function ObservabilityTracesPage({ embedded = false }: { embedded?: boole
   const requestedNamespace = searchParams.get('namespace') || namespace
   const [form] = Form.useForm<SignalFilters>()
   const [request, setRequest] = useState<ObservabilityTraceQueryInput>()
+  const [inspectedSpan, setInspectedSpan] = useState<ObservabilityTraceSpan | null>(null)
   const traces = useQuery(observabilitySignalQueries.traces(request))
   const result = readableQueryData(traces)
   const runTraces = useCallback(
     (input: ObservabilityTraceQueryInput) => {
+      setInspectedSpan(null)
       if (request && JSON.stringify(input) === JSON.stringify(request)) void traces.refetch()
       else setRequest(input)
     },
     [request, traces.refetch],
+  )
+  const openCorrelatedLogs = useCallback(
+    (span: ObservabilityTraceSpan) => {
+      const next = signalSearchParams(searchParams, {
+        signal: undefined,
+        compare: undefined,
+        dataSourceId: undefined,
+        metricKey: undefined,
+        minDurationMs: undefined,
+        limit: undefined,
+        traceId: span.traceId,
+        spanId: span.spanId,
+      })
+      navigate(`/monitoring-workbench/logs?${next.toString()}`)
+    },
+    [navigate, searchParams],
   )
   const appliedSearch = useRef<string | null>(null)
   const columns: TableColumnsType<ObservabilityTraceSpan> = [
@@ -109,22 +134,16 @@ export function ObservabilityTracesPage({ embedded = false }: { embedded?: boole
           targetLabel={`${span.service} ${span.operation}`}
           items={[
             {
+              key: 'inspect',
+              label: '在分栏查看 Span',
+              icon: <AnimatedIcon name="eye" />,
+              onClick: () => setInspectedSpan(span),
+            },
+            {
               key: 'logs',
               label: '查看关联日志',
-              icon: <FileSearchOutlined />,
-              onClick: () => {
-                const next = signalSearchParams(searchParams, {
-                  signal: undefined,
-                  compare: undefined,
-                  dataSourceId: undefined,
-                  metricKey: undefined,
-                  minDurationMs: undefined,
-                  limit: undefined,
-                  traceId: span.traceId,
-                  spanId: span.spanId,
-                })
-                navigate(`/monitoring-workbench/logs?${next.toString()}`)
-              },
+              icon: <AnimatedIcon name="file-search" />,
+              onClick: () => openCorrelatedLogs(span),
             },
           ]}
         />
@@ -169,6 +188,7 @@ export function ObservabilityTracesPage({ embedded = false }: { embedded?: boole
       !Number.isFinite(to) ||
       from >= to
     ) {
+      setInspectedSpan(null)
       setRequest(undefined)
       return
     }
@@ -279,6 +299,120 @@ export function ObservabilityTracesPage({ embedded = false }: { embedded?: boole
           scroll={{ x: 'max-content' }}
         />
       ) : null}
+      <SplitInspector
+        dataTestId="observability-trace-inspector"
+        defaultWide
+        destroyOnHidden
+        extra={
+          inspectedSpan ? (
+            <Button
+              size="small"
+              icon={<AnimatedIcon name="file-search" />}
+              onClick={() => openCorrelatedLogs(inspectedSpan)}
+            >
+              关联日志
+            </Button>
+          ) : undefined
+        }
+        onClose={() => setInspectedSpan(null)}
+        open={Boolean(inspectedSpan)}
+        title={inspectedSpan ? `${inspectedSpan.service} · ${inspectedSpan.operation}` : 'Span 详情'}
+        width={400}
+      >
+        {inspectedSpan ? (
+          <Space orientation="vertical" size={12} style={{ width: '100%' }}>
+            <Descriptions
+              bordered
+              column={1}
+              size="small"
+              items={[
+                {
+                  key: 'traceId',
+                  label: 'Trace ID',
+                  children: (
+                    <Text code copyable>
+                      {inspectedSpan.traceId}
+                    </Text>
+                  ),
+                },
+                {
+                  key: 'spanId',
+                  label: 'Span ID',
+                  children: (
+                    <Text code copyable>
+                      {inspectedSpan.spanId}
+                    </Text>
+                  ),
+                },
+                {
+                  key: 'parentSpanId',
+                  label: 'Parent Span ID',
+                  children: inspectedSpan.parentSpanId ? (
+                    <Text code>{inspectedSpan.parentSpanId}</Text>
+                  ) : (
+                    '-'
+                  ),
+                },
+                { key: 'service', label: '服务', children: inspectedSpan.service || '-' },
+                { key: 'operation', label: '操作', children: inspectedSpan.operation || '-' },
+                {
+                  key: 'startTime',
+                  label: '开始时间',
+                  children: formatDateTime(inspectedSpan.startTime),
+                },
+                {
+                  key: 'durationMs',
+                  label: '耗时',
+                  children: `${inspectedSpan.durationMs.toFixed(1)} ms`,
+                },
+                {
+                  key: 'error',
+                  label: '状态',
+                  children: (
+                    <StatusTag
+                      label={inspectedSpan.error ? '错误' : '正常'}
+                      value={inspectedSpan.error ? 'error' : 'normal'}
+                    />
+                  ),
+                },
+                ...(request
+                  ? [
+                      {
+                        key: 'window',
+                        label: '查询窗口',
+                        children: `${formatDateTime(request.timeFrom)} — ${formatDateTime(request.timeTo)}`,
+                      },
+                    ]
+                  : []),
+              ]}
+            />
+            <Card size="small" title="Span 标签">
+              {Object.entries(inspectedSpan.tags ?? {}).length > 0 ? (
+                <Descriptions
+                  bordered
+                  column={1}
+                  size="small"
+                  items={Object.entries(inspectedSpan.tags ?? {}).map(([key, value]) => ({
+                    key,
+                    label: key,
+                    children: String(value),
+                  }))}
+                />
+              ) : (
+                <Text type="secondary">暂无标签</Text>
+              )}
+            </Card>
+            <Card size="small" title="同 Trace 瀑布">
+              <div className="soha-trace-inspector-waterfall">
+                <TraceWaterfall
+                  spans={result?.spans ?? [inspectedSpan]}
+                  traceId={inspectedSpan.traceId}
+                />
+              </div>
+            </Card>
+          </Space>
+        ) : null}
+      </SplitInspector>
     </div>
   )
 }

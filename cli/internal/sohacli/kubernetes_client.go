@@ -65,6 +65,14 @@ func kubernetesQuery(path, namespace string) string {
 	return path + "?" + url.Values{"namespace": {namespace}}.Encode()
 }
 
+func kubernetesNamespacesQuery(path, namespaces string) string {
+	namespaces = strings.TrimSpace(namespaces)
+	if namespaces == "" {
+		return path
+	}
+	return path + "?" + url.Values{"namespaces": {namespaces}}.Encode()
+}
+
 func (c APIClient) ReadKubernetesResource(ctx context.Context, cluster, namespace, kind, name, action string) (any, error) {
 	base, err := kubernetesClusterPath(cluster)
 	if err != nil {
@@ -80,6 +88,7 @@ func (c APIClient) ReadKubernetesResource(ctx context.Context, cluster, namespac
 	path := base + "/" + endpoint.path
 	var out any
 	if action == "list" {
+		path = kubernetesNamespacesQuery(path, namespace)
 		out = endpoint.list()
 	} else {
 		if !kubernetesSegment(name) {
@@ -105,8 +114,9 @@ func (c APIClient) ReadKubernetesResource(ctx context.Context, cluster, namespac
 		default:
 			return nil, usageError{message: "unsupported Kubernetes read action"}
 		}
+		path = kubernetesQuery(path, namespace)
 	}
-	err = c.doJSON(ctx, http.MethodGet, kubernetesQuery(path, namespace), c.Token, nil, nil, out)
+	err = c.doJSON(ctx, http.MethodGet, path, c.Token, nil, nil, out)
 	return out, err
 }
 

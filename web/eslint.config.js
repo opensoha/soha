@@ -8,6 +8,7 @@ import tseslint from 'typescript-eslint'
 import { tableRowActionMenuRule } from './scripts/eslint-rules/table-row-action-menu.mjs'
 import { tableCellFormatRule } from './scripts/eslint-rules/table-cell-format.mjs'
 import {
+  consistentWorkbenchToolbarRule,
   noCardWrappedStandaloneTableRule,
   noToolbarSmallControlsRule,
   standardPageShellRule,
@@ -31,6 +32,19 @@ const ROW_ACTION_MENU_ENFORCED_FILES = [
   'src/features/system/**/*.{ts,tsx}',
   'src/features/identity/**/*.{ts,tsx}',
   'src/features/network-access/**/*.{ts,tsx}',
+  'src/features/asset/**/*.{ts,tsx}',
+]
+
+const WORKBENCH_TOOLBAR_ENFORCED_FILES = [
+  'src/features/platform/**/*.{ts,tsx}',
+  'src/features/compute/**/*.{ts,tsx}',
+  'src/features/virtualization/**/*.{ts,tsx}',
+  'src/features/docker/**/*.{ts,tsx}',
+  'src/features/delivery/**/*.{ts,tsx}',
+  'src/features/provider-portal/**/*.{ts,tsx}',
+  'src/features/space-map/**/*.{ts,tsx}',
+  'src/features/auth/**/*.{ts,tsx}',
+  'src/features/asset/**/*.{ts,tsx}',
 ]
 
 const webRoot = dirname(fileURLToPath(import.meta.url))
@@ -122,6 +136,7 @@ const sohaStylePlugin = {
 
 const sohaUiPlugin = {
   rules: {
+    'consistent-workbench-toolbar': consistentWorkbenchToolbarRule,
     'restrained-explanatory-copy': restrainedExplanatoryCopyRule,
     'table-row-action-menu': tableRowActionMenuRule,
     'table-cell-format': tableCellFormatRule,
@@ -221,6 +236,16 @@ export default tseslint.config(
     },
     rules: {
       'soha-ui/table-row-action-menu': 'error',
+    },
+  },
+  {
+    files: WORKBENCH_TOOLBAR_ENFORCED_FILES,
+    ignores: ['**/*.test.*', '**/*.spec.*', '**/*.stories.*'],
+    plugins: {
+      'soha-ui': sohaUiPlugin,
+    },
+    rules: {
+      'soha-ui/consistent-workbench-toolbar': 'error',
     },
   },
   {

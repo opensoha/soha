@@ -143,7 +143,7 @@ func TestRepositoryUpsertUserMapsUniqueViolationToConflict(t *testing.T) {
 			"OpenSoha",
 			"active",
 			"null",
-			"null",
+			"{}",
 			int64(1),
 			sqlmock.AnyArg(),
 			sqlmock.AnyArg(),
@@ -163,4 +163,48 @@ func TestRepositoryUpsertUserMapsUniqueViolationToConflict(t *testing.T) {
 	if err := mock.ExpectationsWereMet(); err != nil {
 		t.Fatalf("unmet sql expectations: %v", err)
 	}
+}
+
+func TestRepositoryUpdateUserUIPreferences(t *testing.T) {
+	t.Run("merges ui key atomically", func(t *testing.T) {
+		repo, mock := newUserRepository(t)
+		mock.ExpectExec(`(?s)UPDATE users\s+SET preferences = \(\(CASE WHEN preferences IS NOT NULL AND jsonb_typeof\(preferences::jsonb\) = 'object' THEN preferences::jsonb ELSE '\{\}'::jsonb END\) \|\| jsonb_build_object\('ui', \$1::jsonb\)\)::json,\s+updated_at = \$2\s+WHERE id = \$3`).
+			WithArgs(`{"themeMode":"dark"}`, sqlmock.AnyArg(), "u-1").
+			WillReturnResult(sqlmock.NewResult(0, 1))
+
+		if err := repo.UpdateUserUIPreferences(context.Background(), "u-1", []byte(`{"themeMode":"dark"}`)); err != nil {
+			t.Fatalf("UpdateUserUIPreferences merge err = %v", err)
+		}
+		if err := mock.ExpectationsWereMet(); err != nil {
+			t.Fatalf("unmet sql expectations: %v", err)
+		}
+	})
+
+	t.Run("deletes ui key when empty", func(t *testing.T) {
+		repo, mock := newUserRepository(t)
+		mock.ExpectExec(`(?s)UPDATE users\s+SET preferences = \(\(CASE WHEN preferences IS NOT NULL AND jsonb_typeof\(preferences::jsonb\) = 'object' THEN preferences::jsonb ELSE '\{\}'::jsonb END\) - 'ui'\)::json,\s+updated_at = \$1\s+WHERE id = \$2`).
+			WithArgs(sqlmock.AnyArg(), "u-1").
+			WillReturnResult(sqlmock.NewResult(0, 1))
+
+		if err := repo.UpdateUserUIPreferences(context.Background(), "u-1", nil); err != nil {
+			t.Fatalf("UpdateUserUIPreferences delete err = %v", err)
+		}
+		if err := mock.ExpectationsWereMet(); err != nil {
+			t.Fatalf("unmet sql expectations: %v", err)
+		}
+	})
+
+	t.Run("returns ErrNotFound when user missing", func(t *testing.T) {
+		repo, mock := newUserRepository(t)
+		mock.ExpectExec(`(?s)UPDATE users`).
+			WithArgs(`{"themeMode":"light"}`, sqlmock.AnyArg(), "missing").
+			WillReturnResult(sqlmock.NewResult(0, 0))
+
+		if err := repo.UpdateUserUIPreferences(context.Background(), "missing", []byte(`{"themeMode":"light"}`)); !errors.Is(err, ErrNotFound) {
+			t.Fatalf("expected ErrNotFound, got %v", err)
+		}
+		if err := mock.ExpectationsWereMet(); err != nil {
+			t.Fatalf("unmet sql expectations: %v", err)
+		}
+	})
 }

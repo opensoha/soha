@@ -1,10 +1,4 @@
-import {
-  CheckCircleOutlined,
-  ExperimentOutlined,
-  LockOutlined,
-  PlayCircleOutlined,
-  WarningOutlined,
-} from '@ant-design/icons'
+import { AnimatedIcon } from '@/components/animated-icon'
 import { useQuery } from '@tanstack/react-query'
 import { Button, Card, Space, Tag, Typography } from 'antd'
 import { Link } from 'react-router-dom'
@@ -133,12 +127,12 @@ export function ServiceReadinessBar({
     serviceTab,
     releaseBundleId: latestBundle?.id,
   })
+  const testingTargetPath = governanceEntry?.requiredPlans.some(
+    (plan) => !(plan.status === 'passed' && plan.verdictScope === 'promotion_eligible'),
+  )
+    ? '/delivery/quality-gates'
+    : '/delivery/test-runs'
   const testingQuery = new URLSearchParams({
-    view: governanceEntry?.requiredPlans.some(
-      (plan) => !(plan.status === 'passed' && plan.verdictScope === 'promotion_eligible'),
-    )
-      ? 'gates'
-      : 'runs',
     applicationId,
     ...(applicationEnvironmentId ? { applicationEnvironmentId } : {}),
     ...(serviceId ? { serviceId } : {}),
@@ -166,7 +160,7 @@ export function ServiceReadinessBar({
           {environmentName ? <Tag color="blue">{environmentName}</Tag> : null}
           <Tag>{slotLabel}</Tag>
           {floor.active ? (
-            <Tag color="warning" icon={<LockOutlined />}>
+            <Tag color="warning" icon={<AnimatedIcon name="lock" />}>
               安全下限：{floor.gates.join(' / ')}
             </Tag>
           ) : null}
@@ -176,8 +170,7 @@ export function ServiceReadinessBar({
         <Space wrap size={8}>
           {firstFailedOrDiagnosticRunId ? (
             <Link
-              to={`/delivery/testing?${new URLSearchParams({
-                view: 'runs',
+              to={`/delivery/test-runs?${new URLSearchParams({
                 applicationId,
                 ...(applicationEnvironmentId ? { applicationEnvironmentId } : {}),
                 ...(serviceId ? { serviceId } : {}),
@@ -186,24 +179,24 @@ export function ServiceReadinessBar({
                 returnTo,
               }).toString()}`}
             >
-              <Button size="small" icon={<WarningOutlined />}>
+              <Button size="small" icon={<AnimatedIcon name="alert-triangle" />}>
                 查看异常测试
               </Button>
             </Link>
           ) : null}
           {onOpenTestsTab ? (
-            <Button size="small" icon={<ExperimentOutlined />} onClick={onOpenTestsTab}>
+            <Button size="small" icon={<AnimatedIcon name="flask-conical" />} onClick={onOpenTestsTab}>
               服务测试
             </Button>
           ) : null}
-          <Link to={`/delivery/testing?${testingQuery.toString()}`}>
-            <Button size="small">测试中心</Button>
+          <Link to={`${testingTargetPath}?${testingQuery.toString()}`}>
+            <Button size="small">{testingTargetPath === '/delivery/quality-gates' ? '质量门禁' : '测试记录'}</Button>
           </Link>
           {canRelease && onTriggerRelease ? (
             <Button
               size="small"
               type="primary"
-              icon={<PlayCircleOutlined />}
+              icon={<AnimatedIcon name="play-circle" />}
               onClick={onTriggerRelease}
             >
               发起发布
@@ -229,7 +222,7 @@ export function ServiceReadinessBar({
               !governanceEntry.requiresApproval &&
               !governanceEntry.requirePreflight &&
               governanceEntry.signatureStatus !== 'unavailable' ? (
-                <Tag color="success" icon={<CheckCircleOutlined />}>
+                <Tag color="success" icon={<AnimatedIcon name="check-circle" />}>
                   满足晋级门禁
                 </Tag>
               ) : governanceEntry.decision === 'allowed' ? (
@@ -302,15 +295,14 @@ export function ServiceTestsPanel({
       <Space wrap style={{ width: '100%', justifyContent: 'space-between' }}>
         <Text strong>服务测试计划与最近执行</Text>
         <Link
-          to={`/delivery/testing?${new URLSearchParams({
-            view: 'plans',
+          to={`/delivery/test-plans?${new URLSearchParams({
             applicationId,
             ...(applicationEnvironmentId ? { applicationEnvironmentId } : {}),
             ...(serviceId ? { serviceId } : {}),
             returnTo,
           }).toString()}`}
         >
-          <Button size="small" type="primary" icon={<ExperimentOutlined />}>
+          <Button size="small" type="primary" icon={<AnimatedIcon name="flask-conical" />}>
             前往测试中心管理与执行
           </Button>
         </Link>
@@ -340,8 +332,7 @@ export function ServiceTestsPanel({
               ) : null}
             </Space>
             <Link
-              to={`/delivery/testing?${new URLSearchParams({
-                view: 'runs',
+              to={`/delivery/test-runs?${new URLSearchParams({
                 applicationId,
                 ...(applicationEnvironmentId ? { applicationEnvironmentId } : {}),
                 ...(serviceId ? { serviceId } : {}),

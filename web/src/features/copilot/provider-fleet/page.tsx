@@ -1,11 +1,7 @@
+import { operationModalStyles, viewportModalStyle } from '@/components/modal-styles'
 import { useOperationMutation } from '@/components/use-operation-mutation'
 import { queryAccessDenied, readableQueryData } from '@/utils/query-feedback'
-import {
-  PauseCircleOutlined,
-  PlayCircleOutlined,
-  PlusOutlined,
-  RollbackOutlined,
-} from '@ant-design/icons'
+import { AnimatedIcon } from '@/components/animated-icon'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { App, Button, Form, Input, InputNumber, Modal } from 'antd'
 import { useEffect, useState } from 'react'
@@ -91,7 +87,7 @@ function ProviderFleetPageContent({
           disabled={blocked}
           size="small"
           type="primary"
-          icon={<PlusOutlined />}
+          icon={<AnimatedIcon name="plus" />}
           onClick={() => {
             if (!blocked) {
               form.resetFields()
@@ -116,14 +112,14 @@ function ProviderFleetPageContent({
             {
               key: 'pause',
               label: '暂停',
-              icon: <PauseCircleOutlined />,
+              icon: <AnimatedIcon name="pause-circle" />,
               disabled: blocked,
               onClick: () => action.mutate({ id: row.id, action: 'pause' }),
             },
             {
               key: 'resume',
               label: '继续',
-              icon: <PlayCircleOutlined />,
+              icon: <AnimatedIcon name="play-circle" />,
               disabled: blocked,
               onClick: () => action.mutate({ id: row.id, action: 'resume' }),
             },
@@ -131,7 +127,7 @@ function ProviderFleetPageContent({
             {
               key: 'rollback',
               label: '回滚',
-              icon: <RollbackOutlined />,
+              icon: <AnimatedIcon name="rotate-ccw" />,
               danger: true,
               disabled: blocked,
               onClick: () =>
@@ -174,6 +170,8 @@ function ProviderFleetPageContent({
         onOk={() => void submit().catch(() => undefined)}
         confirmLoading={rollout.isPending}
         destroyOnHidden
+        style={viewportModalStyle}
+        styles={operationModalStyles}
       >
         <> {rollout.feedback} </>
         <Form

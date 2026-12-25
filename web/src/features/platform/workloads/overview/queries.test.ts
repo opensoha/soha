@@ -9,7 +9,7 @@ vi.mock('../shared/api', () => apiMocks)
 
 describe('workload overview query options', () => {
   it('uses a scoped key and passes the overview event limit to transport', async () => {
-    const scope = { clusterId: 'cluster-a', namespace: 'team-a' }
+    const scope = { clusterId: 'cluster-a', namespace: 'team-a,team-b' }
     apiMocks.listWorkloadEvents.mockResolvedValueOnce([{ name: 'scheduled' }])
     const client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
 

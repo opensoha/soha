@@ -296,6 +296,33 @@ func (s *DeclarativeService) ApplyDeliverySnapshot(ctx context.Context, principa
 	if err := s.ValidateDeliverySnapshot(ctx, principal, snapshot); err != nil {
 		return domainmanifest.Deployment{}, domaindelivery.ExecutionTask{}, err
 	}
+	return s.applyValidatedDeliverySnapshot(ctx, principal, snapshot)
+}
+
+// ApplyDeliveryRollback re-anchors ExpectedGeneration to the current deployment
+// generation so rolling back to an earlier snapshot succeeds after newer deploys.
+func (s *DeclarativeService) ApplyDeliveryRollback(ctx context.Context, principal domainidentity.Principal, snapshot domainmanifest.DeliverySnapshot) (domainmanifest.Deployment, domaindelivery.ExecutionTask, error) {
+	deployment, err := s.deliveryDeployment(ctx, snapshot.BindingID)
+	if err != nil {
+		return domainmanifest.Deployment{}, domaindelivery.ExecutionTask{}, err
+	}
+	if selected := deployment.Spec.DeliverySnapshot; selected != nil && selected.DeliveryPlanID == snapshot.DeliveryPlanID && selected.TargetID == snapshot.TargetID && deployment.Spec.DesiredDigest == snapshot.RenderedDigest {
+		if deployment.Generation > 0 {
+			snapshot.ExpectedGeneration = deployment.Generation - 1
+		}
+		if err := s.ValidateDeliverySnapshot(ctx, principal, snapshot); err != nil {
+			return domainmanifest.Deployment{}, domaindelivery.ExecutionTask{}, err
+		}
+		return s.applyValidatedDeliverySnapshot(ctx, principal, snapshot)
+	}
+	snapshot.ExpectedGeneration = deployment.Generation
+	if err := s.ValidateDeliverySnapshot(ctx, principal, snapshot); err != nil {
+		return domainmanifest.Deployment{}, domaindelivery.ExecutionTask{}, err
+	}
+	return s.applyValidatedDeliverySnapshot(ctx, principal, snapshot)
+}
+
+func (s *DeclarativeService) applyValidatedDeliverySnapshot(ctx context.Context, principal domainidentity.Principal, snapshot domainmanifest.DeliverySnapshot) (domainmanifest.Deployment, domaindelivery.ExecutionTask, error) {
 	item, err := s.base.get(ctx, snapshot.PackageID)
 	if err != nil {
 		return domainmanifest.Deployment{}, domaindelivery.ExecutionTask{}, err
@@ -312,8 +339,14 @@ func (s *DeclarativeService) ApplyDeliverySnapshot(ctx context.Context, principa
 		if deployment.ID == "" {
 			deployment = domainmanifest.Deployment{ID: uuid.NewString(), PackageID: item.ID, BindingID: binding.ID, CreatedAt: time.Now().UTC()}
 		}
-		deployment.Spec = domainmanifest.DeploymentSpec{DesiredRevision: snapshot.Revision, DesiredDigest: snapshot.RenderedDigest, DeliverySnapshot: &snapshot,
-			ReconcilePolicy: domainmanifest.ReconcilePolicyContinuous, DriftPolicy: domainmanifest.DriftPolicyReport, DeletionPolicy: domainmanifest.DeletionPolicyOrphan}
+		deployment.Spec = domainmanifest.DeploymentSpec{
+			DesiredRevision:  snapshot.Revision,
+			DesiredDigest:    snapshot.RenderedDigest,
+			DeliverySnapshot: &snapshot,
+			ReconcilePolicy:  domainmanifest.ReconcilePolicyContinuous,
+			DriftPolicy:      firstNonEmptyString(binding.DriftPolicy, domainmanifest.DriftPolicyReport),
+			DeletionPolicy:   firstNonEmptyString(binding.DeletionPolicy, domainmanifest.DeletionPolicyOrphan),
+		}
 		deployment.UpdatedAt = time.Now().UTC()
 		deployment, err = s.repository.SetDesiredRevision(ctx, deployment, snapshot.ExpectedGeneration)
 		if err != nil {

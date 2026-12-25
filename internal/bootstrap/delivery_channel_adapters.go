@@ -23,6 +23,7 @@ import (
 type deliveryChannelSoftwareAdapter struct {
 	service interface {
 		Upload(context.Context, domainidentity.Principal, appsoftware.UploadInput, io.Reader) (appsoftware.Package, error)
+		Delete(context.Context, domainidentity.Principal, string) error
 	}
 }
 
@@ -38,10 +39,16 @@ func (a deliveryChannelSoftwareAdapter) PublishFile(ctx context.Context, princip
 	return appdelivery.ChannelSoftwareUploadReceipt{PackageID: pkg.ID, DownloadPath: pkg.DownloadPath, SHA256: pkg.SHA256}, nil
 }
 
+func (a deliveryChannelSoftwareAdapter) DeletePackage(ctx context.Context, principal domainidentity.Principal, packageID string) error {
+	return a.service.Delete(ctx, principal, packageID)
+}
+
 type deliveryChannelAppHostingAdapter struct {
 	service interface {
 		GetApp(context.Context, domainidentity.Principal, string) (sohaapi.HostedApp, error)
 		UploadRevision(context.Context, domainidentity.Principal, string, domainapphosting.UploadRevisionInput, io.Reader) (sohaapi.HostedAppDeploymentReceipt, error)
+		ListRevisions(context.Context, domainidentity.Principal, string, int, int) (sohaapi.HostedAppRevisionList, error)
+		Rollback(context.Context, domainidentity.Principal, string, sohaapi.HostedAppRollbackRequest) (sohaapi.HostedAppDeploymentReceipt, error)
 	}
 }
 
@@ -58,6 +65,33 @@ func (a deliveryChannelAppHostingAdapter) PublishStaticBundle(ctx context.Contex
 		return appdelivery.ChannelAppHostingPublishReceipt{}, err
 	}
 	return appdelivery.ChannelAppHostingPublishReceipt{RevisionID: receipt.Revision.ID, PreviewURL: receipt.App.URL}, nil
+}
+
+func (a deliveryChannelAppHostingAdapter) RevertStaticRevision(ctx context.Context, principal domainidentity.Principal, appID, withdrawnRevisionID, reason string) (string, error) {
+	app, err := a.service.GetApp(ctx, principal, appID)
+	if err != nil {
+		return "", err
+	}
+	if app.ActiveRevisionID != withdrawnRevisionID {
+		return "", nil
+	}
+	revisions, err := a.service.ListRevisions(ctx, principal, appID, 50, 0)
+	if err != nil {
+		return "", err
+	}
+	for _, rev := range revisions.Items {
+		if rev.ID != withdrawnRevisionID && rev.Status == sohaapi.HostedAppRevisionStatusReady {
+			_, err := a.service.Rollback(ctx, principal, appID, sohaapi.HostedAppRollbackRequest{
+				TargetRevisionID: rev.ID,
+				Reason:           reason,
+			})
+			if err != nil {
+				return "", err
+			}
+			return rev.ID, nil
+		}
+	}
+	return "", nil
 }
 
 const deliveryChannelSecretCapability = "delivery.channel.publish"

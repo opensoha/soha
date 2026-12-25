@@ -12,7 +12,7 @@
 }
 .soha-limitrange-card-title .ant-btn,
 .soha-limitrange-muted {
-  color: var(--soha-text-secondary);
+  color: var(--soha-muted);
 }
 .soha-limitrange-namespace-trigger,
 .soha-limitrange-detail .soha-limitrange-namespace {

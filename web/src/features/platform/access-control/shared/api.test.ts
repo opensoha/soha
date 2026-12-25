@@ -94,7 +94,7 @@ describe('access-control API', () => {
       }),
     ).resolves.toHaveLength(1)
     expect(apiMocks.get).toHaveBeenCalledWith(
-      '/clusters/cluster-a/access-control/rolebindings?namespace=team%2Fa&subjectKind=ServiceAccount&subjectName=build%2Fbot&subjectNamespace=team%2Fa',
+      '/clusters/cluster-a/access-control/rolebindings?namespaces=team%2Fa&subjectKind=ServiceAccount&subjectName=build%2Fbot&subjectNamespace=team%2Fa',
     )
   })
 })

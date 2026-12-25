@@ -1,6 +1,8 @@
 import { lazy, Suspense, useCallback, useEffect, useImperativeHandle, useState } from 'react'
+import { Select } from 'antd'
 import { useSearchParams } from 'react-router-dom'
 import { ManagementState } from '@/components/management-list'
+import { SplitInspector } from '@/components/split-card-drawer'
 import { refreshWorkspaceRuntime } from './service-workspace-model'
 import { applicationEnvironmentSearch } from './workspace-navigation'
 import {
@@ -45,6 +47,8 @@ export function ApplicationDetailWorkspace({
   const visibleSettingsKey = activeTab === 'delivery' && !serviceEditor ? '' : settingsKey
   const showSettings = Boolean(visibleSettingsKey || serviceEditor || settingsRequest)
   const showDelivery = Boolean(activeTab === 'delivery' || launch || manifestRequest)
+  const showServiceInspector =
+    !workspace.invalidEnvironment && !workspace.serviceOverview && !showSettings && !showDelivery
   const consumeSettingsRequest = useCallback((request: SettingsRequest) => {
     setSettingsRequest((current) => (current === request ? undefined : current))
   }, [])
@@ -80,20 +84,68 @@ export function ApplicationDetailWorkspace({
     if (showDelivery) setDeliveryVisited(true)
   }, [showDelivery])
 
+  const serviceTitle =
+    workspace.currentServiceCard?.name ||
+    workspace.focusedService?.name ||
+    workspace.selectedWorkloads[0]?.workloadName ||
+    ''
+
   return (
     <>
-      {!workspace.invalidEnvironment && !workspace.serviceOverview ? (
-        <Suspense fallback={<ManagementState compact kind="loading" title="正在加载服务详情" />}>
-          <ServiceStage
-            {...props}
-            activeTab={activeTab}
-            setActiveTab={setActiveTab}
-            openServiceModal={(service) => setSettingsRequest({ kind: 'service', service })}
-            openBindingEdit={(binding) => setSettingsRequest({ kind: 'environment', binding })}
-            onManifestLaunch={setManifestRequest}
-          />
-        </Suspense>
-      ) : null}
+      <SplitInspector
+        open={showServiceInspector}
+        width={440}
+        defaultWide
+        destroyOnHidden
+        onClose={() => workspace.selectService('all')}
+        ariaLabel={serviceTitle ? `${serviceTitle} 服务详情` : '服务详情'}
+        dataTestId="application-service-detail-inspector"
+        bodyClassName="is-detail-surface soha-service-inspector-body"
+        title={
+          <div className="soha-service-inspector-switcher">
+            <Select
+              size="small"
+              aria-label="切换服务"
+              value={workspace.selectionValue}
+              showSearch={{ optionFilterProp: 'label' }}
+              popupMatchSelectWidth={false}
+              options={workspace.visibleServiceCards.map((service) => ({
+                value: service.id,
+                label: service.name,
+              }))}
+              onChange={(value) => workspace.selectService(value)}
+            />
+            <span className="soha-service-inspector-switcher__at" aria-hidden="true">
+              @
+            </span>
+            <Select
+              size="small"
+              aria-label="切换环境"
+              value={workspace.activeEnvironmentId || undefined}
+              showSearch={{ optionFilterProp: 'label' }}
+              popupMatchSelectWidth={false}
+              options={workspace.environments.map((env) => ({
+                value: env.applicationEnvironmentId,
+                label: `${env.environmentName || env.environmentKey || env.environmentId}${env.isProduction ? ' PROD' : ''}`,
+              }))}
+              onChange={(envId) => setSearchParams(applicationEnvironmentSearch(searchParams, envId))}
+            />
+          </div>
+        }
+      >
+        {showServiceInspector ? (
+          <Suspense fallback={<ManagementState compact kind="loading" title="正在加载服务详情" />}>
+            <ServiceStage
+              {...props}
+              activeTab={activeTab}
+              setActiveTab={setActiveTab}
+              openServiceModal={(service) => setSettingsRequest({ kind: 'service', service })}
+              openBindingEdit={(binding) => setSettingsRequest({ kind: 'environment', binding })}
+              onManifestLaunch={setManifestRequest}
+            />
+          </Suspense>
+        ) : null}
+      </SplitInspector>
       {showSettings || settingsVisited ? (
         <Suspense
           fallback={

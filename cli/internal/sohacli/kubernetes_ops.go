@@ -25,7 +25,7 @@ func runKubernetesOverview(ctx context.Context, args []string, rt Runtime) error
 	if err != nil {
 		return err
 	}
-	path := kubernetesQuery(base+"/workloads/overview", strings.TrimSpace(*namespace))
+	path := kubernetesNamespacesQuery(base+"/workloads/overview", *namespace)
 	return executeOpsRequest(ctx, rt, opsRequestSpec{method: http.MethodGet, path: path, flags: opt})
 }
 
@@ -63,7 +63,7 @@ func runKubernetesTLSCertsList(ctx context.Context, args []string, rt Runtime) e
 	if err != nil {
 		return err
 	}
-	path := kubernetesQuery(base+"/network/tls-certificates", strings.TrimSpace(*namespace))
+	path := kubernetesNamespacesQuery(base+"/network/tls-certificates", *namespace)
 	return executeOpsRequest(ctx, rt, opsRequestSpec{method: http.MethodGet, path: path, flags: opt})
 }
 

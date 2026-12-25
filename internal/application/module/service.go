@@ -46,7 +46,7 @@ func (s *Service) List(context.Context) ([]domainmodule.Status, error) {
 			EnabledConfigKey:   "",
 			Dependencies:       []string{},
 			VisiblePermissions: []string{"workbench.platform.view"},
-			SeedMenus:          []string{"resource-monitoring", "network-routing", "network-backends", "network-tls-certificates", "dashboard", "clusters", "workloads", "configuration", "network", "network-gateway-api-gatewayclasses", "network-gateway-api-gateways", "network-gateway-api-httproutes", "network-gateway-api-backendtlspolicies", "network-gateway-api-grpcroutes", "network-gateway-api-referencegrants", "storage", "platform-access-control", "extensions", "helm"},
+			SeedMenus:          []string{"network-routing", "network-backends", "network-tls-certificates", "dashboard", "clusters", "workloads", "configuration", "network", "network-gateway-api-gatewayclasses", "network-gateway-api-gateways", "network-gateway-api-httproutes", "network-gateway-api-backendtlspolicies", "network-gateway-api-grpcroutes", "network-gateway-api-referencegrants", "storage", "platform-access-control", "extensions", "helm"},
 		},
 		{
 			ID:                 "compute",
@@ -55,7 +55,7 @@ func (s *Service) List(context.Context) ([]domainmodule.Status, error) {
 			EnabledConfigKey:   "modules.virtualization.enabled|modules.docker.enabled",
 			Dependencies:       []string{},
 			VisiblePermissions: []string{"workbench.compute.view"},
-			SeedMenus:          []string{"compute-workbench", "compute-workbench-overview", "virtualization-workbench", "virtualization-workbench-vms", "virtualization-workbench-clusters", "virtualization-workbench-images", "virtualization-workbench-storage", "virtualization-workbench-flavors", "docker-workbench", "docker-workbench-hosts", "docker-workbench-projects", "docker-workbench-templates", "compute-workbench-tasks-operations"},
+			SeedMenus:          []string{"compute-workbench", "compute-workbench-overview", "virtualization-workbench", "virtualization-workbench-vms", "virtualization-workbench-clusters", "virtualization-workbench-images", "virtualization-workbench-storage", "virtualization-workbench-flavors", "docker-workbench", "docker-workbench-hosts", "docker-workbench-projects"},
 		},
 		{
 			ID:                 "virtualization",
@@ -68,12 +68,12 @@ func (s *Service) List(context.Context) ([]domainmodule.Status, error) {
 		},
 		{
 			ID:                 "docker",
-			Name:               "容器运行时",
+			Name:               "Docker",
 			DefaultPath:        "/compute/runtimes",
 			EnabledConfigKey:   "modules.docker.enabled",
 			Dependencies:       []string{},
-			VisiblePermissions: []string{"docker.overview.view", "docker.hosts.view", "docker.projects.view", "docker.services.view", "docker.ports.view", "docker.templates.view", "docker.operations.view"},
-			SeedMenus:          []string{"docker-workbench", "docker-workbench-hosts", "docker-workbench-projects", "docker-workbench-templates"},
+			VisiblePermissions: []string{"docker.overview.view", "docker.hosts.view", "docker.projects.view", "docker.services.view", "docker.ports.view", "docker.operations.view"},
+			SeedMenus:          []string{"docker-workbench", "docker-workbench-hosts", "docker-workbench-projects"},
 		},
 		{
 			ID:                 "delivery",
@@ -82,7 +82,28 @@ func (s *Service) List(context.Context) ([]domainmodule.Status, error) {
 			EnabledConfigKey:   "modules.delivery.enabled",
 			Dependencies:       []string{},
 			VisiblePermissions: []string{"workbench.delivery.view"},
-			SeedMenus:          []string{"builds", "delivery-overview", "delivery-onboarding", "release-board", "delivery-testing", "delivery-analysis", "execution-history", "delivery-templates", "delivery-infrastructure", "build-templates", "deployment-templates", "release-bundles", "workflow-templates", "delivery-environment-directory", "releases", "registries", "delivery-blueprints"},
+			SeedMenus: []string{
+				"delivery-overview",
+				"delivery-applications",
+				"delivery-workflows",
+				"delivery-batches",
+				"delivery-execution-tasks",
+				"delivery-analysis",
+				"delivery-test-plans",
+				"delivery-test-runs",
+				"delivery-quality-gates",
+				"delivery-release-bundles",
+				"delivery-artifacts",
+				"delivery-channels",
+				"delivery-blueprints",
+				"delivery-deployment-templates",
+				"delivery-build-templates",
+				"delivery-workflow-templates",
+				"delivery-environments",
+				"delivery-registries",
+				"delivery-runners",
+				"delivery-signing-keys",
+			},
 		},
 		{
 			ID:                 "ai",
@@ -120,6 +141,15 @@ func (s *Service) List(context.Context) ([]domainmodule.Status, error) {
 			SeedMenus:          []string{"identity", "network-access", "identity-applications", "identity-providers", "identity-outposts"},
 		},
 		{
+			ID:                 "asset",
+			Name:               "资产工作台",
+			DefaultPath:        "/assets/overview",
+			EnabledConfigKey:   "modules.asset.enabled",
+			Dependencies:       []string{},
+			VisiblePermissions: []string{"workbench.asset.view"},
+			SeedMenus:          []string{"asset-workbench", "asset-overview", "asset-fixed", "asset-it", "asset-leased", "asset-consumables", "asset-discovery", "asset-requests", "asset-audits", "asset-contracts", "asset-lease-waste", "asset-master-data", "asset-labels", "asset-settings"},
+		},
+		{
 			ID:                 "cmdb",
 			Name:               "CMDB 工作台",
 			DefaultPath:        "/cmdb",
@@ -136,7 +166,9 @@ func (s *Service) List(context.Context) ([]domainmodule.Status, error) {
 				if features == nil {
 					features = map[string]bool{}
 				}
-				features["assistant.global"] = s.runtime.FeatureEnabled("ai", "assistant.global")
+				for _, feature := range appconfig.AIFeatureNames {
+					features[feature] = s.runtime.FeatureEnabled("ai", feature)
+				}
 			}
 		}
 		out = append(out, domainmodule.Status{
@@ -171,6 +203,8 @@ func (s *Service) enabled(id string) bool {
 		return s.cfg.Docker.Enabled
 	case "security":
 		return s.cfg.Security.Enabled
+	case "asset":
+		return s.cfg.Asset.Enabled || s.cfg.CMDB.Enabled
 	case "cmdb":
 		return s.cfg.CMDB.Enabled
 	case "platform":

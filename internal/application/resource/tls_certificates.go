@@ -49,9 +49,17 @@ type TLSCertificateQuery struct {
 }
 
 func (q TLSCertificateQuery) validate() error {
-	if q.Namespace != "" && !validTLSNamespace(q.Namespace) ||
-		(q.SourceKind != "" && q.SourceKind != "Ingress" && q.SourceKind != "Gateway") ||
-		(q.SourceName != "" && (q.SourceKind == "" || q.Namespace == "" || !validTLSName(q.SourceName))) ||
+	scope, err := parseNamespaceScope(q.Namespace)
+	if err != nil {
+		return fmt.Errorf("%w: invalid TLS certificate scope, state, window or page", apperrors.ErrInvalidArgument)
+	}
+	for _, ns := range scope.items {
+		if !validTLSNamespace(ns) {
+			return fmt.Errorf("%w: invalid TLS certificate scope, state, window or page", apperrors.ErrInvalidArgument)
+		}
+	}
+	if (q.SourceKind != "" && q.SourceKind != "Ingress" && q.SourceKind != "Gateway") ||
+		(q.SourceName != "" && (q.SourceKind == "" || len(scope.items) != 1 || !validTLSName(q.SourceName))) ||
 		!slices.Contains([]string{"", "failed", "expiring", "unknown", "healthy", "issuing", "issued"}, q.State) ||
 		(q.WindowDays != 7 && q.WindowDays != 30) || q.Limit < 1 || q.Limit > 100 || len(q.Cursor) > 1024 {
 		return fmt.Errorf("%w: invalid TLS certificate scope, state, window or page", apperrors.ErrInvalidArgument)
@@ -386,18 +394,30 @@ type tlsGrantGroup struct {
 
 func (n *Network) tlsReferenceGrants(ctx context.Context, principal di.Principal, cluster string, needed map[string]bool) map[string]tlsGrantGroup {
 	out := map[string]tlsGrantGroup{}
+	const tlsMaxGrantDetails = 100
+	detailCalls := 0
 	ctx = graphResourceName(context.WithValue(ctx, graphNamespacePolicyKey{}, true), "")
-	for _, namespace := range tlsNamespaces(needed) {
+	namespaces := tlsNamespaces(needed)
+	if len(namespaces) > tlsMaxNamespaces {
+		namespaces = namespaces[:tlsMaxNamespaces]
+	}
+	for _, namespace := range namespaces {
 		if !n.tlsAuthorized(ctx, principal, cluster, namespace, "ReferenceGrant", "", da.ActionList) {
+			out[namespace] = tlsGrantGroup{complete: false}
 			continue
 		}
 		items, err := n.ListReferenceGrants(ctx, principal, cluster, namespace)
 		result := tlsGrantGroup{complete: err == nil && len(items) <= 50}
 		for _, item := range items[:min(len(items), 50)] {
+			if detailCalls >= tlsMaxGrantDetails {
+				result.complete = false
+				break
+			}
 			if item.Namespace != namespace || !n.tlsAuthorized(ctx, principal, cluster, namespace, "ReferenceGrant", item.Name, da.ActionView) {
 				result.complete = false
 				continue
 			}
+			detailCalls++
 			detail, err := n.GetReferenceGrantDetail(graphResourceName(ctx, item.Name), principal, cluster, namespace, item.Name)
 			if err != nil || detail.Namespace != namespace || detail.Name != item.Name {
 				result.complete = false

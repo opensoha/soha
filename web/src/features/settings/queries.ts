@@ -16,12 +16,6 @@ function normalizeWorkbenchModelSettings(
 }
 
 export const settingsQueries = {
-  branding: (enabled = true) =>
-    queryOptions({
-      queryKey: settingsKeys.branding.detail(),
-      queryFn: settingsApi.branding.get,
-      enabled,
-    }),
   identity: (enabled = true) =>
     queryOptions({
       queryKey: settingsKeys.identity.detail(),

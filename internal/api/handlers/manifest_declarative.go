@@ -13,6 +13,7 @@ import (
 	domaindelivery "github.com/opensoha/soha/internal/domain/delivery"
 	domainidentity "github.com/opensoha/soha/internal/domain/identity"
 	domainmanifest "github.com/opensoha/soha/internal/domain/manifest"
+	"github.com/opensoha/soha/internal/platform/apperrors"
 )
 
 type ManifestSourceService interface {
@@ -310,6 +311,29 @@ func (h *ManifestDeploymentHandler) Repair(c *gin.Context) {
 
 func (h *ManifestDeploymentHandler) Adopt(c *gin.Context) {
 	h.action(c, domainmanifest.TaskActionAdopt)
+}
+
+func (h *ManifestDeploymentHandler) Delete(c *gin.Context) {
+	service, ok := h.service.(interface {
+		DeleteDeployment(context.Context, domainidentity.Principal, string, domainmanifest.ActionInput) (appmanifest.DeploymentActionResult, error)
+	})
+	if !ok {
+		writeError(c, apperrors.ErrUnsupportedOperation)
+		return
+	}
+	var request sohaapi.ManifestDeploymentActionInput
+	if err := c.ShouldBindJSON(&request); err != nil {
+		apiresponse.Error(c, http.StatusBadRequest, "invalid_argument", "invalid manifest delete payload")
+		return
+	}
+	item, err := service.DeleteDeployment(c.Request.Context(), apiMiddleware.PrincipalFromContext(c), c.Param("manifestDeploymentID"), domainmanifest.ActionInput{
+		ExpectedGeneration: request.ExpectedGeneration, Reason: request.Reason, ForceConflicts: request.ForceConflicts,
+	})
+	if err != nil {
+		writeError(c, err)
+		return
+	}
+	apiresponse.Item(c, http.StatusAccepted, manifestDeploymentActionDTO(item))
 }
 
 func (h *ManifestDeploymentHandler) action(c *gin.Context, action string) {

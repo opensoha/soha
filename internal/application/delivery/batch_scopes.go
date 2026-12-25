@@ -31,6 +31,21 @@ func deliveryTargetScope(app domainapp.App, input domainworkflow.DeliveryTargetI
 		if target.Docker != nil {
 			scope["hostId"], scope["projectId"] = target.Docker.HostID, target.Docker.ProjectID
 		}
+		if target.ExecutorKind == vmPackageExecutor && target.VM != nil {
+			scope["executorKind"] = vmPackageExecutor
+			if target.VM.DeployDir != "" {
+				scope["deployDir"] = target.VM.DeployDir
+			}
+		}
+		if target.ExecutorKind == artifactPublishExecutor && target.ArtifactPublish != nil {
+			scope["executorKind"] = artifactPublishExecutor
+			if target.ArtifactPublish.ChannelKind != "" {
+				scope["channelKind"] = string(target.ArtifactPublish.ChannelKind)
+			}
+			if key := target.ArtifactPublish.ChannelKey; key != "" {
+				scope["channelKey"] = key
+			}
+		}
 	}
 	return scope
 }
@@ -38,7 +53,7 @@ func deliveryTargetScope(app domainapp.App, input domainworkflow.DeliveryTargetI
 func selectedDeliveryTarget(binding domaincatalog.ApplicationEnvironment, input domainworkflow.DeliveryTargetInput) (domaincatalog.ReleaseTarget, error) {
 	var matches []domaincatalog.ReleaseTarget
 	for _, target := range binding.Targets {
-		if target.Enabled && target.Metadata["serviceId"] == input.ServiceID && (input.ReleaseTargetID == "" || target.ID == input.ReleaseTargetID) {
+		if target.Enabled && target.ResolvedServiceID() == input.ServiceID && (input.ReleaseTargetID == "" || target.ID == input.ReleaseTargetID) {
 			matches = append(matches, target)
 		}
 	}

@@ -54,6 +54,7 @@ vi.mock('@/components/management-list', async (importOriginal) => {
   const actual = await importOriginal<typeof import('@/components/management-list')>()
   return {
     ManagementIconButton: actual.ManagementIconButton,
+    ManagementQueryField: actual.ManagementQueryField,
     ManagementTableToolbar: ({ children }: { children?: ReactNode }) => <>{children}</>,
   }
 })
@@ -116,7 +117,22 @@ vi.mock('antd', async (importOriginal) => {
 
 const mountedRoots: Root[] = []
 
-beforeAll(() => vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true))
+beforeAll(() => {
+  vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true)
+  if (!window.matchMedia) {
+    window.matchMedia = () =>
+      ({
+        matches: false,
+        media: '',
+        onchange: null,
+        addListener: vi.fn(),
+        removeListener: vi.fn(),
+        addEventListener: vi.fn(),
+        removeEventListener: vi.fn(),
+        dispatchEvent: vi.fn(),
+      }) as unknown as MediaQueryList
+  }
+})
 beforeEach(() => vi.clearAllMocks())
 afterEach(async () => {
   await act(async () => {

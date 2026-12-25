@@ -1,6 +1,6 @@
 import { ContextFeedback } from '@/components/context-feedback'
 import { lazy, Suspense, type ReactNode } from 'react'
-import { PlusOutlined } from '@ant-design/icons'
+import { AnimatedIcon } from '@/components/animated-icon'
 import type { TableColumnsType, TabsProps } from 'antd'
 import { Button, Card, Descriptions, Select, Space, Tabs } from 'antd'
 import { AdminTable } from '@/components/admin-table'
@@ -156,7 +156,7 @@ export function GatewayGovernanceSection(props: GatewayGovernanceSectionProps) {
               <ManagementTableToolbar>
                 <Button
                   type="primary"
-                  icon={<PlusOutlined />}
+                  icon={<AnimatedIcon name="plus" />}
                   disabled={!props.canCreateGrants}
                   onClick={props.onCreateGrant}
                 >
@@ -226,7 +226,7 @@ export function GatewayGovernanceSection(props: GatewayGovernanceSectionProps) {
               <ManagementTableToolbar>
                 <Button
                   type="primary"
-                  icon={<PlusOutlined />}
+                  icon={<AnimatedIcon name="plus" />}
                   disabled={!props.canCreateSkills}
                   onClick={props.onCreateBinding}
                 >

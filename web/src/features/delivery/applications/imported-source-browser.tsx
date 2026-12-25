@@ -1,8 +1,9 @@
 import { lazy, Suspense, useState } from 'react'
-import { Button, Drawer, Select, Typography } from 'antd'
+import { Button, Select, Typography } from 'antd'
 import { useQuery } from '@tanstack/react-query'
 import { ReadFeedback } from '@/components/request-feedback'
 import { ManagementState } from '@/components/management-list'
+import { SplitInspector } from '@/components/split-card-drawer'
 import { MetadataTag, StatusTag } from '@/components/status-tag'
 import { hasPermission, usePermissionSnapshot } from '@/features/auth'
 import { deliveryQueries } from '../queries'
@@ -144,15 +145,15 @@ function RuntimeSource({
         view={view}
         onOpenRootYaml={canYaml ? () => setYaml(true) : undefined}
       />
-      <Drawer
+      <SplitInspector
         open={yaml}
         onClose={() => setYaml(false)}
         destroyOnHidden
         title={`${workload.source?.resource.kind} / ${workload.workloadName} · 当前源配置`}
-        size="min(880px, 100vw)"
+        width={680}
       >
         {yaml && canYaml ? <SourceYAML workload={workload} /> : null}
-      </Drawer>
+      </SplitInspector>
     </>
   )
 }

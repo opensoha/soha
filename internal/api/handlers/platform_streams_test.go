@@ -166,7 +166,7 @@ func TestStreamResourceEventsWritesStatusAndMetadataEvent(t *testing.T) {
 	server := httptest.NewServer(router)
 	defer server.Close()
 
-	endpoint := "ws" + strings.TrimPrefix(server.URL, "http") + "/clusters/cluster-a/resources/stream?namespace=team-a&kinds=Pod,Deployment"
+	endpoint := "ws" + strings.TrimPrefix(server.URL, "http") + "/clusters/cluster-a/resources/stream?namespaces=team-a&kinds=Pod,Deployment"
 	conn, response, err := websocket.DefaultDialer.Dial(endpoint, nil)
 	if response != nil && response.Body != nil {
 		defer func() { _ = response.Body.Close() }()

@@ -51,6 +51,8 @@ type ConnectionFilter struct {
 	KubernetesClusterID string
 	Enabled             *bool
 	Search              string
+	SortBy              string
+	SortOrder           string
 	Page                int
 	PageSize            int
 	Limit               int
@@ -107,12 +109,41 @@ type VM struct {
 	UpdatedAt      time.Time      `json:"updatedAt"`
 }
 
+const (
+	LabelAssetOwner   = "soha.io/owner"
+	LabelAssetTeam    = "soha.io/team"
+	LabelAssetEnv     = "soha.io/env"
+	LabelAssetPurpose = "soha.io/purpose"
+	LabelAssetID      = "soha.io/asset-id"
+)
+
+func PreserveSohaLabels(existing, incoming map[string]any) map[string]any {
+	out := make(map[string]any, len(incoming))
+	for key, val := range incoming {
+		out[key] = val
+	}
+	for key, val := range existing {
+		if !strings.HasPrefix(key, "soha.io/") {
+			continue
+		}
+		if current, exists := out[key]; !exists || strings.TrimSpace(fmt.Sprint(current)) == "" || current == nil {
+			out[key] = val
+		}
+	}
+	return out
+}
+
 type VMFilter struct {
 	Provider     string
 	ConnectionID string
 	Namespace    string
 	Status       string
+	Owner        string
+	Team         string
+	Environment  string
 	Search       string
+	SortBy       string
+	SortOrder    string
 	Page         int
 	PageSize     int
 	Limit        int
@@ -141,6 +172,8 @@ type ImageFilter struct {
 	Category     string
 	Status       string
 	Search       string
+	SortBy       string
+	SortOrder    string
 	Page         int
 	PageSize     int
 	Limit        int
@@ -168,6 +201,8 @@ type FlavorFilter struct {
 	ConnectionID string
 	Status       string
 	Search       string
+	SortBy       string
+	SortOrder    string
 	Page         int
 	PageSize     int
 	Limit        int

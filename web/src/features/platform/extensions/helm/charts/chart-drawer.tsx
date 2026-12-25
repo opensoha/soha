@@ -1,3 +1,4 @@
+import { SplitInspector } from '@/components/split-card-drawer'
 import { ContextFeedback } from '@/components/context-feedback'
 import { AdminTable } from '@/components/admin-table'
 import { ChartPackageOverview } from './package-overview'
@@ -15,7 +16,6 @@ import {
 import { useI18n } from '@/i18n'
 import { usePlatformScopeStore } from '@/stores/platform-scope-store'
 import { readableQueryData } from '@/utils/query-feedback'
-import { CloudDownloadOutlined, LinkOutlined } from '@ant-design/icons'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import type { TableColumnsType } from 'antd'
 import {
@@ -24,7 +24,6 @@ import {
   Checkbox,
   Collapse,
   Descriptions,
-  Drawer,
   Form,
   Input,
   InputNumber,
@@ -58,6 +57,7 @@ import {
   isHelmReleaseNameConflictError,
   retryHelmReleaseName,
 } from './utils'
+import { AnimatedIcon } from '@/components/animated-icon'
 
 const { Text } = Typography
 
@@ -293,15 +293,14 @@ export function HelmChartDrawer({ chart, initialTab, onClose }: HelmChartDrawerP
           : 'Not started'
 
   return (
-    <Drawer
+    <SplitInspector
       destroyOnHidden
       open
       title={drawerTitle}
-      size="large"
-      width="min(1120px, calc(100vw - 48px))"
-      maskClosable={!installMutation.isPending && !platformWriteBlocked}
-      keyboard={!installMutation.isPending && !platformWriteBlocked}
-      closable={!installMutation.isPending && !platformWriteBlocked}
+      width={400}
+      defaultWide
+      dataTestId="platform-helm-chart-inspector"
+      canClose={() => !installMutation.isPending && !platformWriteBlocked}
       onClose={() => {
         if (!platformWriteBlocked && !installMutation.isPending) onClose?.()
       }}
@@ -316,7 +315,7 @@ export function HelmChartDrawer({ chart, initialTab, onClose }: HelmChartDrawerP
           </Button>
           <Button
             autoInsertSpace={false}
-            icon={<CloudDownloadOutlined />}
+            icon={<AnimatedIcon name="cloud-download" />}
             disabled={
               !canInstall ||
               platformWriteBlocked ||
@@ -411,10 +410,12 @@ export function HelmChartDrawer({ chart, initialTab, onClose }: HelmChartDrawerP
               ))}
             </Space>
             <Text type="secondary">{activeChart.description || '-'}</Text>
-            {activeChart.artifactHubUrl ? (
+            {activeChart.artifactHubUrl && /^https?:\/\//i.test(activeChart.artifactHubUrl.trim()) ? (
               <Button
-                href={activeChart.artifactHubUrl}
-                icon={<LinkOutlined />}
+                href={activeChart.artifactHubUrl.trim()}
+                icon={<AnimatedIcon name="link" />}
+                rel="noopener noreferrer"
+                referrerPolicy="no-referrer"
                 size="small"
                 target="_blank"
                 type="link"
@@ -752,6 +753,6 @@ export function HelmChartDrawer({ chart, initialTab, onClose }: HelmChartDrawerP
           ]}
         />
       </Space>
-    </Drawer>
+    </SplitInspector>
   )
 }

@@ -281,6 +281,7 @@ func setNetworkRuntimeDefaults(v *viper.Viper) {
 	v.SetDefault("network_control.password_verifier.enabled", false)
 	v.SetDefault("network_control.password_verifier.allowed_peer_cidrs", []string{})
 	v.SetDefault("auth.login_verification.slider_enabled", false)
+	v.SetDefault("auth.login.auto_redirect_single_provider", false)
 	setRuntimeDefaults(v, "network_control", ":8082", "soha", "migrations", false, 8, 4)
 	setRuntimeDefaults(v, "ingest", ":8083", "soha_ingest", "migrations/network-ingest/postgres", true, 12, 6)
 	v.SetDefault("network_control.snapshot_refresh_interval", "1s")

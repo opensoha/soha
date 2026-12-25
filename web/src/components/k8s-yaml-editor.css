@@ -160,6 +160,78 @@
   font-variant-numeric: tabular-nums;
 }
 
+.soha-k8s-yaml-diagnostics {
+  min-width: 0;
+  border: 1px solid var(--soha-border-color);
+  border-radius: var(--soha-radius-control);
+}
+
+.soha-k8s-yaml-diagnostics__heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 6px 12px;
+  border-bottom: 1px solid var(--soha-border-color);
+  background: var(--soha-fill-subtle);
+}
+
+.soha-k8s-yaml-diagnostics__list {
+  max-height: 128px;
+  margin: 0;
+  padding: 4px;
+  overflow: auto;
+  list-style: none;
+}
+
+.soha-k8s-yaml-diagnostics__list button {
+  display: flex;
+  width: 100%;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 2px 8px;
+  padding: 4px 8px;
+  border: 0;
+  border-radius: var(--soha-radius-control);
+  background: transparent;
+  color: var(--soha-text-primary);
+  font: inherit;
+  font-size: 12px;
+  text-align: start;
+}
+
+.soha-k8s-yaml-diagnostics__list button:enabled {
+  cursor: pointer;
+}
+
+.soha-k8s-yaml-diagnostics__list button:enabled:hover {
+  background: var(--soha-fill-weak);
+}
+
+.soha-k8s-yaml-diagnostics__list button:focus-visible {
+  outline: 2px solid var(--soha-primary);
+  outline-offset: -2px;
+}
+
+.soha-k8s-yaml-diagnostics__list .is-error {
+  color: var(--soha-danger);
+}
+
+.soha-k8s-yaml-diagnostics__list .is-warning {
+  color: var(--soha-warning);
+}
+
+.soha-k8s-yaml-diagnostics__location {
+  color: var(--soha-text-secondary);
+  font-variant-numeric: tabular-nums;
+}
+
+.soha-k8s-yaml-diagnostics__message {
+  flex: 1 1 180px;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
 .soha-k8s-yaml-workspace .is-added {
   color: var(--soha-success);
 }
@@ -269,5 +341,154 @@
 
   .soha-k8s-yaml-content.is-split .soha-k8s-yaml-original-label::after {
     content: ' →';
+  }
+}
+
+.soha-k8s-yaml-workspace.is-compact .soha-k8s-yaml-card.ant-card {
+  border: 0;
+  border-radius: 0;
+  box-shadow: none;
+}
+
+.soha-k8s-yaml-workspace.is-compact .soha-k8s-yaml-card > .soha-k8s-yaml-body {
+  padding: 0;
+  gap: 0;
+}
+
+.soha-k8s-yaml-workspace.is-inline .soha-k8s-yaml-card > .soha-k8s-yaml-body {
+  height: var(--yaml-available-height, clamp(360px, 64vh, 620px));
+}
+
+.soha-k8s-yaml-workspace.is-inline:fullscreen .soha-k8s-yaml-card > .soha-k8s-yaml-body {
+  height: 100%;
+}
+
+.soha-k8s-yaml-workspace.is-compact .soha-k8s-yaml-content {
+  flex: 1 1 auto;
+  min-height: 140px;
+  border: 0;
+  border-radius: 0;
+}
+
+.soha-k8s-yaml-workspace.is-compact .soha-k8s-yaml-footer {
+  order: 1;
+  flex: none;
+  padding: 3px 6px;
+  font-variant-numeric: tabular-nums;
+  font-size: 12px;
+  line-height: 18px;
+}
+
+.soha-k8s-yaml-loading {
+  display: grid;
+  flex: 1;
+  place-items: center;
+}
+
+.soha-yaml-inline-toolbar,
+.soha-yaml-inline-tools {
+  display: flex;
+  gap: 2px;
+  align-items: center;
+}
+
+.soha-yaml-inline-toolbar {
+  justify-content: space-between;
+  flex: none;
+  min-height: 38px;
+  border-bottom: 1px solid var(--soha-line);
+  overflow-x: auto;
+  white-space: nowrap;
+}
+
+.soha-yaml-inline-toolbar .soha-k8s-yaml-counts {
+  color: var(--soha-muted);
+  padding-inline: 4px;
+  gap: 5px;
+}
+
+.soha-yaml-inline-tools .ant-btn {
+  height: 28px;
+  min-width: 28px;
+}
+
+.soha-yaml-inline-tools .ant-btn-primary {
+  margin-inline-start: 4px;
+  padding-inline: 12px;
+}
+
+.soha-yaml-diagnostics-trigger {
+  font-size: 12px;
+}
+
+.soha-yaml-diagnostics-popover.ant-popover {
+  width: min(360px, 100cqw);
+}
+
+.soha-yaml-diagnostics-popover .ant-popover-container {
+  padding: 0;
+  overflow: hidden;
+}
+
+.soha-yaml-diagnostics-popover .soha-k8s-yaml-diagnostics {
+  border: 0;
+}
+
+.soha-split-detail-surface .soha-yaml-fullscreen {
+  display: none;
+}
+
+.soha-yaml-pending-add,
+.soha-yaml-pending-remove {
+  border-left: 3px solid var(--soha-success);
+}
+
+.soha-yaml-pending-remove {
+  border-left-color: var(--soha-danger);
+}
+
+.soha-yaml-review-target {
+  font-weight: 600;
+  overflow-wrap: anywhere;
+  margin-bottom: 12px;
+}
+
+.soha-yaml-review-patch {
+  border: 1px solid var(--soha-line);
+  border-radius: var(--soha-radius-control);
+  overflow: hidden;
+}
+
+.soha-yaml-review-location,
+.soha-yaml-review-patch pre {
+  font:
+    13px/1.6 ui-monospace,
+    monospace;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  margin: 0;
+  padding: 3px 10px;
+}
+
+.soha-yaml-review-location {
+  background: var(--soha-slot);
+  color: var(--soha-muted);
+}
+
+.soha-yaml-review-patch .is-added {
+  background: color-mix(in srgb, var(--soha-success) 14%, transparent);
+}
+
+.soha-yaml-review-patch .is-removed {
+  background: color-mix(in srgb, var(--soha-danger) 14%, transparent);
+}
+
+@container (max-width: 380px) {
+  .soha-yaml-inline-tools .ant-btn {
+    min-width: 24px;
+  }
+
+  .soha-yaml-inline-tools .ant-btn-primary {
+    padding-inline: 6px;
   }
 }

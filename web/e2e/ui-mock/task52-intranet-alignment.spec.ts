@@ -2,6 +2,7 @@ import { test, expect, type BrowserContext, type Page } from '@playwright/test'
 import { installMocks, verifyBrowserEvidence } from '../fixtures/mock-app'
 import { verifyGeometry } from '../fixtures/geometry'
 import type { VisibleMenu } from '../../src/types'
+import { activeInspector, closeInspectorButton, switchLocale, switchThemeMode } from '../fixtures/shell'
 
 const time = '2026-10-18T01:00:00Z'
 const device = {
@@ -378,7 +379,7 @@ for (const view of [
     await page.setViewportSize({ width: view.width, height: 1000 })
     const { state, evidence } = await setup(context, page)
     await page.goto('/network-access/devices')
-    if (view.dark) await page.getByRole('button', { name: '切换到深色模式' }).click()
+    if (view.dark) await switchThemeMode(page, 'dark')
     const query = page.locator('.soha-management-query-card')
     await expect(query).toBeVisible()
     await expect(page.getByRole('button', { name: device.name, exact: true })).toBeVisible()
@@ -392,17 +393,17 @@ for (const view of [
     await expect(page.getByRole('button', { name: '验收终端 Linux', exact: true })).toBeVisible()
     await verifyGeometry(page, query.getByRole('button', { name: '查询', exact: true }))
     await page.getByRole('button', { name: device.name, exact: true }).press('Enter')
-    const drawer = page.getByRole('dialog')
+    const drawer = activeInspector(page, 'network-access-device-inspector')
     await expect(drawer).toContainText('合规')
     await expect(drawer).toContainText(device.id)
     await page.screenshot({
       path: test.info().outputPath('intranet-device-candidate.png'),
       animations: 'disabled',
     })
-    await verifyGeometry(page, drawer.getByRole('button', { name: '关闭', exact: true }))
+    await verifyGeometry(page, closeInspectorButton(drawer))
     await drawer.getByRole('tab', { name: '网卡信息', exact: true }).click()
     await expect(drawer).toContainText('2001:db8:1234:5678:abcd:1234:5678:9012')
-    await drawer.getByRole('button', { name: '关闭', exact: true }).click()
+    await closeInspectorButton(drawer).click()
     expect(state.writes).toEqual([])
     verifyBrowserEvidence(evidence)
   })
@@ -414,7 +415,7 @@ for (const view of [
     await page.setViewportSize({ width: view.width, height: 1000 })
     const { state, evidence } = await setup(context, page)
     await page.goto('/network-access/vpn/dashboard')
-    if (view.dark) await page.getByRole('button', { name: '切换到深色模式' }).click()
+    if (view.dark) await switchThemeMode(page, 'dark')
     await expect(page.getByText('遥测暂不可用；未知指标不会按零计算。')).toBeVisible()
     const query = page.locator('.soha-management-query-card')
     await verifyGeometry(page, query.getByRole('button', { name: '查询', exact: true }))
@@ -488,9 +489,48 @@ test('runtime category and state labels follow the language switch', async ({ co
   const { evidence } = await setup(context, page)
   await page.goto('/network-access/enrollments')
   await expect(page.locator('main')).toContainText('网关')
-  await page.getByRole('button', { name: '切换到英文', exact: true }).click()
+  await switchLocale(page, 'en_US')
   await expect(page.locator('main')).toContainText('Gateway')
   await expect(page.locator('main')).toContainText('Pending')
+  verifyBrowserEvidence(evidence)
+})
+
+test('VPN simulation draft survives switching between docked and floating inspectors', async ({
+  context,
+  page,
+}) => {
+  await page.setViewportSize({ width: 1440, height: 1000 })
+  const { state, evidence } = await setup(context, page)
+  state.permissions.push('network_access.vpn_selection_policies.preview')
+  await page.goto('/network-access/vpn/dashboard')
+  await page.getByRole('button', { name: '模拟选择', exact: true }).click()
+
+  const docked = page.getByTestId('network-access-vpn-preview-inspector')
+  const floating = page.locator('.soha-split-card-drawer-floating-root.ant-drawer-open')
+  const deviceDraft = 'vpn-device-draft'
+  const deviceInput = (inspector: ReturnType<Page['locator']>) =>
+    inspector.getByRole('textbox', { name: /设备 ID/ })
+
+  await expect(docked).toBeVisible()
+  await docked.getByRole('combobox', { name: /方案/ }).click()
+  await page.getByText(profile.configuration.name, { exact: true }).click()
+  await deviceInput(docked).fill(deviceDraft)
+
+  await page.setViewportSize({ width: 720, height: 1000 })
+  await expect(floating).toBeVisible()
+  await expect(floating.getByText(profile.configuration.name, { exact: true })).toBeVisible()
+  await expect(deviceInput(floating)).toHaveValue(deviceDraft)
+  await expect(deviceInput(floating)).toBeFocused()
+
+  await page.setViewportSize({ width: 1440, height: 1000 })
+  await expect(docked).toBeVisible()
+  await expect(floating).toHaveCount(0)
+  await expect(docked.getByText(profile.configuration.name, { exact: true })).toBeVisible()
+  await expect(deviceInput(docked)).toHaveValue(deviceDraft)
+  await expect(deviceInput(docked)).toBeFocused()
+  await closeInspectorButton(docked).click()
+  await expect(docked).toHaveCount(0)
+  expect(state.writes).toEqual([])
   verifyBrowserEvidence(evidence)
 })
 
@@ -575,35 +615,27 @@ for (const [width, theme] of [
     const { evidence } = await setup(context, page)
     await page.goto('/network-access/access-grants')
     if (theme === 'dark')
-      await page.getByRole('button', { name: '切换到深色模式', exact: true }).click()
-    const sidebar = page.getByRole('complementary')
+      await switchThemeMode(page, 'dark')
+    const sidebar = page.locator('.soha-sider')
     for (const title of ['站点与网络', '访问控制', 'VPN 配置', '连接监控', '零信任网络与 VPN']) {
       await expect(
-        sidebar.locator('.soha-rail-group__title').filter({ hasText: new RegExp(`^${title}$`) }),
+        sidebar.locator(`.soha-rail-narrow-group[data-group-title="${title}"]`),
       ).toBeVisible()
     }
-    const controlsGroup = sidebar
-      .locator('.soha-rail-group')
-      .filter({ has: page.locator('.soha-rail-group__title', { hasText: /^访问控制$/ }) })
-    await expect(controlsGroup.locator('.soha-rail-group__header')).toHaveAttribute(
-      'aria-expanded',
-      'true',
+    const controlsGroup = sidebar.locator('.soha-rail-narrow-group[data-group-title="访问控制"]')
+    await expect(controlsGroup.locator('.soha-rail-narrow-btn.is-active')).toHaveAttribute(
+      'aria-label',
+      '访问控制 · 访问授权',
     )
-    await expect(controlsGroup.locator('.soha-rail-nav-item.is-active')).toHaveText('访问授权')
-    await expect(page.locator('.ant-breadcrumb')).toContainText('访问控制')
-    await expect(page.locator('.ant-breadcrumb a').filter({ hasText: '访问控制' })).toHaveCount(0)
-    const vpnGroup = sidebar
-      .locator('.soha-rail-group')
-      .filter({ has: page.locator('.soha-rail-group__title', { hasText: /^VPN 配置$/ }) })
-    const vpnHeader = vpnGroup.locator('.soha-rail-group__header')
-    if ((await vpnHeader.getAttribute('aria-expanded')) !== 'true') {
-      await vpnHeader.focus()
-      await page.keyboard.press('Enter')
-    }
-    await expect(vpnHeader).toHaveAttribute('aria-expanded', 'true')
-    await vpnGroup.getByRole('button', { name: /VPN 连接方案$/ }).click()
+    const vpnGroup = sidebar.locator('.soha-rail-narrow-group[data-group-title="VPN 配置"]')
+    const vpnButton = vpnGroup.getByRole('button', { name: /VPN 连接方案$/ })
+    await vpnButton.focus()
+    await page.keyboard.press('Enter')
     await expect(page).toHaveURL(/\/network-access\/vpn\/profiles$/)
-    await expect(vpnGroup.locator('.soha-rail-nav-item.is-active')).toHaveText('VPN 连接方案')
+    await expect(vpnGroup.locator('.soha-rail-narrow-btn.is-active')).toHaveAttribute(
+      'aria-label',
+      'VPN 配置 · VPN 连接方案',
+    )
     verifyBrowserEvidence(evidence)
   })
 }
@@ -697,7 +729,7 @@ for (const dark of [false, true]) {
     await page.setViewportSize({ width: 390, height: 1000 })
     const { evidence } = await setup(context, page)
     await page.goto('/network-access/settings?tab=radius-services')
-    if (dark) await page.getByRole('button', { name: '切换到深色模式', exact: true }).click()
+    if (dark) await switchThemeMode(page, 'dark')
     const guide = page.getByRole('button', { name: '接入说明', exact: true })
     await guide.focus()
     await page.keyboard.press('Enter')

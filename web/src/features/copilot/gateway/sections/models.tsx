@@ -1,4 +1,4 @@
-import { ArrowRightOutlined, PlusOutlined } from '@ant-design/icons'
+import { AnimatedIcon } from '@/components/animated-icon'
 import type { TableColumnsType, TabsProps } from 'antd'
 import { Button, Card, Select, Space, Spin, Tabs, Typography } from 'antd'
 import type { ReactNode } from 'react'
@@ -236,7 +236,7 @@ export function GatewayRelaySection(props: GatewayRelaySectionProps) {
                       <Button
                         size="small"
                         type="link"
-                        icon={<ArrowRightOutlined />}
+                        icon={<AnimatedIcon name="arrow-right" />}
                         iconPlacement="end"
                         onClick={props.onViewCallLogs}
                       >
@@ -326,7 +326,7 @@ export function GatewayRelaySection(props: GatewayRelaySectionProps) {
                     <ManagementTableToolbar>
                       <Button
                         type="primary"
-                        icon={<PlusOutlined />}
+                        icon={<AnimatedIcon name="plus" />}
                         disabled={!props.canRelayCreate}
                         onClick={props.onCreateUpstream}
                       >
@@ -404,7 +404,7 @@ export function GatewayRelaySection(props: GatewayRelaySectionProps) {
                     <ManagementTableToolbar>
                       <Button
                         type="primary"
-                        icon={<PlusOutlined />}
+                        icon={<AnimatedIcon name="plus" />}
                         disabled={!props.canRelayCreate}
                         onClick={props.onCreateModelRoute}
                       >

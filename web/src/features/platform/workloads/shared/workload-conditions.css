@@ -19,7 +19,7 @@
   max-width: 100%;
   padding: 4px 10px;
   border-radius: var(--soha-radius-control);
-  background: var(--soha-fill-weak);
+  background: var(--soha-slot);
   font-size: 12px;
 }
 .soha-workload-conditions[open] > .soha-admin-table-shell {

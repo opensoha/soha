@@ -3,13 +3,8 @@ import { forwardRef, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import type { CSSProperties, ReactNode } from 'react'
 import { Button, Card, Empty, Form, Input, Segmented, Space, Spin, Typography } from 'antd'
 import type { AlertProps, ButtonProps, FormProps } from 'antd'
-import {
-  ColumnHeightOutlined,
-  DownOutlined,
-  ReloadOutlined,
-  SearchOutlined,
-  UpOutlined,
-} from '@ant-design/icons'
+import { DownOutlined, UpOutlined } from '@ant-design/icons'
+import { AnimatedIcon } from './animated-icon'
 import { localeText, useI18n } from '@/i18n'
 import './management-list.css'
 
@@ -541,7 +536,7 @@ export function ManagementKeywordField({
       <Input
         {...inputProps}
         allowClear={inputProps?.allowClear ?? true}
-        prefix={inputProps?.prefix ?? <SearchOutlined />}
+        prefix={inputProps?.prefix ?? <AnimatedIcon name="search" />}
         placeholder={placeholder ?? inputProps?.placeholder}
         value={value ?? inputProps?.value}
         onChange={handleChange}
@@ -587,7 +582,7 @@ export function ManagementToolbarSearch({
       allowClear={allowClear}
       className={classNames('soha-management-toolbar-search', inputProps.className)}
       placeholder={placeholder}
-      prefix={inputProps.prefix ?? <SearchOutlined />}
+      prefix={inputProps.prefix ?? <AnimatedIcon name="search" />}
       style={{ width, maxWidth: '100%', ...style }}
       value={value}
       onChange={(event) => onChange(event.target.value)}
@@ -634,7 +629,7 @@ export function ManagementSearchableListPane<T>({
         <Input
           allowClear
           className="soha-management-searchable-list-pane__search"
-          prefix={<SearchOutlined />}
+          prefix={<AnimatedIcon name="search" />}
           placeholder={resolvedSearchPlaceholder}
           value={searchValue}
           onChange={(event) => onSearchChange(event.target.value)}
@@ -778,7 +773,7 @@ export function ManagementRefreshButton({ tooltip, ...buttonProps }: ManagementI
   return (
     <ManagementIconButton
       {...buttonProps}
-      icon={buttonProps.icon ?? <ReloadOutlined />}
+      icon={buttonProps.icon ?? <AnimatedIcon name="refresh-cw" />}
       tooltip={tooltip}
     />
   )
@@ -788,7 +783,7 @@ export function ManagementDensityButton({ tooltip, ...buttonProps }: ManagementI
   return (
     <ManagementIconButton
       {...buttonProps}
-      icon={buttonProps.icon ?? <ColumnHeightOutlined />}
+      icon={buttonProps.icon ?? <AnimatedIcon name="rows-3" />}
       tooltip={tooltip}
     />
   )

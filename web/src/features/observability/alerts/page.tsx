@@ -1,4 +1,5 @@
 import { AdminTable } from '@/components/admin-table'
+import { operationModalStyles, viewportModalStyle } from '@/components/modal-styles'
 import { ReadFeedback } from '@/components/request-feedback'
 import { StatusTag } from '@/components/status-tag'
 import { TableRowActionMenu } from '@/components/table-row-action-menu'
@@ -12,13 +13,6 @@ import {
 import { queryAccessDenied, readableQueryData } from '@/utils/query-feedback'
 import { tableColumnPresets } from '@/utils/table-columns'
 import { formatDateTime } from '@/utils/time'
-import {
-  AlertOutlined,
-  BellOutlined,
-  EyeOutlined,
-  FireOutlined,
-  ReloadOutlined,
-} from '@ant-design/icons'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import type { TableProps } from 'antd'
 import { Button, Modal, Select, Space } from 'antd'
@@ -29,6 +23,7 @@ import { alertDisplayStatus } from './model'
 import { observabilityAlertMutations } from './mutations'
 import { observabilityAlertQueries } from './queries'
 import type { AlertEvent } from './types'
+import { AnimatedIcon } from '@/components/animated-icon'
 
 const AlertEventDetailDrawer = lazy(async () => {
   const module = await import('./detail-page')
@@ -168,7 +163,7 @@ export function AlertsPage() {
             {
               key: 'detail',
               label: '查看告警详情',
-              icon: <EyeOutlined />,
+              icon: <AnimatedIcon name="eye" />,
               onClick: () => {
                 setDetailEventId(record.id)
                 setDetailOpen(true)
@@ -177,7 +172,7 @@ export function AlertsPage() {
             {
               key: 'ai',
               label: '发起 AI 调查',
-              icon: <AlertOutlined />,
+              icon: <AnimatedIcon name="siren" />,
               onClick: () => {
                 const search = new URLSearchParams()
                 search.set('alertId', record.id)
@@ -192,7 +187,7 @@ export function AlertsPage() {
                   {
                     key: 'heal',
                     label: '触发自愈',
-                    icon: <FireOutlined />,
+                    icon: <AnimatedIcon name="flame" />,
                     disabled: blocked,
                     onClick: () => {
                       if (blocked) return
@@ -209,7 +204,7 @@ export function AlertsPage() {
                   {
                     key: 'ack',
                     label: '确认告警',
-                    icon: <BellOutlined />,
+                    icon: <AnimatedIcon name="bell" />,
                     disabled: blocked,
                     onClick: () => acknowledgeMutation.mutate(record.id),
                   },
@@ -220,7 +215,7 @@ export function AlertsPage() {
                   {
                     key: 'resolve',
                     label: '恢复告警',
-                    icon: <ReloadOutlined />,
+                    icon: <AnimatedIcon name="refresh-cw" />,
                     disabled: blocked,
                     onClick: () => resolveMutation.mutate(record.id),
                   },
@@ -269,7 +264,8 @@ export function AlertsPage() {
       />
       <Modal
         className="soha-observability-modal"
-        style={{ top: 32 }}
+        style={viewportModalStyle}
+        styles={operationModalStyles}
         classNames={{
           body: 'soha-observability-modal-body',
           header: 'soha-observability-modal-header',

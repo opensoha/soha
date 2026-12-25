@@ -1,8 +1,9 @@
 import { lazy, Suspense, useState } from 'react'
-import { Button, Drawer, Input, Modal, Select, Space, Typography } from 'antd'
+import { Button, Input, Select, Space, Typography } from 'antd'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { useSearchParams } from 'react-router-dom'
 import { ManagementState } from '@/components/management-list'
+import { SplitInspector } from '@/components/split-card-drawer'
 import { StatusTag } from '@/components/status-tag'
 import { ReadFeedback } from '@/components/request-feedback'
 import { useOperationMutation } from '@/components/use-operation-mutation'
@@ -11,6 +12,7 @@ import { podQueries, useRealtimeSessionDock, RelatedResourceYaml } from '@/featu
 import { toScopeKey } from '@/types'
 import { deliveryQueries } from '../queries'
 import { deliveryMutations } from '../mutations'
+import { DeliveryFormInspector } from '../shared/delivery-form-inspector'
 import type {
   ApplicationEnvironment,
   ApplicationRuntimeWorkload,
@@ -333,12 +335,12 @@ export function ResourceRelationsBrowser({
           )}
         </>
       ) : null}
-      <Drawer
+      <SplitInspector
         open={visibleYaml}
         onClose={() => setYamlNode(undefined)}
         title={yamlNode ? `${yamlNode.resource.kind} / ${yamlNode.resource.name}` : '资源 YAML'}
         destroyOnHidden
-        size="min(880px, 100vw)"
+        width={680}
       >
         {visibleYaml && yamlNode ? (
           <>
@@ -358,13 +360,13 @@ export function ResourceRelationsBrowser({
             />
           </>
         ) : null}
-      </Drawer>
-      <Drawer
+      </SplitInspector>
+      <SplitInspector
         open={visibleInspection}
         onClose={() => setInspected(undefined)}
         title={inspected?.resource.name}
         destroyOnHidden
-        size="min(880px, 100vw)"
+        width={680}
       >
         {visibleInspection && inspected ? (
           <VerifiedRelationPod
@@ -374,17 +376,17 @@ export function ResourceRelationsBrowser({
             mode="details"
           />
         ) : null}
-      </Drawer>
-      <Modal
+      </SplitInspector>
+      <DeliveryFormInspector
         title="当前目标的声明式关系规则"
         open={Boolean(editBase)}
-        onCancel={() => setEditBase(undefined)}
-        onOk={submit}
-        okText="保存观察规则"
-        cancelText="关闭"
-        confirmLoading={save.isPending}
-        okButtonProps={{ disabled: save.blocked }}
-        destroyOnHidden
+        onClose={() => setEditBase(undefined)}
+        onSubmit={submit}
+        submitLabel="保存观察规则"
+        cancelLabel="关闭"
+        submitting={save.isPending}
+        submitDisabled={save.blocked}
+        width={640}
       >
         <p>
           根 UID：{rootUid}。sources 添加自定义 GVR；reference 仅引用，manual 固定 UID，selector
@@ -436,7 +438,7 @@ export function ResourceRelationsBrowser({
         />
         {inputError ? <div role="alert">{inputError}</div> : null}
         {save.feedback}
-      </Modal>
+      </DeliveryFormInspector>
     </section>
   )
 }

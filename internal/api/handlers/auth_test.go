@@ -15,7 +15,6 @@ import (
 	apiMiddleware "github.com/opensoha/soha/internal/api/middleware"
 	domainaccess "github.com/opensoha/soha/internal/domain/access"
 	domainidentity "github.com/opensoha/soha/internal/domain/identity"
-	domainsettings "github.com/opensoha/soha/internal/domain/settings"
 	cfgpkg "github.com/opensoha/soha/internal/infrastructure/config"
 )
 
@@ -110,10 +109,6 @@ func (s stubAuthBootstrapAccessService) PermissionSnapshot(context.Context, doma
 	return s.snapshot, nil
 }
 
-type stubAuthBootstrapSettingsService struct {
-	branding domainsettings.BrandingSettings
-}
-
 type stubSAMLService struct {
 	providerID   string
 	response     string
@@ -141,11 +136,7 @@ func (*stubSAMLService) SAMLMetadata(context.Context, string) ([]byte, error) {
 	return nil, nil
 }
 
-func (s stubAuthBootstrapSettingsService) ResolveBrandingSettings(context.Context) (domainsettings.BrandingSettings, error) {
-	return s.branding, nil
-}
-
-func TestAuthBootstrapReturnsCurrentUserSnapshotAndBranding(t *testing.T) {
+func TestAuthBootstrapReturnsCurrentUserAndSnapshot(t *testing.T) {
 	t.Parallel()
 
 	current := domainidentity.Principal{
@@ -155,21 +146,16 @@ func TestAuthBootstrapReturnsCurrentUserSnapshotAndBranding(t *testing.T) {
 		Roles:    []string{"admin"},
 	}
 	snapshot := domainaccess.PermissionSnapshot{
-		PermissionKeys: []string{"settings.branding.view"},
+		PermissionKeys: []string{"settings.identity.view"},
 		VisibleMenuIDs: []string{"settings"},
 		VisibleMenus: []domainaccess.VisibleMenu{
 			{ID: "settings", Path: "/settings"},
 		},
 	}
-	branding := domainsettings.BrandingSettings{
-		AppTitle:     "Soha Pro",
-		SidebarTitle: "SOHA",
-	}
 
 	handler := NewAuthHandler(
 		stubIdentityService{current: current},
 		stubAuthBootstrapAccessService{snapshot: snapshot},
-		stubAuthBootstrapSettingsService{branding: branding},
 		cfgpkg.AuthConfig{},
 	)
 
@@ -196,11 +182,80 @@ func TestAuthBootstrapReturnsCurrentUserSnapshotAndBranding(t *testing.T) {
 	if payload.Data.CurrentUser.UserName != current.UserName {
 		t.Fatalf("currentUser.userName = %q, want %q", payload.Data.CurrentUser.UserName, current.UserName)
 	}
-	if len(payload.Data.PermissionSnapshot.PermissionKeys) != 1 || payload.Data.PermissionSnapshot.PermissionKeys[0] != "settings.branding.view" {
+	if len(payload.Data.PermissionSnapshot.PermissionKeys) != 1 || payload.Data.PermissionSnapshot.PermissionKeys[0] != "settings.identity.view" {
 		t.Fatalf("permissionSnapshot.permissionKeys = %v", payload.Data.PermissionSnapshot.PermissionKeys)
 	}
-	if payload.Data.Branding.AppTitle != branding.AppTitle {
-		t.Fatalf("branding.appTitle = %q, want %q", payload.Data.Branding.AppTitle, branding.AppTitle)
+}
+
+type stubIdentityServiceWithUIPrefs struct {
+	stubIdentityService
+	prefs *domainidentity.UIPreferences
+}
+
+func (s stubIdentityServiceWithUIPrefs) CurrentUIPreferences(context.Context, domainidentity.Principal) (*domainidentity.UIPreferences, error) {
+	return s.prefs, nil
+}
+
+func (s stubIdentityServiceWithUIPrefs) UpdateCurrentUIPreferences(_ context.Context, _ domainidentity.Principal, input domainidentity.UIPreferences) (*domainidentity.UIPreferences, error) {
+	copied := input
+	return &copied, nil
+}
+
+func TestAuthBootstrapAndUIPreferencesHeaders(t *testing.T) {
+	t.Parallel()
+	gin.SetMode(gin.TestMode)
+
+	prefs := &domainidentity.UIPreferences{
+		ThemeMode:   "dark",
+		LocaleCode:  "en_US",
+		AccentColor: "#7c3aed",
+	}
+	handler := NewAuthHandler(
+		stubIdentityServiceWithUIPrefs{
+			stubIdentityService: stubIdentityService{
+				current: domainidentity.Principal{UserID: "u-1", UserName: "alice"},
+			},
+			prefs: prefs,
+		},
+		stubAuthBootstrapAccessService{},
+		cfgpkg.AuthConfig{},
+	)
+
+	recBoot := httptest.NewRecorder()
+	ctxBoot, _ := gin.CreateTestContext(recBoot)
+	ctxBoot.Request = httptest.NewRequest(http.MethodGet, "/api/v1/auth/bootstrap", nil)
+	ctxBoot.Set("principal", domainidentity.Principal{UserID: "u-1"})
+	handler.Bootstrap(ctxBoot)
+	if recBoot.Code != http.StatusOK {
+		t.Fatalf("bootstrap status = %d, want 200", recBoot.Code)
+	}
+	var bootPayload struct {
+		Data authBootstrapResponse `json:"data"`
+	}
+	if err := json.Unmarshal(recBoot.Body.Bytes(), &bootPayload); err != nil {
+		t.Fatalf("decode bootstrap: %v", err)
+	}
+	if bootPayload.Data.UIPreferences == nil || bootPayload.Data.UIPreferences.ThemeMode != "dark" || bootPayload.Data.UIPreferences.LocaleCode != "en_US" {
+		t.Fatalf("expected uiPreferences in bootstrap, got %#v", bootPayload.Data.UIPreferences)
+	}
+
+	recGet := httptest.NewRecorder()
+	ctxGet, _ := gin.CreateTestContext(recGet)
+	ctxGet.Request = httptest.NewRequest(http.MethodGet, "/api/v1/auth/profile/ui-preferences", nil)
+	ctxGet.Set("principal", domainidentity.Principal{UserID: "u-1"})
+	handler.UIPreferences(ctxGet)
+	if recGet.Code != http.StatusOK || recGet.Header().Get("Cache-Control") != "private, no-store" || recGet.Header().Get("Pragma") != "no-cache" {
+		t.Fatalf("GET ui-preferences status=%d headers=%v", recGet.Code, recGet.Header())
+	}
+
+	recPut := httptest.NewRecorder()
+	ctxPut, _ := gin.CreateTestContext(recPut)
+	ctxPut.Request = httptest.NewRequest(http.MethodPut, "/api/v1/auth/profile/ui-preferences", strings.NewReader(`{"themeMode":"light"}`))
+	ctxPut.Request.Header.Set("Content-Type", "application/json")
+	ctxPut.Set("principal", domainidentity.Principal{UserID: "u-1"})
+	handler.UpdateUIPreferences(ctxPut)
+	if recPut.Code != http.StatusOK || recPut.Header().Get("Cache-Control") != "private, no-store" || recPut.Header().Get("Pragma") != "no-cache" {
+		t.Fatalf("PUT ui-preferences status=%d headers=%v", recPut.Code, recPut.Header())
 	}
 }
 
@@ -275,6 +330,7 @@ func TestSAMLLinkPOSTRedirectsToGETWithProtocolCookie(t *testing.T) {
 func TestAuthProfileReturnsCurrentUserProfile(t *testing.T) {
 	t.Parallel()
 
+	createdAt := time.Date(2026, 1, 15, 8, 30, 0, 0, time.UTC)
 	lastLoginAt := time.Date(2026, 6, 3, 2, 20, 0, 0, time.UTC)
 	profile := domainidentity.UserProfile{
 		UserID:      "u-1",
@@ -304,11 +360,11 @@ func TestAuthProfileReturnsCurrentUserProfile(t *testing.T) {
 				ExpiresAt:    lastLoginAt.Add(time.Hour),
 			},
 		},
+		CreatedAt:   &createdAt,
 		LastLoginAt: &lastLoginAt,
 	}
 	handler := NewAuthHandler(
 		stubIdentityService{profile: profile},
-		nil,
 		nil,
 		cfgpkg.AuthConfig{},
 	)
@@ -359,7 +415,6 @@ func TestAuthUpdateProfilePassesAvatarFields(t *testing.T) {
 			},
 		},
 		nil,
-		nil,
 		cfgpkg.AuthConfig{},
 	)
 
@@ -397,9 +452,9 @@ func TestAuthUpdateProfilePassesAvatarFields(t *testing.T) {
 func TestLoginOptionsReturnSliderVerificationConfig(t *testing.T) {
 	t.Parallel()
 
-	branding := domainsettings.BrandingSettings{Slogan: "山水之间"}
-	handler := NewAuthHandler(stubIdentityService{}, nil, stubAuthBootstrapSettingsService{branding: branding}, cfgpkg.AuthConfig{
+	handler := NewAuthHandler(stubIdentityService{}, nil, cfgpkg.AuthConfig{
 		LoginVerification: cfgpkg.LoginVerificationConfig{SliderEnabled: true},
+		Login:             cfgpkg.LoginOptionsConfig{AutoRedirectSingleProvider: true},
 	})
 
 	recorder := httptest.NewRecorder()
@@ -414,8 +469,8 @@ func TestLoginOptionsReturnSliderVerificationConfig(t *testing.T) {
 
 	var payload struct {
 		Data struct {
-			Branding     domainsettings.BrandingSettings `json:"branding"`
-			Verification struct {
+			AutoRedirectSingleProvider bool `json:"autoRedirectSingleProvider"`
+			Verification               struct {
 				SliderEnabled bool `json:"sliderEnabled"`
 			} `json:"verification"`
 		} `json:"data"`
@@ -426,8 +481,8 @@ func TestLoginOptionsReturnSliderVerificationConfig(t *testing.T) {
 	if !payload.Data.Verification.SliderEnabled {
 		t.Fatal("sliderEnabled = false, want true")
 	}
-	if payload.Data.Branding.Slogan != branding.Slogan {
-		t.Fatalf("branding slogan = %q, want %q", payload.Data.Branding.Slogan, branding.Slogan)
+	if !payload.Data.AutoRedirectSingleProvider {
+		t.Fatal("autoRedirectSingleProvider = false, want true")
 	}
 }
 
@@ -435,7 +490,7 @@ func TestProviderLoginPassesReturnToAndRedirects(t *testing.T) {
 	t.Parallel()
 
 	identity := &recordingIdentityService{}
-	handler := NewAuthHandler(identity, nil, nil, cfgpkg.AuthConfig{})
+	handler := NewAuthHandler(identity, nil, cfgpkg.AuthConfig{})
 	returnTo := "/oauth2/authorize?client_id=portal&redirect_uri=/portal"
 
 	recorder := httptest.NewRecorder()
@@ -513,7 +568,7 @@ func TestLoginSetsHttpOnlyRefreshCookie(t *testing.T) {
 			},
 		},
 	}
-	handler := NewAuthHandler(identity, nil, nil, cfgpkg.AuthConfig{
+	handler := NewAuthHandler(identity, nil, cfgpkg.AuthConfig{
 		JWT: cfgpkg.JWTConfig{RefreshTTL: time.Hour},
 	})
 
@@ -569,7 +624,7 @@ func TestLoginMarksAuthCookiesSecureBehindHTTPSProxy(t *testing.T) {
 			AccessToken: "access-1", RefreshToken: "refresh-1", ExpiresIn: 3600,
 		}},
 	}}
-	handler := NewAuthHandler(identity, nil, nil, cfgpkg.AuthConfig{JWT: cfgpkg.JWTConfig{RefreshTTL: time.Hour}})
+	handler := NewAuthHandler(identity, nil, cfgpkg.AuthConfig{JWT: cfgpkg.JWTConfig{RefreshTTL: time.Hour}})
 	router := gin.New()
 	router.Use(apiMiddleware.TrustedRequestTLS([]string{"127.0.0.1/32"}))
 	router.POST("/api/v1/auth/login", handler.Login)
@@ -620,7 +675,7 @@ func TestRefreshUsesRefreshCookieWhenBodyIsEmpty(t *testing.T) {
 			},
 		},
 	}
-	handler := NewAuthHandler(identity, nil, nil, cfgpkg.AuthConfig{})
+	handler := NewAuthHandler(identity, nil, cfgpkg.AuthConfig{})
 
 	recorder := httptest.NewRecorder()
 	ctx, _ := gin.CreateTestContext(recorder)
@@ -658,7 +713,7 @@ func TestLogoutUsesRefreshCookieAndClearsCookie(t *testing.T) {
 	t.Parallel()
 
 	identity := &recordingIdentityService{}
-	handler := NewAuthHandler(identity, nil, nil, cfgpkg.AuthConfig{})
+	handler := NewAuthHandler(identity, nil, cfgpkg.AuthConfig{})
 
 	recorder := httptest.NewRecorder()
 	ctx, _ := gin.CreateTestContext(recorder)
@@ -694,7 +749,7 @@ func TestRefreshRejectsDuplicateRefreshCookie(t *testing.T) {
 	t.Parallel()
 
 	identity := &recordingIdentityService{}
-	handler := NewAuthHandler(identity, nil, nil, cfgpkg.AuthConfig{})
+	handler := NewAuthHandler(identity, nil, cfgpkg.AuthConfig{})
 	recorder := httptest.NewRecorder()
 	ctx, _ := gin.CreateTestContext(recorder)
 	ctx.Request = httptest.NewRequest(http.MethodPost, "/api/v1/auth/refresh", nil)
@@ -723,7 +778,7 @@ func TestIssueStreamTicketPassesPrincipalAccessContextAndPath(t *testing.T) {
 			},
 		},
 	}
-	handler := NewAuthHandler(identity, nil, nil, cfgpkg.AuthConfig{})
+	handler := NewAuthHandler(identity, nil, cfgpkg.AuthConfig{})
 
 	recorder := httptest.NewRecorder()
 	ctx, _ := gin.CreateTestContext(recorder)

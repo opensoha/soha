@@ -214,9 +214,17 @@ export default defineConfig(() => ({
     alias: {
       '@': path.resolve(__dirname, './src'),
     },
+    dedupe: ['react', 'react-dom'],
   },
   optimizeDeps: {
-    include: ['@visactor/react-vchart', '@visactor/vchart', '@xterm/addon-fit', '@xterm/xterm'],
+    include: [
+      '@visactor/react-vchart',
+      '@visactor/vchart',
+      '@xterm/addon-fit',
+      '@xterm/xterm',
+      // The YAML worker imports this CommonJS dependency outside Vite's application scan.
+      'monaco-yaml > path-browserify',
+    ],
     esbuildOptions: {
       target: 'esnext',
     },
@@ -250,6 +258,13 @@ export default defineConfig(() => ({
               target: apiProxyTarget,
               changeOrigin: true,
               rewrite: (path: string) => path.slice(prefix.length),
+              bypass: (req) => {
+                const reqPath = (req.url || '').split('?')[0]
+                if (reqPath === prefix + '/oauth2/consent' || reqPath === prefix + '/oauth2/consent/') {
+                  return prefix + '/index.html'
+                }
+                return undefined
+              },
             },
             [prefix + '/saml2']: {
               target: apiProxyTarget,

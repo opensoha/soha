@@ -135,7 +135,7 @@ it('uses one floating owner and preserves task links without adding a page alert
                   ? undefined
                   : {
                       message: '任务已提交',
-                      evidence: <Link to="/compute/tasks/operations?taskId=task-1">查看任务</Link>,
+                      evidence: <Link to="/compute/overview">查看总览</Link>,
                     }
               }
             />
@@ -165,7 +165,7 @@ it('uses one floating owner and preserves task links without adding a page alert
     expect(details.open).toBe(true)
     await render(false)
     await vi.waitFor(() =>
-      expect(document.body.querySelector('a[href*="taskId=task-1"]')).not.toBeNull(),
+      expect(document.body.querySelector('a[href="/compute/overview"]')).not.toBeNull(),
     )
     expect(document.querySelectorAll('.ant-notification-notice')).toHaveLength(1)
   } finally {

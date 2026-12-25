@@ -16,7 +16,6 @@ import type {
   ClusterNode,
   ClusterNodeDetail,
   ClusterScope,
-  CreateNamespaceVariables,
   DrainNodeVariables,
   NamespaceTarget,
   NodeTarget,
@@ -86,11 +85,6 @@ export async function drainNode({
 export async function listNamespaces(scope: ClusterScope): Promise<ClusterNamespace[]> {
   const response = await api.get<ApiResponse<ClusterNamespace[]>>(buildNamespacesPath(scope))
   return response.data ?? []
-}
-
-export async function createNamespace({ scope, input }: CreateNamespaceVariables) {
-  const response = await api.post<ApiResponse<ClusterNamespace>>(buildNamespacesPath(scope), input)
-  return response.data
 }
 
 export async function updateNamespace({ scope, name, input }: UpdateNamespaceVariables) {

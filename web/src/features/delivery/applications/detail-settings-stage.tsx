@@ -1,71 +1,46 @@
 import { lazy, Suspense, useEffect, useMemo, useRef, useState } from 'react'
-import {
-  App,
-  Button,
-  Card,
-  Descriptions,
-  Drawer,
-  Form,
-  Modal,
-  Popconfirm,
-  Space,
-  Tabs,
-  Typography,
-} from 'antd'
-import {
-  ArrowLeftOutlined,
-  ArrowRightOutlined,
-  DeleteOutlined,
-  DiffOutlined,
-  EditOutlined,
-  PlusOutlined,
-} from '@ant-design/icons'
+import { App, Button, Card, Descriptions, Form, Popconfirm, Space, Typography } from 'antd'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { Link, useNavigate, useSearchParams } from 'react-router-dom'
-import { ContextFeedback } from '@/components/context-feedback'
+import { useNavigate, useSearchParams } from 'react-router-dom'
+import { AnimatedIcon } from '@/components/animated-icon'
 import {
   ManagementIconButton,
   ManagementRefreshButton,
   ManagementState,
 } from '@/components/management-list'
-import { TableRowActionMenu } from '@/components/table-row-action-menu'
-import { tableColumnPresets } from '@/utils/table-columns'
-import { OverviewMetricCard } from '@/components/overview-visuals'
 import { MutationFeedback, ReadFeedback } from '@/components/request-feedback'
-import { queryAccessDenied, readableQueryData, writeOutcomeUnknown } from '@/utils/query-feedback'
-import { MetadataTag, StatusTag } from '@/components/status-tag'
+import { SplitInspector } from '@/components/split-card-drawer'
+import { StatusTag } from '@/components/status-tag'
 import { hasPermission } from '@/features/auth'
-import { isApiError } from '@/services/api-error'
 import { localeText, useI18n } from '@/i18n'
-import { formatDateTime } from '@/utils/time'
-import { TemplateUpdateEntry } from '../template-updates/entry'
-import { DeliveryTable } from '../delivery-table'
-import {
-  ApplicationCenterModals,
-  summarizeBuildSource,
-  useApplicationCenterState,
-} from '../application-center-model'
-import { deliveryMutations } from '../mutations'
+import { readableQueryData } from '@/utils/query-feedback'
+import { useApplicationCenterState } from '../application-center-model'
 import { deliveryApi } from '../api'
+import { DeliveryTable } from '../delivery-table'
+import { deliveryMutations } from '../mutations'
 import { deliveryQueries } from '../queries'
 import { buildSourceRepositoryBindings as buildRepositoryBindings } from '../service-setup'
+import { TemplateUpdateEntry } from '../template-updates/entry'
 import type {
   ApplicationEnvironment,
-  ApplicationRuntimeEnvironment,
   ApplicationServiceComponent,
   BuildSource,
   DeliveryApplication,
   DeliveryApplicationBindingSummary,
-  DeliveryRepository,
-  WorkflowTemplate,
 } from '../types'
-import { applicationWorkspacePath, APPLICATION_SETTINGS_NAV_ITEMS } from './workspace-navigation'
-import { BuildSourceFields } from './build-source-fields'
-import { RepositoryFields } from './repository-fields'
-import { environmentRuntimeStatus } from './runtime-status'
-import { serviceKindLabel } from './service-workspace-model'
-import { renderWorkflowTemplateAnalysisTags } from './detail-workflow-presentation'
+import { APPLICATION_SETTINGS_NAV_ITEMS } from './workspace-navigation'
 import type { ApplicationWorkspaceDetailProps } from './workspace-shell'
+import {
+  renderBindingTargets,
+  renderEnvironmentBindingWorkflowHealth,
+  renderSelectorLabels,
+  summarizeBindingStatus,
+  type BuildSourceFormValues,
+  type RepositoryFormValues,
+} from './settings-stage/settings-helpers'
+import { ApplicationOverviewPanel } from './settings-stage/application-overview-panel'
+import { ApplicationServicesConfigPanel } from './settings-stage/application-services-config-panel'
+import { SettingsModals } from './settings-stage/settings-modals'
 
 const ServiceEditor = lazy(() =>
   import('./service-editor').then((module) => ({ default: module.ServiceEditor })),
@@ -77,61 +52,6 @@ const ScopeGrantManager = lazy(() =>
   import('@/features/access').then((module) => ({ default: module.ScopeGrantManager })),
 )
 const { Text } = Typography
-type RepositoryFormValues = {
-  id?: string
-  name: string
-  provider: 'gitlab' | 'git'
-  protocol: 'https' | 'ssh'
-  url: string
-  path: string
-  gitlabProjectId?: string
-  credentialRef?: string
-  defaultBranch: string
-}
-
-type BuildSourceFormValues = Omit<BuildSource, 'id'> & { id?: string }
-
-function summarizeBindingStatus(binding?: DeliveryApplicationBindingSummary | null) {
-  return (
-    binding?.latestRelease?.status ||
-    binding?.latestWorkflow?.status ||
-    binding?.latestBuild?.status ||
-    binding?.latestExecutionTask?.status ||
-    binding?.latestBundle?.status ||
-    'unknown'
-  )
-}
-
-function renderEnvironmentBindingWorkflowHealth(
-  record: ApplicationEnvironment,
-  summary: DeliveryApplicationBindingSummary | undefined,
-  workflowTemplateMap: Record<string, WorkflowTemplate>,
-) {
-  const workflowTemplateId = summary?.workflowTemplateId || record.workflowTemplateId || ''
-  const template = summary?.workflowTemplate ?? workflowTemplateMap[workflowTemplateId]
-  const requiresApproval = summary?.requiresApproval ?? record.releasePolicy?.requiresApproval
-  return renderWorkflowTemplateAnalysisTags(template, requiresApproval, Boolean(workflowTemplateId))
-}
-
-function renderBindingTargets(targets?: ApplicationEnvironment['targets']) {
-  if (!targets?.length) return '-'
-  return (
-    <Space orientation="vertical" size={2}>
-      {targets.slice(0, 2).map((target, index) => (
-        <Text key={`${target.clusterId}-${target.namespace}-${target.workloadName}-${index}`}>
-          {`${target.clusterId} / ${target.namespace} / ${target.workloadName}`}
-        </Text>
-      ))}
-      {targets.length > 2 ? <Text type="secondary">{`+${targets.length - 2}`}</Text> : null}
-    </Space>
-  )
-}
-
-function renderSelectorLabels(selector?: ApplicationEnvironment['resourceSelector']) {
-  const labels = Object.entries(selector?.matchLabels ?? {})
-  if (!labels.length) return '-'
-  return labels.map(([key, value]) => `${key}=${value}`).join(', ')
-}
 
 export type SettingsRequest =
   | { kind: 'service'; service?: ApplicationServiceComponent }
@@ -217,9 +137,10 @@ export function ApplicationSettingsStage({
   }, [serviceModalVisible, settingsKey, searchParams, navigate])
 
   const requestSettingsChange = (proceed: () => void) => {
-    if (serviceModalVisible && serviceEditorCloseGuard.current)
+    if (serviceModalVisible && serviceEditorCloseGuard.current) {
+      if (document.querySelector('.ant-modal-confirm')) return
       serviceEditorCloseGuard.current(proceed)
-    else proceed()
+    } else proceed()
   }
   const leaveServiceEditor = () => {
     setServiceModalVisible(false)
@@ -269,7 +190,6 @@ export function ApplicationSettingsStage({
   const repositoriesQuery = useQuery(
     deliveryQueries.repositories.list(
       { applicationId },
-
       applicationSettings || serviceModalVisible || buildSourceModalVisible,
     ),
   )
@@ -278,7 +198,6 @@ export function ApplicationSettingsStage({
     currentApplication: application,
     loadApplications: false,
     loadBindings: Boolean(application) && bindingSettings,
-
     loadWorkflowTemplates: bindingSettings,
     loadClusters: false,
   })
@@ -354,8 +273,7 @@ export function ApplicationSettingsStage({
   const openServiceModal = (service?: ApplicationServiceComponent) => {
     serviceEditorReturnToSettings.current = settingsKey === 'application'
     settingsScrollTop.current = settingsContentRef.current?.scrollTop ?? 0
-    const nextService = service ?? null
-    setEditingService(nextService)
+    setEditingService(service ?? null)
     setServiceModalVisible(true)
     const next = new URLSearchParams(searchParams)
     next.set('tab', 'services')
@@ -427,6 +345,13 @@ export function ApplicationSettingsStage({
     setBuildSourceModalVisible(true)
   }
 
+  const closeBuildSourceModal = () => {
+    setBuildSourceModalVisible(false)
+    setEditingBuildSourceId('')
+    setBuildSourceDraft(null)
+    buildSourceForm.resetFields()
+  }
+
   const reloadBuildSource = useMutation({
     mutationFn: () => deliveryApi.applications.get(applicationId!),
     onSuccess: (latest) => {
@@ -467,176 +392,6 @@ export function ApplicationSettingsStage({
     { key: 'delivery.application-services.update', label: '修改服务', enabled: canUpdateService },
     { key: 'delivery.application-services.delete', label: '删除服务', enabled: canDeleteService },
   ]
-  const overviewRuntime = showOverview ? readableQueryData(overviewQuery) : undefined
-  const overviewEnvironments = overviewRuntime?.environments ?? []
-  const attentionEnvironments = overviewEnvironments.filter((environment) =>
-    ['danger', 'warning'].includes(environmentRuntimeStatus(environment).tone),
-  )
-  const environmentOverviewContents = (
-    <div className="soha-application-overview">
-      <div className="soha-overview-metric-grid">
-        <OverviewMetricCard
-          label="服务"
-          value={servicesQuery.isError ? '不可用' : services.length}
-          loading={servicesQuery.isLoading}
-          helper="应用中的服务定义"
-        />
-        <OverviewMetricCard
-          label="环境"
-          value={environmentQuery.isError ? '不可用' : environments.length}
-          loading={environmentQuery.isPending}
-          helper="可访问的应用环境"
-        />
-        <OverviewMetricCard
-          label="运行需关注"
-          value={overviewQuery.isError ? '不可用' : attentionEnvironments.length}
-          loading={overviewQuery.isPending}
-          tone={attentionEnvironments.length ? 'warning' : 'default'}
-          helper="异常或部分就绪的环境"
-        />
-        <OverviewMetricCard
-          label="最新版本包"
-          value={detailQuery.isError ? '不可用' : detail?.latestBundle?.version || '—'}
-          loading={detailQuery.isLoading}
-          helper={
-            detail?.latestBundle ? formatDateTime(detail.latestBundle.createdAt) : '尚无版本包记录'
-          }
-        />
-      </div>
-      <Card
-        title="环境与版本"
-        extra={
-          <Button type="link" onClick={() => setActiveTab('services')}>
-            查看环境
-          </Button>
-        }
-      >
-        {overviewQuery.isPending ? (
-          <ManagementState bordered={false} compact kind="loading" title="正在加载运行态" />
-        ) : !overviewRuntime && overviewQuery.isError ? (
-          <ManagementState
-            bordered={false}
-            compact
-            kind={queryAccessDenied(overviewQuery) ? 'no-permission' : 'error'}
-            title="运行态加载失败"
-            description="应用基础信息仍可使用，可重试获取环境与服务状态。"
-            actions={
-              queryAccessDenied(overviewQuery) ? undefined : (
-                <Button onClick={() => void overviewQuery.refetch()}>重试运行态</Button>
-              )
-            }
-          />
-        ) : (
-          <DeliveryTable
-            rowKey="applicationEnvironmentId"
-            pagination={false}
-            enableDensity={false}
-            showColumnSettings={false}
-            dataSource={overviewEnvironments}
-            empty={
-              <ManagementState
-                compact
-                bordered={false}
-                kind="not-configured"
-                title="暂无应用环境"
-                description="在环境配置中接入测试、预发或生产环境。"
-              />
-            }
-            columns={[
-              {
-                title: '环境',
-                key: 'name',
-                render: (_: unknown, environment: ApplicationRuntimeEnvironment) => (
-                  <Link
-                    to={applicationWorkspacePath(
-                      application.id,
-                      'services',
-                      environment.applicationEnvironmentId,
-                    )}
-                  >
-                    {environment.environmentName ||
-                      environment.environmentKey ||
-                      environment.environmentId}
-                  </Link>
-                ),
-              },
-              {
-                title: '运行状态',
-                key: 'health',
-                render: (_: unknown, environment: ApplicationRuntimeEnvironment) => {
-                  const status = environmentRuntimeStatus(environment)
-                  return <StatusTag value={status.value} label={status.label} />
-                },
-              },
-              {
-                title: '运行实例',
-                key: 'count',
-                render: (_: unknown, environment: ApplicationRuntimeEnvironment) =>
-                  environment.status === 'unavailable'
-                    ? '不可用'
-                    : (environment.workloads ?? []).length,
-              },
-              {
-                title: '最近版本包',
-                key: 'version',
-                render: (_: unknown, environment: ApplicationRuntimeEnvironment) =>
-                  bindingSummaryById[environment.applicationEnvironmentId]?.latestBundle?.version ||
-                  '—',
-              },
-              {
-                title: '最近交付',
-                key: 'delivery',
-                render: (_: unknown, environment: ApplicationRuntimeEnvironment) => {
-                  const binding = bindingSummaryById[environment.applicationEnvironmentId]
-                  const status = summarizeBindingStatus(binding)
-                  return (
-                    <StatusTag
-                      value={status}
-                      label={status === 'unknown' ? '尚无记录' : undefined}
-                    />
-                  )
-                },
-              },
-              {
-                ...tableColumnPresets.action,
-                title: '操作',
-                key: 'actions',
-                render: (_: unknown, environment: ApplicationRuntimeEnvironment) => (
-                  <TableRowActionMenu
-                    targetLabel={
-                      environment.environmentName ||
-                      environment.environmentKey ||
-                      environment.applicationEnvironmentId
-                    }
-                    items={[
-                      {
-                        key: 'verify',
-                        label: '测试验证',
-                        icon: <ArrowRightOutlined />,
-                        onClick: () =>
-                          setActiveTab('verification', environment.applicationEnvironmentId),
-                      },
-                    ]}
-                  />
-                ),
-              },
-            ]}
-          />
-        )}
-      </Card>
-    </div>
-  )
-  const applicationEnvironmentOverview = (
-    <details
-      className="soha-application-inline-disclosure"
-      onToggle={(event) =>
-        setOverviewApplicationId(event.currentTarget.open ? application.id : undefined)
-      }
-    >
-      <summary>查看环境运行概览</summary>
-      {showOverview ? environmentOverviewContents : null}
-    </details>
-  )
 
   const handledRequest = useRef<SettingsRequest>()
   useEffect(() => {
@@ -657,351 +412,28 @@ export function ApplicationSettingsStage({
     switch (settingsKey || 'application') {
       case 'application':
         return (
-          <Tabs
-            className="soha-application-service-settings-tabs"
-            activeKey={serviceSettingsTab}
-            onChange={setServiceSettingsTab}
-            items={[
-              {
-                key: 'services',
-                label: '服务组件',
-                children: (
-                  <section className="soha-application-settings-summary soha-application-service-config-section">
-                    <div className="soha-service-settings-toolbar">
-                      {canCreateService ? (
-                        <Button
-                          type="primary"
-                          icon={<PlusOutlined />}
-                          onClick={() => openServiceModal()}
-                        >
-                          新建服务
-                        </Button>
-                      ) : null}
-                    </div>
-                    <ReadFeedback query={serviceSettingsQuery} label="服务档案" />
-                    {serviceSettings.length > 0 ? (
-                      <ul className="soha-service-settings-list" aria-label="服务配置列表">
-                        {serviceSettings.map((service) => {
-                          const repository = repositories.find(
-                            (item) => item.id === service.repositoryId,
-                          )
-                          const buildSource = application.buildSources?.find(
-                            (item) => item.id === service.buildSourceId,
-                          )
-                          const targets = bindings
-                            .flatMap((binding) => binding.targets ?? [])
-                            .filter((target) => target.metadata?.serviceId === service.id)
-                          const helm = targets.find((target) => target.helm)
-                          const source = targets.find(
-                            (target) => target.metadata?.importSource === 'kubernetes',
-                          )
-                          const summary = helm
-                            ? `Helm · ${helm.helm?.source.chart || helm.workloadName}`
-                            : source
-                              ? `${source.workloadKind} / ${source.workloadName} · ${source.namespace || '集群范围'}`
-                              : [
-                                  repository?.name || service.repositoryPath,
-                                  buildSource?.name,
-                                  service.containers?.[0]?.imageRepository,
-                                ]
-                                  .filter(Boolean)
-                                  .join(' · ') || '尚未配置来源'
-                          return (
-                            <li key={service.id}>
-                              <div className="soha-service-settings-list__identity">
-                                <div>
-                                  <Text strong>{service.name}</Text>
-                                  <MetadataTag label={serviceKindLabel(service.serviceKind)} />
-                                  <StatusTag value={service.enabled ? 'enabled' : 'disabled'} />
-                                </div>
-                                <Text type="secondary" title={summary}>
-                                  {summary}
-                                </Text>
-                              </div>
-                              <Space size={2}>
-                                {canUpdateService ? (
-                                  <ManagementIconButton
-                                    aria-label={`编辑服务 ${service.name}`}
-                                    icon={<EditOutlined />}
-                                    size="small"
-                                    tooltip="编辑服务"
-                                    onClick={() => openServiceModal(service)}
-                                  />
-                                ) : null}
-                                <ManagementIconButton
-                                  aria-label={`查看服务 ${service.name}`}
-                                  icon={<ArrowRightOutlined />}
-                                  size="small"
-                                  tooltip="查看服务"
-                                  onClick={() => setFocusedService(service.id)}
-                                />
-                              </Space>
-                            </li>
-                          )
-                        })}
-                      </ul>
-                    ) : serviceSettingsQuery.isSuccess ? (
-                      <ManagementState
-                        bordered={false}
-                        compact
-                        kind="not-configured"
-                        description="尚未配置服务。"
-                      />
-                    ) : null}
-                  </section>
-                ),
-              },
-              {
-                key: 'repositories',
-                label: '代码仓库',
-                children: (
-                  <DeliveryTable
-                    title="共享代码仓库"
-                    actions={
-                      canManageRepositories ? (
-                        <Button
-                          type="primary"
-                          icon={<PlusOutlined />}
-                          onClick={() => openRepositoryModal()}
-                        >
-                          添加仓库
-                        </Button>
-                      ) : null
-                    }
-                    rowKey="id"
-                    pagination={false}
-                    dataSource={repositories}
-                    loading={repositoriesQuery.isLoading}
-                    columns={[
-                      {
-                        title: '名称',
-                        dataIndex: 'name',
-                        render: (name: string, record: DeliveryRepository) =>
-                          canManageRepositories ? (
-                            <Button
-                              type="link"
-                              style={{ padding: 0, height: 'auto', fontWeight: 600 }}
-                              onClick={() => openRepositoryModal(record.id)}
-                            >
-                              {name}
-                            </Button>
-                          ) : (
-                            <strong>{name}</strong>
-                          ),
-                      },
-                      {
-                        title: '提供方',
-                        dataIndex: 'provider',
-                        render: (value: string) => <MetadataTag label={value} />,
-                      },
-                      { title: '路径', dataIndex: 'path' },
-                      { title: '默认分支', dataIndex: 'defaultBranch' },
-                      { title: '协议', dataIndex: 'protocol' },
-                      ...(canManageRepositories
-                        ? [
-                            {
-                              ...tableColumnPresets.action,
-                              title: '操作',
-                              key: 'actions',
-                              dataIndex: 'id',
-                              render: (id: string, record: DeliveryRepository) => (
-                                <TableRowActionMenu
-                                  targetLabel={record.name}
-                                  items={[
-                                    {
-                                      key: 'edit',
-                                      label: '编辑代码仓库',
-                                      icon: <EditOutlined />,
-                                      onClick: () => openRepositoryModal(id),
-                                    },
-                                    { type: 'divider' },
-                                    {
-                                      key: 'delete',
-                                      label: '删除代码仓库',
-                                      icon: <DeleteOutlined />,
-                                      danger: true,
-                                      onClick: () => {
-                                        modal.confirm({
-                                          title: '确认删除该代码仓库？',
-                                          content: `代码仓库：${record.name}`,
-                                          okText: '确认删除',
-                                          okButtonProps: { danger: true },
-                                          onOk: () => deleteRepositoryMutation.mutate(id),
-                                        })
-                                      },
-                                    },
-                                  ]}
-                                />
-                              ),
-                            },
-                          ]
-                        : []),
-                    ]}
-                  />
-                ),
-              },
-              {
-                key: 'builds',
-                label: '构建定义',
-                children: (
-                  <>
-                    <DeliveryTable
-                      title="共享构建定义"
-                      actions={
-                        managementState.canUpdateApplication ? (
-                          <Button
-                            type="primary"
-                            icon={<PlusOutlined />}
-                            onClick={() => openBuildSourceModal()}
-                          >
-                            添加构建
-                          </Button>
-                        ) : null
-                      }
-                      rowKey="id"
-                      pagination={false}
-                      dataSource={application.buildSources ?? []}
-                      columns={[
-                        {
-                          title: '名称',
-                          dataIndex: 'name',
-                          render: (name: string, record: BuildSource) =>
-                            managementState.canUpdateApplication ? (
-                              <Button
-                                type="link"
-                                style={{ padding: 0, height: 'auto', fontWeight: 600 }}
-                                onClick={() => openBuildSourceModal(record)}
-                              >
-                                {name}
-                              </Button>
-                            ) : (
-                              <strong>{name}</strong>
-                            ),
-                        },
-                        {
-                          title: '类型',
-                          dataIndex: 'type',
-                          render: (_: unknown, record: BuildSource) => (
-                            <MetadataTag label={summarizeBuildSource(record)} />
-                          ),
-                        },
-                        {
-                          title: '镜像',
-                          dataIndex: 'buildImage',
-                          render: (value: string) => value || '-',
-                        },
-                        {
-                          title: '默认 Tag',
-                          dataIndex: 'defaultTag',
-                          render: (value: string) => value || '-',
-                        },
-                        {
-                          title: '默认',
-                          dataIndex: 'isDefault',
-                          render: (value: boolean) => (
-                            <StatusTag value={value ? 'enabled' : 'disabled'} />
-                          ),
-                        },
-                        {
-                          title: '启用',
-                          dataIndex: 'enabled',
-                          render: (value: boolean) => (
-                            <StatusTag value={value ? 'enabled' : 'disabled'} />
-                          ),
-                        },
-                        ...(managementState.canUpdateApplication
-                          ? [
-                              {
-                                ...tableColumnPresets.action,
-                                title: '操作',
-                                key: 'actions',
-                                dataIndex: 'id',
-                                render: (id: string, record: BuildSource) => {
-                                  const buildLocked =
-                                    managementState.updateAppMutation.isPending ||
-                                    writeOutcomeUnknown(managementState.updateAppMutation.error)
-                                  const templateId =
-                                    record.type === 'platform_build_template' &&
-                                    typeof record.config?.buildTemplateId === 'string'
-                                      ? record.config.buildTemplateId
-                                      : ''
-                                  return (
-                                    <TableRowActionMenu
-                                      targetLabel={record.name}
-                                      items={[
-                                        templateId
-                                          ? {
-                                              key: 'adopt-template',
-                                              label: '采用构建模板版本',
-                                              icon: <DiffOutlined />,
-                                              onClick: () =>
-                                                setBuildTemplateUpdateTargetId(templateId),
-                                            }
-                                          : null,
-                                        {
-                                          key: 'edit',
-                                          label: '编辑构建源',
-                                          icon: <EditOutlined />,
-                                          onClick: () => openBuildSourceModal(record),
-                                        },
-                                        { type: 'divider' },
-                                        {
-                                          key: 'delete',
-                                          label: '删除构建源',
-                                          icon: <DeleteOutlined />,
-                                          danger: true,
-                                          disabled: buildLocked,
-                                          onClick: () => {
-                                            modal.confirm({
-                                              title: '确认删除该构建源？',
-                                              content: `构建源：${record.name}`,
-                                              okText: '确认删除',
-                                              okButtonProps: { danger: true },
-                                              onOk: () => {
-                                                if (
-                                                  managementState.updateAppMutation.isPending ||
-                                                  writeOutcomeUnknown(
-                                                    managementState.updateAppMutation.error,
-                                                  )
-                                                )
-                                                  return
-                                                managementState.updateAppMutation.mutate({
-                                                  id: application.id,
-                                                  payload: {
-                                                    ...application,
-                                                    buildSources: (
-                                                      application.buildSources ?? []
-                                                    ).filter((item) => item.id !== id),
-                                                  },
-                                                })
-                                              },
-                                            })
-                                          },
-                                        },
-                                      ]}
-                                    />
-                                  )
-                                },
-                              },
-                            ]
-                          : []),
-                      ]}
-                    />
-                    <TemplateUpdateEntry
-                      kind="build"
-                      templateId={buildTemplateUpdateTargetId}
-                      applicationId={application.id}
-                      hideTrigger
-                      open={Boolean(buildTemplateUpdateTargetId)}
-                      onOpenChange={(next) => {
-                        if (!next) setBuildTemplateUpdateTargetId('')
-                      }}
-                      label="采用构建模板版本"
-                    />
-                  </>
-                ),
-              },
-            ]}
+          <ApplicationServicesConfigPanel
+            application={application}
+            serviceSettingsTab={serviceSettingsTab}
+            onChangeServiceSettingsTab={setServiceSettingsTab}
+            serviceSettings={serviceSettings}
+            serviceSettingsQuery={serviceSettingsQuery}
+            repositories={repositories}
+            repositoriesQuery={repositoriesQuery}
+            bindings={bindings}
+            canCreateService={canCreateService}
+            canUpdateService={canUpdateService}
+            canManageRepositories={canManageRepositories}
+            canUpdateApplication={managementState.canUpdateApplication}
+            updateAppMutation={managementState.updateAppMutation}
+            deleteRepositoryMutation={deleteRepositoryMutation}
+            modal={modal}
+            buildTemplateUpdateTargetId={buildTemplateUpdateTargetId}
+            onChangeBuildTemplateUpdateTargetId={setBuildTemplateUpdateTargetId}
+            onOpenServiceModal={openServiceModal}
+            onFocusService={setFocusedService}
+            onOpenRepositoryModal={openRepositoryModal}
+            onOpenBuildSourceModal={(source) => openBuildSourceModal(source)}
           />
         )
       case 'environment-bindings':
@@ -1020,7 +452,11 @@ export function ApplicationSettingsStage({
                     onClick={() => void managementState.bindingsQuery.refetch()}
                   />
                   {managementState.canCreateBinding ? (
-                    <Button type="primary" icon={<PlusOutlined />} onClick={openBindingCreate}>
+                    <Button
+                      type="primary"
+                      icon={<AnimatedIcon name="plus" />}
+                      onClick={openBindingCreate}
+                    >
                       新增环境
                     </Button>
                   ) : null}
@@ -1050,7 +486,7 @@ export function ApplicationSettingsStage({
                         <Space size={4}>
                           <ManagementIconButton
                             aria-label="查看运行态"
-                            icon={<ArrowRightOutlined />}
+                            icon={<AnimatedIcon name="arrow-right" />}
                             size="small"
                             tooltip="运行态"
                             onClick={() => setActiveTab('services', record.id)}
@@ -1058,7 +494,7 @@ export function ApplicationSettingsStage({
                           {managementState.canUpdateBinding ? (
                             <ManagementIconButton
                               aria-label="编辑绑定"
-                              icon={<EditOutlined />}
+                              icon={<AnimatedIcon name="pencil" />}
                               size="small"
                               tooltip="编辑"
                               onClick={() => openBindingEdit(record)}
@@ -1085,7 +521,7 @@ export function ApplicationSettingsStage({
                               <ManagementIconButton
                                 aria-label="删除绑定"
                                 danger
-                                icon={<DeleteOutlined />}
+                                icon={<AnimatedIcon name="trash-2" />}
                                 size="small"
                                 tooltip="删除"
                               />
@@ -1175,7 +611,6 @@ export function ApplicationSettingsStage({
                   render: (_: string, record: DeliveryApplicationBindingSummary) =>
                     record.environmentName || record.environmentKey || record.environmentId,
                 },
-
                 {
                   title: '动作',
                   dataIndex: 'actionKind',
@@ -1205,7 +640,20 @@ export function ApplicationSettingsStage({
                 },
               ]}
             />
-            {applicationEnvironmentOverview}
+            <ApplicationOverviewPanel
+              application={application}
+              showOverview={showOverview}
+              onToggleOverview={(open) => setOverviewApplicationId(open ? application.id : undefined)}
+              services={services}
+              servicesQuery={servicesQuery}
+              environments={environments}
+              environmentQuery={environmentQuery}
+              overviewQuery={overviewQuery}
+              detail={detail}
+              detailQuery={detailQuery}
+              bindingSummaryById={bindingSummaryById}
+              onSetActiveTab={setActiveTab}
+            />
           </div>
         )
       case 'permissions':
@@ -1276,6 +724,7 @@ export function ApplicationSettingsStage({
         return null
     }
   }
+
   return (
     <>
       {!buildSourceModalVisible && !managementState.appModalVisible ? (
@@ -1291,15 +740,16 @@ export function ApplicationSettingsStage({
       ) : null}
       <ReadFeedback query={detailQuery} label="应用配置" />
 
-      <Drawer
-        classNames={{ header: 'soha-settings-drawer-header' }}
-        className="soha-application-settings-drawer"
+      <SplitInspector
+        width={440}
+        defaultWide
+        destroyOnHidden
         title={
           <div className="soha-settings-drawer-title">
             {serviceModalVisible ? (
               <Button
                 type="text"
-                icon={<ArrowLeftOutlined />}
+                icon={<AnimatedIcon name="arrow-left" />}
                 aria-label="返回服务与构建"
                 onClick={() =>
                   requestSettingsChange(() => {
@@ -1320,10 +770,8 @@ export function ApplicationSettingsStage({
             </Text>
           </div>
         }
-        closable={{ placement: 'end' }}
         open={Boolean(settingsKey) || serviceModalVisible}
-        size="min(1040px, 100vw)"
-        destroyOnHidden
+        dataTestId="delivery-app-settings-inspector"
         onClose={() =>
           requestSettingsChange(() => {
             setServiceModalVisible(false)
@@ -1405,176 +853,30 @@ export function ApplicationSettingsStage({
             </Suspense>
           </section>
         </div>
-      </Drawer>
-      <Modal
-        title={
-          editingRepositoryId
-            ? '编辑代码仓库'
-            : repositoryBindingTarget !== null
-              ? '从代码源接入仓库'
-              : '添加代码仓库'
-        }
-        open={repositoryModalVisible}
-        footer={null}
-        destroyOnHidden
-        width={720}
-        onCancel={() => {
-          closeRepositoryModal()
-        }}
-      >
-        <Form
-          form={repositoryForm}
-          layout="vertical"
-          onFinish={(values) => {
-            const payload = {
-              ...values,
-              applicationIds: [applicationId],
-              gitlabProjectId: values.provider === 'gitlab' ? values.gitlabProjectId : undefined,
-            }
-            if (editingRepositoryId)
-              updateRepositoryMutation.mutate({ id: editingRepositoryId, payload })
-            else createRepositoryMutation.mutate(payload)
-          }}
-        >
-          <RepositoryFields form={repositoryForm} active={repositoryModalVisible} />
-          <div className="soha-form-actions">
-            <Button onClick={closeRepositoryModal}>取消</Button>
-            <Button
-              htmlType="submit"
-              type="primary"
-              loading={createRepositoryMutation.isPending || updateRepositoryMutation.isPending}
-            >
-              保存
-            </Button>
-          </div>
-        </Form>
-      </Modal>
-      <Modal
-        title={editingBuildSourceId ? '编辑构建' : '添加构建'}
-        open={buildSourceModalVisible}
-        footer={
-          <Space size={8}>
-            <Button onClick={() => setBuildSourceModalVisible(false)}>取消</Button>
-            <Button
-              onClick={() => buildSourceForm.submit()}
-              type="primary"
-              disabled={writeOutcomeUnknown(managementState.updateAppMutation.error)}
-              loading={managementState.updateAppMutation.isPending}
-            >
-              保存
-            </Button>
-          </Space>
-        }
-        centered
-        className="soha-build-config-modal"
-        classNames={{
-          container: 'soha-build-config-modal__container',
-          body: 'soha-build-config-modal__body',
-          header: 'soha-build-config-modal__header',
-          footer: 'soha-build-config-modal__footer',
-        }}
-        destroyOnHidden
-        width={920}
-        onCancel={() => {
-          setBuildSourceModalVisible(false)
-          setEditingBuildSourceId('')
-          setBuildSourceDraft(null)
-          buildSourceForm.resetFields()
-        }}
-      >
-        <MutationFeedback
-          operations={[
-            {
-              mutation: managementState.updateAppMutation,
-              label: '保存构建配置',
-              target: managementState.updateAppMutation.variables?.id,
-            },
-          ]}
-        />
-        <Form
-          form={buildSourceForm}
-          layout="vertical"
-          initialValues={buildSourceDraft ?? undefined}
-          onFinish={() => {
-            if (
-              appConfigSubmitting.current ||
-              managementState.updateAppMutation.isPending ||
-              writeOutcomeUnknown(managementState.updateAppMutation.error)
-            )
-              return
-            appConfigSubmitting.current = true
-            const values = buildSourceForm.getFieldsValue(true) as BuildSourceFormValues
-            const snapshot = buildSourceApplication ?? application
-            const sources = [...(snapshot.buildSources ?? [])]
-            const repositoryBindings = buildRepositoryBindings(values)
-            const source = {
-              ...values,
-              id: editingBuildSourceId || `source-${Date.now()}`,
-              config: {
-                ...values.config,
-                repositoryId: repositoryBindings[0]?.repositoryId,
-                repositoryBindings,
-              },
-            }
-            const normalized = (
-              source.isDefault ? sources.map((item) => ({ ...item, isDefault: false })) : sources
-            )
-              .filter((item) => item.id !== source.id)
-              .concat(source as BuildSource)
-            managementState.updateAppMutation.mutate(
-              {
-                id: application.id,
-                payload: {
-                  ...snapshot,
-                  expectedVersion: snapshot.version,
-                  buildSources: normalized,
-                },
-              },
-              {
-                onSettled: () => {
-                  appConfigSubmitting.current = false
-                },
-                onSuccess: () => {
-                  setBuildSourceModalVisible(false)
-                  setEditingBuildSourceId('')
-                  setBuildSourceDraft(null)
-                  buildSourceForm.resetFields()
-                },
-              },
-            )
-          }}
-        >
-          {isApiError(managementState.updateAppMutation.error) &&
-          (managementState.updateAppMutation.error.status === 409 ||
-            writeOutcomeUnknown(managementState.updateAppMutation.error)) ? (
-            <ContextFeedback
-              type="warning"
-              title={
-                writeOutcomeUnknown(managementState.updateAppMutation.error)
-                  ? '保存结果待核对'
-                  : '应用配置已被其他人更新'
-              }
-              description="当前草稿已保留。重新加载会放弃本次修改并载入最新配置。"
-              action={
-                <Button
-                  loading={reloadBuildSource.isPending}
-                  onClick={() => reloadBuildSource.mutate()}
-                >
-                  重新加载构建
-                </Button>
-              }
-            />
-          ) : null}
-          <BuildSourceFields
-            applicationId={applicationId}
-            form={buildSourceForm}
-            repositories={repositories}
-            repositoriesLoading={repositoriesQuery.isFetching}
-            onConnectRepository={(index) => openRepositoryModal('', index)}
-          />
-        </Form>
-      </Modal>
-      <ApplicationCenterModals state={managementState} />
+      </SplitInspector>
+      <SettingsModals
+        applicationId={applicationId}
+        application={application}
+        repositories={repositories}
+        repositoriesLoading={repositoriesQuery.isFetching}
+        managementState={managementState}
+        repositoryModalVisible={repositoryModalVisible}
+        editingRepositoryId={editingRepositoryId}
+        repositoryBindingTarget={repositoryBindingTarget}
+        repositoryForm={repositoryForm}
+        createRepositoryMutation={createRepositoryMutation}
+        updateRepositoryMutation={updateRepositoryMutation}
+        onCloseRepositoryModal={closeRepositoryModal}
+        onOpenRepositoryModal={openRepositoryModal}
+        buildSourceModalVisible={buildSourceModalVisible}
+        editingBuildSourceId={editingBuildSourceId}
+        buildSourceDraft={buildSourceDraft}
+        buildSourceApplication={buildSourceApplication}
+        buildSourceForm={buildSourceForm}
+        appConfigSubmitting={appConfigSubmitting}
+        reloadBuildSource={reloadBuildSource}
+        onCloseBuildSourceModal={closeBuildSourceModal}
+      />
     </>
   )
 }

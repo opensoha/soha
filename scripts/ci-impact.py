@@ -71,7 +71,7 @@ def select(data):
             "README.md", "README-cn.md", "CHANGELOG.md", "LICENSE", "LICENSE.md",
         }:
             continue
-        if path.startswith("web/"):
+        if path.startswith(("web/", "packages/chat-ui/")):
             result.update(core=True, web=True)
         elif path.startswith("cli/"):
             result["cli"] = True

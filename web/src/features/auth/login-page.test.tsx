@@ -12,13 +12,13 @@ import {
   fetchAuthProviders,
   fetchLoginOptions,
   fetchPermissionSnapshot,
+  loginWithPassword,
   restoreAuthSession,
 } from '@/features/auth/auth-api'
 import { authKeys } from '@/features/auth/keys'
 import { useAuthStore } from '@/stores/auth-store'
 import { usePreferencesStore } from '@/stores/preferences-store'
 import type { User } from '@/types'
-import { defaultBrandingSettings } from '@/utils/branding'
 
 vi.mock('@/features/auth/auth-api', async () => {
   const actual = await vi.importActual<typeof import('@/features/auth/auth-api')>(
@@ -41,6 +41,7 @@ vi.mock('@/features/auth/auth-api', async () => {
 vi.mock('@/stores/preferences-store', () => {
   const state = {
     currentWorkspace: 'resource',
+    localeCode: 'zh_CN',
     setThemeMode: vi.fn(),
     themeMode: 'light',
   }
@@ -51,21 +52,6 @@ vi.mock('@/stores/preferences-store', () => {
     ),
   }
 })
-
-vi.mock('@/utils/branding', async () => ({
-  ...(await vi.importActual<typeof import('@/utils/branding')>('@/utils/branding')),
-  applyBrandingSettings: vi.fn(),
-  persistBrandingSettings: vi.fn(),
-  readStoredBrandingSettings: () => ({
-    appTitle: 'Soha',
-    collapsedLogoUrl: '',
-    expandedLogoUrl: '',
-    faviconUrl: '',
-    loginLogoUrl: '',
-    sidebarTitle: 'Soha',
-    slogan: '让平台协作更简单',
-  }),
-}))
 
 let containers: HTMLDivElement[] = []
 let roots: Array<ReturnType<typeof createRoot>> = []
@@ -214,21 +200,26 @@ describe('login page', () => {
     const container = await renderLoginPage()
 
     expect(container.querySelector('.soha-auth-copyright')?.textContent).toBe(
-      '© 2026 Soha 版权所有，由项目贡献者设计与开发。',
+      '© 2026 OpenSoha 版权所有，由项目贡献者设计与开发。',
     )
   })
 
-  it('shows the official wordmark above the single login form without particles', async () => {
+  it('shows the fixed Soha mark and title above the single login form with ambient sky canvas', async () => {
     const container = await renderLoginPage()
 
-    expect(container.querySelector('main header h1 img')).toMatchObject({
-      alt: 'OpenSoha',
-      src: expect.stringMatching(/\/opensoha-wordmark-blue\.svg$/),
+    expect(container.querySelector<HTMLImageElement>('main header .soha-auth-brand-logo-img')).toMatchObject({
+      alt: '',
+      src: expect.stringMatching(/\/logo\.svg$/),
     })
+    expect(container.querySelector('main header h1')?.textContent).toBe('Soha')
     expect(container.querySelectorAll('h1')).toHaveLength(1)
-    expect(container.querySelector('main header p')?.textContent).toBe('让平台协作更简单')
+    expect(container.querySelector('main header p')?.textContent).toBe(
+      '让人手有限的团队，更轻松地管理、维护和保障业务运行。',
+    )
     expect(container.querySelectorAll('form')).toHaveLength(1)
-    expect(container.querySelector('canvas')).toBeNull()
+    const skyCanvas = container.querySelector('canvas[data-testid="ambient-sky-login"]')
+    expect(skyCanvas).not.toBeNull()
+    expect(skyCanvas?.getAttribute('aria-hidden')).toBe('true')
     expect(container.querySelector('.soha-auth-provider-list')).toBeNull()
   })
 
@@ -292,99 +283,80 @@ describe('login page', () => {
     expect(providerButtons[5]?.querySelector('img')?.getAttribute('src')).toBe(dingTalkIconUrl)
   })
 
-  it('uses the default positioning when the server slogan is empty', async () => {
-    vi.mocked(fetchLoginOptions).mockResolvedValue({
-      branding: {
-        ...defaultBrandingSettings,
-        slogan: '',
-      },
-      verification: { sliderEnabled: false },
-    })
-
-    const container = await renderLoginPage({ prefetchLoginOptions: true })
-
-    expect(container.querySelector('h1 img')?.getAttribute('alt')).toBe('OpenSoha')
-    expect(container.querySelector('.soha-auth-slogan')?.textContent).toBe(
-      '让人手有限的团队，更轻松地管理、维护和保障业务运行。',
-    )
-  })
-
-  it.each(['light', 'dark'] as const)(
-    'uses public server branding in %s mode before login',
-    async (mode) => {
-      usePreferencesStore.getState().themeMode = mode
-      vi.mocked(fetchLoginOptions).mockResolvedValue({
-        branding: {
-          appTitle: 'shanchui console',
-          collapsedLogoUrl: 'https://cdn.example.com/icon.svg',
-          expandedLogoUrl: 'https://cdn.example.com/sidebar-logo.svg',
-          darkExpandedLogoUrl: 'https://cdn.example.com/sidebar-dark.svg',
-          darkCollapsedLogoUrl: 'https://cdn.example.com/icon-dark.svg',
-          faviconUrl: '',
-          loginLogoUrl: 'https://cdn.example.com/login-logo.svg',
-          sidebarTitle: 'shanchui',
-          slogan: 'shanshui',
-        },
-        verification: { sliderEnabled: false },
-      })
-
-      const container = await renderLoginPage({ prefetchLoginOptions: true })
-
-      expect(fetchLoginOptions).toHaveBeenCalledOnce()
-      expect(container.querySelector('h1')?.textContent).toBe('shanchui')
-      expect(container.querySelector('.soha-auth-brand-name')?.textContent).toBe('shanchui')
-      expect(container.querySelector('.soha-auth-slogan')?.textContent).toBe('shanshui')
-      expect(container.textContent).not.toContain('shanchui console')
-      expect(container.querySelectorAll('h1')).toHaveLength(1)
-      expect(container.querySelector<HTMLImageElement>('.soha-auth-brand-logo-img')).toMatchObject({
-        alt: '',
-        src:
-          mode === 'dark'
-            ? 'https://cdn.example.com/icon-dark.svg'
-            : 'https://cdn.example.com/icon.svg',
-      })
-      expect(container.querySelectorAll('img')).toHaveLength(1)
-      expect(
-        container.querySelector('img[src="https://cdn.example.com/login-logo.svg"]'),
-      ).toBeNull()
-    },
-  )
-
-  it('keeps long custom branding and labelled password-manager inputs available together', async () => {
-    const name = '企业研发与业务支持团队运维协作平台'
-    const slogan = '从日常维护到跨团队协作\n让有限的人手从容应对不断发展的业务需要。'
-    vi.mocked(fetchLoginOptions).mockResolvedValue({
-      branding: { ...defaultBrandingSettings, sidebarTitle: name, slogan },
-      verification: { sliderEnabled: false },
-    })
-
-    const container = await renderLoginPage({ prefetchLoginOptions: true })
-    const username = container.querySelector<HTMLInputElement>('input[autocomplete="username"]')
-    const password = container.querySelector<HTMLInputElement>(
-      'input[autocomplete="current-password"]',
-    )
-
-    expect(container.querySelector('h1')?.textContent).toBe(name)
-    expect(container.querySelector('.soha-auth-slogan')?.textContent).toBe(slogan)
-    expect(container.querySelector('h1 span')).toBeNull()
-    expect(container.querySelector('.soha-auth-brand-name')?.textContent).toBe(name)
-    expect(container.querySelector('.soha-auth-brand-logo-img')).toMatchObject({
-      src: expect.stringMatching(/\/opensoha-mark-blue\.svg$/),
-    })
-    expect(username).not.toBeNull()
-    expect(password?.type).toBe('password')
-    expect(container.querySelector(`label[for="${username?.id}"]`)?.textContent).toBe('用户名')
-    expect(container.querySelector(`label[for="${password?.id}"]`)?.textContent).toBe('密码')
-  })
-
-  it('retains required slider verification before submitting a password', async () => {
+  it('retains required slider verification and supports 20% arrow-key stepping', async () => {
     vi.mocked(fetchLoginOptions).mockResolvedValue({ verification: { sliderEnabled: true } })
 
     const container = await renderLoginPage({ prefetchLoginOptions: true })
 
-    expect(container.textContent).toContain('拖动滑块完成验证')
-    expect(container.querySelector('[role="slider"]')).not.toBeNull()
+    expect(container.textContent).toContain('向右滑动完成验证')
+    const sliders = container.querySelectorAll<HTMLElement>('[role="slider"]')
+    expect(sliders).toHaveLength(1)
+    expect(container.querySelector('.ant-slider')).toBeNull()
+    const sliderHandle = sliders[0]
+    expect(container.querySelector('.soha-auth-slider-hint')?.getAttribute('aria-live')).toBe(
+      'polite',
+    )
     expect(container.querySelector<HTMLButtonElement>('button[type="submit"]')?.disabled).toBe(true)
+
+    for (let step = 0; step < 2; step += 1) {
+      await act(async () => {
+        sliderHandle.dispatchEvent(
+          new KeyboardEvent('keydown', { key: 'ArrowRight', bubbles: true, cancelable: true }),
+        )
+      })
+      await flushReact()
+    }
+    expect(sliderHandle.getAttribute('aria-valuenow')).toBe('40')
+    expect(container.querySelector<HTMLButtonElement>('button[type="submit"]')?.disabled).toBe(true)
+
+    for (let step = 0; step < 3; step += 1) {
+      await act(async () => {
+        sliderHandle.dispatchEvent(
+          new KeyboardEvent('keydown', { key: 'ArrowRight', bubbles: true, cancelable: true }),
+        )
+      })
+      await flushReact()
+    }
+
+    expect(container.textContent).toContain('验证通过')
+    expect(sliderHandle.getAttribute('aria-valuenow')).toBe('100')
+    expect(container.querySelector<HTMLButtonElement>('button[type="submit"]')?.disabled).toBe(false)
+  })
+
+  it('prevents Enter submission while an IME composition session is active', async () => {
+    const container = await renderLoginPage()
+    const username = container.querySelector<HTMLInputElement>('input[autocomplete="username"]')
+    const password = container.querySelector<HTMLInputElement>('input[autocomplete="current-password"]')
+    expect(username).not.toBeNull()
+    expect(password).not.toBeNull()
+
+    const valueSetter = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')?.set
+    await act(async () => {
+      valueSetter?.call(username, 'admin')
+      username?.dispatchEvent(new Event('input', { bubbles: true }))
+      valueSetter?.call(password, 'secret')
+      password?.dispatchEvent(new Event('input', { bubbles: true }))
+      username?.dispatchEvent(new CompositionEvent('compositionstart', { bubbles: true }))
+    })
+    await flushReact()
+
+    const enterDuringIme = new KeyboardEvent('keydown', {
+      key: 'Enter',
+      bubbles: true,
+      cancelable: true,
+    })
+    await act(async () => {
+      username?.dispatchEvent(enterDuringIme)
+    })
+    await flushReact()
+
+    expect(enterDuringIme.defaultPrevented).toBe(true)
+    expect(loginWithPassword).not.toHaveBeenCalled()
+
+    await act(async () => {
+      username?.dispatchEvent(new CompositionEvent('compositionend', { bubbles: true }))
+    })
+    await flushReact()
   })
 
   it('disables submission when login options fail before any successful read', async () => {
@@ -500,7 +472,43 @@ describe('login page', () => {
 
     expect(container.querySelector('form')).not.toBeNull()
     expect(container.querySelector('input[autocomplete="username"]')).not.toBeNull()
+    expect(container.textContent).toContain('请重新验证身份')
     expect(container.textContent).not.toContain('landing page')
     expect(restoreAuthSession).not.toHaveBeenCalled()
+  })
+
+  it('auto-redirects to single enabled provider unless local=1 or reauth=1 is set', async () => {
+    vi.mocked(fetchLoginOptions).mockResolvedValue({
+      verification: { sliderEnabled: false },
+      autoRedirectSingleProvider: true,
+    })
+    vi.mocked(fetchAuthProviders).mockResolvedValue([
+      { id: 'feishu-1', name: '飞书', type: 'feishu', enabled: true },
+    ])
+    const originalLocation = window.location
+    const assign = vi.fn()
+    Object.defineProperty(window, 'location', {
+      configurable: true,
+      value: { ...originalLocation, assign, origin: 'http://localhost:5173' },
+    })
+    try {
+      const container = await renderLoginPage({ prefetchLoginOptions: true })
+      await vi.waitFor(() => {
+        expect(assign).toHaveBeenCalledWith('/api/v1/auth/login/feishu-1/start')
+      })
+      expect(container.textContent).toContain('正在前往 飞书 登录')
+
+      assign.mockClear()
+      await renderLoginPage({
+        initialPath: '/login?local=1',
+        prefetchLoginOptions: true,
+      })
+      expect(assign).not.toHaveBeenCalled()
+    } finally {
+      Object.defineProperty(window, 'location', {
+        configurable: true,
+        value: originalLocation,
+      })
+    }
   })
 })

@@ -1,6 +1,7 @@
+import { SplitInspector } from '@/components/split-card-drawer'
 import { ContextFeedback } from '@/components/context-feedback'
 import { useEffect, useState } from 'react'
-import { Button, Drawer, Form, Input, Popconfirm, Select, Space, Switch, Typography } from 'antd'
+import { Button, Form, Input, Popconfirm, Select, Space, Switch, Typography } from 'antd'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import type {
   DockerVolumeDLPContent,
@@ -30,8 +31,21 @@ import {
 import { useAuthStore } from '@/stores/auth-store'
 import { dockerKeys } from './keys'
 
-export function DockerContentDLP({ projectId }: { projectId: string }) {
-  const [open, setOpen] = useState(false)
+export function DockerContentDLP({
+  projectId,
+  open: openProp,
+  onOpenChange,
+}: {
+  projectId: string
+  open?: boolean
+  onOpenChange?: (open: boolean) => void
+}) {
+  const [internalOpen, setInternalOpen] = useState(false)
+  const open = openProp ?? internalOpen
+  const setOpen = (next: boolean) => {
+    onOpenChange?.(next)
+    if (openProp === undefined) setInternalOpen(next)
+  }
   const viewer = useAuthStore((s) => s.user?.userId ?? '')
   const permissionQuery = usePermissionSnapshot()
   const snapshot =
@@ -47,7 +61,9 @@ export function DockerContentDLP({ projectId }: { projectId: string }) {
   ].map((key) => hasPermission(snapshot, key))
   const { localeCode } = useI18n()
   const text = (zh: string, en: string) => (localeCode === 'zh_CN' ? zh : en)
-  useEffect(() => setOpen(false), [projectId])
+  useEffect(() => {
+    setInternalOpen(false)
+  }, [projectId])
   if (!permissions.slice(0, 4).some(Boolean)) return null
   return (
     <>
@@ -157,15 +173,17 @@ function DLPDrawer({
     revision === undefined ||
     revision !== policy.revision
   return (
-    <Drawer
+    <SplitInspector
       open
       destroyOnHidden
-      size={820}
+      width={400}
+      defaultWide
+      dataTestId="docker-dlp-policy-inspector"
       title={text('卷文件内容防护', 'Volume file content protection')}
+      canClose={() => !save.isPending && !publish.isPending}
       onClose={() => {
         if (!save.isPending && !publish.isPending) onClose()
       }}
-      closable={!save.isPending && !publish.isPending}
     >
       <Space orientation="vertical" size={16} style={{ width: '100%' }}>
         <Typography.Text>
@@ -474,6 +492,6 @@ function DLPDrawer({
           />
         ) : null}
       </Space>
-    </Drawer>
+    </SplitInspector>
   )
 }

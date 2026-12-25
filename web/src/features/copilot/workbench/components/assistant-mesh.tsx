@@ -1,17 +1,12 @@
+import { operationModalStyles, viewportModalStyle } from '@/components/modal-styles'
+import { SplitInspector } from '@/components/split-card-drawer'
 import { ContextFeedback } from '@/components/context-feedback'
 import { ReadFeedback } from '@/components/request-feedback'
 import { useOperationMutation } from '@/components/use-operation-mutation'
 import { api, ApiError } from '@/services/api-client'
 import { claimApiErrorPresentation } from '@/services/api-error'
 import { useAuthStore } from '@/stores/auth-store'
-import {
-  BookOutlined,
-  CloudUploadOutlined,
-  PlusOutlined,
-  ReloadOutlined,
-  SafetyCertificateOutlined,
-  ThunderboltOutlined,
-} from '@ant-design/icons'
+import { AnimatedIcon } from '@/components/animated-icon'
 import type {
   AssistantMeshActionRequest,
   AssistantMeshActionResult,
@@ -29,7 +24,6 @@ import {
   Button,
   Card,
   Collapse,
-  Drawer,
   Empty,
   Flex,
   Input,
@@ -44,7 +38,7 @@ import {
   Tooltip,
   Typography,
 } from 'antd'
-import { useEffect, useId, useMemo, useState } from 'react'
+import { useEffect, useId, useMemo, useRef, useState } from 'react'
 import { workbenchApi } from '../api'
 import { workbenchKeys } from '../keys'
 import { SkillRefSelect } from './skill-ref-select'
@@ -184,11 +178,15 @@ export function AssistantMesh({
   sessions,
   sessionId,
   openRequest,
+  dismissSignal = 0,
+  onOpenChange,
 }: {
   owner?: string
   sessions: Pick<WorkbenchSession, 'id' | 'title'>[]
   sessionId?: string
   openRequest?: AssistantMeshSkillReference & { nonce: number }
+  dismissSignal?: number
+  onOpenChange?: (open: boolean) => void
 }) {
   const queryClient = useQueryClient()
   const user = useAuthStore((state) => state.user)
@@ -213,6 +211,10 @@ export function AssistantMesh({
   const [mcpResourceId, setMcpResourceId] = useState('')
   const [requestedSkill, setRequestedSkill] = useState<typeof openRequest>()
   const meshInstance = useId()
+  const lastDismissSignal = useRef(dismissSignal)
+  const wasOpen = useRef(false)
+  const onOpenChangeRef = useRef(onOpenChange)
+  onOpenChangeRef.current = onOpenChange
   const [lastAction, setLastAction] = useState<AssistantMeshActionResult>()
   const [createOpen, setCreateOpen] = useState(false)
   const [createKind, setCreateKind] = useState<MeshKind>('skill')
@@ -323,6 +325,19 @@ export function AssistantMesh({
     setCreateOpen(false)
     setExtractOpen(false)
   }, [openRequest])
+
+  useEffect(() => {
+    if (dismissSignal === lastDismissSignal.current) return
+    lastDismissSignal.current = dismissSignal
+    setOpen(false)
+    setRequestedSkill(undefined)
+  }, [dismissSignal])
+
+  useEffect(() => {
+    if (open === wasOpen.current) return
+    wasOpen.current = open
+    onOpenChangeRef.current?.(open)
+  }, [open])
 
   useEffect(() => {
     if (!open) return
@@ -678,7 +693,7 @@ export function AssistantMesh({
           ) : null}
           {asset?.published ? (
             <Button
-              icon={<ThunderboltOutlined />}
+              icon={<AnimatedIcon name="zap" />}
               loading={actionMutation.isPending}
               disabled={actionMutation.blocked}
               onClick={() => submitTrial('run')}
@@ -714,7 +729,7 @@ export function AssistantMesh({
         type="text"
         aria-label="能力共享"
         className="soha-ai-rail-action soha-icon-trigger"
-        icon={<BookOutlined />}
+        icon={<AnimatedIcon name="book" />}
         onClick={() => setOpen(true)}
       />
     </Tooltip>
@@ -724,10 +739,13 @@ export function AssistantMesh({
     return (
       <>
         {trigger}
-        <Drawer
+        <SplitInspector
           key="suggested-skill"
           destroyOnHidden
-          size={960}
+          width={400}
+          defaultWide
+          dataTestId="copilot-assistant-mesh-skill-inspector"
+          ariaLabel="诊断 Skill"
           open={open}
           onClose={() => {
             setOpen(false)
@@ -736,7 +754,7 @@ export function AssistantMesh({
           title="诊断 Skill"
           extra={
             <Button
-              icon={<ReloadOutlined />}
+              icon={<AnimatedIcon name="refresh-cw" />}
               loading={detailQuery.isFetching}
               onClick={() => void refresh()}
             >
@@ -773,7 +791,7 @@ export function AssistantMesh({
               {actionReceipt}
             </Space>
           )}
-        </Drawer>
+        </SplitInspector>
       </>
     )
   }
@@ -781,10 +799,13 @@ export function AssistantMesh({
   return (
     <>
       {trigger}
-      <Drawer
+      <SplitInspector
         key="catalog"
         destroyOnHidden
-        size={960}
+        width={400}
+        defaultWide
+        dataTestId="copilot-assistant-mesh-inspector"
+        ariaLabel="能力共享"
         open={open}
         onClose={() => {
           setOpen(false)
@@ -792,7 +813,7 @@ export function AssistantMesh({
         }}
         title={
           <Flex align="center" gap={8}>
-            <BookOutlined />
+            <AnimatedIcon name="book" />
             <span>能力共享</span>
             <Text type="secondary" style={{ fontSize: 12, fontWeight: 400 }}>
               草稿 · 可见共享 · 发布审批
@@ -801,7 +822,7 @@ export function AssistantMesh({
         }
         extra={
           <Button
-            icon={<ReloadOutlined />}
+            icon={<AnimatedIcon name="refresh-cw" />}
             loading={listQuery.isFetching || detailQuery.isFetching}
             onClick={() => void refresh()}
           >
@@ -832,10 +853,10 @@ export function AssistantMesh({
                 options={KIND_OPTIONS}
                 onChange={(value) => setKindFilter(value as MeshKind | undefined)}
               />
-              <Button icon={<PlusOutlined />} onClick={() => setCreateOpen(true)}>
+              <Button icon={<AnimatedIcon name="plus" />} onClick={() => setCreateOpen(true)}>
                 新建
               </Button>
-              <Button icon={<CloudUploadOutlined />} onClick={() => setExtractOpen(true)}>
+              <Button icon={<AnimatedIcon name="cloud-upload" />} onClick={() => setExtractOpen(true)}>
                 从会话提炼
               </Button>
             </Space>
@@ -876,7 +897,7 @@ export function AssistantMesh({
                         <Tag>{KIND_LABEL[item.kind]}</Tag>
                       </Flex>
                     }
-                    style={active ? { borderColor: 'var(--ant-color-primary)' } : undefined}
+                    style={active ? { borderColor: 'var(--soha-primary)' } : undefined}
                   >
                     <Paragraph type="secondary" ellipsis={{ rows: 2 }} style={{ marginBottom: 8 }}>
                       {input?.body || '无内容'}
@@ -1165,7 +1186,7 @@ export function AssistantMesh({
                       size="small"
                       title={
                         <Space>
-                          <SafetyCertificateOutlined />
+                          <AnimatedIcon name="shield-check" />
                           <span>调用态</span>
                         </Space>
                       }
@@ -1345,7 +1366,7 @@ export function AssistantMesh({
             </div>
           </Flex>
         </Space>
-      </Drawer>
+      </SplitInspector>
 
       <Modal
         title="新建共享能力"
@@ -1356,6 +1377,9 @@ export function AssistantMesh({
         confirmLoading={createMutation.isPending}
         okButtonProps={{ disabled: createMutation.blocked }}
         width={720}
+        destroyOnHidden
+        style={viewportModalStyle}
+        styles={operationModalStyles}
       >
         <Space orientation="vertical" size={10} style={{ width: '100%' }}>
           {formError ? <ContextFeedback type="error" title={formError} /> : null}
@@ -1425,6 +1449,9 @@ export function AssistantMesh({
         confirmLoading={extractMutation.isPending}
         okButtonProps={{ disabled: extractMutation.blocked }}
         width={720}
+        destroyOnHidden
+        style={viewportModalStyle}
+        styles={operationModalStyles}
       >
         <Space orientation="vertical" size={10} style={{ width: '100%' }}>
           {formError ? <ContextFeedback type="error" title={formError} /> : null}

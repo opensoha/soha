@@ -16,6 +16,7 @@ import { WorkloadRefresh, useWorkloadRefresh } from '../shared/workload-refresh'
 import { WorkloadDetailEvents } from '../shared/detail-events'
 import { WorkloadPodsTable } from '../shared/workload-pods-table'
 import { usePodObservations } from '../shared/use-pod-observations'
+import { useWorkloadPodSessions, WorkloadPodSessionButtons } from '../shared/pod-session-actions'
 import { useWorkloadDetailActions } from '../shared/use-workload-detail-actions'
 import { workloadMutations } from '../shared/mutations'
 import { workloadKeys } from '../shared/keys'
@@ -104,10 +105,16 @@ export function ReplicaSetDetailPage() {
     refetchInterval: refresh.interval,
     refetchIntervalInBackground: false,
   })
+  const canReadPods = canRead && hasPermission(permissionData, 'platform.pods.view')
+  const sessions = useWorkloadPodSessions(canReadPods ? scope.clusterId : null)
   const observed = usePodObservations(
     scope,
     detail?.pods || [],
-    Boolean(detail?.pods?.length && active === 'pods'),
+    Boolean(
+      detail?.pods?.length &&
+      canReadPods &&
+      (active === 'pods' || sessions.canLogs || sessions.canExec),
+    ),
   )
   const client = useQueryClient()
   const actions = useWorkloadDetailActions({
@@ -167,10 +174,8 @@ export function ReplicaSetDetailPage() {
         detailRefetchOnMount={false}
         hideMetadataOverview
         hideRelationshipsTab
-        yamlLast
         header={
           <WorkloadDetailHeader
-            clusterId={scope.clusterId}
             kind="ReplicaSet"
             name={name}
             namespace={detail.namespace}
@@ -226,6 +231,9 @@ export function ReplicaSetDetailPage() {
             }
             actions={
               <>
+                {canReadPods && (
+                  <WorkloadPodSessionButtons actions={sessions} pods={observed.sessionPods} />
+                )}
                 <WorkloadRefresh
                   resourceLabel="ReplicaSet"
                   settings={refresh}

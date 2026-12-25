@@ -185,6 +185,7 @@ type Service struct {
 	channelHTTPClient   ChannelHTTPClientFactory
 	vmGateway           VMHostExecutionGateway
 	vmRunners           VMRunnerIdentityReader
+	notifier            DeliveryNotifier
 	helm                HelmDeliveryDependencies
 }
 
@@ -1246,6 +1247,9 @@ func (s *Service) CreateDeliveryPlan(ctx context.Context, principal domainidenti
 }
 
 func (s *Service) createDeliveryPlan(ctx context.Context, principal domainidentity.Principal, input domaindelivery.DeliveryPlanInput, workflowFloor *sohaapi.DeliveryFloorPolicy) (domaindelivery.DeliveryPlan, error) {
+	if input.Source == "delivery_batch_rollback" {
+		return domaindelivery.DeliveryPlan{}, apperrors.ErrConflict
+	}
 	if input.Source == domainworkflow.ScopeDeliveryBatch {
 		node, ok := domainworkflow.NodeExecutionFrom(ctx)
 		if !ok || node.Stage != "plan" {
@@ -1949,6 +1953,9 @@ func (s *Service) executeApplicationDeploy(ctx context.Context, principal domain
 				return result, err
 			}
 			continue
+		}
+		if packagePreflightTarget(target) {
+			return result, fmt.Errorf("%w: %s targets must execute via delivery batch or dedicated runtime endpoint", apperrors.ErrUnsupportedOperation, target.ExecutorKind)
 		}
 		releaseRecord, err := s.triggerApplicationRelease(ctx, principal, app, binding, target, input)
 		if err != nil {

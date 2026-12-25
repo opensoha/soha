@@ -1,17 +1,21 @@
 .soha-proxy-page {
+  --soha-page-gap: 12px;
   display: grid;
-  gap: 12px;
+  gap: var(--soha-page-gap);
   min-width: 0;
 }
 
 .soha-proxy-page .soha-management-query-card.ant-card {
   min-height: 48px;
   border: 0;
-  box-shadow: inset 0 0 0 1px var(--soha-border-color);
+  border-bottom: 1px solid var(--soha-line);
+  border-radius: 0;
+  background: transparent;
+  box-shadow: none;
 }
 
 .soha-proxy-page .soha-management-query-card .ant-card-body {
-  padding: 8px 17px;
+  padding: 10px var(--soha-band-px, 0px);
 }
 
 .soha-proxy-page .soha-management-query-field .ant-form-item-label {
@@ -31,7 +35,7 @@
 
 .soha-proxy-page .soha-admin-table-shell.is-panel .soha-admin-table-header {
   min-height: 48px;
-  padding: 8px 16px;
+  padding: 8px var(--soha-band-px, 0px);
   box-sizing: border-box;
 }
 
@@ -80,7 +84,7 @@
 
 .soha-proxy-page-head > div:first-child > strong {
   font-size: var(--soha-font-size-section);
-  color: var(--soha-text-primary);
+  color: var(--soha-text);
 }
 
 .soha-proxy-scope-note {
@@ -91,9 +95,9 @@
 .soha-proxy-traffic-summary {
   display: grid;
   grid-template-columns: minmax(0, 2fr) minmax(220px, 1fr);
-  border: 1px solid var(--soha-border-color);
+  border: 1px solid var(--soha-border);
   border-radius: var(--soha-radius-panel);
-  background: var(--soha-bg-surface);
+  background: var(--soha-paper);
 }
 
 .soha-proxy-traffic-main,
@@ -111,12 +115,12 @@
 .soha-proxy-traffic-main > span,
 .soha-proxy-traffic-facts span,
 .soha-proxy-connection-count span {
-  color: var(--soha-text-secondary);
-  font-size: var(--soha-font-size-supporting);
+  color: var(--soha-muted);
+  font-size: 12px;
 }
 
 .soha-proxy-traffic-main > strong {
-  color: var(--soha-text-primary);
+  color: var(--soha-text);
   font-size: var(--soha-font-size-metric);
   line-height: 1;
   font-variant-numeric: tabular-nums;
@@ -136,7 +140,7 @@
 }
 
 .soha-proxy-traffic-bar.is-empty {
-  background: var(--soha-border-color);
+  background: var(--soha-border);
 }
 
 .soha-proxy-traffic-legend {
@@ -149,18 +153,18 @@
   display: inline-flex;
   align-items: center;
   gap: 6px;
-  color: var(--soha-text-secondary);
+  color: var(--soha-muted);
 }
 
 .soha-proxy-traffic-legend b {
-  color: var(--soha-text-primary);
+  color: var(--soha-text);
   font-variant-numeric: tabular-nums;
 }
 
 .soha-proxy-traffic-facts {
   display: grid;
   align-content: stretch;
-  border-left: 1px solid var(--soha-border-color);
+  border-left: 1px solid var(--soha-border);
 }
 
 .soha-proxy-traffic-facts > div {
@@ -170,12 +174,12 @@
 }
 
 .soha-proxy-traffic-facts > div + div {
-  border-top: 1px solid var(--soha-border-color);
+  border-top: 1px solid var(--soha-border);
 }
 
 .soha-proxy-traffic-facts strong,
 .soha-proxy-connection-count strong {
-  color: var(--soha-text-primary);
+  color: var(--soha-text);
   font-size: var(--soha-font-size-summary);
   line-height: 1.1;
   font-variant-numeric: tabular-nums;
@@ -191,9 +195,9 @@
 .soha-proxy-list-panel {
   min-width: 0;
   overflow: hidden;
-  border: 1px solid var(--soha-border-color);
+  border: 1px solid var(--soha-border);
   border-radius: var(--soha-radius-panel);
-  background: var(--soha-bg-surface);
+  background: var(--soha-paper);
 }
 
 .soha-proxy-list-head {
@@ -202,7 +206,7 @@
   justify-content: space-between;
   gap: 16px;
   padding: 16px 20px;
-  border-bottom: 1px solid var(--soha-border-color);
+  border-bottom: 1px solid var(--soha-border);
 }
 
 .soha-proxy-list-head > div:first-child {
@@ -212,7 +216,7 @@
 
 .soha-proxy-list-head h2 {
   margin: 0;
-  color: var(--soha-text-primary);
+  color: var(--soha-text);
   font-size: var(--soha-font-size-section);
 }
 
@@ -233,7 +237,7 @@
 
 .soha-proxy-flow-list > li + li,
 .soha-proxy-connection-list > li + li {
-  border-top: 1px solid var(--soha-border-color);
+  border-top: 1px solid var(--soha-border);
 }
 
 .soha-proxy-flow-label,
@@ -250,13 +254,13 @@
 .soha-proxy-flow-label strong,
 .soha-proxy-flow-volume strong,
 .soha-proxy-connection-list strong {
-  color: var(--soha-text-primary);
+  color: var(--soha-text);
   overflow-wrap: anywhere;
 }
 
 .soha-proxy-flow-list span,
 .soha-proxy-connection-list span {
-  color: var(--soha-text-secondary);
+  color: var(--soha-muted);
   overflow-wrap: anywhere;
 }
 
@@ -269,7 +273,7 @@
   height: 5px;
   overflow: hidden;
   border-radius: 3px;
-  background: var(--soha-border-color);
+  background: var(--soha-border);
 }
 
 .soha-proxy-flow-track > span {
@@ -323,7 +327,7 @@
     grid-template-columns: repeat(2, minmax(0, 1fr));
     gap: 16px;
     border-left: 0;
-    border-top: 1px solid var(--soha-border-color);
+    border-top: 1px solid var(--soha-border);
   }
 
   .soha-proxy-traffic-facts > div + div {
@@ -341,5 +345,61 @@
 
   .soha-proxy-page-head {
     align-items: start;
+  }
+}
+
+@container soha-stage (max-width: 810px) {
+  .soha-proxy-connection-list > li {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@container soha-stage (max-width: 650px) {
+  .soha-proxy-traffic-summary {
+    grid-template-columns: 1fr;
+  }
+
+  .soha-proxy-traffic-main,
+  .soha-proxy-traffic-facts {
+    padding: 16px;
+  }
+
+  .soha-proxy-traffic-facts {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 16px;
+    border-left: 0;
+    border-top: 1px solid var(--soha-border);
+  }
+
+  .soha-proxy-traffic-facts > div + div {
+    border-top: 0;
+  }
+
+  .soha-proxy-flow-list > li {
+    grid-template-columns: 1fr;
+    gap: 8px;
+  }
+
+  .soha-proxy-connection-list > li {
+    gap: 12px;
+  }
+
+  .soha-proxy-page-head {
+    align-items: start;
+  }
+}
+
+@container soha-stage (max-width: 440px) {
+  .soha-proxy-connection-list > li,
+  .soha-proxy-traffic-facts {
+    grid-template-columns: 1fr;
+  }
+}
+
+@container soha-inspector (max-width: 480px) {
+  .soha-proxy-traffic-summary,
+  .soha-proxy-flow-list > li,
+  .soha-proxy-connection-list > li {
+    grid-template-columns: 1fr;
   }
 }

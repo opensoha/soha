@@ -24,15 +24,23 @@ type menuSeed struct {
 }
 
 var builtinMenuSeeds = []menuSeed{
-	{ID: "resource-monitoring", Path: "/resource-monitoring", LabelZH: "资源监控", LabelEN: "Resource Monitoring", IconKey: "gauge", SortOrder: 22, Enabled: true},
 	{ID: "resource-comparison", Path: "/resource-comparison", LabelZH: "差异对比", LabelEN: "Resource Comparison", IconKey: "panels-top-left", SortOrder: 23, Enabled: true},
-	{ID: "resource-monitoring-overview", ParentID: "resource-monitoring", Path: "/resource-monitoring/overview", LabelZH: "总览", LabelEN: "Overview", IconKey: "gauge", SortOrder: 1, Enabled: false},
-	{ID: "resource-monitoring-cpu", ParentID: "resource-monitoring", Path: "/resource-monitoring/cpu", LabelZH: "CPU", LabelEN: "Cpu", IconKey: "gauge", SortOrder: 2, Enabled: false},
-	{ID: "resource-monitoring-memory", ParentID: "resource-monitoring", Path: "/resource-monitoring/memory", LabelZH: "内存", LabelEN: "Memory", IconKey: "gauge", SortOrder: 3, Enabled: false},
-	{ID: "resource-monitoring-conntrack", ParentID: "resource-monitoring", Path: "/resource-monitoring/conntrack", LabelZH: "连接跟踪", LabelEN: "Conntrack", IconKey: "gauge", SortOrder: 4, Enabled: false},
-	{ID: "resource-monitoring-pods", ParentID: "resource-monitoring", Path: "/resource-monitoring/pods", LabelZH: "Pod 容量", LabelEN: "Pods", IconKey: "gauge", SortOrder: 5, Enabled: false},
 
 	{ID: "home-workbench", Path: "/portal", LabelZH: "首页", LabelEN: "Home", IconKey: "home", SortOrder: 1, Enabled: true},
+	{ID: "asset-workbench", Path: "/assets", LabelZH: "资产工作台", LabelEN: "Assets", IconKey: "boxes", SortOrder: 55, Enabled: true},
+	{ID: "asset-overview", ParentID: "asset-workbench", Path: "/assets/overview", LabelZH: "资产总览", LabelEN: "Overview", IconKey: "gauge", SortOrder: 1, Enabled: true},
+	{ID: "asset-fixed", ParentID: "asset-workbench", Path: "/assets/fixed", LabelZH: "固定资产", LabelEN: "Fixed Assets", IconKey: "boxes", Section: "asset-ledger", SortOrder: 10, Enabled: true},
+	{ID: "asset-it", ParentID: "asset-workbench", Path: "/assets/it", LabelZH: "IT 终端", LabelEN: "IT Endpoints", IconKey: "desktop", Section: "asset-ledger", SortOrder: 20, Enabled: true},
+	{ID: "asset-leased", ParentID: "asset-workbench", Path: "/assets/leased", LabelZH: "租赁资产", LabelEN: "Leased Assets", IconKey: "file-clock", Section: "asset-ledger", SortOrder: 30, Enabled: true},
+	{ID: "asset-consumables", ParentID: "asset-workbench", Path: "/assets/consumables", LabelZH: "耗材库存", LabelEN: "Consumables", IconKey: "blocks", Section: "asset-ledger", SortOrder: 40, Enabled: true},
+	{ID: "asset-discovery", ParentID: "asset-workbench", Path: "/assets/discovery", LabelZH: "终端发现池", LabelEN: "Discovery Pool", IconKey: "radio-tower", Section: "asset-ledger", SortOrder: 50, Enabled: true},
+	{ID: "asset-requests", ParentID: "asset-workbench", Path: "/assets/requests", LabelZH: "领用与流转", LabelEN: "Requests & Signoff", IconKey: "clipboard-list", Section: "asset-operations", SortOrder: 10, Enabled: true},
+	{ID: "asset-audits", ParentID: "asset-workbench", Path: "/assets/audits", LabelZH: "资产盘点", LabelEN: "Audits", IconKey: "inspect", Section: "asset-operations", SortOrder: 20, Enabled: true},
+	{ID: "asset-contracts", ParentID: "asset-workbench", Path: "/assets/contracts", LabelZH: "合同台账", LabelEN: "Contracts", IconKey: "file-clock", Section: "asset-contracts", SortOrder: 10, Enabled: true},
+	{ID: "asset-lease-waste", ParentID: "asset-workbench", Path: "/assets/lease-waste", LabelZH: "闲置租赁分析", LabelEN: "Lease Waste", IconKey: "activity", Section: "asset-contracts", SortOrder: 20, Enabled: true},
+	{ID: "asset-master-data", ParentID: "asset-workbench", Path: "/assets/master-data", LabelZH: "分类与位置", LabelEN: "Categories & Locations", IconKey: "panels-top-left", Section: "asset-settings", SortOrder: 10, Enabled: true},
+	{ID: "asset-labels", ParentID: "asset-workbench", Path: "/assets/labels", LabelZH: "标签与预编码库", LabelEN: "Label Stock", IconKey: "key", Section: "asset-settings", SortOrder: 20, Enabled: true},
+	{ID: "asset-settings", ParentID: "asset-workbench", Path: "/assets/settings", LabelZH: "协同与审批", LabelEN: "Collaboration & Rules", IconKey: "settings", Section: "asset-settings", SortOrder: 30, Enabled: true},
 	{ID: "dashboard", Path: "/", LabelZH: "总览", LabelEN: "Dashboard", IconKey: "gauge", SortOrder: 10, Enabled: true},
 	{ID: "cluster-resources-nodes", Path: "/cluster-resources/nodes", LabelZH: "节点", LabelEN: "Nodes", IconKey: "server", SortOrder: 20, Enabled: true},
 	{ID: "cluster-resources-namespaces", Path: "/cluster-resources/namespaces", LabelZH: "命名空间", LabelEN: "Namespaces", IconKey: "blocks", SortOrder: 21, Enabled: true},
@@ -122,38 +130,40 @@ var builtinMenuSeeds = []menuSeed{
 	{ID: "ai-gateway-relay", ParentID: "ai-workbench", Path: "/ai-gateway/relay", LabelZH: "模型管理", LabelEN: "Models", IconKey: "link", Section: "ai-model-access", SortOrder: 10, Enabled: true},
 	{ID: "ai-gateway-governance", ParentID: "ai-workbench", Path: "/ai-gateway/governance", LabelZH: "治理策略", LabelEN: "Governance Policies", IconKey: "shield", Section: "ai-governance", SortOrder: 10, Enabled: true},
 	{ID: "ai-gateway-call-logs", ParentID: "ai-workbench", Path: "/ai-gateway/call-logs", LabelZH: "调用日志", LabelEN: "Call Logs", IconKey: "history", Section: "ai-governance", SortOrder: 20, Enabled: true},
+	{ID: "ai-workbench-work-governance", ParentID: "ai-workbench", Path: "/ai-workbench/work-governance", LabelZH: "Soha Work 运营", LabelEN: "Soha Work Ops", IconKey: "desktop", Section: "ai-governance", SortOrder: 30, Enabled: true},
 	{ID: "settings-extensions", Path: "/settings/extensions", LabelZH: "扩展", LabelEN: "Extensions", IconKey: "puzzle", Section: "admin", SortOrder: 250, Enabled: true},
 	{ID: "settings-extensions-marketplace", ParentID: "settings-extensions", Path: "/plugins/marketplace", LabelZH: "插件市场", LabelEN: "Marketplace", IconKey: "puzzle", Section: "extensions", SortOrder: 10, Enabled: true},
 	{ID: "compute-workbench", Path: "/compute", LabelZH: "计算资源工作台", LabelEN: "Compute Workbench", IconKey: "server", SortOrder: 80, Enabled: true},
 	{ID: "compute-workbench-overview", ParentID: "compute-workbench", Path: "/compute/overview", LabelZH: "总览", LabelEN: "Overview", IconKey: "gauge", SortOrder: 81, Enabled: true},
 	{ID: "virtualization-workbench", ParentID: "compute-workbench", Path: "/compute/virtualization", LabelZH: "虚拟化", LabelEN: "Virtualization", IconKey: "server", Section: "virtualization", SortOrder: 10, Enabled: true},
 	{ID: "virtualization-workbench-vms", ParentID: "virtualization-workbench", Path: "/compute/virtualization/vms", LabelZH: "虚拟机", LabelEN: "Virtual Machines", IconKey: "desktop", Section: "virtualization", SortOrder: 12, Enabled: true},
-	{ID: "virtualization-workbench-clusters", ParentID: "virtualization-workbench", Path: "/compute/virtualization/clusters", LabelZH: "集群", LabelEN: "Clusters", IconKey: "cluster", Section: "virtualization", SortOrder: 13, Enabled: true},
-	{ID: "virtualization-workbench-images", ParentID: "virtualization-workbench", Path: "/compute/virtualization/images", LabelZH: "镜像模板", LabelEN: "Image Templates", IconKey: "image", Section: "virtualization", SortOrder: 14, Enabled: true},
-	{ID: "virtualization-workbench-storage", ParentID: "virtualization-workbench", Path: "/compute/virtualization/storage", LabelZH: "存储卷", LabelEN: "Storage Volumes", IconKey: "storage", Section: "virtualization", SortOrder: 15, Enabled: true},
-	{ID: "virtualization-workbench-flavors", ParentID: "virtualization-workbench", Path: "/compute/virtualization/flavors", LabelZH: "规格", LabelEN: "Flavors", IconKey: "flavor", Section: "virtualization", SortOrder: 16, Enabled: true},
-	{ID: "docker-workbench", ParentID: "compute-workbench", Path: "/compute/runtimes", LabelZH: "容器运行时", LabelEN: "Container Runtimes", IconKey: "docker", Section: "runtime", SortOrder: 20, Enabled: true},
-	{ID: "docker-workbench-hosts", ParentID: "docker-workbench", Path: "/compute/runtimes/hosts", LabelZH: "运行时主机", LabelEN: "Runtime Hosts", IconKey: "server", Section: "runtime", SortOrder: 22, Enabled: true},
-	{ID: "docker-workbench-projects", ParentID: "docker-workbench", Path: "/compute/runtimes/projects", LabelZH: "容器管理", LabelEN: "Container Management", IconKey: "docker", Section: "runtime", SortOrder: 23, Enabled: true},
-	{ID: "docker-workbench-templates", ParentID: "docker-workbench", Path: "/compute/runtimes/templates", LabelZH: "部署模板", LabelEN: "Deployment Templates", IconKey: "code", Section: "runtime", SortOrder: 24, Enabled: true},
-	{ID: "compute-workbench-tasks-operations", ParentID: "compute-workbench", Path: "/compute/tasks/operations", LabelZH: "任务中心", LabelEN: "Task Center", IconKey: "history", SortOrder: 82, Enabled: true},
-	{ID: "builds", Path: "/applications", LabelZH: "应用中心", LabelEN: "Application Center", IconKey: "blocks", Section: "delivery", SortOrder: 10, Enabled: true},
+	{ID: "virtualization-workbench-clusters", ParentID: "virtualization-workbench", Path: "/compute/virtualization/clusters", LabelZH: "虚拟化平台", LabelEN: "Hypervisors", IconKey: "cluster", Section: "virtualization", SortOrder: 13, Enabled: true},
+	{ID: "virtualization-workbench-images", ParentID: "virtualization-workbench", Path: "/compute/virtualization/images", LabelZH: "系统镜像", LabelEN: "VM Images", IconKey: "image", Section: "virtualization", SortOrder: 14, Enabled: true},
+	{ID: "virtualization-workbench-storage", ParentID: "virtualization-workbench", Path: "/compute/virtualization/storage", LabelZH: "虚拟化存储", LabelEN: "VM Storage", IconKey: "storage", Section: "virtualization", SortOrder: 15, Enabled: true},
+	{ID: "virtualization-workbench-flavors", ParentID: "virtualization-workbench", Path: "/compute/virtualization/flavors", LabelZH: "实例规格", LabelEN: "VM Flavors", IconKey: "flavor", Section: "virtualization", SortOrder: 16, Enabled: true},
+	{ID: "docker-workbench", ParentID: "compute-workbench", Path: "/compute/runtimes", LabelZH: "Docker", LabelEN: "Docker", IconKey: "docker", Section: "runtime", SortOrder: 20, Enabled: true},
+	{ID: "docker-workbench-hosts", ParentID: "docker-workbench", Path: "/compute/runtimes/hosts", LabelZH: "Docker 主机", LabelEN: "Docker Hosts", IconKey: "server", Section: "runtime", SortOrder: 22, Enabled: true},
+	{ID: "docker-workbench-projects", ParentID: "docker-workbench", Path: "/compute/runtimes/projects", LabelZH: "Docker 容器", LabelEN: "Docker Containers", IconKey: "docker", Section: "runtime", SortOrder: 23, Enabled: true},
 	{ID: "delivery-overview", Path: "/delivery/overview", LabelZH: "总览", LabelEN: "Overview", IconKey: "gauge", Section: "", SortOrder: 0, Enabled: true},
-	{ID: "delivery-onboarding", Path: "/delivery/onboarding", LabelZH: "应用接入", LabelEN: "Application Onboarding", IconKey: "code", Section: "delivery", SortOrder: 20, Enabled: false},
-	{ID: "delivery-manifest-library", Path: "/delivery/manifests", LabelZH: "应用清单库", LabelEN: "Manifest Library", IconKey: "code", Section: "delivery", SortOrder: 25, Enabled: false},
-	{ID: "release-board", Path: "/release-board", LabelZH: "工作流中心", LabelEN: "Workflow Center", IconKey: "activity", Section: "delivery", SortOrder: 20, Enabled: true},
-	{ID: "delivery-testing", Path: "/delivery/testing", LabelZH: "测试中心", LabelEN: "Testing Center", IconKey: "shield", Section: "delivery", SortOrder: 30, Enabled: true},
-	{ID: "delivery-analysis", Path: "/delivery/analysis", LabelZH: "问题分析", LabelEN: "Issue Analysis", IconKey: "inspect", Section: "delivery", SortOrder: 50, Enabled: false},
-	{ID: "execution-history", Path: "/execution-history", LabelZH: "交付记录", LabelEN: "Delivery Records", IconKey: "history", Section: "delivery-records", SortOrder: 10, Enabled: true},
-	{ID: "release-bundles", Path: "/delivery/release-bundles", LabelZH: "制品中心", LabelEN: "Artifact Center", IconKey: "clipboard-list", Section: "delivery-records", SortOrder: 20, Enabled: true},
-	{ID: "releases", Path: "/releases", LabelZH: "发布记录", LabelEN: "Release Records", IconKey: "file-clock", Section: "delivery-records", SortOrder: 40, Enabled: false},
-	{ID: "delivery-templates", Path: "/delivery/templates", LabelZH: "模板中心", LabelEN: "Template Center", IconKey: "boxes", Section: "delivery-platform", SortOrder: 10, Enabled: true},
-	{ID: "delivery-infrastructure", Path: "/delivery/infrastructure", LabelZH: "基础设施", LabelEN: "Infrastructure", IconKey: "wrench", Section: "delivery-platform", SortOrder: 20, Enabled: true},
-	{ID: "delivery-blueprints", Path: "/delivery/blueprints", LabelZH: "应用接入模板", LabelEN: "Onboarding Templates", IconKey: "puzzle", Section: "delivery-platform", SortOrder: 10, Enabled: false},
-	{ID: "build-templates", Path: "/build-templates", LabelZH: "构建模板", LabelEN: "Build Templates", IconKey: "code", Section: "delivery-platform", SortOrder: 20, Enabled: false},
-	{ID: "deployment-templates", Path: "/deployment-templates", LabelZH: "部署模板", LabelEN: "Deployment Templates", IconKey: "code", Section: "delivery-platform", SortOrder: 25, Enabled: false},
-	{ID: "workflow-templates", Path: "/workflow-templates", LabelZH: "发布流程模板", LabelEN: "Workflow Templates", IconKey: "sync", Section: "delivery-platform", SortOrder: 30, Enabled: false},
-	{ID: "delivery-environment-directory", Path: "/delivery/environments", LabelZH: "环境目录", LabelEN: "Environment Directory", IconKey: "cluster", Section: "delivery-platform", SortOrder: 40, Enabled: false},
+	{ID: "delivery-applications", Path: "/applications", LabelZH: "应用中心", LabelEN: "Application Center", IconKey: "blocks", Section: "delivery", SortOrder: 10, Enabled: true},
+	{ID: "delivery-workflows", Path: "/delivery/workflows", LabelZH: "工作流", LabelEN: "Workflows", IconKey: "activity", Section: "delivery", SortOrder: 20, Enabled: true},
+	{ID: "delivery-batches", Path: "/delivery/batches", LabelZH: "交付批次", LabelEN: "Delivery Batches", IconKey: "history", Section: "delivery", SortOrder: 30, Enabled: true},
+	{ID: "delivery-execution-tasks", Path: "/delivery/execution-tasks", LabelZH: "执行队列", LabelEN: "Execution Queue", IconKey: "file-clock", Section: "delivery", SortOrder: 40, Enabled: true},
+	{ID: "delivery-analysis", Path: "/delivery/analysis", LabelZH: "问题分析", LabelEN: "Issue Analysis", IconKey: "inspect", Section: "delivery", SortOrder: 50, Enabled: true},
+	{ID: "delivery-test-plans", Path: "/delivery/test-plans", LabelZH: "测试计划", LabelEN: "Test Plans", IconKey: "clipboard-list", Section: "delivery-quality-artifacts", SortOrder: 10, Enabled: true},
+	{ID: "delivery-test-runs", Path: "/delivery/test-runs", LabelZH: "测试记录", LabelEN: "Test Runs", IconKey: "radio-tower", Section: "delivery-quality-artifacts", SortOrder: 20, Enabled: true},
+	{ID: "delivery-quality-gates", Path: "/delivery/quality-gates", LabelZH: "质量门禁", LabelEN: "Quality Gates", IconKey: "shield", Section: "delivery-quality-artifacts", SortOrder: 30, Enabled: true},
+	{ID: "delivery-release-bundles", Path: "/delivery/release-bundles", LabelZH: "版本包", LabelEN: "Release Bundles", IconKey: "boxes", Section: "delivery-quality-artifacts", SortOrder: 40, Enabled: true},
+	{ID: "delivery-artifacts", Path: "/delivery/artifacts", LabelZH: "制品清单", LabelEN: "Artifacts", IconKey: "image", Section: "delivery-quality-artifacts", SortOrder: 50, Enabled: true},
+	{ID: "delivery-channels", Path: "/delivery/channels", LabelZH: "渠道分发", LabelEN: "Channels", IconKey: "megaphone", Section: "delivery-quality-artifacts", SortOrder: 60, Enabled: true},
+	{ID: "delivery-blueprints", Path: "/delivery/blueprints", LabelZH: "应用蓝图", LabelEN: "Blueprints", IconKey: "puzzle", Section: "delivery-templates", SortOrder: 10, Enabled: true},
+	{ID: "delivery-deployment-templates", Path: "/delivery/deployment-templates", LabelZH: "部署模板", LabelEN: "Deployment Templates", IconKey: "panels-top-left", Section: "delivery-templates", SortOrder: 20, Enabled: true},
+	{ID: "delivery-build-templates", Path: "/delivery/build-templates", LabelZH: "构建模板", LabelEN: "Build Templates", IconKey: "code", Section: "delivery-templates", SortOrder: 30, Enabled: true},
+	{ID: "delivery-workflow-templates", Path: "/delivery/workflow-templates", LabelZH: "流程模板", LabelEN: "Workflow Templates", IconKey: "sync", Section: "delivery-templates", SortOrder: 40, Enabled: true},
+	{ID: "delivery-environments", Path: "/delivery/environments", LabelZH: "环境目录", LabelEN: "Environments", IconKey: "cluster", Section: "delivery-platform", SortOrder: 10, Enabled: true},
+	{ID: "delivery-registries", Path: "/delivery/registries", LabelZH: "镜像仓库", LabelEN: "Registries", IconKey: "storage", Section: "delivery-platform", SortOrder: 20, Enabled: true},
+	{ID: "delivery-runners", Path: "/delivery/runners", LabelZH: "运行器池", LabelEN: "Runner Pools", IconKey: "server", Section: "delivery-platform", SortOrder: 30, Enabled: true},
+	{ID: "delivery-signing-keys", Path: "/delivery/signing-keys", LabelZH: "验签密钥", LabelEN: "Signing Keys", IconKey: "key", Section: "delivery-platform", SortOrder: 40, Enabled: true},
 	{ID: "identity", Path: "/internal-workbench", LabelZH: "内网工作台", LabelEN: "Internal Workbench", IconKey: "shield", Section: "admin", SortOrder: 220, Enabled: true},
 	{ID: "identity-overview", ParentID: "identity", Path: "/internal-workbench/overview", LabelZH: "总览", LabelEN: "Overview", IconKey: "gauge", SortOrder: 1, Enabled: true},
 	{ID: "identity-software", ParentID: "identity", Path: "/internal-workbench/software", LabelZH: "软件库", LabelEN: "Software Library", IconKey: "blocks", Section: "software", SortOrder: 5, Enabled: true},
@@ -200,7 +210,6 @@ var builtinMenuSeeds = []menuSeed{
 	{ID: "system-online-users", ParentID: "system", Path: "/system/online-users", LabelZH: "在线用户", LabelEN: "Online Users", IconKey: "users", Section: "operations", SortOrder: 40, Enabled: true},
 	{ID: "operations", ParentID: "system", Path: "/system/operations", LabelZH: "操作日志", LabelEN: "Operation Logs", IconKey: "clipboard-list", Section: "operations", SortOrder: 50, Enabled: true},
 	{ID: "audit", ParentID: "system", Path: "/system/audit", LabelZH: "审计日志", LabelEN: "Audit Logs", IconKey: "file-clock", Section: "operations", SortOrder: 60, Enabled: true},
-	{ID: "registries", Path: "/registries", LabelZH: "镜像仓库", LabelEN: "Registry Connections", IconKey: "storage", Section: "delivery-platform", SortOrder: 70, Enabled: false},
 	{ID: "settings", Path: "/settings", LabelZH: "设置中心", LabelEN: "Settings Center", IconKey: "cog", Section: "admin", SortOrder: 260, Enabled: true},
 	{ID: "settings-overview", ParentID: "settings", Path: "/settings/overview", LabelZH: "总览", LabelEN: "Overview", IconKey: "gauge", SortOrder: 1, Enabled: true},
 	{ID: "settings-login", ParentID: "settings", Path: "/settings/login", LabelZH: "登录设置", LabelEN: "Login Settings", IconKey: "shield", Section: "users", SortOrder: 60, Enabled: true},
@@ -208,7 +217,6 @@ var builtinMenuSeeds = []menuSeed{
 	{ID: "settings-personal-tokens", ParentID: "settings", Path: "/settings/personal-tokens", LabelZH: "个人密钥管理", LabelEN: "Personal Tokens", IconKey: "key", Section: "operations", SortOrder: 70, Enabled: true},
 	{ID: "settings-source-control", ParentID: "settings", Path: "/settings/source-control", LabelZH: "代码源", LabelEN: "Source Control", IconKey: "code", Section: "integrations", SortOrder: 10, Enabled: true},
 	{ID: "settings-secrets", ParentID: "settings", Path: "/settings/secrets", LabelZH: "Secret Store", LabelEN: "Secret Store", IconKey: "key", Section: "integrations", SortOrder: 20, Enabled: true},
-	{ID: "settings-branding", ParentID: "settings", Path: "/settings/branding", LabelZH: "品牌设置", LabelEN: "Branding Settings", IconKey: "palette", Section: "extensions", SortOrder: 10, Enabled: true},
 	{ID: "settings-backup", ParentID: "settings", Path: "/settings/backup", LabelZH: "数据备份", LabelEN: "Data Backup", IconKey: "settings", Section: "operations", SortOrder: 90, Enabled: true},
 	{ID: "settings-runtime-configuration", ParentID: "settings", Path: "/settings/runtime-configuration", LabelZH: "运行时配置", LabelEN: "Runtime Configuration", IconKey: "settings", Section: "operations", SortOrder: 80, Enabled: true},
 }
@@ -255,6 +263,12 @@ func seedMenus(ctx context.Context, db *gorm.DB, modules cfgpkg.ModulesConfig) e
 	if err := reconcileConsolidatedDeliveryMenus(ctx, db, items, now); err != nil {
 		return err
 	}
+	if err := reconcileConsolidatedAssetMenus(ctx, db, items, now); err != nil {
+		return err
+	}
+	if err := reconcileRetiredSettingsMenus(ctx, db); err != nil {
+		return err
+	}
 	menuIDs := make([]string, 0, len(items))
 	for _, item := range items {
 		menuIDs = append(menuIDs, item.ID)
@@ -262,19 +276,158 @@ func seedMenus(ctx context.Context, db *gorm.DB, modules cfgpkg.ModulesConfig) e
 	return db.WithContext(ctx).Exec(`DELETE FROM menu_role_bindings WHERE menu_id IN ?`, menuIDs).Error
 }
 
-func reconcileConsolidatedDeliveryMenus(ctx context.Context, db *gorm.DB, items []menuSeed, now time.Time) error {
+var retiredDeliveryWorkbenchMenuIDs = []string{
+	"builds",
+	"release-board",
+	"delivery-testing",
+	"execution-history",
+	"release-bundles",
+	"delivery-templates",
+	"delivery-infrastructure",
+	"delivery-onboarding",
+	"delivery-manifest-library",
+	"releases",
+	"build-templates",
+	"deployment-templates",
+	"workflow-templates",
+	"delivery-environment-directory",
+	"registries",
+	"execution-tasks",
+	"workflows",
+	"application-environments",
+}
+
+var canonicalDeliveryWorkbenchMenuIDs = map[string]struct{}{
+	"delivery-overview":             {},
+	"delivery-applications":         {},
+	"delivery-workflows":            {},
+	"delivery-batches":              {},
+	"delivery-execution-tasks":      {},
+	"delivery-analysis":             {},
+	"delivery-test-plans":           {},
+	"delivery-test-runs":            {},
+	"delivery-quality-gates":        {},
+	"delivery-release-bundles":      {},
+	"delivery-artifacts":            {},
+	"delivery-channels":             {},
+	"delivery-blueprints":           {},
+	"delivery-deployment-templates": {},
+	"delivery-build-templates":      {},
+	"delivery-workflow-templates":   {},
+	"delivery-environments":         {},
+	"delivery-registries":           {},
+	"delivery-runners":              {},
+	"delivery-signing-keys":         {},
+}
+
+var retiredAssetWorkbenchMenuIDs = []string{
+	"asset-items",
+}
+
+var retiredSettingsMenuIDs = []string{
+	"settings-branding",
+}
+
+const retiredBrandingSettingKey = "branding.console"
+
+func reconcileRetiredSettingsMenus(ctx context.Context, db *gorm.DB) error {
+	if err := db.WithContext(ctx).Exec(`DELETE FROM menu_role_bindings WHERE menu_id IN ?`, retiredSettingsMenuIDs).Error; err != nil {
+		return err
+	}
+	if err := db.WithContext(ctx).Exec(`DELETE FROM menus WHERE id IN ?`, retiredSettingsMenuIDs).Error; err != nil {
+		return err
+	}
+	return db.WithContext(ctx).Exec(`DELETE FROM app_settings WHERE setting_key = ?`, retiredBrandingSettingKey).Error
+}
+
+var canonicalAssetWorkbenchMenuIDs = map[string]struct{}{
+	"asset-workbench":   {},
+	"asset-overview":    {},
+	"asset-fixed":       {},
+	"asset-it":          {},
+	"asset-leased":      {},
+	"asset-consumables": {},
+	"asset-discovery":   {},
+	"asset-requests":    {},
+	"asset-audits":      {},
+	"asset-contracts":   {},
+	"asset-lease-waste": {},
+	"asset-master-data": {},
+	"asset-labels":      {},
+	"asset-settings":    {},
+}
+
+func reconcileConsolidatedAssetMenus(ctx context.Context, db *gorm.DB, items []menuSeed, now time.Time) error {
+	if err := db.WithContext(ctx).Exec(
+		`UPDATE menus SET parent_id = ?, updated_at = ? WHERE parent_id IN ? AND id NOT IN ?`,
+		"asset-workbench", now, retiredAssetWorkbenchMenuIDs, retiredAssetWorkbenchMenuIDs,
+	).Error; err != nil {
+		return err
+	}
+	if err := db.WithContext(ctx).Exec(`DELETE FROM menu_role_bindings WHERE menu_id IN ?`, retiredAssetWorkbenchMenuIDs).Error; err != nil {
+		return err
+	}
+	if err := db.WithContext(ctx).Exec(`DELETE FROM menus WHERE id IN ?`, retiredAssetWorkbenchMenuIDs).Error; err != nil {
+		return err
+	}
 	for _, item := range items {
-		switch item.ID {
-		case "delivery-overview", "builds", "release-board", "delivery-testing", "execution-history", "release-bundles",
-			"delivery-templates", "delivery-infrastructure", "delivery-analysis", "releases", "delivery-blueprints",
-			"build-templates", "deployment-templates", "workflow-templates", "delivery-environment-directory", "registries":
-			if err := db.WithContext(ctx).Exec(`
-				UPDATE menus
-				SET label_zh = ?, label_en = ?, icon_key = ?, section = ?, sort_order = ?, enabled = ?, updated_at = ?
-				WHERE id = ?
-			`, item.LabelZH, item.LabelEN, item.IconKey, item.Section, item.SortOrder, item.Enabled, now, item.ID).Error; err != nil {
-				return err
-			}
+		if _, ok := canonicalAssetWorkbenchMenuIDs[item.ID]; !ok {
+			continue
+		}
+		if err := db.WithContext(ctx).Exec(`
+			INSERT INTO menus (id, parent_id, path, label_zh, label_en, icon_key, section, sort_order, enabled, created_at, updated_at)
+			VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+			ON CONFLICT (id) DO UPDATE SET
+				parent_id = EXCLUDED.parent_id,
+				path = EXCLUDED.path,
+				label_zh = EXCLUDED.label_zh,
+				label_en = EXCLUDED.label_en,
+				icon_key = EXCLUDED.icon_key,
+				section = EXCLUDED.section,
+				sort_order = EXCLUDED.sort_order,
+				enabled = EXCLUDED.enabled,
+				updated_at = EXCLUDED.updated_at
+		`, item.ID, nullableMenu(item.ParentID), item.Path, item.LabelZH, item.LabelEN, item.IconKey, item.Section, item.SortOrder, item.Enabled, now, now).Error; err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+func reconcileConsolidatedDeliveryMenus(ctx context.Context, db *gorm.DB, items []menuSeed, now time.Time) error {
+	// Detach any custom child menus under retired parent IDs before deleting the retired rows
+	// so PostgreSQL's ON DELETE CASCADE on menus.parent_id never drops custom subtrees.
+	if err := db.WithContext(ctx).Exec(
+		`UPDATE menus SET parent_id = NULL, updated_at = ? WHERE parent_id IN ? AND id NOT IN ?`,
+		now, retiredDeliveryWorkbenchMenuIDs, retiredDeliveryWorkbenchMenuIDs,
+	).Error; err != nil {
+		return err
+	}
+	if err := db.WithContext(ctx).Exec(`DELETE FROM menu_role_bindings WHERE menu_id IN ?`, retiredDeliveryWorkbenchMenuIDs).Error; err != nil {
+		return err
+	}
+	if err := db.WithContext(ctx).Exec(`DELETE FROM menus WHERE id IN ?`, retiredDeliveryWorkbenchMenuIDs).Error; err != nil {
+		return err
+	}
+	for _, item := range items {
+		if _, ok := canonicalDeliveryWorkbenchMenuIDs[item.ID]; !ok {
+			continue
+		}
+		if err := db.WithContext(ctx).Exec(`
+			INSERT INTO menus (id, parent_id, path, label_zh, label_en, icon_key, section, sort_order, enabled, created_at, updated_at)
+			VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+			ON CONFLICT (id) DO UPDATE SET
+				parent_id = EXCLUDED.parent_id,
+				path = EXCLUDED.path,
+				label_zh = EXCLUDED.label_zh,
+				label_en = EXCLUDED.label_en,
+				icon_key = EXCLUDED.icon_key,
+				section = EXCLUDED.section,
+				sort_order = EXCLUDED.sort_order,
+				enabled = EXCLUDED.enabled,
+				updated_at = EXCLUDED.updated_at
+		`, item.ID, nullableMenu(item.ParentID), item.Path, item.LabelZH, item.LabelEN, item.IconKey, item.Section, item.SortOrder, item.Enabled, now, now).Error; err != nil {
+			return err
 		}
 	}
 	return nil
@@ -357,6 +510,7 @@ func isSeedMenuDisabled(item menuSeed, modules cfgpkg.ModulesConfig) bool {
 		match    func(menuSeed) bool
 	}{
 		{!modules.Security.Enabled, isSecurityMenuSeed},
+		{!modules.Asset.Enabled && !modules.CMDB.Enabled, isAssetMenuSeed},
 		{!modules.Delivery.Enabled, isDeliveryMenuSeed},
 		{!modules.Monitoring.Enabled, isMonitoringMenuSeed},
 		{!modules.AI.Enabled && !modules.AIGateway.Enabled, isAIWorkbenchSharedMenuSeed},
@@ -407,26 +561,7 @@ func disabledModuleMenuIDs(items []menuSeed, modules cfgpkg.ModulesConfig) []str
 
 var deliveryMenuSeedPrefixes = []string{
 	"/applications",
-	"/delivery/overview",
-	"/delivery/workflows",
-	"/delivery/batches",
-	"/application-environments",
-	"/build-templates",
-	"/deployment-templates",
-	"/delivery/onboarding",
-	"/delivery/manifests",
-	"/delivery/testing",
-	"/delivery/templates",
-	"/delivery/infrastructure",
-	"/delivery/analysis",
-	"/delivery/blueprints",
-	"/delivery/environments",
-	"/delivery/release-bundles",
-	"/workflow-templates",
-	"/release-board",
-	"/execution-history",
-	"/releases",
-	"/registries",
+	"/delivery",
 }
 
 func isDeliveryMenuSeed(item menuSeed) bool {
@@ -443,6 +578,11 @@ func isSecurityMenuSeed(item menuSeed) bool {
 		strings.HasPrefix(item.Path, "/identity") ||
 		strings.HasPrefix(item.Path, "/internal-workbench") ||
 		strings.HasPrefix(item.Path, "/network-access")
+}
+
+func isAssetMenuSeed(item menuSeed) bool {
+	return item.ID == "asset-workbench" || item.ParentID == "asset-workbench" ||
+		strings.HasPrefix(item.Path, "/assets")
 }
 
 func isMonitoringMenuSeed(item menuSeed) bool {

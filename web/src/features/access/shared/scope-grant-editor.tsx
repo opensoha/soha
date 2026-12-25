@@ -4,7 +4,7 @@ import { AccessMutationFooter, accessMutationModalStyles } from './mutation-foot
 import { useEffect, useMemo, type ReactNode } from 'react'
 import { Form, Modal, Segmented, Select, Switch } from 'antd'
 import { useQuery } from '@tanstack/react-query'
-import { visuallyHiddenModalTitleStyle } from '@/components/modal-styles'
+import { viewportModalStyle, visuallyHiddenModalTitleStyle } from '@/components/modal-styles'
 import { hasPermission, usePermissionSnapshot } from '@/features/auth'
 import { accessQueries } from './queries'
 import type { AccessMutationValues, AccessScopeGrant } from './types'
@@ -342,7 +342,7 @@ export function ScopeGrantEditor({
       cancelButtonProps={{ disabled: pending, 'aria-label': '取消' }}
       closable={{ disabled: pending }}
       keyboard={!pending}
-      style={{ top: 32, marginTop: 0 }}
+      style={viewportModalStyle}
       footer={(buttons) => (
         <AccessMutationFooter
           error={error}

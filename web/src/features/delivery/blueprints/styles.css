@@ -106,13 +106,13 @@
   flex-direction: column;
   gap: 12px;
   padding: 12px;
-  border: 1px solid var(--soha-border-color);
+  border: 1px solid var(--soha-border);
   border-radius: var(--soha-radius);
-  background: var(--soha-fill-weak);
+  background: var(--soha-slot);
 }
 
 .soha-delivery-blueprint-repeat-item__head strong {
-  color: var(--soha-text-primary);
+  color: var(--soha-text);
 }
 
 .soha-delivery-blueprint-advanced {

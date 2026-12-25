@@ -50,6 +50,11 @@ describe('menu section schema helpers', () => {
     expect(resolveMenuSectionLabel('ai-engineering')).toBe('能力与运行时')
     expect(resolveMenuSectionLabel('ai-model-access')).toBe('模型与网关')
     expect(resolveMenuSectionLabel('ai-governance')).toBe('治理与运维')
+    expect(resolveMenuSectionLabel('asset-ledger')).toBe('资产台账')
+    expect(resolveMenuSectionLabel('asset-ledger', 'en_US')).toBe('Asset Ledger')
+    expect(resolveMenuSectionLabel('asset-operations')).toBe('业务流转')
+    expect(resolveMenuSectionLabel('asset-contracts')).toBe('合同与成本')
+    expect(resolveMenuSectionLabel('asset-settings')).toBe('基础与协同')
   })
 
   it('only keeps active section options and removes duplicate aliases', () => {
@@ -69,7 +74,7 @@ describe('menu section schema helpers', () => {
       { value: 'ops', label: 'Observe' },
       { value: 'observe-signals', label: '探索' },
       { value: 'alerting', label: '告警与响应' },
-      { value: 'delivery', label: '持续交付' },
+      { value: 'delivery', label: '应用交付' },
       { value: 'control', label: 'control' },
     ])
   })

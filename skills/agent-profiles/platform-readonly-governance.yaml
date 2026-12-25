@@ -25,9 +25,6 @@ enabledToolRefs:
   - compute.overview.read
   - compute.resources.read
   - compute.resource_relations.list
-  - compute.tasks.list
-  - compute.tasks.get
-  - compute.task_logs.list
   - gateway.manifest.read
   - gateway.governance.status
   - gateway.audit_logs.list

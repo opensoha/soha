@@ -12,7 +12,6 @@ import { useOperationMutation } from '@/components/use-operation-mutation'
 import { hasPermission, usePermissionSnapshot } from '@/features/auth'
 import { useI18n } from '@/i18n'
 import { queryAccessDenied, readableQueryData } from '@/utils/query-feedback'
-import { DeleteOutlined, EditOutlined, PlusOutlined } from '@ant-design/icons'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { Pagination, Popconfirm, Space, Typography } from 'antd'
 import { useMemo, useState } from 'react'
@@ -28,6 +27,7 @@ import { identityProviderMutations } from './mutations'
 import { identityProviderQueries } from './queries'
 import './styles.css'
 import type { IdentityProvider, IdentityProviderInput, IdentityRuntimeProviderType } from './types'
+import { AnimatedIcon } from '@/components/animated-icon'
 const { Text } = Typography
 export function IdentityProvidersPage() {
   const { t } = useI18n()
@@ -206,7 +206,7 @@ export function IdentityProvidersPage() {
       <ManagementIconButton
         aria-label={t('common.edit', '编辑')}
         disabled={operationBlocked || !canUpdate}
-        icon={<EditOutlined />}
+        icon={<AnimatedIcon name="pencil" />}
         onClick={() => openEdit(provider)}
         tooltip={t('common.edit', '编辑')}
       />
@@ -231,7 +231,7 @@ export function IdentityProvidersPage() {
           aria-label={t('common.delete', '删除')}
           danger
           disabled={!canDelete}
-          icon={<DeleteOutlined />}
+          icon={<AnimatedIcon name="trash-2" />}
           tooltip={t('common.delete', '删除')}
         />
       </Popconfirm>
@@ -281,7 +281,7 @@ export function IdentityProvidersPage() {
                         aria-label={t('identity.providers.create', '新建 Provider')}
                         color="primary"
                         disabled={operationBlocked || !canCreate}
-                        icon={<PlusOutlined />}
+                        icon={<AnimatedIcon name="plus" />}
                         onClick={openCreate}
                         tooltip={t('identity.providers.create', '新建 Provider')}
                         variant="solid"

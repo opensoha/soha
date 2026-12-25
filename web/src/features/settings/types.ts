@@ -1,5 +1,3 @@
-import type { BrandingSettings } from '@/types'
-
 export interface SettingsPageProps {
   embedded?: boolean
 }
@@ -94,5 +92,3 @@ export interface DataSourceCapability {
   sourceKind: string
   supportedBackends?: string[]
 }
-
-export type { BrandingSettings }

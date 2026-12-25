@@ -1,5 +1,5 @@
 import { ContextFeedback } from '@/components/context-feedback'
-import { operationModalStyles } from '@/components/modal-styles'
+import { operationModalStyles, viewportModalStyle } from '@/components/modal-styles'
 import { ReadFeedback } from '@/components/request-feedback'
 import { MetadataTag, StatusTag } from '@/components/status-tag'
 import { useOperationMutation } from '@/components/use-operation-mutation'
@@ -239,7 +239,7 @@ export function WorkspacePublishModal({
   return (
     <Modal
       styles={operationModalStyles}
-      style={{ top: 24 }}
+      style={viewportModalStyle}
       width={620}
       destroyOnHidden
       mask={{ closable: false }}

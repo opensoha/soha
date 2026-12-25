@@ -603,6 +603,11 @@
     },
     {
       "method": "GET",
+      "path": "/api/v1/clusters/:clusterID/infrastructure/node-metrics",
+      "classification": "public"
+    },
+    {
+      "method": "GET",
       "path": "/api/v1/clusters/:clusterID/infrastructure/nodes",
       "classification": "public"
     },
@@ -658,11 +663,6 @@
     },
     {
       "method": "GET",
-      "path": "/api/v1/clusters/:clusterID/namespaces",
-      "classification": "public"
-    },
-    {
-      "method": "POST",
       "path": "/api/v1/clusters/:clusterID/namespaces",
       "classification": "public"
     },
@@ -1024,11 +1024,6 @@
     {
       "method": "POST",
       "path": "/api/v1/clusters/:clusterID/resource-creation/workload-snapshot",
-      "classification": "public"
-    },
-    {
-      "method": "GET",
-      "path": "/api/v1/clusters/:clusterID/resource-monitoring",
       "classification": "public"
     },
     {

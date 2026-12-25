@@ -5,10 +5,11 @@ import { App, Button, Col, Form, Input, Modal, Row, Select, Typography } from 'a
 import { MetadataTag } from '@/components/status-tag'
 import { TableCellText } from '@/components/table-cell-content'
 import { TableRowActionMenu } from '@/components/table-row-action-menu'
-import { DeleteOutlined, EditOutlined, FolderOpenOutlined, PlusOutlined } from '@ant-design/icons'
+import { AnimatedIcon } from '@/components/animated-icon'
 import type { TableColumnsType } from 'antd'
 import { useQuery } from '@tanstack/react-query'
 import { ManagementState, useManagementTextFilter } from '@/components/management-list'
+import { viewportModalStyle } from '@/components/modal-styles'
 import { hasPermission, usePermissionSnapshot } from '@/features/auth'
 import { tableColumnPresets } from '@/utils/table-columns'
 import { AccessManagementTablePage } from '../shared/management-page'
@@ -153,7 +154,7 @@ export function AccessTeamsPage() {
                   {
                     key: 'grants',
                     label: '授权范围',
-                    icon: <FolderOpenOutlined />,
+                    icon: <AnimatedIcon name="folder" />,
                     onClick: () => setGrantTeam(record),
                   },
                 ]
@@ -163,7 +164,7 @@ export function AccessTeamsPage() {
                   {
                     key: 'edit',
                     label: '编辑',
-                    icon: <EditOutlined />,
+                    icon: <AnimatedIcon name="pencil" />,
                     disabled: crud.saveBlocked && crud.editing?.id !== record.id,
                     onClick: () => crud.openEdit(record),
                   },
@@ -175,7 +176,7 @@ export function AccessTeamsPage() {
                   {
                     key: 'delete',
                     label: '删除',
-                    icon: <DeleteOutlined />,
+                    icon: <AnimatedIcon name="trash-2" />,
                     danger: true,
                     disabled: crud.deleteBlocked,
                     onClick: () => {
@@ -224,7 +225,7 @@ export function AccessTeamsPage() {
             aria-label={crud.saveBlocked ? '查看待核对草稿' : '添加组织'}
             disabled={readableQueryData(crud.query) === undefined}
             size="small"
-            icon={<PlusOutlined />}
+            icon={<AnimatedIcon name="plus" />}
             type="primary"
             onClick={crud.openCreate}
           >
@@ -303,7 +304,7 @@ export function AccessTeamsPage() {
         closable={{ disabled: crud.isSaving }}
         keyboard={!crud.isSaving}
         styles={accessMutationModalStyles}
-        style={{ top: 32, marginTop: 0 }}
+        style={viewportModalStyle}
         footer={(buttons) => (
           <AccessMutationFooter
             error={crud.saveError}

@@ -14,6 +14,17 @@ import (
 	"github.com/opensoha/soha/internal/platform/apperrors"
 )
 
+func TestTransactionSharesProxyTicketFallback(t *testing.T) {
+	service := New(nil, nil, nil, nil, "")
+	transaction := service.ForTransaction(nil, nil)
+	stores := make(chan proxyTicketRepository, 2)
+	go func() { stores <- service.proxyTickets() }()
+	go func() { stores <- transaction.proxyTickets() }()
+	if <-stores != <-stores {
+		t.Fatal("expected the transaction and service to share a proxy ticket fallback")
+	}
+}
+
 type captureProxyAudit struct {
 	actions []string
 }

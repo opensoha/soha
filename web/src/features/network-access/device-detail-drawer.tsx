@@ -1,4 +1,4 @@
-import { Descriptions, Drawer, Tabs, Typography } from 'antd'
+import { Button, Descriptions, Space, Tabs, Typography } from 'antd'
 import type { TableColumnsType } from 'antd'
 import type {
   EndpointDevice,
@@ -8,6 +8,8 @@ import type {
   EndpointNetworkInterface,
 } from '@opensoha/contracts/gen/ts/sohaapi'
 import { AdminTable } from '@/components/admin-table'
+import { AnimatedIcon } from '@/components/animated-icon'
+import { SplitInspector } from '@/components/split-card-drawer'
 import { MetadataTag } from '@/components/status-tag'
 import { useI18n } from '@/i18n'
 import type { LocaleCode } from '@/i18n'
@@ -69,10 +71,20 @@ function join(values?: string[]) {
 
 export function EndpointDeviceDetailDrawer({
   device,
+  canEdit = false,
+  approving = false,
+  canClose,
   onClose,
+  onEdit,
+  onApprovePending,
 }: {
   device: EndpointDevice | null
+  canEdit?: boolean
+  approving?: boolean
+  canClose?: () => boolean
   onClose: () => void
+  onEdit?: (device: EndpointDevice) => void
+  onApprovePending?: (device: EndpointDevice) => void
 }) {
   const { localeCode, t } = useI18n()
   if (!device) return null
@@ -219,8 +231,39 @@ export function EndpointDeviceDetailDrawer({
     },
   ]
 
+  const inspectorExtra =
+    canEdit && (onEdit || (device.status === 'pending' && onApprovePending)) ? (
+      <Space size={8}>
+        {device.status === 'pending' && onApprovePending ? (
+          <Button
+            type="primary"
+            icon={<AnimatedIcon name="check" />}
+            loading={approving}
+            onClick={() => onApprovePending(device)}
+          >
+            {localeCode === 'zh_CN' ? '批准激活' : 'Approve & Activate'}
+          </Button>
+        ) : null}
+        {onEdit ? (
+          <Button icon={<AnimatedIcon name="pencil" />} onClick={() => onEdit(device)}>
+            {t('networkAccess.edit.device', '编辑设备')}
+          </Button>
+        ) : null}
+      </Space>
+    ) : undefined
+
   return (
-    <Drawer destroyOnHidden open size="large" title={device.name} onClose={onClose}>
+    <SplitInspector
+      open
+      defaultWide
+      destroyOnHidden
+      width={400}
+      dataTestId="network-access-device-inspector"
+      title={device.name}
+      extra={inspectorExtra}
+      canClose={canClose}
+      onClose={onClose}
+    >
       <Tabs
         items={[
           {
@@ -260,6 +303,6 @@ export function EndpointDeviceDetailDrawer({
           },
         ]}
       />
-    </Drawer>
+    </SplitInspector>
   )
 }

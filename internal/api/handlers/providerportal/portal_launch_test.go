@@ -29,9 +29,6 @@ func (*portalLaunchInteractorStub) SetFavorite(context.Context, domainidentity.P
 func (*portalLaunchInteractorStub) DeleteFavorite(context.Context, domainidentity.Principal, string) error {
 	return nil
 }
-func (*portalLaunchInteractorStub) ListRecent(context.Context, domainidentity.Principal, int) ([]domainportal.ApplicationLaunch, error) {
-	return nil, nil
-}
 
 type browserHandoffIssuerStub struct {
 	called       bool

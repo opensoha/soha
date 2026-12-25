@@ -1,0 +1,136 @@
+.soha-compute-toolbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 8px;
+  min-height: 32px;
+}
+
+.soha-compute-toolbar.is-inline {
+  flex: 1 1 auto;
+  justify-content: flex-start;
+}
+
+.soha-compute-toolbar__search {
+  width: 280px;
+  max-width: 100%;
+}
+
+.soha-compute-toolbar__summary {
+  color: var(--soha-text-secondary);
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.soha-compute-toolbar-toggle.is-active {
+  border-color: var(--soha-primary);
+  color: var(--soha-primary);
+  background: var(--soha-nav-active-bg);
+}
+
+.soha-compute-interactive-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-bottom: 10px;
+  padding: 6px 10px;
+  border: 1px solid var(--soha-border);
+  border-radius: var(--soha-radius-control);
+  background: var(--soha-slot);
+}
+
+.soha-compute-interactive-bar__hint {
+  color: var(--soha-text-secondary);
+  font-size: 12px;
+  line-height: 1.4;
+}
+
+.soha-compute-interactive-bar__actions {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-inline-start: auto;
+}
+
+.soha-compute-form-footer {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.soha-compute-form-section {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding-block: 4px 12px;
+  border-bottom: 1px solid var(--soha-line);
+}
+
+.soha-compute-form-section:last-child {
+  padding-bottom: 0;
+  border-bottom: 0;
+}
+
+.soha-compute-form-section__header {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.soha-compute-form-section__heading {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.soha-compute-form-section__title {
+  color: var(--soha-text);
+  font-size: 13px;
+  font-weight: 600;
+  line-height: 1.4;
+}
+
+.soha-compute-form-section__description {
+  color: var(--soha-text-secondary);
+  font-size: 12px;
+  line-height: 1.45;
+}
+
+.soha-compute-form-section__toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 2px 6px;
+  border: 0;
+  border-radius: var(--soha-radius-control);
+  background: transparent;
+  color: var(--soha-text-secondary);
+  font-size: 12px;
+  cursor: pointer;
+}
+
+.soha-compute-form-section__toggle:hover {
+  color: var(--soha-text);
+  background: var(--soha-slot);
+}
+
+.soha-compute-form-section__body {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.soha-compute-card-inspected {
+  border-color: var(--soha-primary);
+  box-shadow: inset 2px 0 0 var(--soha-primary);
+  background: var(--soha-nav-active-bg);
+}

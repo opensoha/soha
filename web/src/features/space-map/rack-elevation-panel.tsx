@@ -1,5 +1,8 @@
-import { DeleteOutlined, PlusOutlined } from '@ant-design/icons'
-import type { SpaceMapPlacementInput, SpaceMapPlacementKind } from '@opensoha/contracts/gen/ts/sohaapi'
+import { AnimatedIcon } from '@/components/animated-icon'
+import type {
+  SpaceMapPlacementInput,
+  SpaceMapPlacementKind,
+} from '@opensoha/contracts/gen/ts/sohaapi'
 import { Button, Input, InputNumber, Select, Space, Tag, Typography } from 'antd'
 import { useState } from 'react'
 import { placementKindLabel, type Translate } from './labels'
@@ -67,7 +70,9 @@ export function RackElevationPanel({
     setLabelInput('')
   }
 
-  const rows: Array<{ type: 'occupied'; item: SpaceMapPlacementInput; topU: number } | { type: 'free'; u: number }> = []
+  const rows: Array<
+    { type: 'occupied'; item: SpaceMapPlacementInput; topU: number } | { type: 'free'; u: number }
+  > = []
   let cursor = totalUnits
   while (cursor >= 1) {
     const occupant = slotMap.get(cursor)
@@ -87,7 +92,9 @@ export function RackElevationPanel({
         <h3>
           {text('机柜 U 位绘制', 'Rack U-Slot Elevation')} · {rack.label}
         </h3>
-        <Tag>{occupiedUnits}U / {totalUnits}U</Tag>
+        <Tag>
+          {occupiedUnits}U / {totalUnits}U
+        </Tag>
       </div>
 
       <div className="soha-rack-elevation__quick-add">
@@ -142,14 +149,15 @@ export function RackElevationPanel({
                 onClick={() => onSelect(item.id)}
               >
                 <span className="soha-rack-slot__u">
-                  U{start}{h > 1 ? `–${start + h - 1}` : ''}
+                  U{start}
+                  {h > 1 ? `–${start + h - 1}` : ''}
                 </span>
                 <span className="soha-rack-slot__name">{item.label}</span>
                 <Button
                   size="small"
                   type="text"
                   danger
-                  icon={<DeleteOutlined />}
+                  icon={<AnimatedIcon name="trash-2" />}
                   aria-label={text(`卸载 ${item.label}`, `Unmount ${item.label}`)}
                   onClick={(e) => {
                     e.stopPropagation()
@@ -172,7 +180,7 @@ export function RackElevationPanel({
               <span className="soha-rack-slot__hint">
                 {fits ? (
                   <Space size={4}>
-                    <PlusOutlined />
+                    <AnimatedIcon name="plus" />
                     <span>{text(`上架 ${unitHeight}U`, `Mount ${unitHeight}U`)}</span>
                   </Space>
                 ) : (
@@ -188,7 +196,5 @@ export function RackElevationPanel({
 }
 
 export function drawToolsForFloorKind(kind: 'office' | 'machine_room'): SpaceMapPlacementKind[] {
-  return kind === 'machine_room'
-    ? ['rack', 'server', 'switch', 'network_device']
-    : ['seat']
+  return kind === 'machine_room' ? ['rack', 'server', 'switch', 'network_device'] : ['seat']
 }

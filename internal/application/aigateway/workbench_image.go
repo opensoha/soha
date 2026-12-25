@@ -28,7 +28,7 @@ func (s *Service) InvokeWorkbenchImage(ctx context.Context, principal domainiden
 	if err := appaccess.AuthorizeRuntimePermission(ctx, s.permissions, principal, appaccess.PermObserveAIChatUse); err != nil {
 		return nil, err
 	}
-	if !s.relayConfig.Enabled {
+	if !s.currentRelayConfig().Enabled {
 		return nil, apperrors.ErrNotFound
 	}
 	if strings.TrimSpace(input.Prompt) == "" || len([]rune(input.Prompt)) > 2000 || len(input.Image) > 700000 {

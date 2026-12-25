@@ -84,7 +84,7 @@ func authorizedItems(items []domainportalinbox.Item, principal domainidentity.Pr
 		if !ok {
 			continue
 		}
-		if normalized.Actionable() || normalized.RequesterUserID == principal.UserID {
+		if normalized.Actionable() || normalized.RequesterUserID == principal.UserID || normalized.SubKind == domainportalinbox.SubKindAssetRequestSignoff {
 			out = append(out, normalized)
 		}
 	}
@@ -158,6 +158,8 @@ func computeCounts(items []domainportalinbox.Item, userID string) domainportalin
 			counts.Heya++
 		case domainportalinbox.CategoryAIGateway:
 			counts.AIGateway++
+		case domainportalinbox.CategoryAsset:
+			counts.Asset++
 		}
 	}
 	return counts

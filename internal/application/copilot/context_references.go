@@ -59,9 +59,15 @@ func (s *Service) appendChatReferences(ctx context.Context, principal domainiden
 	return nil
 }
 
+var supportedChatAttachmentExtensions = []string{
+	".txt", ".log", ".md", ".json", ".yaml", ".yml", ".toml", ".ini", ".conf", ".cfg", ".csv", ".xml",
+	".ts", ".tsx", ".js", ".jsx", ".mjs", ".cjs", ".py", ".go", ".java", ".kt", ".rs", ".rb", ".php",
+	".sh", ".bash", ".zsh", ".sql", ".html", ".htm", ".css", ".scss", ".less", ".vue", ".svelte",
+	".c", ".cc", ".cpp", ".h", ".hpp", ".cs", ".swift", ".env", ".properties", ".graphql", ".proto", ".dockerfile",
+}
+
 func validateChatAttachment(attachment domaincopilot.TextAttachment) error {
-	allowed := []string{".txt", ".log", ".md", ".json", ".yaml", ".yml", ".toml", ".ini", ".conf", ".cfg", ".csv", ".xml"}
-	if strings.TrimSpace(attachment.ID) == "" || len(attachment.ID) > 128 || strings.TrimSpace(attachment.Name) == "" || len(attachment.Name) > 256 || len(attachment.Content) > 65536 || !utf8.ValidString(attachment.Content) || strings.ContainsRune(attachment.Content, 0) || !slices.Contains(allowed, strings.ToLower(filepath.Ext(attachment.Name))) {
+	if strings.TrimSpace(attachment.ID) == "" || len(attachment.ID) > 128 || strings.TrimSpace(attachment.Name) == "" || len(attachment.Name) > 256 || len(attachment.Content) > 65536 || !utf8.ValidString(attachment.Content) || strings.ContainsRune(attachment.Content, 0) || !slices.Contains(supportedChatAttachmentExtensions, strings.ToLower(filepath.Ext(attachment.Name))) {
 		return fmt.Errorf("%w: attachment must be a supported UTF-8 text file up to 64 KiB", apperrors.ErrInvalidArgument)
 	}
 	return nil

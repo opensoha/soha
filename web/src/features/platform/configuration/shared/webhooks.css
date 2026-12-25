@@ -16,7 +16,7 @@
   overflow-wrap: anywhere;
 }
 .soha-webhook-secondary {
-  color: var(--soha-text-secondary);
+  color: var(--soha-muted);
   font-size: 12px;
   overflow-wrap: anywhere;
 }
@@ -32,6 +32,14 @@
   max-height: min(72vh, 760px);
 }
 @media (max-width: 1000px) {
+  .soha-webhook-workspace {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .soha-webhook-workspace > .soha-management-searchable-list-pane {
+    max-height: 280px;
+  }
+}
+@container soha-stage (max-width: 810px) {
   .soha-webhook-workspace {
     grid-template-columns: minmax(0, 1fr);
   }

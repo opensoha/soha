@@ -10,7 +10,6 @@ import { createRoot } from 'react-dom/client'
 import { MemoryRouter } from 'react-router-dom'
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 import { AISettingsPage } from './ai/page'
-import { BrandingSettingsPage } from './branding/page'
 import { LoginSettingsPage } from './identity/page'
 import { SettingsOverviewPage } from './overview/page'
 
@@ -23,9 +22,6 @@ const testState = vi.hoisted(() => ({
       'access.policies.view',
       'settings.identity.view',
       'settings.identity.update',
-      'settings.branding.view',
-      'settings.branding.create',
-      'settings.branding.update',
       'settings.ai.view',
       'settings.ai.update',
       'settings.system-integrations.view',
@@ -39,7 +35,6 @@ const testState = vi.hoisted(() => ({
       'account-profile',
       'settings-about',
       'settings-login',
-      'settings-branding',
     ],
     visibleMenus: [
       { id: 'settings', path: '/settings', labelZh: '设置中心' },
@@ -63,13 +58,6 @@ const testState = vi.hoisted(() => ({
         path: '/settings/login',
         labelZh: '登录设置',
         sortOrder: 261,
-      },
-      {
-        id: 'settings-branding',
-        parentId: 'settings',
-        path: '/settings/branding',
-        labelZh: '品牌设置',
-        sortOrder: 262,
       },
     ],
   } as PermissionSnapshot,
@@ -282,17 +270,6 @@ function setDefaultResponses() {
       expiredEntryCount: 0,
       exportRecommended: false,
     },
-    '/settings/branding': {
-      appTitle: 'Soha',
-      sidebarTitle: 'Soha',
-      slogan: '让人手有限的团队，更轻松地管理、维护和保障业务运行。',
-      loginLogoUrl: 'https://cdn.example.com/legacy-login.svg',
-      expandedLogoUrl: 'https://cdn.example.com/logo.svg',
-      darkExpandedLogoUrl: 'https://cdn.example.com/dark-logo.svg',
-      darkCollapsedLogoUrl: '',
-      collapsedLogoUrl: '',
-      faviconUrl: '',
-    },
     '/settings/ai': {
       workbenchModel: {
         enabled: true,
@@ -483,9 +460,6 @@ describe('settings ai page rendering', () => {
         'access.policies.view',
         'settings.identity.view',
         'settings.identity.update',
-        'settings.branding.view',
-        'settings.branding.create',
-        'settings.branding.update',
         'settings.ai.view',
         'settings.ai.update',
         'settings.system-integrations.view',
@@ -502,7 +476,6 @@ describe('settings ai page rendering', () => {
         'account-profile',
         'settings-about',
         'settings-login',
-        'settings-branding',
       ],
       visibleMenus: [
         { id: 'settings', path: '/settings', labelZh: '设置中心' },
@@ -526,13 +499,6 @@ describe('settings ai page rendering', () => {
           path: '/settings/login',
           labelZh: '登录设置',
           sortOrder: 261,
-        },
-        {
-          id: 'settings-branding',
-          parentId: 'settings',
-          path: '/settings/branding',
-          labelZh: '品牌设置',
-          sortOrder: 262,
         },
       ],
     }
@@ -630,12 +596,7 @@ describe('settings ai page rendering', () => {
   })
 
   it('shows retryable errors instead of empty settings data', async () => {
-    const failingPaths = new Set([
-      '/access/users',
-      '/settings/identity',
-      '/settings/branding',
-      '/settings/ai',
-    ])
+    const failingPaths = new Set(['/access/users', '/settings/identity', '/settings/ai'])
     apiGetMock.mockImplementation((path: string) =>
       failingPaths.has(path)
         ? Promise.reject(new Error('request failed'))
@@ -644,12 +605,11 @@ describe('settings ai page rendering', () => {
 
     await renderWithProviders(<SettingsOverviewPage />, '/settings/overview')
     await renderWithProviders(<LoginSettingsPage />, '/settings/login')
-    await renderWithProviders(<BrandingSettingsPage />, '/settings/branding')
     await renderWithProviders(<AISettingsPage />, '/ai-workbench/model-settings')
 
     await vi.waitFor(() => {
       const feedback = document.body.querySelector('.soha-read-feedback-notification')
-      for (const label of ['用户', '登录设置', '品牌设置', 'AI 默认模型']) {
+      for (const label of ['用户', '登录设置', 'AI 默认模型']) {
         expect(feedback?.textContent).toContain(label)
       }
       expect(feedback?.querySelector('button[aria-label^="重试读取"]')).not.toBeNull()
@@ -720,15 +680,12 @@ describe('settings ai page rendering', () => {
     }
 
     const login = await renderWithProviders(<LoginSettingsPage />, '/settings/login')
-    const branding = await renderWithProviders(<BrandingSettingsPage />, '/settings/branding')
     const ai = await renderWithProviders(<AISettingsPage />, '/ai-workbench/model-settings')
 
     expect(login.textContent).toContain('当前账号没有查看登录设置的权限。')
-    expect(branding.textContent).toContain('当前账号没有查看品牌设置的权限。')
     expect(ai.textContent).toContain('当前账号没有查看 AI 设置的权限。')
     for (const path of [
       '/settings/identity',
-      '/settings/branding',
       '/settings/ai',
       '/ai-gateway/relay/model-routes?includeDisabled=true',
       '/copilot/data-sources',
@@ -767,97 +724,6 @@ describe('settings ai page rendering', () => {
     expect(container.textContent).not.toContain(
       '配置 OIDC、飞书、钉钉、企业微信、OAuth2 与 SAML 登录源。',
     )
-  })
-
-  it('renders the saved branding preview and saves through the branding contract', async () => {
-    const container = await renderWithProviders(<BrandingSettingsPage />, '/settings/branding')
-
-    expect(container.querySelector('img[src="https://cdn.example.com/logo.svg"]')).not.toBeNull()
-    expect((container.querySelector('textarea#slogan') as HTMLTextAreaElement).value).toBe(
-      '让人手有限的团队，更轻松地管理、维护和保障业务运行。',
-    )
-    expect(
-      Array.from(container.querySelectorAll('.soha-branding-upload-hint')).map(
-        (element) => element.textContent,
-      ),
-    ).toEqual([
-      '用于展开侧边栏；支持 JPG、PNG、SVG、ICO、WebP；建议尺寸 200 × 60 px；单个文件不超过 2 MB',
-      '用于登录卡片和收起侧边栏；支持 JPG、PNG、SVG、ICO、WebP；建议尺寸 60 × 60 px；单个文件不超过 2 MB',
-      '支持 JPG、PNG、SVG、ICO、WebP；建议尺寸 16 × 16、32 × 32 或 64 × 64 px；单个文件不超过 2 MB',
-      '用于暗色展开侧边栏；未上传时沿用原图。建议使用透明底 PNG、SVG 或 WebP，200 × 60 px，不超过 2 MB',
-      '用于暗色收起侧边栏和登录卡片；未上传时沿用原图。建议使用透明底 PNG、SVG 或 WebP，60 × 60 px，不超过 2 MB',
-    ])
-    expect(
-      Array.from(container.querySelectorAll('button.soha-branding-upload-area')).map((button) =>
-        button.getAttribute('aria-label'),
-      ),
-    ).toEqual([
-      '替换展开侧边栏 Logo',
-      '上传登录卡片与收起侧边栏图标',
-      '上传Favicon 图标',
-      '替换暗色展开 Logo',
-      '上传暗色收起图标',
-    ])
-
-    const saveButton = Array.from(container.querySelectorAll('button')).find((button) =>
-      button.textContent?.includes('保存设置'),
-    )
-    await act(async () => {
-      saveButton?.click()
-      await Promise.resolve()
-      await new Promise((resolve) => setTimeout(resolve, 0))
-    })
-
-    expect(apiPutMock).toHaveBeenCalledWith(
-      '/settings/branding',
-      expect.objectContaining({
-        appTitle: 'Soha',
-        sidebarTitle: 'Soha',
-        slogan: '让人手有限的团队，更轻松地管理、维护和保障业务运行。',
-        loginLogoUrl: 'https://cdn.example.com/legacy-login.svg',
-        darkExpandedLogoUrl: 'https://cdn.example.com/dark-logo.svg',
-        darkCollapsedLogoUrl: '',
-      }),
-    )
-  })
-
-  it('does not overwrite an edited branding form during background refresh', async () => {
-    let brandingReads = 0
-    apiGetMock.mockImplementation((path: string) => {
-      if (path === '/settings/branding') {
-        brandingReads += 1
-        return Promise.resolve({
-          data: {
-            ...(testState.responses[path] as Record<string, unknown>),
-            appTitle: brandingReads === 1 ? 'Initial title' : 'Server title',
-          },
-        })
-      }
-      return Promise.resolve({ data: testState.responses[path] ?? {} })
-    })
-
-    const container = await renderWithProviders(<BrandingSettingsPage />, '/settings/branding')
-    const appTitle = container.querySelector('#appTitle') as HTMLInputElement
-    const valueSetter = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')?.set
-
-    await act(async () => {
-      valueSetter?.call(appTitle, 'Local draft')
-      appTitle.dispatchEvent(new Event('input', { bubbles: true }))
-      appTitle.dispatchEvent(new Event('change', { bubbles: true }))
-    })
-
-    const saveButton = Array.from(container.querySelectorAll('button')).find((button) =>
-      button.textContent?.includes('保存设置'),
-    )
-    await act(async () => {
-      saveButton?.click()
-      await Promise.resolve()
-      await new Promise((resolve) => setTimeout(resolve, 0))
-      await new Promise((resolve) => setTimeout(resolve, 0))
-    })
-
-    expect(brandingReads).toBeGreaterThan(1)
-    expect(appTitle.value).toBe('Local draft')
   })
 
   it('renders empty login settings when providers are empty', async () => {

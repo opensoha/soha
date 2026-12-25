@@ -10,8 +10,9 @@ import {
   ManagementState,
   ManagementTableToolbar,
 } from '@/components/management-list'
-import { operationModalStyles } from '@/components/modal-styles'
+import { operationModalStyles, viewportModalStyle } from '@/components/modal-styles'
 import { ReadFeedback } from '@/components/request-feedback'
+import { SplitInspector } from '@/components/split-card-drawer'
 import { MetadataTag, StatusTag } from '@/components/status-tag'
 import { TableRowActionMenu } from '@/components/table-row-action-menu'
 import { useOperationMutation } from '@/components/use-operation-mutation'
@@ -24,21 +25,11 @@ import { useAuthStore } from '@/stores/auth-store'
 import { queryAccessDenied, readableQueryData } from '@/utils/query-feedback'
 import { tableColumnPresets } from '@/utils/table-columns'
 import { formatDateTime } from '@/utils/time'
-import {
-  AuditOutlined,
-  CheckCircleOutlined,
-  DeleteOutlined,
-  EyeOutlined,
-  LinkOutlined,
-  StopOutlined,
-  SwapOutlined,
-} from '@ant-design/icons'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import type { TableColumnsType } from 'antd'
 import {
   Button,
   Descriptions,
-  Drawer,
   Form,
   Input,
   Modal,
@@ -60,6 +51,7 @@ import {
 import { appHostingAdminMutations } from '../mutations'
 import { appHostingAdminQueries } from '../queries'
 import type { HostedApp, HostedAppRevision, HostedAppStatus } from '../types'
+import { AnimatedIcon } from '@/components/animated-icon'
 
 const { Text } = Typography
 
@@ -91,7 +83,7 @@ function AuditLogLink({ appId, canViewAudit }: { appId: string; canViewAudit: bo
   if (!canViewAudit) {
     return (
       <Tooltip title="当前账号缺少审计日志查看权限（system.audit.view）">
-        <Button disabled icon={<AuditOutlined />} size="small">
+        <Button disabled icon={<AnimatedIcon name="file-check" />} size="small">
           查看审计日志
         </Button>
       </Tooltip>
@@ -101,7 +93,7 @@ function AuditLogLink({ appId, canViewAudit }: { appId: string; canViewAudit: bo
   if (inRouter) {
     return (
       <Link to={auditPath}>
-        <Button icon={<AuditOutlined />} size="small">
+        <Button icon={<AnimatedIcon name="file-check" />} size="small">
           查看审计日志
         </Button>
       </Link>
@@ -109,7 +101,7 @@ function AuditLogLink({ appId, canViewAudit }: { appId: string; canViewAudit: bo
   }
 
   return (
-    <Button href={auditPath} icon={<AuditOutlined />} size="small">
+    <Button href={auditPath} icon={<AnimatedIcon name="file-check" />} size="small">
       查看审计日志
     </Button>
   )
@@ -231,55 +223,13 @@ function HostedAppDetailDrawer({
   const maintainers = activeApp?.maintainers ?? []
 
   return (
-    <Drawer
+    <SplitInspector
+      dataTestId="identity-hosted-app-inspector"
+      defaultWide
       destroyOnHidden
       open={Boolean(app)}
-      size={760}
       title={activeApp ? `应用详情 · ${activeApp.name}` : '应用详情'}
-      extra={
-        activeApp ? (
-          <Space size={8} wrap>
-            <AuditLogLink appId={activeApp.id} canViewAudit={canViewAudit} />
-            {activeApp.status === 'suspended_by_admin' ? (
-              <Button
-                disabled={!canManage || operationBlocked}
-                icon={<CheckCircleOutlined />}
-                size="small"
-                onClick={() => onUnsuspend(activeApp)}
-              >
-                解除封停
-              </Button>
-            ) : (
-              <Button
-                danger
-                disabled={!canManage || operationBlocked}
-                icon={<StopOutlined />}
-                size="small"
-                onClick={() => onSuspend(activeApp)}
-              >
-                强制封停
-              </Button>
-            )}
-            <Button
-              disabled={!canManage || operationBlocked}
-              icon={<SwapOutlined />}
-              size="small"
-              onClick={() => onTransfer(activeApp)}
-            >
-              归属转交
-            </Button>
-            <Button
-              danger
-              disabled={!canManage || operationBlocked}
-              icon={<DeleteOutlined />}
-              size="small"
-              onClick={() => onDelete(activeApp)}
-            >
-              彻底删除
-            </Button>
-          </Space>
-        ) : null
-      }
+      width={400}
       onClose={() => {
         setLogRevision(null)
         onClose()
@@ -294,6 +244,48 @@ function HostedAppDetailDrawer({
 
       {activeApp ? (
         <Space orientation="vertical" size={16} style={{ width: '100%' }}>
+          <div className="soha-identity-app-hosting-inspector-actions">
+            <Space size={8} wrap>
+              <AuditLogLink appId={activeApp.id} canViewAudit={canViewAudit} />
+              {activeApp.status === 'suspended_by_admin' ? (
+                <Button
+                  disabled={!canManage || operationBlocked}
+                  icon={<AnimatedIcon name="check-circle" />}
+                  size="small"
+                  onClick={() => onUnsuspend(activeApp)}
+                >
+                  解除封停
+                </Button>
+              ) : (
+                <Button
+                  danger
+                  disabled={!canManage || operationBlocked}
+                  icon={<AnimatedIcon name="circle-stop" />}
+                  size="small"
+                  onClick={() => onSuspend(activeApp)}
+                >
+                  强制封停
+                </Button>
+              )}
+              <Button
+                disabled={!canManage || operationBlocked}
+                icon={<AnimatedIcon name="arrow-left-right" />}
+                size="small"
+                onClick={() => onTransfer(activeApp)}
+              >
+                归属转交
+              </Button>
+              <Button
+                danger
+                disabled={!canManage || operationBlocked}
+                icon={<AnimatedIcon name="trash-2" />}
+                size="small"
+                onClick={() => onDelete(activeApp)}
+              >
+                彻底删除
+              </Button>
+            </Space>
+          </div>
           {activeApp.status === 'suspended_by_admin' ? (
             <ContextFeedback
               type="error"
@@ -479,7 +471,7 @@ function HostedAppDetailDrawer({
           />
         </Space>
       ) : null}
-    </Drawer>
+    </SplitInspector>
   )
 }
 
@@ -690,7 +682,7 @@ export function GlobalAppLedgerPanel({
                   target="_blank"
                   className="soha-identity-app-hosting-domain-link"
                 >
-                  <LinkOutlined /> {record.host || safeUrl}
+                  <AnimatedIcon name="link" /> {record.host || safeUrl}
                 </a>
               ) : (
                 <Text>{record.host || record.dnsLabel}</Text>
@@ -817,21 +809,21 @@ export function GlobalAppLedgerPanel({
             items={[
               {
                 key: 'detail',
-                icon: <EyeOutlined />,
+                icon: <AnimatedIcon name="eye" />,
                 label: '详情',
                 onClick: () => setDetailApp(record),
               },
               record.status === 'suspended_by_admin'
                 ? {
                     key: 'unsuspend',
-                    icon: <CheckCircleOutlined />,
+                    icon: <AnimatedIcon name="check-circle" />,
                     label: '解除封停',
                     disabled: !canManage || operationBlocked,
                     onClick: () => setUnsuspendTarget(record),
                   }
                 : {
                     key: 'suspend',
-                    icon: <StopOutlined />,
+                    icon: <AnimatedIcon name="circle-stop" />,
                     label: '强制封停',
                     danger: true,
                     disabled: !canManage || operationBlocked,
@@ -839,7 +831,7 @@ export function GlobalAppLedgerPanel({
                   },
               {
                 key: 'transfer',
-                icon: <SwapOutlined />,
+                icon: <AnimatedIcon name="arrow-left-right" />,
                 label: '转交',
                 disabled: !canManage || operationBlocked,
                 onClick: () => setTransferTarget(record),
@@ -847,7 +839,7 @@ export function GlobalAppLedgerPanel({
               { type: 'divider' },
               {
                 key: 'delete',
-                icon: <DeleteOutlined />,
+                icon: <AnimatedIcon name="trash-2" />,
                 label: '删除',
                 danger: true,
                 disabled: !canManage || operationBlocked,
@@ -1105,7 +1097,7 @@ export function GlobalAppLedgerPanel({
         destroyOnHidden
         mask={{ closable: false }}
         open={Boolean(suspendTarget)}
-        style={{ top: 32 }}
+        style={viewportModalStyle}
         styles={operationModalStyles}
         title={suspendTarget ? `强制封停 · ${suspendTarget.name}` : '强制封停'}
         width={560}
@@ -1173,7 +1165,7 @@ export function GlobalAppLedgerPanel({
         destroyOnHidden
         mask={{ closable: false }}
         open={Boolean(unsuspendTarget)}
-        style={{ top: 32 }}
+        style={viewportModalStyle}
         styles={operationModalStyles}
         title={unsuspendTarget ? `解除封停 · ${unsuspendTarget.name}` : '解除封停'}
         width={520}
@@ -1236,7 +1228,7 @@ export function GlobalAppLedgerPanel({
         destroyOnHidden
         mask={{ closable: false }}
         open={Boolean(transferTarget)}
-        style={{ top: 32 }}
+        style={viewportModalStyle}
         styles={operationModalStyles}
         title={transferTarget ? `归属转交 · ${transferTarget.name}` : '归属转交'}
         width={560}
@@ -1318,7 +1310,7 @@ export function GlobalAppLedgerPanel({
         destroyOnHidden
         mask={{ closable: false }}
         open={Boolean(deleteTarget)}
-        style={{ top: 32 }}
+        style={viewportModalStyle}
         styles={operationModalStyles}
         title={deleteTarget ? `彻底删除 · ${deleteTarget.name}` : '彻底删除'}
         width={560}

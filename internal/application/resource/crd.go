@@ -1,8 +1,11 @@
 package resource
 
 import (
+	"bytes"
 	"context"
+	"errors"
 	"fmt"
+	"io"
 	"slices"
 	"strings"
 
@@ -12,6 +15,7 @@ import (
 	domainidentity "github.com/opensoha/soha/internal/domain/identity"
 	domainresource "github.com/opensoha/soha/internal/domain/resource"
 	"github.com/opensoha/soha/internal/platform/apperrors"
+	yamlv3 "go.yaml.in/yaml/v3"
 	"sigs.k8s.io/yaml"
 )
 
@@ -69,6 +73,15 @@ func (c *CustomResources) ListCRDResources(ctx context.Context, principal domain
 	if err != nil {
 		return nil, err
 	}
+	if !definition.Namespaced {
+		return c.listCRDResourcesInNamespace(ctx, principal, connection, clusterID, crdName, definition, "")
+	}
+	return listInNamespaces(ctx, namespace, func(ns string) ([]domainresource.CustomResourceView, error) {
+		return c.listCRDResourcesInNamespace(ctx, principal, connection, clusterID, crdName, definition, ns)
+	})
+}
+
+func (c *CustomResources) listCRDResourcesInNamespace(ctx context.Context, principal domainidentity.Principal, connection domaincluster.Connection, clusterID, crdName string, definition crdResourceDefinition, namespace string) ([]domainresource.CustomResourceView, error) {
 	authNamespace := normalizeCustomResourceNamespace(namespace, definition.Namespaced)
 	_, decision, err := c.authorizeCustomResourceAccess(ctx, principal, clusterID, authNamespace, definition.Kind, domainaccess.ActionList)
 	if err != nil {
@@ -448,16 +461,41 @@ func inspectCustomResourceYAML(definition crdResourceDefinition, content, namesp
 	if strings.TrimSpace(content) == "" {
 		return customResourceMetadata{}, "", fmt.Errorf("%w: yaml content is required", apperrors.ErrInvalidArgument)
 	}
+	decoder := yamlv3.NewDecoder(bytes.NewReader([]byte(content)))
+	docCount := 0
+	for {
+		var raw any
+		decErr := decoder.Decode(&raw)
+		if errors.Is(decErr, io.EOF) {
+			break
+		}
+		if decErr != nil {
+			return customResourceMetadata{}, "", fmt.Errorf("%w: invalid yaml: %v", apperrors.ErrInvalidArgument, decErr)
+		}
+		if raw == nil {
+			continue
+		}
+		docCount++
+		if docCount > 1 {
+			return customResourceMetadata{}, "", fmt.Errorf("%w: custom resource YAML must contain a single document", apperrors.ErrInvalidArgument)
+		}
+	}
 	var document struct {
-		APIVersion string `yaml:"apiVersion"`
-		Kind       string `yaml:"kind"`
+		APIVersion string `json:"apiVersion"`
+		Kind       string `json:"kind"`
 		Metadata   struct {
-			Name      string `yaml:"name"`
-			Namespace string `yaml:"namespace"`
-		} `yaml:"metadata"`
+			Name      string `json:"name"`
+			Namespace string `json:"namespace"`
+		} `json:"metadata"`
 	}
 	if err := yaml.Unmarshal([]byte(content), &document); err != nil {
 		return customResourceMetadata{}, "", fmt.Errorf("%w: invalid yaml: %v", apperrors.ErrInvalidArgument, err)
+	}
+	if !definition.Namespaced && strings.TrimSpace(document.Metadata.Namespace) != "" {
+		return customResourceMetadata{}, "", fmt.Errorf("%w: cluster-scoped custom resource must not specify metadata.namespace", apperrors.ErrInvalidArgument)
+	}
+	if definition.Namespaced && strings.TrimSpace(namespace) != "" && strings.TrimSpace(document.Metadata.Namespace) != "" && strings.TrimSpace(document.Metadata.Namespace) != strings.TrimSpace(namespace) {
+		return customResourceMetadata{}, "", fmt.Errorf("%w: yaml metadata.namespace does not match target namespace", apperrors.ErrInvalidArgument)
 	}
 	kind := firstNonEmpty(document.Kind, definition.Kind)
 	if !strings.EqualFold(kind, definition.Kind) {

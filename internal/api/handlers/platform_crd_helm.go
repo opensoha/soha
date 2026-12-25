@@ -36,7 +36,10 @@ func (h *crdResourceHandler) DeleteCRDDefinition(c *gin.Context) {
 }
 func (h *crdResourceHandler) ListCRDResources(c *gin.Context) {
 	principal := apiMiddleware.PrincipalFromContext(c)
-	namespace := c.Query("namespace")
+	namespace, ok := parseListNamespaces(c)
+	if !ok {
+		return
+	}
 	items, err := h.reader.ListCRDResources(c.Request.Context(), principal, c.Param("clusterID"), c.Param("crdName"), namespace)
 	if err != nil {
 		writeError(c, err)
@@ -151,7 +154,10 @@ func (h *helmCatalogResourceHandler) InstallHelmChart(c *gin.Context) {
 }
 func (h *helmReleaseResourceHandler) ListHelmReleases(c *gin.Context) {
 	principal := apiMiddleware.PrincipalFromContext(c)
-	namespace := c.Query("namespace")
+	namespace, ok := parseListNamespaces(c)
+	if !ok {
+		return
+	}
 	items, err := h.reader.ListHelmReleases(c.Request.Context(), principal, c.Param("clusterID"), namespace)
 	if err != nil {
 		writeError(c, err)

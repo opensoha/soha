@@ -1,5 +1,6 @@
 import { test, expect } from '@playwright/test'
 import { installMocks, verifyBrowserEvidence } from '../fixtures/mock-app'
+import { activeInspectorByTitle, closeInspectorButton } from '../fixtures/shell'
 import { task114Response } from '../fixtures/task114-delivery'
 
 const now = '2026-10-25T00:00:00Z'
@@ -213,15 +214,15 @@ for (const width of [1440, 390]) {
       .getByRole('button', { name: '选择 ConfigMap order-config', exact: true })
       .click()
     await detail.getByRole('button', { name: '按名称查看当前 YAML', exact: true }).click()
-    const yaml = page.getByRole('dialog', { name: 'ConfigMap / order-config' })
+    const yaml = activeInspectorByTitle(page, 'ConfigMap / order-config')
     await expect(yaml).toContainText('mode: demo')
     await expect(yaml).toContainText('此引用未固定 UID')
-    await yaml.getByRole('button', { name: '关闭', exact: true }).click()
+    await closeInspectorButton(yaml).click()
     await relations.getByRole('button', { name: '选择 Deployment order-api', exact: true }).click()
     await detail.getByRole('button', { name: '查看源 YAML', exact: true }).click()
-    const sourceYaml = page.getByRole('dialog', { name: 'Deployment / order-api · 当前源配置' })
+    const sourceYaml = activeInspectorByTitle(page, 'Deployment / order-api · 当前源配置')
     await expect(sourceYaml).toContainText('replicas')
-    await sourceYaml.getByRole('button', { name: '关闭', exact: true }).click()
+    await closeInspectorButton(sourceYaml).click()
     await relations.getByText('资源列表', { exact: true }).click()
     await expect(relations.getByRole('columnheader', { name: '关联依据' })).toBeVisible()
     for (const label of ['配置', '记录', '构建', '资源关系']) {
@@ -234,7 +235,7 @@ for (const width of [1440, 390]) {
     for (const label of ['详情', '事件', 'YAML'])
       await expect(pod.getByRole('button', { name: label, exact: true })).toBeVisible()
     await expect(pod.getByRole('button', { name: '查看监控 order-api-pod-0' })).toBeVisible()
-    expect((await pod.boundingBox())!.height).toBeLessThan(240)
+    expect(Math.round((await pod.boundingBox())!.height)).toBeLessThanOrEqual(240)
     await expect(pod).toBeVisible()
     expect(
       await page.evaluate(

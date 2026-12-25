@@ -114,13 +114,14 @@ func (s *Service) validateMessageMemory(ctx context.Context, principal domainide
 	if len(memories) == 0 {
 		return nil
 	}
-	if s.chatMemory == nil {
+	memoryReader := s.chatMemoryReader()
+	if memoryReader == nil {
 		return apperrors.ErrAccessDenied
 	}
 	if err := s.authorizePrincipal(ctx, principal, appaccess.PermAIMemoryView); err != nil {
 		return err
 	}
-	records, err := s.chatMemory.ListRecords(ctx, "user", principal.UserID)
+	records, err := memoryReader.ListRecords(ctx, "user", principal.UserID)
 	if err != nil {
 		return err
 	}

@@ -342,16 +342,12 @@
         "gatewayCapabilityRefs": [
           "compute.overview.read",
           "compute.resource_relations.list",
-          "compute.resources.read",
-          "compute.task_logs.list",
-          "compute.tasks.get",
-          "compute.tasks.list"
+          "compute.resources.read"
         ],
         "platformCapabilityRefs": [],
         "requiredScopes": [
           "computeDomain",
-          "computeResource",
-          "computeTask"
+          "computeResource"
         ],
         "guardrails": [
           "read_only",
@@ -1660,9 +1656,6 @@
           "compute.overview.read",
           "compute.resource_relations.list",
           "compute.resources.read",
-          "compute.task_logs.list",
-          "compute.tasks.get",
-          "compute.tasks.list",
           "gateway.access_policies.list",
           "gateway.approvals.list",
           "gateway.audit_logs.list",
@@ -1924,9 +1917,6 @@
           "compute.overview.read",
           "compute.resource_relations.list",
           "compute.resources.read",
-          "compute.task_logs.list",
-          "compute.tasks.get",
-          "compute.tasks.list",
           "gateway.access_policies.list",
           "gateway.approvals.list",
           "gateway.audit_logs.list",

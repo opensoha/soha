@@ -22,7 +22,7 @@ import {
   Tag,
   Typography,
 } from 'antd'
-import { LockOutlined } from '@ant-design/icons'
+import { AnimatedIcon } from '@/components/animated-icon'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { ManagementState } from '@/components/management-list'
 import {
@@ -54,6 +54,7 @@ import {
   setRecipeSchemaVersion,
   toggleRecipeStage,
 } from './recipe'
+import { operationModalStyles, viewportModalStyle } from '@/components/modal-styles'
 
 export function retainsWorkflowDefinition(original: unknown, represented: unknown): boolean {
   if (original && typeof original === 'object') {
@@ -223,6 +224,8 @@ export function WorkflowTemplateDraftEditor({
           if (ok) onClose()
         })
       }}
+      style={viewportModalStyle}
+      styles={operationModalStyles}
     >
       <ReadFeedback query={reload} label="当前模板草稿" />
       {template?.id &&
@@ -364,7 +367,7 @@ export function WorkflowTemplateDraftEditor({
               <ContextFeedback
                 type="warning"
                 showIcon
-                icon={<LockOutlined />}
+                icon={<AnimatedIcon name="lock" />}
                 title="环境安全下限不可跳过"
                 description="高风险环境已启用的最低安全下限不可由模板跳过；模板只能增加更严格的阶段。"
               />

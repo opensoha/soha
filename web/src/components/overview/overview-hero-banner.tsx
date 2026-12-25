@@ -6,10 +6,10 @@ import {
   InsertRowRightOutlined,
 } from '@ant-design/icons'
 import { Button, Tooltip } from 'antd'
-import { useEffect, useId, useState, type ReactNode } from 'react'
+import { useState, type ReactNode } from 'react'
 import { Link } from 'react-router-dom'
 import { useI18n } from '@/i18n'
-import { useSplitCardDrawerStore } from '../split-card-drawer'
+import { SplitInspector } from '../split-card-drawer'
 import {
   OverviewDomainArtwork,
   type OverviewArtworkVariant,
@@ -157,12 +157,7 @@ function SpatialHudMetricRow({ pod }: { pod: OverviewEmbeddedPod }) {
   const toneClass = pod.tone && pod.tone !== 'default' ? `is-${pod.tone}` : ''
   const content = (
     <div
-      className={[
-        'soha-overview-spatial-pod',
-        'soha-overview-hud-row',
-        toneClass,
-        pod.className,
-      ]
+      className={['soha-overview-spatial-pod', 'soha-overview-hud-row', toneClass, pod.className]
         .filter(Boolean)
         .join(' ')}
     >
@@ -218,11 +213,8 @@ export function OverviewHeroCard({
   children,
 }: OverviewHeroCardProps) {
   const { localeCode } = useI18n()
-  const drawerOwnerKey = useId()
-  const openSplitCard = useSplitCardDrawerStore((state) => state.openSplitCard)
-  const drawerOpen = useSplitCardDrawerStore((state) => state.open)
-  const activeDrawerOwnerKey = useSplitCardDrawerStore((state) => state.payload?.ownerKey)
   const [hudCollapsed, setHudCollapsed] = useState(false)
+  const [detailOpen, setDetailOpen] = useState(false)
 
   const hasEmbeddedPods = Boolean(embeddedPods && embeddedPods.length > 0)
   const hasGraphicDeck = Boolean(graphicDeck && graphicDeck.length > 0)
@@ -237,38 +229,8 @@ export function OverviewHeroCard({
 
   const openDetailDrawer = () => {
     if (!hasDrawerDetails) return
-    openSplitCard({
-      ownerKey: drawerOwnerKey,
-      title: detailDrawerTitle ?? eyebrowLabel,
-      body: drawerBody,
-    })
+    setDetailOpen(true)
   }
-
-  useEffect(() => {
-    if (!drawerOpen || activeDrawerOwnerKey !== drawerOwnerKey || !hasDrawerDetails) return
-    openSplitCard({
-      ownerKey: drawerOwnerKey,
-      title: detailDrawerTitle ?? eyebrowLabel,
-      body: drawerBody,
-    })
-  }, [
-    drawerOpen,
-    activeDrawerOwnerKey,
-    drawerOwnerKey,
-    hasDrawerDetails,
-    detailDrawerTitle,
-    eyebrowLabel,
-    openSplitCard,
-  ])
-
-  useEffect(
-    () => () => {
-      if (useSplitCardDrawerStore.getState().payload?.ownerKey === drawerOwnerKey) {
-        useSplitCardDrawerStore.getState().resetSplitCard()
-      }
-    },
-    [drawerOwnerKey],
-  )
 
   const ctaNode = ctaLabel ? (
     ctaTo && !ctaReadonly ? (
@@ -393,10 +355,7 @@ export function OverviewHeroCard({
           <div className="soha-overview-hud-bl">
             {hasEmbeddedPods ? (
               <div
-                className={[
-                  'soha-overview-hud-metrics',
-                  hudCollapsed ? 'is-collapsed' : '',
-                ]
+                className={['soha-overview-hud-metrics', hudCollapsed ? 'is-collapsed' : '']
                   .filter(Boolean)
                   .join(' ')}
               >
@@ -439,9 +398,7 @@ export function OverviewHeroCard({
                 <CompassOutlined />
                 <span>
                   {interactiveHint ??
-                    (localeCode === 'zh_CN'
-                      ? '拖拽旋转 · 滚轮缩放'
-                      : 'Drag · Scroll · Click')}
+                    (localeCode === 'zh_CN' ? '拖拽旋转 · 滚轮缩放' : 'Drag · Scroll · Click')}
                 </span>
               </span>
             </div>
@@ -455,6 +412,17 @@ export function OverviewHeroCard({
           </div>
         ) : null}
       </div>
+      {hasDrawerDetails ? (
+        <SplitInspector
+          dataTestId="overview-hero-detail-inspector"
+          destroyOnHidden
+          onClose={() => setDetailOpen(false)}
+          open={detailOpen}
+          title={detailDrawerTitle ?? eyebrowLabel}
+        >
+          {drawerBody}
+        </SplitInspector>
+      ) : null}
     </div>
   )
 }

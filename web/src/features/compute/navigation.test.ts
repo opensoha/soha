@@ -19,7 +19,6 @@ function menuNode(id: string, children?: RuntimeMenuNode[]): RuntimeMenuNode {
 describe('compute workbench navigation', () => {
   it('matches the unified information architecture', () => {
     const result = normalizeComputeWorkbenchNav([
-      menuNode('compute-workbench-tasks-operations'),
       menuNode('virtualization-workbench', [
         menuNode('virtualization-workbench-clusters'),
         menuNode('virtualization-workbench-storage'),
@@ -30,25 +29,47 @@ describe('compute workbench navigation', () => {
       menuNode('docker-workbench', [
         menuNode('docker-workbench-hosts'),
         menuNode('docker-workbench-projects'),
-        menuNode('docker-workbench-templates'),
       ]),
       menuNode('compute-workbench-overview'),
     ])
 
-    expect(result.map((node) => node.labelZh)).toEqual(['总览', '任务中心', '虚拟化', '容器运行时'])
-    expect(result[2].children?.map((node) => node.labelZh)).toEqual([
+    expect(result.map((node) => node.labelZh)).toEqual(['总览', '虚拟化', 'Docker'])
+    expect(result[1].children?.map((node) => node.labelZh)).toEqual([
       '虚拟机',
-      '集群',
-      '镜像模板',
-      '存储卷',
-      '规格',
+      '虚拟化平台',
+      '系统镜像',
+      '虚拟化存储',
+      '实例规格',
     ])
-    expect(result[3].children?.map((node) => node.labelZh)).toEqual([
-      '运行时主机',
-      '容器管理',
-      '部署模板',
+    expect(result[2].children?.map((node) => node.labelZh)).toEqual([
+      'Docker 主机',
+      'Docker 容器',
     ])
+    expect(isComputeWorkbenchMenuGroup(result[1].id)).toBe(true)
     expect(isComputeWorkbenchMenuGroup(result[2].id)).toBe(true)
-    expect(isComputeWorkbenchMenuGroup(result[3].id)).toBe(true)
+  })
+
+  it('fills fallback icon keys aligned with ux spec when node iconKey is blank', () => {
+    const emptyIconNode = (id: string): RuntimeMenuNode => ({
+      ...menuNode(id),
+      iconKey: '',
+    })
+    const result = normalizeComputeWorkbenchNav([
+      {
+        ...emptyIconNode('virtualization-workbench'),
+        children: [emptyIconNode('virtualization-workbench-storage')],
+      },
+      {
+        ...emptyIconNode('docker-workbench'),
+        children: [
+          emptyIconNode('docker-workbench-hosts'),
+          emptyIconNode('docker-workbench-projects'),
+        ],
+      },
+    ])
+
+    expect(result[0].children?.[0].iconKey).toBe('storage')
+    expect(result[1].iconKey).toBe('docker')
+    expect(result[1].children?.map((node) => node.iconKey)).toEqual(['server', 'docker'])
   })
 })

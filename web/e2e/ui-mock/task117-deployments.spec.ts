@@ -1,6 +1,7 @@
 import { test, expect, type BrowserContext, type Page } from '@playwright/test'
 import { baselineResponse } from '../fixtures/baseline-data'
 import { installMocks, verifyBrowserEvidence } from '../fixtures/mock-app'
+import { switchThemeMode } from '../fixtures/shell'
 
 function deployments(count = 80) {
   return Array.from({ length: count }, (_, index) => ({
@@ -48,8 +49,14 @@ async function setup(
       localStorage.setItem(
         'soha-scope',
         JSON.stringify({
-          state: { clusterId: 'cluster-a', namespace: allNamespaces ? null : 'monitoring' },
-          version: 0,
+          state: {
+            clusterId: 'cluster-a',
+            namespace: null,
+            resourceNamespaces: {
+              'cluster-a::workloads:deployments': allNamespaces ? 'all' : ['monitoring'],
+            },
+          },
+          version: 2,
         }),
       ),
     Boolean(options.allNamespaces),
@@ -82,19 +89,6 @@ async function setup(
               health: { status: 'healthy' },
             },
           ],
-        },
-      }
-    if (
-      url.pathname === '/api/v1/clusters/cluster-a/resource-creation/scope-decision' &&
-      method === 'POST'
-    )
-      return {
-        body: {
-          data: {
-            allowed: !options.readonly && !options.unsupported,
-            scopeMode: 'namespace',
-            reason: options.readonly ? 'Synthetic read-only role' : '',
-          },
         },
       }
     if (url.pathname === '/api/v1/clusters/capabilities')
@@ -130,14 +124,15 @@ async function setup(
           }
     if (url.pathname === '/api/v1/clusters/cluster-a/workloads/deployments' && method === 'GET') {
       state.reads += 1
-      const namespace = url.searchParams.get('namespace')
-      state.namespaceReads.push(namespace)
+      const namespaces = url.searchParams.get('namespaces')
+      const selectedNamespaces = namespaces?.split(',')
+      state.namespaceReads.push(namespaces)
       return state.status === 200
         ? {
             body: {
               data:
-                options.allNamespaces && namespace
-                  ? state.rows.filter((item) => item.namespace === namespace)
+                options.allNamespaces && selectedNamespaces
+                  ? state.rows.filter((item) => selectedNamespaces.includes(item.namespace))
                   : state.rows,
             },
           }
@@ -231,8 +226,9 @@ test('second sample: supporting count, compact fixed menu, keyboard and responsi
     await expect.poll(async () => Math.round((await action.boundingBox())?.width ?? 0)).toBe(64)
   }
   await page.setViewportSize({ width: 1440, height: 1000 })
-  await page.getByRole('button', { name: '切换到深色模式' }).click()
+  await switchThemeMode(page, 'dark')
   await openMenu(page)
+  await expect(menu(page).getByRole('menuitem', { name: '编辑', exact: true })).toBeFocused()
   await expect(menu(page).getByRole('menuitem', { name: '删除', exact: true })).toBeVisible()
   await page.keyboard.press('Tab')
   await expect(row(page, 'deployment-001').getByRole('checkbox')).toBeFocused()
@@ -252,7 +248,7 @@ test('namespace tags switch Deployment scope, toolbar and query while clearing t
   await expect(tag.locator('.ant-tag')).toHaveText('monitoring')
   await tag.click()
   await expect.poll(() => state.namespaceReads.at(-1)).toBe('monitoring')
-  await expect(page.getByRole('group', { name: '资源范围' })).toContainText('monitoring')
+  await expect(page.locator('.soha-resource-namespace-select').first()).toContainText('monitoring')
   await expect(page.getByRole('status').filter({ hasText: '1 个 Deployments' })).toBeVisible()
   await expect(page.getByRole('button', { name: 'deployment-001', exact: true })).toHaveCount(0)
   await expect(page.getByRole('button', { name: '批量操作', exact: true })).toHaveCount(0)
@@ -260,9 +256,13 @@ test('namespace tags switch Deployment scope, toolbar and query while clearing t
   await expect(
     table.getByRole('button', { name: '切换到命名空间 monitoring', exact: true }),
   ).toBeVisible()
-  const url = new URL(page.url())
-  expect(url.searchParams.get('namespace')).toBe('monitoring')
-  expect(url.searchParams.get('clusterId')).toBe('cluster-a')
+  const storedNamespaces = await page.evaluate(
+    () =>
+      JSON.parse(localStorage.getItem('soha-scope')!).state.resourceNamespaces[
+        'cluster-a::workloads:deployments'
+      ],
+  )
+  expect(storedNamespaces).toEqual(['monitoring'])
   await page.reload()
   await expect(table.getByRole('columnheader', { name: '命名空间', exact: true })).toBeVisible()
   await expect(

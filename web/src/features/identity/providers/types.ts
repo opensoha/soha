@@ -13,6 +13,7 @@ export type IdentityRuntimeProviderType = 'oidc' | 'proxy' | 'saml'
 export type IdentityRuntimeProviderStatus = 'enabled' | 'disabled'
 export type IdentityOIDCClientStatus = 'enabled' | 'disabled'
 export type IdentityOIDCClientType = 'public' | 'confidential'
+export type IdentityOIDCConsentPolicy = 'skip' | 'first_time' | 'always'
 export type IdentityOIDCRedirectMatchMode = 'strict' | 'regex'
 export type {
   IdentityProviderSetup,
@@ -67,6 +68,9 @@ export interface IdentityOIDCClient {
   accessTokenTtlSeconds: number
   idTokenTtlSeconds: number
   refreshTokenTtlSeconds: number
+  consentPolicy?: IdentityOIDCConsentPolicy
+  backchannelLogoutUri?: string
+  backchannelLogoutSessionRequired?: boolean
   status: IdentityOIDCClientStatus
   createdAt: string
   updatedAt: string
@@ -86,6 +90,9 @@ export interface IdentityOIDCClientInput {
   accessTokenTtlSeconds: number
   idTokenTtlSeconds: number
   refreshTokenTtlSeconds: number
+  consentPolicy?: IdentityOIDCConsentPolicy
+  backchannelLogoutUri?: string
+  backchannelLogoutSessionRequired?: boolean
   status: IdentityOIDCClientStatus
 }
 

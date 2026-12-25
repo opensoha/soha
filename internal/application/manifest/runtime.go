@@ -177,6 +177,39 @@ func (s *DeclarativeService) Reconcile(ctx context.Context, principal domainiden
 	return DeploymentActionResult{Deployment: deployment, Task: task}, nil
 }
 
+func (s *DeclarativeService) DeleteDeployment(ctx context.Context, principal domainidentity.Principal, deploymentID string, input domainmanifest.ActionInput) (DeploymentActionResult, error) {
+	if err := s.base.authorize(ctx, principal, appaccess.ManagedActionPermission(appaccess.PermDeliveryManifestDeploymentsManage, "trigger")); err != nil {
+		return DeploymentActionResult{}, err
+	}
+	deployment, item, binding, rendered, err := s.actionContext(ctx, principal, deploymentID, input.ExpectedGeneration)
+	if err != nil {
+		return DeploymentActionResult{}, err
+	}
+	if deployment.Spec.DeliverySnapshot != nil && deployment.Spec.DeliverySnapshot.RootResource != nil {
+		return DeploymentActionResult{}, fmt.Errorf("%w: imported root CRs cannot be deleted through manifest deployment deletion", apperrors.ErrConflict)
+	}
+	if err := s.requireLegacyMigration(ctx, principal, item.ID); err != nil {
+		return DeploymentActionResult{}, err
+	}
+	if s.floorPolicies != nil {
+		floor, err := s.floorPolicies.EffectiveFloorPolicyForBinding(ctx, binding.ApplicationEnvironmentID)
+		if err != nil {
+			return DeploymentActionResult{}, err
+		}
+		if floor.RequireApproval {
+			return DeploymentActionResult{}, fmt.Errorf("%w: manifest deployment deletion requires approval by environment floor policy", apperrors.ErrConflict)
+		}
+	}
+	payload := s.taskPayload(domainmanifest.TaskActionDelete, item, binding, deployment, rendered, deployment.Generation, false, principal.UserID)
+	payload.IdempotencyKey = operationKey(deployment, domainmanifest.TaskActionDelete)
+	task, err := s.queueOperation(ctx, item, binding, deployment, payload, principal)
+	if err != nil {
+		return DeploymentActionResult{}, err
+	}
+	s.base.record(ctx, principal, "delivery.manifest.delete", item, "queued manifest resource deletion")
+	return DeploymentActionResult{Deployment: deployment, Task: task}, nil
+}
+
 func (s *DeclarativeService) Rollback(ctx context.Context, principal domainidentity.Principal, deploymentID string, input domainmanifest.RollbackInput) (DeploymentActionResult, error) {
 	if err := s.base.authorize(ctx, principal, appaccess.ManagedActionPermission(appaccess.PermDeliveryManifestDeploymentsManage, "trigger")); err != nil {
 		return DeploymentActionResult{}, err
@@ -288,6 +321,7 @@ func (s *DeclarativeService) taskPayload(action string, item domainmanifest.Pack
 		Action:               action, PackageID: item.ID, BindingID: binding.ID, DeploymentID: deployment.ID,
 		Generation: generation, Revision: rendered.Revision, RenderedDigest: rendered.RenderedDigest,
 		ClusterID: binding.ClusterID, Namespace: binding.Namespace, FieldManager: fieldManager,
+		DeletionPolicy: firstNonEmptyString(deployment.Spec.DeletionPolicy, binding.DeletionPolicy, domainmanifest.DeletionPolicyOrphan),
 		ForceConflicts: force, Documents: rendered.Documents, Inventory: deployment.Status.Inventory, RequestedBy: actor,
 	}
 }
@@ -528,7 +562,11 @@ func (s *DeclarativeService) recordDeploymentTaskResult(ctx context.Context, tas
 		status.Phase = domainmanifest.DeploymentPhaseDegraded
 		status.LastErrorCode = "manifest_task_failed"
 		status.LastErrorMessage = publicTaskError(task.Result)
-		status.Conditions = upsertCondition(status.Conditions, domainmanifest.Condition{Type: conditionType(payload.Action), Status: "false", Reason: "TaskFailed", Message: status.LastErrorMessage, ObservedGeneration: payload.Generation, LastTransitionAt: now, EvidenceRefs: []string{task.ID}})
+		reason := "TaskFailed"
+		if payload.Action == domainmanifest.TaskActionRepair && payload.RequestedBy == "system:manifest-controller" {
+			reason = "AutoRepairFailed"
+		}
+		status.Conditions = upsertCondition(status.Conditions, domainmanifest.Condition{Type: conditionType(payload.Action), Status: "false", Reason: reason, Message: status.LastErrorMessage, ObservedGeneration: payload.Generation, LastTransitionAt: now, EvidenceRefs: []string{task.ID}})
 		return s.updateStatusIgnoringStale(ctx, deployment.ID, payload.Generation, status)
 	}
 	status.ObservedGeneration = payload.Generation
@@ -552,28 +590,42 @@ func (s *DeclarativeService) recordDeploymentTaskResult(ctx context.Context, tas
 			status.Conditions = upsertCondition(status.Conditions, domainmanifest.Condition{Type: "Healthy", Status: "false", Reason: "AwaitingHealth", Message: "managed resources were applied and are awaiting a healthy observation", ObservedGeneration: payload.Generation, LastTransitionAt: now, EvidenceRefs: []string{task.ID}})
 		}
 	case domainmanifest.TaskActionObserve:
-		if result.Drift != nil && result.Drift.Drifted {
-			status = applyObservedDriftState(status, deployment.Spec.DriftPolicy, payload.Generation, task.ID, now)
-		} else if !inventoryHealthy(result.Inventory, payload.Documents, payload.GitOpsDocuments) {
-			status.Phase = domainmanifest.DeploymentPhaseReconciling
-			status.Conditions = upsertCondition(status.Conditions, domainmanifest.Condition{Type: "Healthy", Status: "false", Reason: "AwaitingHealth", Message: "managed resources match the desired fields but are not healthy yet", ObservedGeneration: payload.Generation, LastTransitionAt: now, EvidenceRefs: []string{task.ID}})
-		} else {
-			status.LastKnownGoodRevision = payload.Revision
-			status.Phase = domainmanifest.DeploymentPhaseConverged
-			status.Conditions = upsertCondition(status.Conditions, domainmanifest.Condition{Type: "Healthy", Status: "true", Reason: "ObservedHealthy", Message: "managed resources are healthy", ObservedGeneration: payload.Generation, LastTransitionAt: now, EvidenceRefs: []string{task.ID}})
-			if payload.InitializationPlanID != "" && status.AppliedDigest == payload.RenderedDigest && deployment.Spec.DeliverySnapshot != nil && deployment.Spec.DeliverySnapshot.TemplateInputs != nil {
-				ref := deployment.Spec.DeliverySnapshot.TemplateInputs
-				status.AppliedTemplate = &sohaapi.TemplateVersionReference{TemplateID: ref.TemplateID, TemplateVersion: ref.TemplateVersion, TemplateDigest: ref.TemplateDigest}
-			}
-			status.Conditions = upsertCondition(status.Conditions, domainmanifest.Condition{Type: "Drifted", Status: "false", Reason: "DesiredStateMatched", Message: "managed resource fields match the desired revision", ObservedGeneration: payload.Generation, LastTransitionAt: now, EvidenceRefs: []string{task.ID}})
-		}
+		return s.recordDeploymentObservation(ctx, deployment, payload, result, status, task.ID, now)
 	case domainmanifest.TaskActionAdopt:
 		if len(result.AdoptedFiles) > 0 {
 			if err := s.repository.ApplyAdoptedFiles(ctx, deployment.ID, payload.Generation, result.AdoptedFiles, payload.RequestedBy); err != nil {
 				return err
 			}
+			status.Conditions = upsertCondition(status.Conditions, domainmanifest.Condition{Type: "Adopted", Status: "true", Reason: "LiveStateAdopted", Message: "live resource state captured into a draft revision", ObservedGeneration: payload.Generation, LastTransitionAt: now, EvidenceRefs: []string{task.ID}})
 		}
 		status.Phase = domainmanifest.DeploymentPhaseDrifted
+	case domainmanifest.TaskActionDelete:
+		status.Inventory = []domainmanifest.ResourceInventory{}
+		status.Drift = nil
+		status.Phase = domainmanifest.DeploymentPhaseDeleting
+		status.Conditions = upsertCondition(status.Conditions, domainmanifest.Condition{Type: "Deleted", Status: "true", Reason: "ResourcesDeleted", Message: "managed resources deletion completed", ObservedGeneration: payload.Generation, LastTransitionAt: now, EvidenceRefs: []string{task.ID}})
+	}
+	return s.updateStatusIgnoringStale(ctx, deployment.ID, payload.Generation, status)
+}
+
+func (s *DeclarativeService) recordDeploymentObservation(ctx context.Context, deployment domainmanifest.Deployment, payload domainmanifest.TaskPayload, result domainmanifest.TaskResult, status domainmanifest.DeploymentStatus, taskID string, now time.Time) error {
+	if result.Drift != nil && result.Drift.Drifted {
+		status = applyObservedDriftState(status, deployment.Spec.DriftPolicy, payload.Generation, taskID, now)
+		if s.maybeQueueAutoRepair(ctx, deployment, payload, &status, taskID, now) {
+			return nil
+		}
+	} else if !inventoryHealthy(result.Inventory, payload.Documents, payload.GitOpsDocuments) {
+		status.Phase = domainmanifest.DeploymentPhaseReconciling
+		status.Conditions = upsertCondition(status.Conditions, domainmanifest.Condition{Type: "Healthy", Status: "false", Reason: "AwaitingHealth", Message: "managed resources match the desired fields but are not healthy yet", ObservedGeneration: payload.Generation, LastTransitionAt: now, EvidenceRefs: []string{taskID}})
+	} else {
+		status.LastKnownGoodRevision = payload.Revision
+		status.Phase = domainmanifest.DeploymentPhaseConverged
+		status.Conditions = upsertCondition(status.Conditions, domainmanifest.Condition{Type: "Healthy", Status: "true", Reason: "ObservedHealthy", Message: "managed resources are healthy", ObservedGeneration: payload.Generation, LastTransitionAt: now, EvidenceRefs: []string{taskID}})
+		if payload.InitializationPlanID != "" && status.AppliedDigest == payload.RenderedDigest && deployment.Spec.DeliverySnapshot != nil && deployment.Spec.DeliverySnapshot.TemplateInputs != nil {
+			ref := deployment.Spec.DeliverySnapshot.TemplateInputs
+			status.AppliedTemplate = &sohaapi.TemplateVersionReference{TemplateID: ref.TemplateID, TemplateVersion: ref.TemplateVersion, TemplateDigest: ref.TemplateDigest}
+		}
+		status.Conditions = upsertCondition(status.Conditions, domainmanifest.Condition{Type: "Drifted", Status: "false", Reason: "DesiredStateMatched", Message: "managed resource fields match the desired revision", ObservedGeneration: payload.Generation, LastTransitionAt: now, EvidenceRefs: []string{taskID}})
 	}
 	return s.updateStatusIgnoringStale(ctx, deployment.ID, payload.Generation, status)
 }
@@ -654,6 +706,43 @@ func failedPlanWrite(deployment domainmanifest.Deployment) bool {
 	return false
 }
 
+func (s *DeclarativeService) maybeQueueAutoRepair(ctx context.Context, deployment domainmanifest.Deployment, payload domainmanifest.TaskPayload, status *domainmanifest.DeploymentStatus, taskID string, now time.Time) bool {
+	if deployment.Spec.DriftPolicy != domainmanifest.DriftPolicyRepair || deployment.Spec.ReconcilePolicy != domainmanifest.ReconcilePolicyContinuous {
+		return false
+	}
+	if payload.RootResource != nil || payload.InitializationPlanID != "" || len(payload.GitOpsDocuments) > 0 || s.floorPolicies == nil {
+		return false
+	}
+	for _, cond := range status.Conditions {
+		if cond.Type == "Synced" && cond.Status == "false" && cond.Reason == "AutoRepairFailed" && cond.ObservedGeneration == payload.Generation {
+			return false
+		}
+	}
+	binding, err := s.repository.GetBinding(ctx, deployment.BindingID)
+	if err != nil {
+		return false
+	}
+	floor, err := s.floorPolicies.EffectiveFloorPolicyForBinding(ctx, binding.ApplicationEnvironmentID)
+	if err != nil || floor.RequireApproval || floor.RequirePreflight || len(floor.RequiredTestPlanIDs) > 0 {
+		return false
+	}
+	if err := s.queueAutomaticAction(ctx, deployment, domainmanifest.TaskActionRepair, now); err != nil {
+		return false
+	}
+	prev := *status
+	status.Phase = domainmanifest.DeploymentPhaseReconciling
+	status.Conditions = upsertCondition(status.Conditions, domainmanifest.Condition{
+		Type: "Drifted", Status: "true", Reason: "AutoRepairQueued",
+		Message:            "managed resource fields drifted; policy-gated auto-repair task queued",
+		ObservedGeneration: payload.Generation, LastTransitionAt: now, EvidenceRefs: []string{taskID},
+	})
+	if err := s.updateStatusIgnoringStale(ctx, deployment.ID, payload.Generation, *status); err != nil {
+		*status = prev
+		return false
+	}
+	return true
+}
+
 func (s *DeclarativeService) queueAutomaticAction(ctx context.Context, deployment domainmanifest.Deployment, action string, observedAt time.Time) error {
 	item, err := s.base.get(ctx, deployment.PackageID)
 	if err != nil {
@@ -668,8 +757,12 @@ func (s *DeclarativeService) queueAutomaticAction(ctx context.Context, deploymen
 		return err
 	}
 	payload := s.taskPayload(action, item, binding, deployment, rendered, deployment.Generation, false, "system:manifest-controller")
-	// Reconcile active rollouts promptly; settled deployments remain due at 60 seconds.
-	bucket := observedAt.UTC().Unix() / 10
+	// Reconcile active rollouts promptly; throttle auto-repair to 60s buckets.
+	bucketSize := int64(10)
+	if action == domainmanifest.TaskActionRepair {
+		bucketSize = 60
+	}
+	bucket := observedAt.UTC().Unix() / bucketSize
 	payload.IdempotencyKey = fmt.Sprintf("manifest:%s:%d:%s:%d", deployment.ID, deployment.Generation, action, bucket)
 	var principals []domainidentity.Principal
 	if deployment.Spec.DeliverySnapshot != nil || payload.RootResource != nil || payload.InitializationPlanID != "" {
@@ -709,6 +802,8 @@ func taskKind(action string) string {
 		return domainmanifest.TaskKindRollback
 	case domainmanifest.TaskActionSync:
 		return domainmanifest.TaskKindSync
+	case domainmanifest.TaskActionDelete:
+		return domainmanifest.TaskKindDelete
 	default:
 		return domainmanifest.TaskKindApply
 	}
@@ -743,6 +838,8 @@ func conditionType(action string) string {
 		return "PreflightPassed"
 	case domainmanifest.TaskActionObserve, domainmanifest.TaskActionAdopt:
 		return "Drifted"
+	case domainmanifest.TaskActionDelete:
+		return "Deleted"
 	default:
 		return "Synced"
 	}

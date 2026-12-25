@@ -23,3 +23,24 @@ func TestMenuBaselineSchemaDefinesMenusAndRoleBindings(t *testing.T) {
 		}
 	}
 }
+
+func TestAssetManagementMigrationTargetsPublicMenusTable(t *testing.T) {
+	raw, err := os.ReadFile("../../../migrations/postgres/0009_asset_management.sql")
+	if err != nil {
+		t.Fatal(err)
+	}
+	migration := string(raw)
+	if strings.Contains(migration, "menu_items") {
+		t.Fatal("0009_asset_management.sql must target public.menus, not nonexistent menu_items")
+	}
+	for _, expected := range []string{
+		"INSERT INTO public.menus (",
+		"('asset-workbench', NULL, '/assets',",
+		"('asset-overview', 'asset-workbench', '/assets/overview',",
+		"ON CONFLICT DO NOTHING;",
+	} {
+		if !strings.Contains(migration, expected) {
+			t.Fatalf("0009_asset_management.sql missing %q", expected)
+		}
+	}
+}

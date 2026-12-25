@@ -200,12 +200,16 @@ test('saves and activates a checked source, then detaches even after source perm
   await expect(entry).toBeVisible()
   await expect(page.getByLabel('当前环境服务目标统计')).toContainText('本地 1 · 引用 0 · 未配置 9')
   await page.setViewportSize({ width: 1440, height: 900 })
-  const catalogue = page.getByRole('navigation', { name: '服务列表' })
+  const catalogue = page.getByRole('list', { name: '服务卡片', exact: true })
   await expect(
-    catalogue.getByRole('button', { name: /支付服务/ }).getByText('本地', { exact: true }),
+    catalogue
+      .getByRole('listitem', { name: '服务 支付服务', exact: true })
+      .getByText('本地', { exact: true }),
   ).toBeVisible()
   await expect(
-    catalogue.getByRole('button', { name: /订单 API/ }).getByText('未配置', { exact: true }),
+    catalogue
+      .getByRole('listitem', { name: '服务 订单 API', exact: true })
+      .getByText('未配置', { exact: true }),
   ).toBeVisible()
   await page.setViewportSize({ width: 390, height: 900 })
   expect(evidence.requests.some((path) => path.includes('service-reference-candidates'))).toBe(
@@ -243,9 +247,11 @@ test('saves and activates a checked source, then detaches even after source perm
     .click()
   await expect(drawer.getByText('引用自 test-source', { exact: true })).toBeVisible()
   await expect(page.getByLabel('当前环境服务目标统计')).toContainText('本地 1 · 引用 1 · 未配置 8')
-  await expect(page.locator('.soha-service-selector__mobile')).toContainText(
-    '订单 API · 跨环境引用',
-  )
+  await expect(
+    catalogue
+      .getByRole('listitem', { name: '服务 订单 API', exact: true })
+      .getByText('跨环境引用', { exact: true }),
+  ).toBeVisible()
   await expect(drawer.getByRole('button', { name: '查看来源环境' })).toBeVisible()
   expect(operations[2]).toEqual({
     method: 'PUT',

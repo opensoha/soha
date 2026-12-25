@@ -1,3 +1,5 @@
+import { operationModalStyles, viewportModalStyle } from '@/components/modal-styles'
+import { SplitInspector } from '@/components/split-card-drawer'
 import { ContextFeedback } from '@/components/context-feedback'
 import { readableQueryData } from '@/utils/query-feedback'
 import { ReadFeedback } from '@/components/request-feedback'
@@ -7,7 +9,6 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import {
   App,
   Button,
-  Drawer,
   Form,
   Input,
   InputNumber,
@@ -17,7 +18,6 @@ import {
   Switch,
   Typography,
 } from 'antd'
-import { DeleteOutlined, EditOutlined, PlusOutlined } from '@ant-design/icons'
 import type {
   VirtualizationWorkerPool,
   VirtualizationWorkerPoolSpec,
@@ -34,6 +34,7 @@ import { tableColumnPresets } from '@/utils/table-columns'
 import { formatDateTime } from '@/utils/time'
 import { createUUID } from '@/utils/uuid'
 import { useAuthStore } from '@/stores/auth-store'
+import { AnimatedIcon } from '@/components/animated-icon'
 
 type WorkerCreation = {
   pool: VirtualizationWorkerPool
@@ -132,21 +133,32 @@ export function WorkerReadiness({ operationId }: { operationId: string }) {
   )
 }
 
+export function WorkerPoolsPanel({ connection }: { connection: VirtualizationCluster }) {
+  const userId = useAuthStore((state) => state.user?.userId ?? '')
+  return <WorkerPoolsContent key={`${userId}:${connection.id}`} connection={connection} />
+}
+
 export function WorkerPoolsDrawer(props: {
   connection: VirtualizationCluster
   onClose: () => void
 }) {
-  const userId = useAuthStore((state) => state.user?.userId ?? '')
-  return <WorkerPoolsContent key={`${userId}:${props.connection.id}`} {...props} />
+  const { localeCode } = useI18n()
+  return (
+    <SplitInspector
+      open
+      title={`${localeText(localeCode, '节点池', 'Worker pools')} · ${props.connection.name}`}
+      width={400}
+      defaultWide
+      destroyOnHidden
+      dataTestId="virtualization-worker-pools-inspector"
+      onClose={props.onClose}
+    >
+      <WorkerPoolsPanel connection={props.connection} />
+    </SplitInspector>
+  )
 }
 
-function WorkerPoolsContent({
-  connection,
-  onClose,
-}: {
-  connection: VirtualizationCluster
-  onClose: () => void
-}) {
+function WorkerPoolsContent({ connection }: { connection: VirtualizationCluster }) {
   const { localeCode } = useI18n()
   const text = (zh: string, en: string) => localeText(localeCode, zh, en)
   const permissions = useVirtualizationPermissions()
@@ -263,12 +275,7 @@ function WorkerPoolsContent({
     }
   }
   return (
-    <Drawer
-      open
-      title={`${text('节点池', 'Worker pools')} · ${connection.name}`}
-      size="large"
-      onClose={onClose}
-    >
+    <>
       <Space orientation="vertical" style={{ width: '100%' }} size="middle">
         <Typography.Paragraph type="secondary">
           {text(
@@ -301,7 +308,6 @@ function WorkerPoolsContent({
                 ),
                 taskId: creation?.operationId,
                 domain: 'virtualization',
-                canViewTask: permissions.canViewTasks,
               },
             },
           ]}
@@ -363,7 +369,7 @@ function WorkerPoolsContent({
                       ? [
                           {
                             key: 'create-worker',
-                            icon: <PlusOutlined aria-hidden="true" />,
+                            icon: <AnimatedIcon name="plus" />,
                             label: text('创建节点', 'Create worker'),
                             disabled:
                               !pool.spec.enabled ||
@@ -381,7 +387,7 @@ function WorkerPoolsContent({
                       ? [
                           {
                             key: 'edit',
-                            icon: <EditOutlined aria-hidden="true" />,
+                            icon: <AnimatedIcon name="pencil" />,
                             label: text('编辑', 'Edit'),
                             onClick: () => edit(pool),
                           },
@@ -392,7 +398,7 @@ function WorkerPoolsContent({
                       ? [
                           {
                             key: 'delete',
-                            icon: <DeleteOutlined aria-hidden="true" />,
+                            icon: <AnimatedIcon name="trash-2" />,
                             label: text('删除', 'Delete'),
                             danger: true,
                             onClick: () =>
@@ -474,6 +480,8 @@ function WorkerPoolsContent({
         onOk={() => form.submit()}
         confirmLoading={saved.isPending}
         width={720}
+        style={viewportModalStyle}
+        styles={operationModalStyles}
         destroyOnHidden
       >
         <ComputeMutationFeedback
@@ -586,6 +594,6 @@ function WorkerPoolsContent({
           </Form.Item>
         </Form>
       </Modal>
-    </Drawer>
+    </>
   )
 }

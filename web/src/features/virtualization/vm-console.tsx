@@ -2,16 +2,11 @@ import { ContextFeedback } from '@/components/context-feedback'
 import { useEffect, useRef, useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { App, Badge, Button, Card, Space, Spin } from 'antd'
-import {
-  CopyOutlined,
-  FullscreenOutlined,
-  FullscreenExitOutlined,
-  ReloadOutlined,
-} from '@ant-design/icons'
 import RFB from '@novnc/novnc'
 import { virtualizationQueries } from './queries'
 import { ManagementState } from '@/components/management-list'
 import { buildSameOriginStreamURL, withStreamTicket } from '@/features/auth'
+import { AnimatedIcon } from '@/components/animated-icon'
 
 const STATUS_BADGE: Record<string, 'success' | 'processing' | 'warning' | 'error' | 'default'> = {
   connecting: 'processing',
@@ -215,7 +210,7 @@ export function VMConsole({ vmId }: { vmId: string }) {
           {status === 'disconnected' || status === 'error' ? (
             <Button
               size="small"
-              icon={<ReloadOutlined />}
+              icon={<AnimatedIcon name="refresh-cw" />}
               loading={consoleQuery.isFetching}
               onClick={() => void consoleQuery.refetch()}
             >
@@ -224,7 +219,7 @@ export function VMConsole({ vmId }: { vmId: string }) {
           ) : null}
           <Button
             size="small"
-            icon={<CopyOutlined />}
+            icon={<AnimatedIcon name="copy" />}
             onClick={handlePaste}
             disabled={status !== 'connected'}
           >
@@ -235,7 +230,7 @@ export function VMConsole({ vmId }: { vmId: string }) {
           </Button>
           <Button
             size="small"
-            icon={isFullscreen ? <FullscreenExitOutlined /> : <FullscreenOutlined />}
+            icon={isFullscreen ? <AnimatedIcon name="minimize" /> : <AnimatedIcon name="maximize" />}
             onClick={toggleFullscreen}
           >
             {isFullscreen ? '退出全屏' : '全屏'}

@@ -4,7 +4,6 @@ import {
   isDeliveryFailureStatus,
   normalizeDeliveryStatus,
 } from '../delivery-status'
-import { workflowExecutionSummary } from '../runtime-detail/workflow-execution-model'
 import type { DeliveryExecutionHistoryEntry } from '../types'
 
 export type WorkflowCenterStage = {
@@ -59,11 +58,6 @@ export function centerRunPhase(status: string) {
   return 'recent'
 }
 
-function metadataText(metadata: Record<string, unknown> | undefined, key: string) {
-  const value = metadata?.[key]
-  return typeof value === 'string' ? value.trim() : ''
-}
-
 function queryPath(path: string, params: Record<string, string>) {
   return `${path}?${new URLSearchParams(params)}`
 }
@@ -114,10 +108,10 @@ function workflowCenterRun(
         if (node.dockerOperationId)
           evidence.push({
             kind: 'docker',
-            href: queryPath('/compute/tasks/operations', {
-              domain: 'docker',
-              view: 'logs',
-              taskId: node.dockerOperationId,
+            href: queryPath(href, {
+              targetId,
+              evidenceKind: 'docker_operation',
+              evidenceId: node.dockerOperationId,
             }),
           })
         if (node.buildRecordId)
@@ -171,71 +165,6 @@ function workflowCenterRun(
       name: batch.definition.name,
       partialView: batch.partialView,
       summary: batch.stopSummary,
-    }
-  }
-  if (entry.kind === 'application' && entry.application) {
-    const run = entry.application
-    const href = `/workflows/${id}`
-    const summary = workflowExecutionSummary(run)
-    return {
-      ...base,
-      href,
-      status: run.status,
-      name: run.workflowName,
-      targets: [
-        {
-          id: run.id,
-          applicationId: run.applicationId,
-          application: metadataText(run.metadata, 'applicationName') || run.applicationId,
-          service:
-            metadataText(run.metadata, 'serviceName') || metadataText(run.metadata, 'serviceId'),
-          environment:
-            metadataText(run.metadata, 'environmentName') ||
-            metadataText(run.metadata, 'bindingId'),
-          location: [run.clusterId, run.namespace, run.deploymentName].filter(Boolean).join(' / '),
-          stages: summary.stages.map(
-            (stage): WorkflowCenterStage => ({
-              ...stage,
-              href: queryPath(href, { stage: stage.key }),
-              evidence: [],
-            }),
-          ),
-        },
-      ] satisfies WorkflowCenterTarget[],
-    }
-  }
-  if (entry.kind === 'build' && entry.build) {
-    const build = entry.build
-    const href = `/builds/${id}`
-    const name =
-      metadataText(build.metadata, 'buildSourceName') || (english ? 'Build execution' : '构建执行')
-    return {
-      ...base,
-      href,
-      status: build.status,
-      name,
-      targets: [
-        {
-          id: build.id,
-          applicationId: build.applicationId,
-          application: metadataText(build.metadata, 'applicationName') || build.applicationId,
-          service:
-            metadataText(build.metadata, 'serviceName') ||
-            metadataText(build.metadata, 'serviceId'),
-          environment:
-            metadataText(build.metadata, 'environmentName') ||
-            metadataText(build.metadata, 'applicationEnvironmentId'),
-          stages: [
-            {
-              key: build.id,
-              name: english ? 'Build' : '构建',
-              status: build.status,
-              href,
-              evidence: [],
-            },
-          ],
-        },
-      ] satisfies WorkflowCenterTarget[],
     }
   }
 }

@@ -28,17 +28,29 @@ import {
   type GatewayResourceScopeFormValues,
 } from './types'
 
-it('links Gateway approval traces to the surviving workflow detail route', () => {
+it('links Gateway approval traces to unified delivery batch or execution history routes', () => {
   expect(
     workflowTracePath({
       approvalRequestId: 'approval-1',
+      deliveryBatchId: 'batch-1',
       workflowRunId: 'workflow-1',
       executionTaskId: '',
       releaseBundleId: '',
       applicationId: '',
       applicationEnvironmentId: '',
     }),
-  ).toBe('/workflows/workflow-1?gatewayApprovalRequestId=approval-1')
+  ).toBe('/delivery/batches/batch-1?gatewayApprovalRequestId=approval-1')
+  expect(
+    workflowTracePath({
+      approvalRequestId: 'approval-2',
+      deliveryBatchId: '',
+      workflowRunId: 'workflow-2',
+      executionTaskId: '',
+      releaseBundleId: '',
+      applicationId: '',
+      applicationEnvironmentId: '',
+    }),
+  ).toBe('/delivery/batches?gatewayApprovalRequestId=approval-2')
 })
 
 describe('AI Gateway policy condition helpers', () => {

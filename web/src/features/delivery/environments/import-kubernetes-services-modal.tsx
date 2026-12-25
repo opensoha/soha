@@ -7,7 +7,6 @@ import {
   Button,
   Form,
   Input,
-  Modal,
   Result,
   Segmented,
   Select,
@@ -18,6 +17,7 @@ import {
 } from 'antd'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { AdminTable } from '@/components/admin-table'
+import { SplitInspector } from '@/components/split-card-drawer'
 import { MetadataTag, StatusTag } from '@/components/status-tag'
 import { clusterQueries, namespaceQueries } from '@/features/platform'
 import { deliveryMutations } from '../mutations'
@@ -383,19 +383,22 @@ export function ImportKubernetesServicesModal({
   }
 
   return (
-    <Modal
+    <SplitInspector
       title="导入集群服务"
       open={open}
-      onCancel={close}
-      width={920}
+      onClose={close}
+      width={720}
+      defaultWide
       destroyOnHidden
       footer={
         result ? (
-          <Button type="primary" onClick={close}>
-            完成
-          </Button>
+          <div className="soha-delivery-form-footer">
+            <Button type="primary" onClick={close}>
+              完成
+            </Button>
+          </div>
         ) : (
-          <Space>
+          <div className="soha-delivery-form-footer">
             <Button onClick={step === 0 ? close : () => setStep((value) => value - 1)}>
               {step === 0 ? '取消' : '上一步'}
             </Button>
@@ -416,7 +419,7 @@ export function ImportKubernetesServicesModal({
                 导入 {selectedCount} 个服务
               </Button>
             )}
-          </Space>
+          </div>
         )
       }
     >
@@ -762,6 +765,6 @@ export function ImportKubernetesServicesModal({
           </Form>
         </>
       )}
-    </Modal>
+    </SplitInspector>
   )
 }

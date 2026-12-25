@@ -200,15 +200,6 @@ export function createPilotMockPlugin() {
             data: {
               localPasswordLoginEnabled: true,
               verification: { sliderEnabled: false },
-              branding: {
-                appTitle: 'Soha',
-                sidebarTitle: 'Soha',
-                slogan: '面向现代基础设施与 AI 工作流的精密统一控制面。',
-                loginLogoUrl: '',
-                expandedLogoUrl: '',
-                collapsedLogoUrl: '',
-                faviconUrl: '',
-              },
             },
           })
         }
@@ -260,20 +251,6 @@ export function createPilotMockPlugin() {
           })
         }
 
-        if (pathname === '/api/v1/settings/branding') {
-          return sendJson({
-            data: {
-              appTitle: 'Soha',
-              sidebarTitle: 'Soha',
-              slogan: '面向现代基础设施与 AI 工作流的精密统一控制面。',
-              loginLogoUrl: '',
-              expandedLogoUrl: '',
-              collapsedLogoUrl: '',
-              faviconUrl: '',
-            },
-          })
-        }
-
         if (pathname === '/api/v1/access/permission-snapshot') {
           return sendJson({
             data: {
@@ -314,7 +291,6 @@ export function createPilotMockPlugin() {
               visibleMenuIds: [
                 'compute-workbench',
                 'compute-workbench-overview',
-                'compute-workbench-tasks-operations',
                 'virtualization-workbench',
                 'virtualization-workbench-vms',
                 'virtualization-workbench-clusters',
@@ -334,13 +310,6 @@ export function createPilotMockPlugin() {
                   labelZh: '总览',
                   labelEn: 'Overview',
                   iconKey: 'gauge',
-                },
-                {
-                  id: 'compute-workbench-tasks-operations',
-                  path: '/compute/tasks/operations',
-                  labelZh: '任务中心',
-                  labelEn: 'Task Center',
-                  iconKey: 'tasks',
                 },
                 {
                   id: 'virtualization-workbench',

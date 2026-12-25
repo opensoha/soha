@@ -1,6 +1,5 @@
 import { AdminTable } from '@/components/admin-table'
 import { StatusTag } from '@/components/status-tag'
-import { KubernetesResourceActionsMenu } from '@/features/platform/shared/kubernetes-resource-actions-menu'
 import { formatContainerStateLabel } from '@/features/platform/workloads-model'
 import type { PodDetail, WorkloadContainer } from '@/types'
 import { formatDateTime } from '@/utils/time'
@@ -9,10 +8,9 @@ import {
   WorkloadOverviewConfiguration,
   WorkloadOverviewMetadata,
 } from '../shared/workload-overview'
-import { CheckCircleFilled, WarningOutlined } from '@ant-design/icons'
 import { Card, Collapse, Descriptions, Tooltip, Typography } from 'antd'
 import type { ReactNode } from 'react'
-import { podContainerTerminated } from './container-status'
+import { AnimatedIcon } from '@/components/animated-icon'
 
 const { Text } = Typography
 export function podContainerTone(item: WorkloadContainer) {
@@ -47,17 +45,13 @@ export function PodDetailOverview({
   zh,
   expanded,
   onExpand,
-  onContainerAction,
-  canLogs,
-  canExec,
-  logsReason,
-  execReason,
   nodeLink,
   namespaceLink,
   accountLink,
   ownerLink,
   onEvents,
   metrics,
+  containerActions,
   containerDetails,
   containerFeedback,
   containerExtra,
@@ -66,17 +60,13 @@ export function PodDetailOverview({
   zh: boolean
   expanded: string[]
   onExpand: (keys: string[]) => void
-  onContainerAction: (key: string, name: string) => void
-  canLogs: boolean
-  canExec: boolean
-  logsReason?: string
-  execReason?: string
   nodeLink: ReactNode
   namespaceLink: ReactNode
   accountLink: ReactNode
   ownerLink: ReactNode
   onEvents: () => void
   metrics?: ReactNode
+  containerActions?: (container: WorkloadContainer) => ReactNode
   containerDetails?: (container: WorkloadContainer) => ReactNode
   containerFeedback?: ReactNode
   containerExtra?: ReactNode
@@ -143,7 +133,11 @@ export function PodDetailOverview({
       <div
         className={`soha-pod-detail-health ${healthy || completed ? 'is-healthy' : 'is-attention'}`}
       >
-        {healthy || completed ? <CheckCircleFilled /> : <WarningOutlined />}
+        {healthy || completed ? (
+          <AnimatedIcon name="check-circle-filled" />
+        ) : (
+          <AnimatedIcon name="alert-triangle" />
+        )}
         <div>
           <strong>
             {completed
@@ -204,27 +198,8 @@ export function PodDetailOverview({
                 </Text>
               </span>
             ),
-            extra: (
-              <KubernetesResourceActionsMenu
-                name={item.name}
-                resourceLabel={zh ? '容器' : 'Container'}
-                localeCode={zh ? 'zh_CN' : 'en_US'}
-                items={[
-                  {
-                    key: 'logs',
-                    label: <Tooltip title={logsReason}>{zh ? '查看日志' : 'View logs'}</Tooltip>,
-                    disabled: !canLogs,
-                  },
-                  {
-                    key: 'terminal',
-                    label: (
-                      <Tooltip title={execReason}>{zh ? '打开终端' : 'Open terminal'}</Tooltip>
-                    ),
-                    disabled: !canExec || podContainerTerminated(item),
-                  },
-                ]}
-                onSelect={(key) => onContainerAction(key, item.name)}
-              />
+            extra: containerActions && (
+              <span onClick={(event) => event.stopPropagation()}>{containerActions(item)}</span>
             ),
             children: containerDetails ? (
               containerDetails(item)
@@ -291,7 +266,11 @@ export function PodDetailOverview({
                       key={c.type}
                       className={c.status === 'True' ? 'is-success' : 'is-warning'}
                     >
-                      {c.status === 'True' ? <CheckCircleFilled /> : <WarningOutlined />}
+                      {c.status === 'True' ? (
+                        <AnimatedIcon name="check-circle-filled" />
+                      ) : (
+                        <AnimatedIcon name="alert-triangle" />
+                      )}
                       {c.type}
                     </span>
                   ))}

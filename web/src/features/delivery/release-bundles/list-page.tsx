@@ -1,13 +1,18 @@
 import { ContextFeedback } from '@/components/context-feedback'
 import { useMemo, useState } from 'react'
-import { Button, Input, Select, Space, Tag, Typography } from 'antd'
-import { ArrowRightOutlined, SearchOutlined, SendOutlined } from '@ant-design/icons'
+import { Space, Tag, Typography } from 'antd'
+import { AnimatedIcon } from '@/components/animated-icon'
 import { useQuery } from '@tanstack/react-query'
 import { useNavigate, useSearchParams } from 'react-router-dom'
 import { TableRowActionMenu } from '@/components/table-row-action-menu'
 import { OverviewMetricCard, type OverviewMetricItem } from '@/components/overview-visuals'
 import { MetadataTag, StatusTag } from '@/components/status-tag'
+import { WorkbenchListToolbar } from '@/components/workbench-list-toolbar'
 import { DeliveryTable } from '@/features/delivery/delivery-table'
+import {
+  DeliverySplitLink,
+  useDeliverySplitSelection,
+} from '@/features/delivery/shared/delivery-split-link'
 import {
   releaseBundleArtifactKindLabel,
   releaseBundleSignatureStatus,
@@ -37,10 +42,7 @@ export function ReleaseBundlesPage() {
   const [searchParams] = useSearchParams()
   const focusedReleaseBundleId = searchParams.get('releaseBundleId')?.trim() ?? ''
   const [search, setSearch] = useState('')
-  const [artifactKind, setArtifactKind] = useState<
-    'all' | NonNullable<ReleaseBundle['artifactKind']>
-  >('all')
-  const [applicationId, setApplicationId] = useState('')
+  const { isResourceSelected } = useDeliverySplitSelection('/delivery/release-bundles')
   const [promoting, setPromoting] = useState<ReleaseBundle>()
   const [traceTarget, setTraceTarget] = useState<{
     sha256: string
@@ -53,24 +55,26 @@ export function ReleaseBundlesPage() {
   const bundles = bundlesQuery.data ?? []
   const filteredBundles = useMemo(() => {
     const normalized = search.trim().toLowerCase()
+    if (!normalized) return bundles
     return bundles.filter((bundle) => {
-      if (applicationId && bundle.applicationId !== applicationId) return false
-      if (artifactKind !== 'all' && (bundle.artifactKind || 'oci_image') !== artifactKind)
-        return false
-      if (!normalized) return true
+      const kindLabel = releaseBundleArtifactKindLabel(bundle.artifactKind)
       return [
         bundle.version,
         bundle.id,
+        bundle.applicationId,
+        bundle.applicationEnvironmentId,
+        bundle.sourceType,
+        bundle.artifactKind,
+        kindLabel,
         bundle.artifactRef,
         bundle.artifactDigest,
         bundle.manifestDigest,
+        bundle.signatureStatus,
+        bundle.signatureKeyId,
+        bundle.status,
       ].some((value) => value?.toLowerCase().includes(normalized))
     })
-  }, [applicationId, artifactKind, bundles, search])
-  const applicationIds = useMemo(
-    () => [...new Set(bundles.map((bundle) => bundle.applicationId))].sort(),
-    [bundles],
-  )
+  }, [bundles, search])
   const governanceByBundle = useMemo(
     () =>
       new Map((governanceQuery.data ?? []).map((entry) => [entry.releaseBundleId, entry] as const)),
@@ -134,43 +138,19 @@ export function ReleaseBundlesPage() {
           <OverviewMetricCard key={key} {...item} loading={bundlesQuery.isLoading} />
         ))}
       </div>
-      <Space wrap style={{ marginBottom: 12 }}>
-        <Input
-          allowClear
-          prefix={<SearchOutlined />}
-          value={search}
-          placeholder="按版本或摘要搜索"
-          style={{ width: 260 }}
-          onChange={(event) => setSearch(event.target.value)}
-        />
-        <Select
-          aria-label="产物类型筛选"
-          value={artifactKind}
-          style={{ width: 160 }}
-          options={[
-            { value: 'all', label: '全部产物类型' },
-            { value: 'oci_image', label: '容器镜像' },
-            { value: 'file_artifact', label: '通用文件包' },
-            { value: 'app_package', label: 'App 安装包' },
-          ]}
-          onChange={setArtifactKind}
-        />
-        <Select
-          allowClear
-          showSearch={{ optionFilterProp: 'label' }}
-          aria-label="应用筛选"
-          value={applicationId || undefined}
-          placeholder="全部应用"
-          style={{ width: 220 }}
-          options={applicationIds.map((id) => ({ value: id, label: id }))}
-          onChange={(value?: string) => setApplicationId(value ?? '')}
-        />
-        <Text type="secondary">
-          当前 {filteredBundles.length} / {bundles.length} 个版本包
-        </Text>
-      </Space>
       <DeliveryTable
         rowKey="id"
+        toolbar={
+          <WorkbenchListToolbar
+            inline
+            search={{
+              value: search,
+              onChange: setSearch,
+              placeholder: '搜索版本、应用、产物类型或摘要',
+            }}
+          />
+        }
+        toolbarSummary={`共 ${filteredBundles.length} 个`}
         refreshing={bundlesQuery.isFetching}
         onRefresh={() => bundlesQuery.refetch()}
         isError={bundlesQuery.isError}
@@ -181,6 +161,9 @@ export function ReleaseBundlesPage() {
         localSorting
         loading={bundlesQuery.isLoading}
         dataSource={filteredBundles}
+        rowClassName={(record: ReleaseBundle) =>
+          isResourceSelected(record.id) ? 'soha-table-row-inspected' : ''
+        }
         columns={[
           {
             title: '版本',
@@ -188,13 +171,10 @@ export function ReleaseBundlesPage() {
             render: (value: string, record: ReleaseBundle) => (
               <Space orientation="vertical" size={0}>
                 <Space size={6} wrap>
-                  <Button
-                    type="link"
-                    style={{ padding: 0, height: 'auto', fontWeight: 600 }}
-                    onClick={() => navigate(`/delivery/release-bundles/${record.id}`)}
-                  >
-                    {value}
-                  </Button>
+                  <DeliverySplitLink
+                    to={`/delivery/release-bundles/${record.id}`}
+                    label={value}
+                  />
                   {record.id === focusedReleaseBundleId ? (
                     <MetadataTag tone="blue" label="已定位" />
                   ) : null}
@@ -265,6 +245,21 @@ export function ReleaseBundlesPage() {
           {
             title: '治理门禁',
             dataIndex: 'id',
+            sorter: (a: ReleaseBundle, b: ReleaseBundle) => {
+              const decA =
+                (a.applicationEnvironmentId
+                  ? governanceByBinding.get(`${a.id}:${a.applicationEnvironmentId}`)?.decision
+                  : undefined) ??
+                governanceByBundle.get(a.id)?.decision ??
+                ''
+              const decB =
+                (b.applicationEnvironmentId
+                  ? governanceByBinding.get(`${b.id}:${b.applicationEnvironmentId}`)?.decision
+                  : undefined) ??
+                governanceByBundle.get(b.id)?.decision ??
+                ''
+              return decA.localeCompare(decB)
+            },
             render: (_: string, record: ReleaseBundle) => {
               const governance = record.applicationEnvironmentId
                 ? (governanceByBinding.get(`${record.id}:${record.applicationEnvironmentId}`) ??
@@ -313,21 +308,21 @@ export function ReleaseBundlesPage() {
                   {
                     key: 'detail',
                     label: '查看版本包详情',
-                    icon: <ArrowRightOutlined />,
+                    icon: <AnimatedIcon name="arrow-right" />,
                     onClick: () => navigate(`/delivery/release-bundles/${record.id}`),
                   },
                   canPromote
                     ? {
                         key: 'promote',
                         label: '同清单晋级',
-                        icon: <SendOutlined />,
+                        icon: <AnimatedIcon name="send" />,
                         onClick: () => setPromoting(record),
                       }
                     : null,
                   {
                     key: 'trace',
                     label: '反查溯源',
-                    icon: <SearchOutlined />,
+                    icon: <AnimatedIcon name="search" />,
                     disabled: !(record.manifestDigest || record.artifactDigest),
                     onClick: () =>
                       setTraceTarget({

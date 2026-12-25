@@ -2,7 +2,7 @@ import { ContextFeedback } from '@/components/context-feedback'
 import { Descriptions, Space, Typography } from 'antd'
 import { AdminTable } from '@/components/admin-table'
 import type { TableColumnsType } from 'antd'
-import { RedoOutlined } from '@ant-design/icons'
+import { AnimatedIcon } from '@/components/animated-icon'
 import { ManagementState } from '@/components/management-list'
 import { BooleanTag, MetadataTag, StatusTag } from '@/components/status-tag'
 import { TableRowActionMenu } from '@/components/table-row-action-menu'
@@ -88,7 +88,7 @@ export function DirectoryRuntimePanel({
                   {
                     key: 'retry',
                     label: '重试',
-                    icon: <RedoOutlined />,
+                    icon: <AnimatedIcon name="rotate-cw" />,
                     disabled: retryingEventId === event.id,
                     onClick: () => onRetry(event.id),
                   },

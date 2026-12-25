@@ -1,6 +1,7 @@
 import { api } from '@/services/api-client'
 import type { ApiResponse } from '@/types'
 import {
+  buildAccessControlCreatePath,
   buildAccessControlDetailPath,
   buildAccessControlItemPath,
   buildAccessControlListPath,
@@ -54,7 +55,7 @@ export async function createAccessControlResource(
       ? requireAccessControlNamespace(variables.scope)
       : undefined
   const response = await api.post<ApiResponse<AccessControlYAML>>(
-    buildAccessControlListPath(kind, variables.scope),
+    buildAccessControlCreatePath(kind, variables.scope),
     { content: variables.content, ...(namespace ? { namespace } : {}) },
   )
   return response.data

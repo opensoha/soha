@@ -3,7 +3,6 @@ import type { RuntimeMenuNode } from '@/types'
 const COMPUTE_MENU_ORDER = new Map(
   [
     'compute-workbench-overview',
-    'compute-workbench-tasks-operations',
     'virtualization-workbench',
     'virtualization-workbench-vms',
     'virtualization-workbench-clusters',
@@ -13,7 +12,6 @@ const COMPUTE_MENU_ORDER = new Map(
     'docker-workbench',
     'docker-workbench-hosts',
     'docker-workbench-projects',
-    'docker-workbench-templates',
   ].map((id, index) => [id, index]),
 )
 
@@ -21,32 +19,28 @@ const COMPUTE_MENU_GROUP_IDS = new Set(['virtualization-workbench', 'docker-work
 
 const COMPUTE_MENU_LABELS: Record<string, { labelEn: string; labelZh: string }> = {
   'compute-workbench-overview': { labelZh: '总览', labelEn: 'Overview' },
-  'compute-workbench-tasks-operations': { labelZh: '任务中心', labelEn: 'Task Center' },
   'virtualization-workbench': { labelZh: '虚拟化', labelEn: 'Virtualization' },
   'virtualization-workbench-vms': { labelZh: '虚拟机', labelEn: 'Virtual Machines' },
-  'virtualization-workbench-clusters': { labelZh: '集群', labelEn: 'Clusters' },
-  'virtualization-workbench-images': { labelZh: '镜像模板', labelEn: 'Image Templates' },
-  'virtualization-workbench-storage': { labelZh: '存储卷', labelEn: 'Storage Volumes' },
-  'virtualization-workbench-flavors': { labelZh: '规格', labelEn: 'Flavors' },
-  'docker-workbench': { labelZh: '容器运行时', labelEn: 'Container Runtime' },
-  'docker-workbench-hosts': { labelZh: '运行时主机', labelEn: 'Runtime Hosts' },
-  'docker-workbench-projects': { labelZh: '容器管理', labelEn: 'Container Management' },
-  'docker-workbench-templates': { labelZh: '部署模板', labelEn: 'Deployment Templates' },
+  'virtualization-workbench-clusters': { labelZh: '虚拟化平台', labelEn: 'Hypervisors' },
+  'virtualization-workbench-images': { labelZh: '系统镜像', labelEn: 'VM Images' },
+  'virtualization-workbench-storage': { labelZh: '虚拟化存储', labelEn: 'VM Storage' },
+  'virtualization-workbench-flavors': { labelZh: '实例规格', labelEn: 'VM Flavors' },
+  'docker-workbench': { labelZh: 'Docker', labelEn: 'Docker' },
+  'docker-workbench-hosts': { labelZh: 'Docker 主机', labelEn: 'Docker Hosts' },
+  'docker-workbench-projects': { labelZh: 'Docker 容器', labelEn: 'Docker Containers' },
 }
 
 const COMPUTE_MENU_ICONS: Record<string, string> = {
   'compute-workbench-overview': 'gauge',
-  'compute-workbench-tasks-operations': 'clipboard-list',
   'virtualization-workbench': 'desktop',
   'virtualization-workbench-vms': 'desktop',
   'virtualization-workbench-clusters': 'cluster',
   'virtualization-workbench-images': 'image',
-  'virtualization-workbench-storage': 'waves',
+  'virtualization-workbench-storage': 'storage',
   'virtualization-workbench-flavors': 'flavor',
-  'docker-workbench': 'server',
+  'docker-workbench': 'docker',
   'docker-workbench-hosts': 'server',
-  'docker-workbench-projects': 'boxes',
-  'docker-workbench-templates': 'blocks',
+  'docker-workbench-projects': 'docker',
 }
 
 export function normalizeComputeWorkbenchNav(nodes: RuntimeMenuNode[]): RuntimeMenuNode[] {

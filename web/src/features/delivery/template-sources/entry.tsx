@@ -1,6 +1,6 @@
 import { lazy, Suspense, useState } from 'react'
 import { Button } from 'antd'
-import { BranchesOutlined } from '@ant-design/icons'
+import { AnimatedIcon } from '@/components/animated-icon'
 import { ManagementIconButton, ManagementState } from '@/components/management-list'
 import { hasPermission, usePermissionSnapshot } from '@/features/auth'
 
@@ -25,11 +25,11 @@ export function TemplateSourcesButton({
         <ManagementIconButton
           aria-label={label}
           tooltip={label}
-          icon={<BranchesOutlined />}
+          icon={<AnimatedIcon name="git-branch" />}
           onClick={() => setOpen(true)}
         />
       ) : (
-        <Button icon={<BranchesOutlined />} onClick={() => setOpen(true)}>
+        <Button icon={<AnimatedIcon name="git-branch" />} onClick={() => setOpen(true)}>
           {label}
         </Button>
       )}

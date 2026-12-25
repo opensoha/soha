@@ -20,7 +20,7 @@ class SourceLayoutTest(unittest.TestCase):
                     self.assertIn(source, text)
                 self.assertNotIn("GOWORK=off", text)
                 self.assertNotIn("COPY --from=contracts", text)
-                self.assertIn("golang:1.27.4", text)
+                self.assertIn("golang:1.27.5", text)
                 owner = "soha/cli/internal/sohacli.commit" if name.startswith("cli/") else "soha/agent/internal/agent/buildinfo.Commit"
                 self.assertIn("github.com/opensoha/" + owner + "=${COMMIT}", text)
         source_copies = {

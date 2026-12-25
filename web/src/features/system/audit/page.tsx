@@ -1,7 +1,8 @@
 import { useMemo, useState } from 'react'
-import { Button, Card, Descriptions, Drawer, Input, Select, Space, Tabs, Typography } from 'antd'
+import { Button, Card, Descriptions, Input, Select, Space, Tabs, Typography } from 'antd'
 import type { TableColumnsType } from 'antd'
-import { EyeOutlined } from '@ant-design/icons'
+import { AnimatedIcon } from '@/components/animated-icon'
+import { SplitInspector } from '@/components/split-card-drawer'
 import { useQuery } from '@tanstack/react-query'
 import { useLocation, useSearchParams } from 'react-router-dom'
 import { ManagementDataPage } from '@/components/management-data-page'
@@ -56,11 +57,14 @@ function AuditLogDrawer({
       ? record?.resourceName
       : undefined
   return (
-    <Drawer
+    <SplitInspector
       open={open}
       onClose={onClose}
       title={record ? `审计记录 · ${prettifyAction(record.action)}` : '审计记录'}
-      size={620}
+      ariaLabel={record ? `审计记录 · ${prettifyAction(record.action)}` : '审计记录'}
+      dataTestId="system-audit-log-inspector"
+      width={400}
+      defaultWide
       extra={
         onReadInquiry && inquiryId ? (
           <Button onClick={() => onReadInquiry(inquiryId)}>查看问询正文</Button>
@@ -176,7 +180,7 @@ function AuditLogDrawer({
           ]}
         />
       ) : null}
-    </Drawer>
+    </SplitInspector>
   )
 }
 
@@ -337,7 +341,7 @@ function AuditLogsPageContent({
             {
               key: 'detail',
               label: '查看详情',
-              icon: <EyeOutlined />,
+              icon: <AnimatedIcon name="eye" />,
               onClick: () => setActiveRecord(record),
             },
           ]}

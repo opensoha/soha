@@ -3,7 +3,6 @@ package resource
 import (
 	"math"
 	"net"
-	"regexp"
 	"sort"
 	"strconv"
 	"strings"
@@ -11,8 +10,6 @@ import (
 
 	cr "github.com/opensoha/soha/contracts/resource"
 )
-
-var monitoringUIDPattern = regexp.MustCompile(`[a-fA-F0-9]{8}[-_][a-fA-F0-9]{4}[-_][a-fA-F0-9]{4}[-_][a-fA-F0-9]{4}[-_][a-fA-F0-9]{12}`)
 
 func monitoringNodeAliases(nodes []cr.ResourceMonitoringNode, identity []monitoringRawSeries) map[string]string {
 	aliases := map[string]string{}
@@ -70,34 +67,9 @@ func monitoringSeriesNode(labels map[string]string, aliases map[string]string) s
 	}
 	return mapped
 }
-func monitoringDimension(definition monitoringDefinition, labels map[string]string) (string, bool) {
-	switch definition.dimension {
-	case "cpu":
-		value := labels["cpu"]
-		return value, value != ""
-	case "container":
-		uid := labels["uid"]
-		if uid == "" {
-			uid = strings.ReplaceAll(monitoringUIDPattern.FindString(labels["id"]), "_", "-")
-		}
-		container := labels["container"]
-		if uid == "" || container == "" {
-			return "", false
-		}
-		return uid + "/" + container + "/" + labels["cpu"], true
-	default:
-		return "node", true
-	}
-}
 
-type monitoringCell struct {
-	value    float64
-	set      bool
-	identity string
-	conflict bool
-}
 type monitoringNodePoints struct {
-	dimensions map[string]map[int64]monitoringCell
+	dimensions map[string]map[int64]float64
 	partial    bool
 	reason     string
 }
@@ -133,17 +105,12 @@ func buildMonitoringPanel(definition monitoringDefinition, result monitoringResu
 		panel.Quality = "not_collected"
 		panel.ReasonCode = "no_verified_samples"
 	}
-	if definition.dimension == "allocation" && anyValues {
-		panel.Quality = "partial"
-		panel.ReasonCode = "container_allocations_only"
-	}
 	return panel
 }
 
 func groupMonitoringSeries(definition monitoringDefinition, result monitoringResult, aliases map[string]string, window monitoringWindow) map[string]*monitoringNodePoints {
 	grouped := map[string]*monitoringNodePoints{}
 	ages := monitoringAges(result.age)
-	aggregates := monitoringAggregateContainers(definition, result.series)
 	// Sorting makes replica deduplication deterministic without summing exporters twice.
 	sort.Slice(result.series, func(i, j int) bool {
 		return monitoringLabelsKey(result.series[i].Metric) < monitoringLabelsKey(result.series[j].Metric)
@@ -155,52 +122,31 @@ func groupMonitoringSeries(definition monitoringDefinition, result monitoringRes
 		}
 		points := grouped[node]
 		if points == nil {
-			points = &monitoringNodePoints{dimensions: map[string]map[int64]monitoringCell{}}
+			points = &monitoringNodePoints{dimensions: map[string]map[int64]float64{}}
 			grouped[node] = points
 		}
-		dimension, ok := monitoringDimension(definition, series.Metric)
-		if !ok {
-			points.partial = true
-			points.reason = "container_identity_unverified"
-			continue
-		}
-		cpu := series.Metric["cpu"]
-		container := strings.TrimSuffix(dimension, "/"+cpu)
-		if definition.key == "pod.cpu.used" && aggregates[container] {
-			if cpu != "" && cpu != "total" {
+		dimension := "node"
+		if definition.perCPU {
+			dimension = series.Metric["cpu"]
+			if dimension == "" {
+				points.partial = true
+				points.reason = "cpu_identity_unverified"
 				continue
 			}
-			dimension = container + "/total"
 		}
 		cells := points.dimensions[dimension]
 		if cells == nil {
-			cells = map[int64]monitoringCell{}
+			cells = map[int64]float64{}
 			points.dimensions[dimension] = cells
 		}
-		identity := monitoringLabelsKey(series.Metric)
+		seriesAges := ages[monitoringLabelsKey(series.Metric)]
 		for _, raw := range series.Values {
-			mergeMonitoringPoint(definition, raw, identity, ages[identity], window, cells, points)
+			mergeMonitoringPoint(definition, raw, seriesAges, window, cells, points)
 		}
 	}
 	return grouped
 }
 
-func monitoringAggregateContainers(definition monitoringDefinition, series []monitoringRawSeries) map[string]bool {
-	result := map[string]bool{}
-	if definition.key != "pod.cpu.used" {
-		return result
-	}
-	for _, item := range series {
-		cpu := item.Metric["cpu"]
-		if cpu != "" && cpu != "total" {
-			continue
-		}
-		if dimension, ok := monitoringDimension(definition, item.Metric); ok {
-			result[strings.TrimSuffix(dimension, "/"+cpu)] = true
-		}
-	}
-	return result
-}
 func monitoringAges(series []monitoringRawSeries) map[string]map[int64]float64 {
 	result := map[string]map[int64]float64{}
 	for _, item := range series {
@@ -215,7 +161,7 @@ func monitoringAges(series []monitoringRawSeries) map[string]map[int64]float64 {
 	}
 	return result
 }
-func mergeMonitoringPoint(definition monitoringDefinition, raw []any, identity string, ages map[int64]float64, window monitoringWindow, cells map[int64]monitoringCell, points *monitoringNodePoints) {
+func mergeMonitoringPoint(definition monitoringDefinition, raw []any, ages map[int64]float64, window monitoringWindow, cells map[int64]float64, points *monitoringNodePoints) {
 	timestamp, value, ok := monitoringPoint(raw)
 	if !ok || timestamp < window.from.Unix() || timestamp > window.to.Unix() {
 		return
@@ -232,29 +178,20 @@ func mergeMonitoringPoint(definition monitoringDefinition, raw []any, identity s
 			points.reason = "freshness_unverified"
 			return
 		}
-		if definition.dimension == "counter" {
-			if age < 5 {
-				points.partial = true
-				points.reason = "insufficient_counter_samples"
-				return
-			}
-		} else if age > float64(max(120, window.step*2)) {
+		if age > float64(max(120, window.step*2)) {
 			points.partial = true
 			points.reason = "stale_samples"
 			return
 		}
 	}
-	cell := cells[timestamp]
-	if cell.set {
-		if math.Abs(cell.value-value) > math.Max(1e-6, math.Abs(value)*0.01) {
+	if previous, exists := cells[timestamp]; exists {
+		if math.Abs(previous-value) > math.Max(1e-6, math.Abs(value)*0.01) {
 			points.partial = true
 			points.reason = "replica_values_differ"
-			cell.conflict = true
-			cells[timestamp] = cell
 		}
 		return
 	}
-	cells[timestamp] = monitoringCell{value: value, set: true, identity: identity}
+	cells[timestamp] = value
 }
 func monitoringPoint(raw []any) (int64, float64, bool) {
 	if len(raw) != 2 {
@@ -283,7 +220,7 @@ func monitoringLabelsKey(labels map[string]string) string {
 }
 func monitoringSeriesForNode(definition monitoringDefinition, node cr.ResourceMonitoringNode, values *monitoringNodePoints, window monitoringWindow, remaining *int) cr.ResourceMonitoringSeries {
 	series := cr.ResourceMonitoringSeries{NodeRef: node.NodeRef, MetricKey: definition.key, Unit: definition.unit, Quality: "not_collected", Source: "prometheus", Points: []cr.ResourceMonitoringPoint{}}
-	if strings.HasPrefix(definition.key, "conntrack.") && node.OS != "linux" {
+	if definition.linuxOnly && node.OS != "linux" {
 		series.Quality = "unsupported"
 		series.ReasonCode = "linux_collector_required"
 		if node.OS == "" {
@@ -307,14 +244,10 @@ func monitoringSeriesForNode(definition monitoringDefinition, node cr.ResourceMo
 		*remaining--
 		point := cr.ResourceMonitoringPoint{Timestamp: time.Unix(timestamp, 0).UTC().Format(time.RFC3339)}
 		value, found := sumMonitoringDimensions(values, timestamp)
-		if definition.dimension == "cpu" && !completeMonitoringDimensions(values, timestamp, node.Capacity.CPUCores) {
+		if definition.perCPU && !completeMonitoringDimensions(values, timestamp, node.Capacity.CPUCores) {
 			found = false
 			values.partial = true
 			values.reason = "cpu_coverage_incomplete"
-		}
-		if definition.dimension == "container" && !monitoringDimensionsPresent(values, timestamp) {
-			values.partial = true
-			values.reason = "container_coverage_incomplete"
 		}
 		if found && (created.IsZero() || timestamp >= created.Unix()) {
 			point.Value = &value
@@ -324,11 +257,11 @@ func monitoringSeriesForNode(definition monitoringDefinition, node cr.ResourceMo
 		}
 		series.Points = append(series.Points, point)
 	}
-	finishMonitoringSeries(&series, values, validCount, window, definition)
+	finishMonitoringSeries(&series, values, validCount, window)
 	return series
 }
 
-func finishMonitoringSeries(series *cr.ResourceMonitoringSeries, values *monitoringNodePoints, validCount int, window monitoringWindow, definition monitoringDefinition) {
+func finishMonitoringSeries(series *cr.ResourceMonitoringSeries, values *monitoringNodePoints, validCount int, window monitoringWindow) {
 	if validCount > 0 && series.Quality != "partial" {
 		series.Quality = "valid"
 	}
@@ -339,11 +272,6 @@ func finishMonitoringSeries(series *cr.ResourceMonitoringSeries, values *monitor
 	if validCount < len(series.Points) && validCount > 0 && series.Quality == "valid" {
 		series.Quality = "partial"
 		series.ReasonCode = "sample_gaps"
-	}
-	// shortcut: Without a time-indexed container census, wholly missing containers cannot be proven absent; add one before claiming full coverage.
-	if definition.dimension == "container" && validCount > 0 && series.Quality == "valid" {
-		series.Quality = "partial"
-		series.ReasonCode = "container_coverage_unverified"
 	}
 	if window.live && series.SampledAt != "" {
 		sampled, _ := time.Parse(time.RFC3339, series.SampledAt)
@@ -357,8 +285,8 @@ func sumMonitoringDimensions(points *monitoringNodePoints, timestamp int64) (flo
 	total := 0.0
 	found := false
 	for _, dimension := range points.dimensions {
-		if cell, ok := dimension[timestamp]; ok && cell.set {
-			total += cell.value
+		if value, ok := dimension[timestamp]; ok {
+			total += value
 			found = true
 		}
 	}
@@ -374,7 +302,7 @@ func completeMonitoringDimensions(points *monitoringNodePoints, timestamp int64,
 
 func monitoringDimensionsPresent(points *monitoringNodePoints, timestamp int64) bool {
 	for _, dimension := range points.dimensions {
-		if cell, ok := dimension[timestamp]; !ok || !cell.set {
+		if _, ok := dimension[timestamp]; !ok {
 			return false
 		}
 	}

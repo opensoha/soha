@@ -4,6 +4,7 @@ import (
 	"context"
 	"net/http"
 	"strconv"
+	"strings"
 
 	"github.com/gin-gonic/gin"
 	apiMiddleware "github.com/opensoha/soha/internal/api/middleware"
@@ -33,7 +34,24 @@ func (h *ManifestHandler) List(c *gin.Context) {
 	limit, _ := strconv.Atoi(c.Query("limit"))
 	page, _ := strconv.Atoi(c.Query("page"))
 	pageSize, _ := strconv.Atoi(c.Query("pageSize"))
-	items, err := h.service.List(c.Request.Context(), apiMiddleware.PrincipalFromContext(c), domainmanifest.Filter{ApplicationID: c.Query("applicationId"), ServiceID: c.Query("serviceId"), ClusterID: c.Query("clusterId"), Namespace: c.Query("namespace"), Search: c.Query("search"), Page: page, PageSize: pageSize, Limit: limit})
+	nsRaw, ok := parseListNamespaces(c)
+	if !ok {
+		return
+	}
+	var namespaces []string
+	if nsRaw != "" {
+		namespaces = strings.Split(nsRaw, ",")
+	}
+	items, err := h.service.List(c.Request.Context(), apiMiddleware.PrincipalFromContext(c), domainmanifest.Filter{
+		ApplicationID: c.Query("applicationId"),
+		ServiceID:     c.Query("serviceId"),
+		ClusterID:     c.Query("clusterId"),
+		Namespaces:    namespaces,
+		Search:        c.Query("search"),
+		Page:          page,
+		PageSize:      pageSize,
+		Limit:         limit,
+	})
 	if err != nil {
 		writeError(c, err)
 		return

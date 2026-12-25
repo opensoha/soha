@@ -9,22 +9,11 @@ import { ReadFeedback } from '@/components/request-feedback'
 import { StatusTag } from '@/components/status-tag'
 import { readableQueryData } from '@/utils/query-feedback'
 import { formatDateTime } from '@/utils/time'
-import {
-  ApiOutlined,
-  AppstoreOutlined,
-  AuditOutlined,
-  CheckCircleOutlined,
-  CloudServerOutlined,
-  DatabaseOutlined,
-  FileOutlined,
-  LinkOutlined,
-  SafetyCertificateOutlined,
-  UserSwitchOutlined,
-} from '@ant-design/icons'
 import { Button, Card, Space, Typography } from 'antd'
 import { useNavigate } from 'react-router-dom'
 import './styles.css'
 import { useIdentityOverviewData } from './use-overview-data'
+import { AnimatedIcon } from '@/components/animated-icon'
 const { Text } = Typography
 function resultTag(result?: string) {
   const value = result || '-'
@@ -93,7 +82,7 @@ export function IdentityOverviewPage() {
       label: '应用目录',
       value: applications.length,
       helper: `${enabledApplications.length} 个已启用 / 最近更新 ${formatDateTime(latestUpdated(applications))}`,
-      icon: <AppstoreOutlined />,
+      icon: <AnimatedIcon name="layout-grid" />,
       loading: loading.applications,
       tone: enabledApplications.length > 0 ? 'success' : 'default',
     },
@@ -102,7 +91,7 @@ export function IdentityOverviewPage() {
       label: 'Provider',
       value: providers.length,
       helper: `${enabledProviders.length} 个已启用 / ${oidcProviders.length} OIDC / ${proxyProviders.length} Proxy / ${samlProviders.length} SAML`,
-      icon: <ApiOutlined />,
+      icon: <AnimatedIcon name="plug" />,
       loading: loading.providers,
       tone: enabledProviders.length > 0 ? 'success' : 'default',
     },
@@ -120,7 +109,7 @@ export function IdentityOverviewPage() {
           .filter(Boolean)
           .join('、') || '无可用执行端'
       }`,
-      icon: <LinkOutlined />,
+      icon: <AnimatedIcon name="link" />,
       loading: loading.outposts,
       tone: onlineOutposts.length > 0 ? 'success' : 'default',
     },
@@ -129,7 +118,7 @@ export function IdentityOverviewPage() {
       label: '活跃会话',
       value: sessions.length,
       helper: '来自统一登录源与 Provider Portal',
-      icon: <UserSwitchOutlined />,
+      icon: <AnimatedIcon name="user-cog" />,
       loading: loading.sessions,
       tone: sessions.length > 0 ? 'success' : 'default',
     },
@@ -146,7 +135,7 @@ export function IdentityOverviewPage() {
       helper: permissions.storageIntegrations
         ? storageProviderTypes.join(' / ') || '尚未配置对象存储'
         : '无存储配置查看权限',
-      icon: <CloudServerOutlined />,
+      icon: <AnimatedIcon name="server" />,
     },
     {
       key: 'storage-enabled',
@@ -155,7 +144,7 @@ export function IdentityOverviewPage() {
       helper: permissions.storageIntegrations
         ? `${healthyStorageIntegrations.length} 个连接正常`
         : '无存储配置查看权限',
-      icon: <CheckCircleOutlined />,
+      icon: <AnimatedIcon name="check-circle" />,
       tone: healthyStorageIntegrations.length > 0 ? 'success' : 'default',
     },
     {
@@ -163,14 +152,14 @@ export function IdentityOverviewPage() {
       label: '文件数量',
       value: softwareStorage?.objectCount ?? '-',
       helper: '全部存储合计',
-      icon: <FileOutlined />,
+      icon: <AnimatedIcon name="file" />,
     },
     {
       key: 'software-size',
       label: '已用空间',
       value: softwareStorage ? formatStorageBytes(softwareStorage.totalBytes) : '-',
       helper: '全部软件包占用',
-      icon: <DatabaseOutlined />,
+      icon: <AnimatedIcon name="storage" />,
     },
   ] satisfies OverviewChipItem[]
   return (
@@ -197,7 +186,7 @@ export function IdentityOverviewPage() {
       <div className="soha-overview-bento-top">
         <OverviewHeroCard
           variant="identity"
-          eyebrowIcon={<SafetyCertificateOutlined />}
+          eyebrowIcon={<AnimatedIcon name="shield-check" />}
           eyebrowLabel={overviewStats[0].label}
           value={available(reads.applications) ? applications.length : '—'}
           valueSuffix="个受管 SSO 应用"
@@ -410,7 +399,7 @@ export function IdentityOverviewPage() {
           className="soha-overview-panel-card soha-identity-overview-audit-card"
           title="最近审计"
           extra={
-            <Button size="small" icon={<AuditOutlined />} onClick={() => navigate('/system/audit')}>
+            <Button size="small" icon={<AnimatedIcon name="file-check" />} onClick={() => navigate('/system/audit')}>
               审计
             </Button>
           }
@@ -455,7 +444,7 @@ export function IdentityOverviewPage() {
           extra={
             <Button
               size="small"
-              icon={<AppstoreOutlined />}
+              icon={<AnimatedIcon name="layout-grid" />}
               onClick={() => navigate('/internal-workbench/software')}
             >
               软件库

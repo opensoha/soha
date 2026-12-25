@@ -273,7 +273,7 @@ type ExecutionTask struct {
 // RequiresStopConfirmation covers delivery operations whose side effects may
 // continue after a cancellation request reaches the control plane.
 func RequiresStopConfirmation(task ExecutionTask) bool {
-	return task.Payload["workflowScope"] == "delivery_batch" || strings.HasPrefix(task.TaskKind, "helm_") || task.ProviderKind == "external_pipeline.gitlab"
+	return task.Payload["workflowScope"] == "delivery_batch" || strings.HasPrefix(task.TaskKind, "helm_") || strings.HasPrefix(task.ProviderKind, "external_pipeline.")
 }
 
 func IsInitializationWrite(task ExecutionTask) bool {

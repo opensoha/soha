@@ -1,4 +1,7 @@
-import { buildClusterScopedPath } from '@/features/platform/platform-scope-query'
+import {
+  buildClusterListPath,
+  buildClusterScopedPath,
+} from '@/features/platform/platform-scope-query'
 import type { ScopeKey } from '@/types'
 import { normalizeAccessControlScope, requireAccessControlClusterId } from './scope'
 import type { AccessControlKind, AccessControlListFilter } from './types'
@@ -29,7 +32,17 @@ export function buildAccessControlListPath(
   scope: ScopeKey,
   filter?: AccessControlListFilter,
 ) {
-  return accessControlPath(kind, scope, '', filter)
+  const normalizedScope = normalizeAccessControlScope(kind, scope)
+  return buildClusterListPath(
+    requireAccessControlClusterId(normalizedScope),
+    `access-control/${kind}`,
+    normalizedScope.namespace,
+    filter ? { ...filter } : undefined,
+  )
+}
+
+export function buildAccessControlCreatePath(kind: AccessControlKind, scope: ScopeKey) {
+  return accessControlPath(kind, scope, '')
 }
 
 export function buildAccessControlItemPath(kind: AccessControlKind, scope: ScopeKey, name: string) {

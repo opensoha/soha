@@ -206,28 +206,30 @@ func newConfigurationListSpec[T any](kind, auditText string, agentCall func(Conf
 }
 
 func listConfigurationCapability[T any](ctx context.Context, access *resourceAccess, principal domainidentity.Principal, clusterID, namespace string, agentFactory func(domaincluster.Connection) (ConfigurationAgent, error), directFactory func() (DirectConfiguration, error), spec configurationListSpec[T]) ([]T, error) {
-	return listConfigurationResources(
-		ctx,
-		access,
-		principal,
-		clusterID,
-		namespace,
-		spec.kind,
-		func(client ConfigurationAgent) ([]T, error) {
-			return spec.agentCall(client, ctx, namespace)
-		},
-		func(direct DirectConfiguration) ([]T, error) {
-			return spec.directCall(direct, ctx, clusterID, namespace)
-		},
-		agentFactory,
-		directFactory,
-		spec.namespaceOf,
-		spec.actionsOf,
-		spec.setActions,
-		func(source string) string {
-			return fmt.Sprintf("%s via %s in namespace %s", spec.auditText, source, displayNamespace(namespace))
-		},
-	)
+	return listInNamespaces(ctx, namespace, func(ns string) ([]T, error) {
+		return listConfigurationResources(
+			ctx,
+			access,
+			principal,
+			clusterID,
+			ns,
+			spec.kind,
+			func(client ConfigurationAgent) ([]T, error) {
+				return spec.agentCall(client, ctx, ns)
+			},
+			func(direct DirectConfiguration) ([]T, error) {
+				return spec.directCall(direct, ctx, clusterID, ns)
+			},
+			agentFactory,
+			directFactory,
+			spec.namespaceOf,
+			spec.actionsOf,
+			spec.setActions,
+			func(source string) string {
+				return fmt.Sprintf("%s via %s in namespace %s", spec.auditText, source, displayNamespace(ns))
+			},
+		)
+	})
 }
 
 func configMapNamespace(item domainresource.ConfigMapView) string { return item.Namespace }

@@ -4,7 +4,6 @@ import { MetadataTag } from '@/components/status-tag'
 import { TableCellText } from '@/components/table-cell-content'
 import { useI18n } from '@/i18n'
 import { formatDateTime } from '@/utils/time'
-import { QuestionCircleOutlined } from '@ant-design/icons'
 import type { TableColumnsType } from 'antd'
 import { Button, Card, Tooltip } from 'antd'
 import {
@@ -15,6 +14,7 @@ import {
 import { formatResourceQuantity, parseResourceQuantity } from '../shared/resource-quantity'
 import { limitFields, limitGroups, type LimitField, type LimitRow } from './limit-model'
 import type { LimitRangeResource } from './types'
+import { AnimatedIcon } from '@/components/animated-icon'
 
 function LimitHelp({ label, help }: { label: string; help: string }) {
   const { localeCode } = useI18n()
@@ -25,7 +25,7 @@ function LimitHelp({ label, help }: { label: string; help: string }) {
         <Button
           type="text"
           size="small"
-          icon={<QuestionCircleOutlined />}
+          icon={<AnimatedIcon name="circle-help" />}
           aria-label={label + (localeCode === 'zh_CN' ? '说明' : ' information')}
         />
       </Tooltip>
