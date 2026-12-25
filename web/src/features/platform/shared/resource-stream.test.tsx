@@ -18,7 +18,7 @@ class WebSocketMock {
   readyState = WebSocketMock.OPEN
   onopen?: () => void
   onmessage?: (event: MessageEvent<string>) => void
-  onclose?: () => void
+  onclose?: (event: CloseEvent) => void
   onerror?: () => void
   constructor(readonly url: string) {
     WebSocketMock.instances.push(this)
@@ -174,7 +174,7 @@ describe('Kubernetes resource stream', () => {
         } as MessageEvent<string>),
       )
       await act(async () => {
-        if (next === 'disconnect') socket.onclose?.()
+        if (next === 'disconnect') socket.onclose?.(new CloseEvent('close', { code: 1006 }))
         else
           socket.onmessage?.({
             data: JSON.stringify({ type: next, cacheStatus: 'warming', observedAt: 'second' }),
@@ -252,9 +252,7 @@ describe('Kubernetes resource stream', () => {
     [null, null],
   ])('passes list scope %s to the stream', async (namespaces, expected) => {
     await act(async () =>
-      root.render(
-        <Probe namespaces={namespaces} onEvent={vi.fn()} onResyncRequired={vi.fn()} />,
-      ),
+      root.render(<Probe namespaces={namespaces} onEvent={vi.fn()} onResyncRequired={vi.fn()} />),
     )
     const params = new URL(WebSocketMock.instances[0].url).searchParams
     expect(params.has('namespace')).toBe(false)

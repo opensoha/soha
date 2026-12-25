@@ -1809,13 +1809,18 @@ describe('docker pages', () => {
     const container = await renderWithProviders(
       <DockerOperationLogViewer operationId="op-view-1" />,
     )
-    await vi.waitFor(() =>
-      expect(container.textContent).toContain('pull image failed: timeout'),
-    )
+    await vi.waitFor(() => expect(container.textContent).toContain('pull image failed: timeout'))
     expect(container.textContent).toContain('op-view-1')
     expect(container.textContent).toContain('失败')
-    expect(container.textContent).toContain('2026/12/19 09:00')
-    expect(container.textContent).toContain('2026/12/19 09:02')
+    const timeLabel = new Intl.DateTimeFormat('zh-CN', {
+      year: 'numeric',
+      month: '2-digit',
+      day: '2-digit',
+      hour: '2-digit',
+      minute: '2-digit',
+    })
+    expect(container.textContent).toContain(timeLabel.format(new Date('2026-12-19T01:00:00Z')))
+    expect(container.textContent).toContain(timeLabel.format(new Date('2026-12-19T01:02:00Z')))
     const buttons = Array.from(container.querySelectorAll('button')).map((b) =>
       b.textContent?.replace(/\s+/g, ''),
     )

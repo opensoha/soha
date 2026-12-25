@@ -10,6 +10,7 @@ const routePages = vi.hoisted(() => ({
   tokens: () => null,
   governance: () => null,
   callLogs: () => null,
+  workGovernance: () => null,
 }))
 
 vi.mock('./gateway/pages/relay-page', () => ({ AIGatewayRelayPage: routePages.relay }))
@@ -26,12 +27,16 @@ vi.mock('./gateway/pages/governance-page', () => ({
 vi.mock('./gateway/pages/call-logs-page', () => ({
   AIGatewayCallLogsPage: routePages.callLogs,
 }))
+vi.mock('./work-governance/page', () => ({
+  AIWorkGovernancePage: routePages.workGovernance,
+}))
 describe('Copilot route manifests', () => {
-  it('loads canonical Gateway UI routes from leaf modules and redirects merged legacy routes', async () => {
+  it('loads canonical UI routes from leaf modules and redirects merged legacy routes', async () => {
     const expectedPages = new Map([
       ['/ai-gateway/relay', routePages.relay],
       ['/ai-gateway/governance', routePages.governance],
       ['/ai-gateway/call-logs', routePages.callLogs],
+      ['/ai-workbench/work-governance', routePages.workGovernance],
     ])
     const expectedRedirects = new Map([
       ['/ai-gateway/manifest', '/ai-gateway/governance?tab=manifest'],
@@ -53,8 +58,8 @@ describe('Copilot route manifests', () => {
     }
   })
 
-  it('keeps only canonical Gateway leaf routes', () => {
-    expect(copilotGatewayRoutes).toHaveLength(6)
+  it('keeps Gateway and Work governance routes under the AI workbench', () => {
+    expect(copilotGatewayRoutes).toHaveLength(7)
     expect(copilotGatewayRoutes.every((route) => route.meta.parentId === 'ai-workbench')).toBe(true)
     expect(copilotGatewayRoutes.some((route) => 'wildcard' in route && route.wildcard)).toBe(false)
   })
@@ -70,6 +75,7 @@ describe('Copilot route manifests', () => {
       'ai-workbench-evaluations',
       'ai-gateway-relay',
       'ai-gateway-governance',
+      'ai-workbench-work-governance',
     ]
     for (const id of ids) {
       const meta = routes.find((route) => route.meta.id === id)?.meta as
@@ -94,7 +100,7 @@ describe('Copilot route manifests', () => {
 
   it('forms one valid Copilot registry', () => {
     const routes = copilotRouteManifests.flatMap((manifest) => [...manifest])
-    expect(routes).toHaveLength(31)
+    expect(routes).toHaveLength(32)
     expect(validateRouteDefinitions([...routes, ...settingsRoutes])).toEqual([])
   })
 })

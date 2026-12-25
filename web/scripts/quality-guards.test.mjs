@@ -416,7 +416,7 @@ describe('check-layout-guards', () => {
     expect(violations).toEqual([])
   })
 
-  it('requires [data-workbench=ai], [data-workbench=security] and [data-workbench=home] in global workbench list normalization and rejects floating inline summary strips', () => {
+  it('requires all workbenches in global list normalization and rejects floating inline summary strips', () => {
     const violations = lintCssLayoutSource(
       'src/components/admin-table.css',
       `
@@ -436,7 +436,7 @@ describe('check-layout-guards', () => {
     const clean = lintCssLayoutSource(
       'src/components/admin-table.css',
       `
-        :is([data-workbench='home'], [data-workbench='platform'], [data-workbench='compute'], [data-workbench='settings'], [data-workbench='ai'], [data-workbench='security'], [data-workbench='space']) .soha-admin-table-header { min-height: 48px; }
+        :is([data-workbench='home'], [data-workbench='platform'], [data-workbench='compute'], [data-workbench='settings'], [data-workbench='ai'], [data-workbench='security'], [data-workbench='space'], [data-workbench='asset']) .soha-admin-table-header { min-height: 48px; }
       `,
     )
     expect(clean).toEqual([])
@@ -449,6 +449,16 @@ describe('check-layout-guards', () => {
     )
     expect(missingSpace.map((item) => item.rule)).toEqual([
       'layout/space-workbench-list-normalization',
+    ])
+
+    const missingAsset = lintCssLayoutSource(
+      'src/components/admin-table.css',
+      `
+        :is([data-workbench='home'], [data-workbench='platform'], [data-workbench='compute'], [data-workbench='settings'], [data-workbench='ai'], [data-workbench='security'], [data-workbench='space']) .soha-admin-table-header { min-height: 48px; }
+      `,
+    )
+    expect(missingAsset.map((item) => item.rule)).toEqual([
+      'layout/asset-workbench-list-normalization',
     ])
   })
 

@@ -299,25 +299,34 @@ describe('deliveryApi', () => {
   })
 
   it('uses repository and GitLab project, branch, tag, and commit endpoints', async () => {
-    apiMocks.get
-      .mockResolvedValueOnce({ data: [] })
-      .mockResolvedValueOnce({ items: [] })
-      .mockResolvedValueOnce({ items: [] })
-      .mockResolvedValueOnce({ items: [] })
-      .mockResolvedValueOnce({ items: [], page: 1, limit: 20, hasMore: false })
+    const project = { id: '1', name: 'API', path: 'api', pathWithNamespace: 'group/api' }
+    const branch = { name: 'main', protected: true }
+    const tag = { name: 'v1.0.0', protected: false }
+    const commits = { items: [], page: 1, limit: 20, hasMore: false }
+    apiMocks.get.mockResolvedValueOnce({ data: [] }).mockResolvedValueOnce({ data: commits })
+    apiMocks.getEnvelope
+      .mockResolvedValueOnce({ items: [project] })
+      .mockResolvedValueOnce({ items: [branch] })
+      .mockResolvedValueOnce({ items: [tag] })
 
     await deliveryApi.repositories.list({ applicationId: ' app/1 ', search: ' api ' })
-    await deliveryApi.gitlab.projects({ search: ' api ' })
-    await deliveryApi.gitlab.branches({ projectId: 'group/api', search: 'main' })
-    await deliveryApi.gitlab.tags({ projectId: 'group/api' })
-    await deliveryApi.gitlab.commits({ projectId: 'group/api', page: 1, limit: 20 })
+    await expect(deliveryApi.gitlab.projects({ search: ' api ' })).resolves.toEqual([project])
+    await expect(
+      deliveryApi.gitlab.branches({ projectId: 'group/api', search: 'main' }),
+    ).resolves.toEqual([branch])
+    await expect(deliveryApi.gitlab.tags({ projectId: 'group/api' })).resolves.toEqual([tag])
+    await expect(
+      deliveryApi.gitlab.commits({ projectId: 'group/api', page: 1, limit: 20 }),
+    ).resolves.toEqual(commits)
 
     expect(apiMocks.get.mock.calls.map(([path]) => path)).toEqual([
       '/repositories?applicationId=app%2F1&search=api',
+      '/integrations/gitlab/commits?projectId=group%2Fapi&limit=20&page=1',
+    ])
+    expect(apiMocks.getEnvelope.mock.calls.map(([path]) => path)).toEqual([
       '/integrations/gitlab/projects?search=api',
       '/integrations/gitlab/branches?projectId=group%2Fapi&search=main',
       '/integrations/gitlab/tags?projectId=group%2Fapi',
-      '/integrations/gitlab/commits?projectId=group%2Fapi&limit=20&page=1',
     ])
   })
 
