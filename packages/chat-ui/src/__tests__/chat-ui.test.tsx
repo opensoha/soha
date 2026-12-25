@@ -174,6 +174,13 @@ describe('@opensoha/chat-ui policy & components', () => {
     expect(el.textContent).toContain('[来源未验证]')
   })
 
+  it('highlights mixed Han and Latin search terms across markdown formatting', () => {
+    const el = mountUi(<ChatMarkdown content="飞牛 **TV** 的安装方法" searchQuery="飞牛tv" />)
+    expect(Array.from(el.querySelectorAll('mark'), (mark) => mark.textContent)).toEqual(['飞牛', 'TV'])
+    expect(el.querySelector('strong > mark')?.textContent).toBe('TV')
+    expect(el.textContent).toBe('飞牛 TV 的安装方法')
+  })
+
   it('protects IME composition in ChatComposer and navigates slash commands', () => {
     const onSubmit = vi.fn()
     const onExecuteSlash = vi.fn()

@@ -163,40 +163,32 @@ function parseBlocks(source: string): Block[] {
   return blocks
 }
 
-function highlightSegment(segment: string, query: string | undefined, keyPrefix: string): ReactNode {
-  const needle = query?.trim()
-  if (!needle) return segment
-  const lowerSegment = segment.toLowerCase()
-  const lowerNeedle = needle.toLowerCase()
+function highlightSegment(segment: string, matcher: RegExp | undefined, keyPrefix: string): ReactNode {
+  if (!matcher) return segment
   const parts: ReactNode[] = []
   let cursor = 0
-  let hit = 0
 
-  while (cursor < segment.length) {
-    const found = lowerSegment.indexOf(lowerNeedle, cursor)
-    if (found < 0) {
-      parts.push(segment.slice(cursor))
-      break
-    }
+  for (const { 0: matched, index: found } of segment.matchAll(matcher)) {
     if (found > cursor) {
       parts.push(segment.slice(cursor, found))
     }
     parts.push(
-      <mark className="soha-chat-search-hit" key={`${keyPrefix}-h-${hit++}`}>
-        {segment.slice(found, found + needle.length)}
+      <mark className="soha-chat-search-hit" key={`${keyPrefix}-h-${found}`}>
+        {matched}
       </mark>,
     )
-    cursor = found + needle.length
+    cursor = found + matched.length
   }
+  if (cursor < segment.length) parts.push(segment.slice(cursor))
 
-  return parts.length === 1 ? parts[0] : <Fragment key={keyPrefix}>{parts}</Fragment>
+  return cursor === 0 ? segment : <Fragment key={keyPrefix}>{parts}</Fragment>
 }
 
 interface InlineOptions {
   sources?: readonly ChatCitationSource[]
   onSource?: (source: ChatCitationSource) => void
   onOpenExternalUrl: (url: string) => void
-  searchQuery?: string
+  searchMatcher?: RegExp
 }
 
 function renderInline(text: string, keyPrefix: string, options: InlineOptions): ReactNode[] {
@@ -211,7 +203,7 @@ function renderInline(text: string, keyPrefix: string, options: InlineOptions): 
   while ((match = pattern.exec(text)) !== null) {
     if (match.index > lastIndex) {
       nodes.push(
-        highlightSegment(text.slice(lastIndex, match.index), options.searchQuery, `${keyPrefix}-t-${tokenIndex++}`),
+        highlightSegment(text.slice(lastIndex, match.index), options.searchMatcher, `${keyPrefix}-t-${tokenIndex++}`),
       )
     }
     const key = `${keyPrefix}-${tokenIndex++}`
@@ -277,24 +269,24 @@ function renderInline(text: string, keyPrefix: string, options: InlineOptions): 
           </button>,
         )
       } else {
-        nodes.push(highlightSegment(label, options.searchQuery, `${key}-unsafe`))
+        nodes.push(highlightSegment(label, options.searchMatcher, `${key}-unsafe`))
       }
     } else if (match[10]) {
       nodes.push(
         <strong key={key}>
-          {highlightSegment(match[11], options.searchQuery, `${key}-b`)}
+          {highlightSegment(match[11], options.searchMatcher, `${key}-b`)}
         </strong>,
       )
     } else if (match[12]) {
       nodes.push(
         <del key={key}>
-          {highlightSegment(match[13], options.searchQuery, `${key}-d`)}
+          {highlightSegment(match[13], options.searchMatcher, `${key}-d`)}
         </del>,
       )
     } else if (match[14]) {
       nodes.push(
         <em key={key}>
-          {highlightSegment(match[15], options.searchQuery, `${key}-i`)}
+          {highlightSegment(match[15], options.searchMatcher, `${key}-i`)}
         </em>,
       )
     }
@@ -302,7 +294,7 @@ function renderInline(text: string, keyPrefix: string, options: InlineOptions): 
   }
 
   if (lastIndex < text.length) {
-    nodes.push(highlightSegment(text.slice(lastIndex), options.searchQuery, `${keyPrefix}-tail`))
+    nodes.push(highlightSegment(text.slice(lastIndex), options.searchMatcher, `${keyPrefix}-tail`))
   }
   return nodes
 }
@@ -446,10 +438,12 @@ export const ChatMarkdown = memo(function ChatMarkdown({
   const host = useChatHost()
   if (!content) return null
   const blocks = parseBlocks(content)
+  const terms = searchQuery.match(/[a-z0-9]+|[^\p{ASCII}\s\p{P}]+/giu) ?? []
+  const escapedTerms = terms.map((term) => term.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'))
   const inlineOptions: InlineOptions = {
     sources,
     onSource,
-    searchQuery,
+    searchMatcher: escapedTerms.length ? new RegExp(escapedTerms.join('|'), 'giu') : undefined,
     onOpenExternalUrl: (url) => {
       if (onOpenUrl) {
         onOpenUrl(url)
