@@ -248,6 +248,7 @@ export function DeliveryActionModals({
         title={deliveryActionLabel}
         open={deliveryActionModalVisible}
         width={960}
+        zIndex={1100}
         forceRender
         footer={null}
         onCancel={onCloseDeliveryAction}
