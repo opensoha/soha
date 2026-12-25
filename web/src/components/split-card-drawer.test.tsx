@@ -3,6 +3,7 @@
 import { Form, Input } from 'antd'
 import { createContext, StrictMode, useContext, useState, type ReactNode } from 'react'
 import { act } from 'react'
+import { flushSync } from 'react-dom'
 import { createRoot, type Root } from 'react-dom/client'
 import { MemoryRouter, Route, Routes, useNavigate } from 'react-router-dom'
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
@@ -509,25 +510,27 @@ describe('SplitCardDrawerHost', () => {
     expect(document.activeElement).toBe(input)
   })
 
-  it('renders nested SplitInspector as a floating overlay without closing the outer docked panel', async () => {
+  it('dismisses a nested floating SplitInspector before the outer docked panel on Escape', async () => {
     const outerClose = vi.fn()
     const innerClose = vi.fn()
+    const canClose = vi.fn(() => false)
     function Harness() {
+      const [innerOpen, setInnerOpen] = useState(true)
       return (
         <>
           <SplitCardDrawerHost />
-          <SplitInspector
-            open
-            title="服务详情"
-            dataTestId="outer-inspector"
-            onClose={outerClose}
-          >
+          <SplitInspector open title="服务详情" dataTestId="outer-inspector" onClose={outerClose}>
             <div>外层详情内容</div>
             <SplitInspector
-              open
+              open={innerOpen}
+              destroyOnHidden
               title="子配置抽屉"
               dataTestId="inner-inspector"
-              onClose={innerClose}
+              canClose={canClose}
+              onClose={() => {
+                innerClose()
+                flushSync(() => setInnerOpen(false))
+              }}
             >
               <div>内层浮层内容</div>
             </SplitInspector>
@@ -554,9 +557,24 @@ describe('SplitCardDrawerHost', () => {
     expect(outerAside?.textContent).toContain('外层详情内容')
     expect(document.body.querySelector('.ant-drawer-open')?.textContent).toContain('内层浮层内容')
 
-    await act(async () => {
-      window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }))
-    })
+    const pressEscape = () =>
+      act(async () => {
+        window.dispatchEvent(
+          new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true }),
+        )
+      })
+
+    await pressEscape()
+    expect(innerClose).not.toHaveBeenCalled()
     expect(outerClose).not.toHaveBeenCalled()
+
+    canClose.mockReturnValue(true)
+    await pressEscape()
+    expect(innerClose).toHaveBeenCalledTimes(1)
+    expect(document.body.querySelector('.ant-drawer-open')).toBeNull()
+    expect(outerClose).not.toHaveBeenCalled()
+
+    await pressEscape()
+    expect(outerClose).toHaveBeenCalledTimes(1)
   })
 })

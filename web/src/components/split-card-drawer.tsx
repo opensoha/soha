@@ -484,7 +484,10 @@ export function SplitInspector({
         </div>
       }
       footer={footer}
-      onClose={handleRequestClose}
+      onClose={(event) => {
+        if ('key' in event && event.key === 'Escape') event.preventDefault()
+        handleRequestClose()
+      }}
       open={open}
       placement="right"
       size={effectiveIsPhone ? '100%' : wide ? 'min(92vw, clamp(720px, 56vw, 960px))' : width}

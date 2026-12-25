@@ -278,10 +278,12 @@ for (const width of [1440, 390]) {
     await page.screenshot({
       path: testInfo.outputPath(`relations-metrics-${width}.png`),
     })
+    await page.getByRole('combobox', { name: '切换环境', exact: true }).click()
     await page
-      .getByRole('navigation', { name: '选择环境', exact: true })
-      .getByRole('button', { name: /生产环境/ })
+      .locator('.ant-select-dropdown:visible')
+      .getByText('生产环境 PROD', { exact: true })
       .click()
+    await expect(page).toHaveURL(/applicationEnvironmentId=retail-prod/)
     await expect(page.getByRole('region', { name: '关联 Pod 指标', exact: true })).toHaveCount(0)
     expect(reads.length).toBeGreaterThan(0)
     verifyBrowserEvidence(evidence)
