@@ -467,14 +467,13 @@ test('power request tracks task and record, preserves evidence and stops termina
   })
   state.detailFails = true
   await page.getByRole('button', { name: '刷新', exact: true }).click()
-  await expect(
-    page
-      .locator('.soha-read-feedback-notification')
-      .getByText('虚拟机详情未更新，正在展示上次读取结果'),
-  ).toBeVisible()
+  const readWarning = page.locator('.soha-read-feedback-notification').filter({
+    has: page.getByText('虚拟机详情未更新，正在展示上次读取结果', { exact: true }),
+  })
+  await expect(readWarning).toBeVisible()
   await expect(page.locator('.soha-vm-task-log')).toBeVisible()
-  await page.getByRole('button', { name: '关闭', exact: true }).click()
-  await page.waitForTimeout(900)
+  await readWarning.getByRole('button', { name: '关闭', exact: true }).click()
+  await expect(readWarning).toHaveCount(0)
   state.detailFails = false
   state.operation = 'completed'
   state.completedAt = new Date(Date.now() + 1000).toISOString()

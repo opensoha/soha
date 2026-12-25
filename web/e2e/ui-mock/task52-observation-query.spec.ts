@@ -272,23 +272,46 @@ test('overview retains independent stale evidence and hides a refused region', a
   page,
 }, info) => {
   const { state, evidence } = await mocks(context, page)
+  const recentAlertsResponse = () =>
+    page.waitForResponse((response) => {
+      const url = new URL(response.url())
+      return (
+        response.request().method() === 'GET' &&
+        url.pathname === '/api/v1/alert-events' &&
+        url.searchParams.get('limit') === '8'
+      )
+    })
   await page.goto('/monitoring-workbench/overview')
   const recentGrid = page.locator('.soha-monitoring-recent-grid')
-  await expect(recentGrid.getByText('Checkout latency QA', { exact: true })).toBeVisible()
+  const alert = recentGrid.getByText('Checkout latency QA', { exact: true })
+  const event = recentGrid.getByText('Checkout event QA', { exact: true })
+  await expect(alert).toBeVisible()
+  await expect(event).toBeVisible()
   state.failedPath = '/alert-events'
   state.status = 503
-  await page.getByRole('button', { name: '刷新观测总览' }).click()
-  await expect(page.getByText(/最近告警未更新/)).toBeVisible()
-  await expect(recentGrid.getByText('Checkout latency QA', { exact: true })).toBeVisible()
-  await expect(recentGrid.getByText('Checkout event QA', { exact: true })).toBeVisible()
+  const [failedRead] = await Promise.all([
+    recentAlertsResponse(),
+    page.getByRole('button', { name: '刷新观测总览', exact: true }).click(),
+  ])
+  expect(failedRead.status()).toBe(503)
+  const notice = page.locator('.soha-read-feedback-notification')
+  await expect(notice.getByText('最近告警未更新，正在展示上次读取结果')).toBeVisible()
+  await expect(alert).toBeVisible()
+  await expect(event).toBeVisible()
   await page.screenshot({
     path: info.outputPath('observation-overview-stale.png'),
     animations: 'disabled',
   })
   state.status = 403
-  await page.getByRole('button', { name: '重试读取' }).click()
+  const [deniedRead] = await Promise.all([
+    recentAlertsResponse(),
+    notice.getByRole('button', { name: '重试读取最近告警', exact: true }).click(),
+  ])
+  expect(deniedRead.status()).toBe(403)
   await expect(page.getByText('最近告警无访问权限')).toBeVisible()
-  await expect(recentGrid.getByText('Checkout latency QA', { exact: true })).toBeHidden()
+  await expect(alert).toBeHidden()
+  await expect(event).toBeVisible()
+  expect(state.writes).toEqual([])
   verifyBrowserEvidence(evidence)
 })
 

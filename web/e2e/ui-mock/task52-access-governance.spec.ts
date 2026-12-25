@@ -414,20 +414,37 @@ test('B4 MFA reset keeps confirmation and locks an unknown original target', asy
   context,
   page,
 }) => {
+  await page.emulateMedia({ reducedMotion: 'reduce' })
   const { state, evidence } = await governanceMocks(context, page)
   await page.goto('/access/users')
   await chooseRowAction(page, 'operations', '重置 MFA')
   await expect(page.getByText('确认重置 operations 的 MFA？')).toBeVisible()
   expect(state.writes).toBe(0)
-  await page.getByRole('button', { name: '确认重置 MFA', exact: true }).click()
+  const [resetResponse] = await Promise.all([
+    page.waitForResponse(
+      (response) =>
+        response.request().method() === 'POST' &&
+        new URL(response.url()).pathname === '/api/v1/identity/users/user-ops/mfa/reset',
+    ),
+    page.getByRole('button', { name: '确认重置 MFA', exact: true }).click(),
+  ])
+  expect(resetResponse.status()).toBe(503)
   const notice = page.locator('.soha-operation-feedback').filter({
     hasText: '重置 MFA：请求结果不明',
   })
-  await expect(notice).toBeVisible()
+  await expect(notice.getByText('user-ops', { exact: true })).toBeVisible()
   await notice.getByRole('button', { name: '关闭', exact: true }).click()
-  await expect(notice).toBeHidden()
+  await expect(notice).toHaveCount(0)
   await expectRowActionDisabled(page, 'operations', '重置 MFA')
-  await page.getByRole('button', { name: '刷新用户', exact: true }).click()
+  const [usersResponse] = await Promise.all([
+    page.waitForResponse(
+      (response) =>
+        response.request().method() === 'GET' &&
+        new URL(response.url()).pathname === '/api/v1/access/users',
+    ),
+    page.getByRole('button', { name: '刷新用户', exact: true }).click(),
+  ])
+  expect(usersResponse.status()).toBe(200)
   const userRow = page.getByRole('row').filter({
     has: page.getByRole('button', { name: 'operations', exact: true }),
   })
