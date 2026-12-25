@@ -2,7 +2,7 @@ import { test, expect } from '@playwright/test'
 import { adoptionMocks, openAdoption } from '../fixtures/template-adoption'
 import { installMocks, verifyBrowserEvidence } from '../fixtures/mock-app'
 import { verifyGeometry } from '../fixtures/geometry'
-import { activeInspector } from '../fixtures/shell'
+import { activeInspector, activeInspectorByTitle } from '../fixtures/shell'
 
 const migration = {
   fromVersion: 1,
@@ -47,7 +47,7 @@ test('template migration form validates the guide and retains declarations in sa
   const { state, evidence } = await adoptionMocks(context, page)
   await page.goto('/deployment-templates')
   await page.getByRole('button', { name: '标准应用配置', exact: true }).click()
-  const dialog = page.getByRole('dialog', { name: '标准应用配置', exact: true })
+  const dialog = activeInspectorByTitle(page, /^标准应用配置$/)
   const sequential = dialog.getByRole('switch', { name: '必须按相邻版本发布', exact: true })
   await expect(sequential).toBeEnabled()
   await sequential.click()

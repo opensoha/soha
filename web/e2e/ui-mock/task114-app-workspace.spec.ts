@@ -38,20 +38,12 @@ for (const height of [1206, 800]) {
     await expect(inspector.getByRole('combobox', { name: '切换服务' })).toBeVisible()
     await expect(inspector.getByRole('combobox', { name: '切换环境' })).toBeVisible()
     await expect(inspector.locator('.soha-service-runtime-overview')).toBeVisible()
-    for (const name of [
-      /^Pods/,
-      /^指标$/,
-      /^资源关系$/,
-      /^配置$/,
-      /^构建$/,
-      /^测试$/,
-      /^记录$/,
-    ]) {
+    for (const name of [/^Pods/, /^指标$/, /^资源关系$/, /^配置$/, /^构建$/, /^测试$/, /^记录$/]) {
       await inspector.getByRole('tab', { name }).click()
       await expect(inspector.getByRole('tab', { name })).toHaveAttribute('aria-selected', 'true')
     }
     await expect(page.getByRole('list', { name: '服务卡片', exact: true })).toBeVisible()
-    await closeInspectorButton(page).click()
+    await closeInspectorButton(inspector).click()
     await expect(page).not.toHaveURL(/serviceId=/)
     await expect(inspector).toHaveCount(0)
     verifyBrowserEvidence(evidence)
@@ -73,7 +65,7 @@ for (const width of [1440, 390]) {
     await expect(inspector.getByRole('heading', { name: '订单 API', exact: true })).toBeVisible()
     const workspaceBar = page.locator('.soha-application-workspace-bar')
     if (width === 390) {
-      await closeInspectorButton(page).click()
+      await closeInspectorButton(inspector).click()
       await expect(inspector).toHaveCount(0)
       await expect(workspaceBar.getByRole('button', { name: /添加服务$/ })).toBeVisible()
       await page.getByRole('textbox', { name: '搜索服务', exact: true }).fill('no-match')
@@ -102,7 +94,7 @@ for (const width of [1440, 390]) {
     )
     await expect(inspector.locator('.soha-service-metrics')).toContainText('order-api-pod-0')
     if (width === 390) {
-      await closeInspectorButton(page).click()
+      await closeInspectorButton(inspector).click()
       await page
         .getByRole('navigation', { name: '选择环境', exact: true })
         .getByRole('button', { name: /生产环境/ })

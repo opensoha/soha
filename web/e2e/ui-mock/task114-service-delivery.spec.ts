@@ -18,9 +18,11 @@ for (const width of [1440, 1024, 768, 320]) {
       )
     const evidence = await installMocks(context, page, (url, method) => {
       const path = url.pathname.replace(/^\/api\/v1/, '')
-      const sessionRefresh =
-        path === '/auth/refresh' || path === '/auth/refresh/application-workbench'
-      if (method !== 'GET' && !sessionRefresh) {
+      const sessionWrite =
+        path === '/auth/refresh' ||
+        path === '/auth/refresh/application-workbench' ||
+        (method === 'PUT' && path === '/auth/profile/ui-preferences')
+      if (method !== 'GET' && !sessionWrite) {
         writes.push(`${method} ${path}`)
         return undefined
       }

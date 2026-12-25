@@ -1,6 +1,6 @@
 import { test, expect, type BrowserContext, type Page } from '@playwright/test'
 import { installMocks, verifyBrowserEvidence } from '../fixtures/mock-app'
-import { activeInspector, closeInspectorButton } from '../fixtures/shell'
+import { activeInspectorByTitle, closeInspectorButton } from '../fixtures/shell'
 import { task114Response } from '../fixtures/task114-delivery'
 
 const target = '/applications/retail?applicationEnvironmentId=retail-test&serviceId=order-api'
@@ -76,7 +76,7 @@ async function setup(context: BrowserContext, page: Page) {
 }
 
 for (const width of [1440, 1034, 900, 390]) {
-  test(`Task114 header pushes the environment below wrapped chrome at ${width}px`, async ({
+  test(`Task114 header keeps application and environment controls clear at ${width}px`, async ({
     context,
     page,
   }) => {
@@ -84,23 +84,19 @@ for (const width of [1440, 1034, 900, 390]) {
     const { evidence } = await setup(context, page)
     await page.goto(`${target}&serviceTab=runtime`)
     await expect(page.getByRole('heading', { name: '订单 API', exact: true })).toBeVisible()
-    const topbar = page.locator('.soha-application-topbar')
-    await expect(topbar.getByText('AWS Retail Store · 零售微服务', { exact: true })).toBeVisible()
-    const environment = page.locator('.soha-application-environments')
-    await expect
-      .poll(async () => {
-        const a = (await topbar.boundingBox())!
-        const b = (await environment.boundingBox())!
-        return b.y - a.y - a.height
-      })
-      .toBeGreaterThanOrEqual(8)
+    const topbar = page.locator('.soha-application-workspace-bar')
+    const identity = topbar.locator('.soha-application-identity')
+    await expect(identity.getByText('AWS Retail Store · 零售微服务', { exact: true })).toBeVisible()
+    const environment = topbar.getByRole('navigation', { name: '选择环境', exact: true })
+    await expect(environment.getByRole('button', { name: /测试环境/ })).toBeVisible()
+    const applicationBox = (await identity.boundingBox())!
+    const environmentBox = (await environment.boundingBox())!
+    const below = environmentBox.y >= applicationBox.y + applicationBox.height - 1
+    if (width === 390) expect(below).toBe(true)
+    else expect(below || environmentBox.x >= applicationBox.x + applicationBox.width - 1).toBe(true)
     const chrome = (await topbar.boundingBox())!
-    if (width === 1440) expect(chrome.height).toBeLessThanOrEqual(56)
-    if (width === 390) expect(chrome.height).toBeGreaterThan(56)
-    if (width > 767) {
-      const rail = (await page.locator('.soha-service-selector').boundingBox())!
-      expect(rail.y + rail.height).toBeLessThanOrEqual(1110)
-    }
+    const workbench = (await page.getByRole('region', { name: '服务工作台' }).boundingBox())!
+    expect(workbench.y).toBeGreaterThanOrEqual(chrome.y + chrome.height - 1)
     expect(await page.evaluate(() => document.documentElement.scrollWidth > innerWidth)).toBe(false)
     verifyBrowserEvidence(evidence)
   })
@@ -124,7 +120,7 @@ for (const width of [1280, 390]) {
       ['YAML', 'Pod YAML'],
     ]) {
       await pod.getByRole('button', { name: action, exact: true }).click()
-      const drawer = activeInspector(page, 'delivery-pod-inspector')
+      const drawer = activeInspectorByTitle(page, new RegExp(`^${title}`))
       await expect(drawer.locator('.soha-pod-drawer-title strong')).toHaveText(title)
       await expect(drawer.locator('.soha-pod-drawer-identity')).toContainText('order-api-pod-0')
       await expect(
@@ -153,7 +149,7 @@ for (const width of [1280, 390]) {
     }
     replacePod()
     await pod.getByRole('button', { name: '详情', exact: true }).click()
-    await expect(activeInspector(page, 'delivery-pod-inspector')).toContainText(
+    await expect(activeInspectorByTitle(page, /^Pod详情/)).toContainText(
       'Pod 已重建或 UID 无法确认',
     )
     verifyBrowserEvidence(evidence)

@@ -115,15 +115,15 @@ for (const kind of ['logs', 'terminal'] as const) {
     expect(opened[0].closed).toBe(false)
     await page.getByRole('button', { name: /实时会话 \(1\)/ }).click()
     expect(opened).toHaveLength(1)
-    await page
-      .getByRole('navigation', { name: '服务列表', exact: true })
-      .getByRole('button', { name: /支付/ })
-      .click()
+    const serviceSelector = page.getByRole('combobox', { name: '切换服务', exact: true })
+    const options = page.locator('.ant-select-dropdown:visible .ant-select-item-option')
+    await serviceSelector.click()
+    await options.getByText('支付服务', { exact: true }).click()
+    await expect(page.getByRole('heading', { name: '支付服务', exact: true })).toBeVisible()
     expect(opened[0].closed).toBe(false)
-    await page
-      .getByRole('navigation', { name: '服务列表', exact: true })
-      .getByRole('button', { name: /订单/ })
-      .click()
+    await serviceSelector.click()
+    await options.getByText('订单 API', { exact: true }).click()
+    await expect(page.getByRole('heading', { name: '订单 API', exact: true })).toBeVisible()
     expect(opened).toHaveLength(1)
     await page
       .getByRole('navigation', { name: '选择环境', exact: true })

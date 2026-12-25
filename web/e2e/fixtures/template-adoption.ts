@@ -7,6 +7,7 @@ import type {
   TemplateMigrationAssessment,
 } from '@opensoha/contracts/gen/ts/sohaapi'
 import { installMocks } from './mock-app'
+import { activeInspectorByTitle } from './shell'
 
 const now = '2026-10-22T00:00:00Z'
 export const template = {
@@ -199,7 +200,7 @@ export async function openAdoption(page: Page) {
     .last()
     .getByRole('menuitem', { name: '检查模板更新', exact: true })
     .click()
-  const drawer = page.getByRole('dialog', { name: '模板采用 · http', exact: true })
-  await expect(drawer.getByText('独立副本不参与模板传播', { exact: true })).toBeVisible()
+  const drawer = activeInspectorByTitle(page, /^模板采用 · http$/)
+  await expect(drawer.getByText(/独立副本和独立文件覆盖不会被传播覆盖/)).toBeVisible()
   return drawer
 }

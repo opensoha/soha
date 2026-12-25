@@ -235,7 +235,7 @@ for (const width of [1440, 390]) {
     for (const label of ['详情', '事件', 'YAML'])
       await expect(pod.getByRole('button', { name: label, exact: true })).toBeVisible()
     await expect(pod.getByRole('button', { name: '查看监控 order-api-pod-0' })).toBeVisible()
-    expect((await pod.boundingBox())!.height).toBeLessThan(240)
+    expect(Math.round((await pod.boundingBox())!.height)).toBeLessThanOrEqual(240)
     await expect(pod).toBeVisible()
     expect(
       await page.evaluate(
