@@ -46,7 +46,7 @@ func openOIDCTestPostgres(t *testing.T) *dbpkg.Store {
 	t.Cleanup(func() { _ = store.Close() })
 	_, file, _, _ := runtime.Caller(0)
 	repoRoot := filepath.Clean(filepath.Join(filepath.Dir(file), "..", "..", ".."))
-	require.NoError(t, store.MigrateFromFile(t.Context(), filepath.Join(repoRoot, "migrations", "postgres", "0001_init.sql")))
+	require.NoError(t, store.MigrateFromFile(t.Context(), filepath.Join(repoRoot, "migrations", "postgres")))
 	return store
 }
 
@@ -141,7 +141,12 @@ func TestPostgresOIDCConsentAndBackchannelRevocation(t *testing.T) {
 	require.NoError(t, store.DB().Raw(`SELECT COUNT(*) FROM identity_oidc_refresh_tokens WHERE session_id = ? AND revoked_at IS NULL`, sessOfflineID).Row().Scan(&activeRT))
 	require.Equal(t, 0, activeRT)
 
-	// 4. ConsumeOIDCConsentRequest succeeds strictly once under concurrent FOR UPDATE.
+	assertConcurrentOIDCConsentConsumption(t, repo, userID, providerID, clientID, platformSessionID, now)
+}
+
+func assertConcurrentOIDCConsentConsumption(t *testing.T, repo *Repository, userID, providerID, clientID, platformSessionID string, now time.Time) {
+	t.Helper()
+	ctx := t.Context()
 	tokenHash := "consent-hash-" + uuid.NewString()
 	require.NoError(t, repo.CreateOIDCConsentRequest(ctx, domainprovider.OIDCConsentRequest{
 		ID: uuid.NewString(), TokenHash: tokenHash, ProviderID: providerID, ClientID: clientID,

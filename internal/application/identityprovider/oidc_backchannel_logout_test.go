@@ -99,24 +99,7 @@ func TestBackchannelLogoutDispatchesValidLogoutTokenWithoutNonce(t *testing.T) {
 	if parsed.Header["typ"] != "logout+jwt" {
 		t.Fatalf("expected typ=logout+jwt, got %v", parsed.Header["typ"])
 	}
-	claims := parsed.Claims.(jwt.MapClaims)
-	if _, hasNonce := claims["nonce"]; hasNonce {
-		t.Fatalf("logout_token MUST NOT contain nonce claim: %+v", claims)
-	}
-	if claims["iss"] != "https://auth.example.com" || claims["sub"] != principal.UserID || claims["sid"] != "oidc-sess-1" {
-		t.Fatalf("unexpected logout_token claims: %+v", claims)
-	}
-	events, ok := claims["events"].(map[string]any)
-	if !ok {
-		t.Fatalf("expected events map, got %T", claims["events"])
-	}
-	if _, ok := events[oidcBackchannelLogoutEventURI]; !ok {
-		t.Fatalf("missing backchannel-logout event URI in %+v", events)
-	}
-	audList, ok := claims["aud"].([]any)
-	if !ok || len(audList) != 1 || audList[0] != repo.client.ClientID {
-		t.Fatalf("unexpected aud claim: %#v", claims["aud"])
-	}
+	assertBackchannelLogoutClaims(t, parsed.Claims, principal.UserID, repo.client.ClientID)
 
 	foundAudit := false
 	for _, entry := range audit.entries {
@@ -127,6 +110,31 @@ func TestBackchannelLogoutDispatchesValidLogoutTokenWithoutNonce(t *testing.T) {
 	}
 	if !foundAudit {
 		t.Fatalf("expected oidc.backchannel_logout success audit entry, got %+v", audit.entries)
+	}
+}
+
+func assertBackchannelLogoutClaims(t *testing.T, tokenClaims jwt.Claims, userID, clientID string) {
+	t.Helper()
+	claims, ok := tokenClaims.(jwt.MapClaims)
+	if !ok {
+		t.Fatalf("expected logout_token map claims, got %T", tokenClaims)
+	}
+	if _, hasNonce := claims["nonce"]; hasNonce {
+		t.Fatalf("logout_token MUST NOT contain nonce claim: %+v", claims)
+	}
+	if claims["iss"] != "https://auth.example.com" || claims["sub"] != userID || claims["sid"] != "oidc-sess-1" {
+		t.Fatalf("unexpected logout_token claims: %+v", claims)
+	}
+	events, ok := claims["events"].(map[string]any)
+	if !ok {
+		t.Fatalf("expected events map, got %T", claims["events"])
+	}
+	if _, ok := events[oidcBackchannelLogoutEventURI]; !ok {
+		t.Fatalf("missing backchannel-logout event URI in %+v", events)
+	}
+	audList, ok := claims["aud"].([]any)
+	if !ok || len(audList) != 1 || audList[0] != clientID {
+		t.Fatalf("unexpected aud claim: %#v", claims["aud"])
 	}
 }
 

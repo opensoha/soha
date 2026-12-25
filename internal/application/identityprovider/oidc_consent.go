@@ -229,25 +229,9 @@ func (s *Service) DecideOIDCConsent(ctx context.Context, principal domainidentit
 		return domainprovider.OIDCConsentDecisionResult{}, fmt.Errorf("%w: decision must be approve or deny", apperrors.ErrInvalidArgument)
 	}
 	now := time.Now().UTC()
-	callerSessionID := strings.TrimSpace(input.PlatformSessionID)
-	if callerSessionID != "" {
-		storedReq, getErr := s.repo.GetOIDCConsentRequest(ctx, hashToken(token), now)
-		if getErr != nil {
-			return domainprovider.OIDCConsentDecisionResult{}, getErr
-		}
-		if storedReq.UserID != principal.UserID {
-			return domainprovider.OIDCConsentDecisionResult{}, fmt.Errorf("%w: consent request does not belong to current user", apperrors.ErrAccessDenied)
-		}
-		if storedReq.PlatformSessionID != "" && storedReq.PlatformSessionID != callerSessionID {
-			return domainprovider.OIDCConsentDecisionResult{}, fmt.Errorf("%w: consent session mismatch", apperrors.ErrAccessDenied)
-		}
-	}
-	req, err := s.repo.ConsumeOIDCConsentRequest(ctx, hashToken(token), principal.UserID, now)
+	req, err := s.consumeOIDCConsentRequest(ctx, hashToken(token), principal.UserID, strings.TrimSpace(input.PlatformSessionID), now)
 	if err != nil {
 		return domainprovider.OIDCConsentDecisionResult{}, err
-	}
-	if callerSessionID != "" && req.PlatformSessionID != "" && req.PlatformSessionID != callerSessionID {
-		return domainprovider.OIDCConsentDecisionResult{}, fmt.Errorf("%w: consent session mismatch", apperrors.ErrAccessDenied)
 	}
 	client, provider, application, resolveErr := s.resolveAuthorizeClient(ctx, req.ClientID)
 	if decision == "deny" {
@@ -275,6 +259,29 @@ func (s *Service) DecideOIDCConsent(ctx context.Context, principal domainidentit
 		return buildConsentErrorDecision(req, authorizeRedirectErrorCode(err), err.Error()), nil
 	}
 	return s.approveConsentedAuthorization(ctx, principal, provider, client, req, now)
+}
+
+func (s *Service) consumeOIDCConsentRequest(ctx context.Context, tokenHash, userID, callerSessionID string, now time.Time) (domainprovider.OIDCConsentRequest, error) {
+	if callerSessionID != "" {
+		storedReq, err := s.repo.GetOIDCConsentRequest(ctx, tokenHash, now)
+		if err != nil {
+			return domainprovider.OIDCConsentRequest{}, err
+		}
+		if storedReq.UserID != userID {
+			return domainprovider.OIDCConsentRequest{}, fmt.Errorf("%w: consent request does not belong to current user", apperrors.ErrAccessDenied)
+		}
+		if storedReq.PlatformSessionID != "" && storedReq.PlatformSessionID != callerSessionID {
+			return domainprovider.OIDCConsentRequest{}, fmt.Errorf("%w: consent session mismatch", apperrors.ErrAccessDenied)
+		}
+	}
+	req, err := s.repo.ConsumeOIDCConsentRequest(ctx, tokenHash, userID, now)
+	if err != nil {
+		return domainprovider.OIDCConsentRequest{}, err
+	}
+	if callerSessionID != "" && req.PlatformSessionID != "" && req.PlatformSessionID != callerSessionID {
+		return domainprovider.OIDCConsentRequest{}, fmt.Errorf("%w: consent session mismatch", apperrors.ErrAccessDenied)
+	}
+	return req, nil
 }
 
 func (s *Service) approveConsentedAuthorization(

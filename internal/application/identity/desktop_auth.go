@@ -25,7 +25,7 @@ const (
 	DesktopAuthSohaWebProviderID  = "soha"
 	desktopAuthAttemptKind        = "desktop_auth_attempt"
 	desktopAuthCallbackKind       = "desktop_auth_callback"
-	desktopWebConsentKind         = "desktop_web_consent"
+	desktopWebConsentKind         = "desktop_web_consent" // #nosec G101 -- Ephemeral token kind label.
 	desktopAuthMaxProviderIDBytes = 128
 	desktopAuthMaxAttemptIDBytes  = 128
 	desktopAuthMaxCodeBytes       = 512
@@ -50,16 +50,16 @@ type desktopAuthCompletion struct {
 }
 
 type desktopAuthCallbackPayload struct {
-	AttemptID          string                          `json:"attemptId"`
-	CodeChallenge      string                          `json:"codeChallenge"`
-	Principal          domainidentity.Principal        `json:"principal"`
-	ProviderID         string                          `json:"providerId"`
-	ProviderType       string                          `json:"providerType"`
-	ClientID           string                          `json:"clientId,omitempty"`
-	DeviceName         string                          `json:"deviceName,omitempty"`
-	ClientVersion      string                          `json:"clientVersion,omitempty"`
-	GrantedPermissions []string                        `json:"grantedPermissions,omitempty"`
-	AccessMode         string                          `json:"accessMode,omitempty"`
+	AttemptID          string                            `json:"attemptId"`
+	CodeChallenge      string                            `json:"codeChallenge"`
+	Principal          domainidentity.Principal          `json:"principal"`
+	ProviderID         string                            `json:"providerId"`
+	ProviderType       string                            `json:"providerType"`
+	ClientID           string                            `json:"clientId,omitempty"`
+	DeviceName         string                            `json:"deviceName,omitempty"`
+	ClientVersion      string                            `json:"clientVersion,omitempty"`
+	GrantedPermissions []string                          `json:"grantedPermissions,omitempty"`
+	AccessMode         string                            `json:"accessMode,omitempty"`
 	GovernedAI         *domainidentity.GovernedAIBinding `json:"governedAI,omitempty"`
 }
 
@@ -594,19 +594,7 @@ func (s *Service) DecideDesktopWebConsent(
 		)
 	}
 	if input.Decision == "deny" {
-		redirectURL, addErr := addQueryValue(redirectURI, "attempt", attemptID)
-		if addErr != nil {
-			return domainidentity.DesktopWebConsentDecisionResult{}, addErr
-		}
-		redirectURL, addErr = addQueryValue(redirectURL, "error", "access_denied")
-		if addErr != nil {
-			return domainidentity.DesktopWebConsentDecisionResult{}, addErr
-		}
-		_ = s.recordAudit(ctx, principal, "desktop.web.deny", "success", "desktop web login denied", map[string]any{
-			"attemptId": attemptID, "clientId": clientID,
-		})
-		redirectURL = appendUIPreferencesToCallbackURL(redirectURL, s.userUIPreferencesByID(ctx, principal.UserID))
-		return domainidentity.DesktopWebConsentDecisionResult{Status: "denied", RedirectURL: redirectURL}, nil
+		return s.denyDesktopWebConsent(ctx, principal, redirectURI, attemptID, clientID)
 	}
 	current, err := s.CurrentPrincipal(ctx, principal.UserID)
 	if err != nil {
@@ -654,6 +642,22 @@ func (s *Service) DecideDesktopWebConsent(
 		"attemptId": attemptID, "clientId": clientID,
 	})
 	return domainidentity.DesktopWebConsentDecisionResult{Status: "approved", RedirectURL: redirectURL}, nil
+}
+
+func (s *Service) denyDesktopWebConsent(ctx context.Context, principal domainidentity.Principal, redirectURI, attemptID, clientID string) (domainidentity.DesktopWebConsentDecisionResult, error) {
+	redirectURL, err := addQueryValue(redirectURI, "attempt", attemptID)
+	if err != nil {
+		return domainidentity.DesktopWebConsentDecisionResult{}, err
+	}
+	redirectURL, err = addQueryValue(redirectURL, "error", "access_denied")
+	if err != nil {
+		return domainidentity.DesktopWebConsentDecisionResult{}, err
+	}
+	_ = s.recordAudit(ctx, principal, "desktop.web.deny", "success", "desktop web login denied", map[string]any{
+		"attemptId": attemptID, "clientId": clientID,
+	})
+	redirectURL = appendUIPreferencesToCallbackURL(redirectURL, s.userUIPreferencesByID(ctx, principal.UserID))
+	return domainidentity.DesktopWebConsentDecisionResult{Status: "denied", RedirectURL: redirectURL}, nil
 }
 
 func (s *Service) ConsumeDesktopAuthAttempt(ctx context.Context, attemptID, code, codeVerifier string) (domainidentity.AuthResult, error) {

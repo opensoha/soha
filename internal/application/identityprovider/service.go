@@ -72,20 +72,19 @@ type oidcValidatedRefreshRepository interface {
 }
 
 type Service struct {
-	repo                  domainprovider.Repository
-	users                 UserRepository
-	permissions           *appaccess.PermissionResolver
-	audit                 AuditRecorder
-	encryptionKey         string
-	encryptionKeys        keyring.Ring
-	saml                  SAMLIdentityProviderRuntime
-	outpostSigningKeyID   string
-	outpostSigningKey     ed25519.PrivateKey
-	publicAccessURL       func() string
-	outpostRuntimeControl OutpostRuntimeControl
-	jwksCache             *jwksCacheState
-	proxyMemOnce              sync.Once
-	proxyMem                  *proxyMemoryStore
+	repo                      domainprovider.Repository
+	users                     UserRepository
+	permissions               *appaccess.PermissionResolver
+	audit                     AuditRecorder
+	encryptionKey             string
+	encryptionKeys            keyring.Ring
+	saml                      SAMLIdentityProviderRuntime
+	outpostSigningKeyID       string
+	outpostSigningKey         ed25519.PrivateKey
+	publicAccessURL           func() string
+	outpostRuntimeControl     OutpostRuntimeControl
+	jwksCache                 *jwksCacheState
+	proxyMem                  func() *proxyMemoryStore
 	backchannelClient         *http.Client
 	defaultBackchannelClient  *http.Client
 	backchannelSync           bool
@@ -118,6 +117,7 @@ func New(repo domainprovider.Repository, users UserRepository, permissions *appa
 		audit:                    audit,
 		encryptionKey:            strings.TrimSpace(encryptionKey),
 		jwksCache:                &jwksCacheState{},
+		proxyMem:                 sync.OnceValue(newProxyMemoryStore),
 		backchannelSem:           make(chan struct{}, maxBackchannelConcurrency),
 		defaultBackchannelClient: newDefaultBackchannelHTTPClient(),
 		backchannelInitOnce:      &once,
@@ -133,6 +133,7 @@ func NewWithEncryptionKeys(repo domainprovider.Repository, users UserRepository,
 		audit:                    audit,
 		encryptionKeys:           encryptionKeys,
 		jwksCache:                &jwksCacheState{},
+		proxyMem:                 sync.OnceValue(newProxyMemoryStore),
 		backchannelSem:           make(chan struct{}, maxBackchannelConcurrency),
 		defaultBackchannelClient: newDefaultBackchannelHTTPClient(),
 		backchannelInitOnce:      &once,
@@ -2472,17 +2473,17 @@ func oidcClientFromInput(clientID string, input domainprovider.OIDCClientInput, 
 		clientID = uuid.NewString()
 	}
 	return domainprovider.OIDCClient{
-		ID:                     clientID,
-		ProviderID:             providerID,
-		ClientID:               oidcClientID,
-		ClientType:             clientType,
-		ClientSecretHash:       secretHash,
-		RedirectURIs:           redirectURIs,
-		RedirectURIRegexes:     redirectURIRegexes,
-		PostLogoutRedirectURIs: postLogoutRedirectURIs,
-		AllowedScopes:          scopes,
-		AllowedGrantTypes:      grantTypes,
-		RequirePKCE:            requirePKCE,
+		ID:                               clientID,
+		ProviderID:                       providerID,
+		ClientID:                         oidcClientID,
+		ClientType:                       clientType,
+		ClientSecretHash:                 secretHash,
+		RedirectURIs:                     redirectURIs,
+		RedirectURIRegexes:               redirectURIRegexes,
+		PostLogoutRedirectURIs:           postLogoutRedirectURIs,
+		AllowedScopes:                    scopes,
+		AllowedGrantTypes:                grantTypes,
+		RequirePKCE:                      requirePKCE,
 		AccessTokenTTLSeconds:            ttlSeconds(input.AccessTokenTTLSeconds, defaultOIDCAccessTokenTTLSeconds),
 		IDTokenTTLSeconds:                ttlSeconds(input.IDTokenTTLSeconds, defaultOIDCIDTokenTTLSeconds),
 		RefreshTokenTTLSeconds:           ttlSeconds(input.RefreshTokenTTLSeconds, 0),

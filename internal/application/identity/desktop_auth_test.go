@@ -9,8 +9,8 @@ import (
 	"testing"
 	"time"
 
-	domainidentity "github.com/opensoha/soha/internal/domain/identity"
 	appaccess "github.com/opensoha/soha/internal/application/access"
+	domainidentity "github.com/opensoha/soha/internal/domain/identity"
 	domainsettings "github.com/opensoha/soha/internal/domain/settings"
 	cfgpkg "github.com/opensoha/soha/internal/infrastructure/config"
 	"github.com/opensoha/soha/internal/platform/appconfig"
@@ -316,7 +316,7 @@ func TestDesktopAuthSohaWebPKCEEndToEndApproveAndExchange(t *testing.T) {
 			challenge := desktopCodeChallenge(verifier)
 			attempt, err := service.CreateDesktopAuthAttempt(context.Background(), domainidentity.DesktopAuthAttemptCreate{
 				ProviderID: "soha", ClientID: tc.clientID, DeviceName: tc.wantDev, ClientVersion: "1.2.3",
-				RedirectURI: "http://127.0.0.1:49152/callback/abcdefghijklmnop",
+				RedirectURI:   "http://127.0.0.1:49152/callback/abcdefghijklmnop",
 				CodeChallenge: challenge, CodeChallengeMethod: "S256",
 			})
 			if err != nil {
@@ -482,6 +482,11 @@ func TestDesktopAuthSohaCLIPKCEIssuesCLIV2SessionWithPermissionsAndGovernedAI(t 
 	if err != nil {
 		t.Fatalf("ConsumeDesktopAuthAttempt(soha-cli) error = %v", err)
 	}
+	assertGovernedDesktopCLISession(t, result)
+}
+
+func assertGovernedDesktopCLISession(t *testing.T, result domainidentity.AuthResult) {
+	t.Helper()
 	if result.Tokens.ProtocolVersion != 2 || result.Tokens.CredentialKind != "session" || result.Tokens.RefreshExpiresAt == nil || result.Tokens.SessionAbsoluteExpiresAt == nil || !strings.HasPrefix(result.Tokens.RefreshToken, cliRefreshPrefix) {
 		t.Fatalf("expected cli_v2 token set, got %#v", result.Tokens)
 	}

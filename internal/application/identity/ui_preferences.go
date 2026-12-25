@@ -28,16 +28,19 @@ func normalizeOptionalHexColor(raw string) (string, error) {
 	if len(cleaned) == 3 {
 		cleaned = string([]byte{cleaned[0], cleaned[0], cleaned[1], cleaned[1], cleaned[2], cleaned[2]})
 	}
-	if len(cleaned) != 6 {
+	if len(cleaned) != 6 || !isLowercaseHex(cleaned) {
 		return "", fmt.Errorf("%w: invalid color %q", apperrors.ErrInvalidArgument, raw)
 	}
-	for i := 0; i < 6; i++ {
-		c := cleaned[i]
-		if !((c >= '0' && c <= '9') || (c >= 'a' && c <= 'f')) {
-			return "", fmt.Errorf("%w: invalid color %q", apperrors.ErrInvalidArgument, raw)
+	return "#" + cleaned, nil
+}
+
+func isLowercaseHex(value string) bool {
+	for _, c := range value {
+		if (c < '0' || c > '9') && (c < 'a' || c > 'f') {
+			return false
 		}
 	}
-	return "#" + cleaned, nil
+	return true
 }
 
 func normalizeModeColors(in domainidentity.UIPreferencesModeColors) (domainidentity.UIPreferencesModeColors, error) {
@@ -229,6 +232,14 @@ func (s *Service) UpdateCurrentUIPreferences(ctx context.Context, principal doma
 	return &normalized, nil
 }
 
+func normalizeCallbackHexColor(raw string) string {
+	cleaned := strings.TrimPrefix(strings.ToLower(strings.TrimSpace(raw)), "#")
+	if len(cleaned) != 6 || !isLowercaseHex(cleaned) {
+		return ""
+	}
+	return cleaned
+}
+
 func appendUIPreferencesToCallbackURL(rawURL string, prefs *domainidentity.UIPreferences) string {
 	if prefs == nil {
 		return rawURL
@@ -243,19 +254,6 @@ func appendUIPreferencesToCallbackURL(rawURL string, prefs *domainidentity.UIPre
 			q.Set(key, value)
 		}
 	}
-	stripHex := func(raw string) string {
-		cleaned := strings.TrimPrefix(strings.ToLower(strings.TrimSpace(raw)), "#")
-		if len(cleaned) != 6 {
-			return ""
-		}
-		for i := 0; i < 6; i++ {
-			c := cleaned[i]
-			if !((c >= '0' && c <= '9') || (c >= 'a' && c <= 'f')) {
-				return ""
-			}
-		}
-		return cleaned
-	}
 	explicitMode := ""
 	if prefs.ThemeMode == "light" || prefs.ThemeMode == "dark" {
 		explicitMode = prefs.ThemeMode
@@ -264,24 +262,26 @@ func appendUIPreferencesToCallbackURL(rawURL string, prefs *domainidentity.UIPre
 	if prefs.LocaleCode == "zh_CN" || prefs.LocaleCode == "en_US" {
 		setIfEmpty("lang", prefs.LocaleCode)
 	}
-	setIfEmpty("primary", stripHex(prefs.AccentColor))
+	setIfEmpty("primary", normalizeCallbackHexColor(prefs.AccentColor))
 	if explicitMode != "" {
 		if explicitMode == "light" {
-			setIfEmpty("bg", stripHex(prefs.LightCanvasColor))
+			setIfEmpty("bg", normalizeCallbackHexColor(prefs.LightCanvasColor))
 		} else {
-			setIfEmpty("bg", stripHex(prefs.DarkCanvasColor))
+			setIfEmpty("bg", normalizeCallbackHexColor(prefs.DarkCanvasColor))
 		}
 		if prefs.ThemeColors != nil {
 			modeColors := prefs.ThemeColors.Light
 			if explicitMode == "dark" {
 				modeColors = prefs.ThemeColors.Dark
 			}
-			setIfEmpty("paper", stripHex(modeColors.Surface))
-			setIfEmpty("border", stripHex(modeColors.Border))
-			setIfEmpty("ink", stripHex(modeColors.Ink))
-			setIfEmpty("text", stripHex(modeColors.Text))
-			setIfEmpty("muted", stripHex(modeColors.Muted))
-			s1, s2, s3 := stripHex(modeColors.Sky1), stripHex(modeColors.Sky2), stripHex(modeColors.Sky3)
+			setIfEmpty("paper", normalizeCallbackHexColor(modeColors.Surface))
+			setIfEmpty("border", normalizeCallbackHexColor(modeColors.Border))
+			setIfEmpty("ink", normalizeCallbackHexColor(modeColors.Ink))
+			setIfEmpty("text", normalizeCallbackHexColor(modeColors.Text))
+			setIfEmpty("muted", normalizeCallbackHexColor(modeColors.Muted))
+			s1 := normalizeCallbackHexColor(modeColors.Sky1)
+			s2 := normalizeCallbackHexColor(modeColors.Sky2)
+			s3 := normalizeCallbackHexColor(modeColors.Sky3)
 			if s1 != "" && s2 != "" && s3 != "" {
 				setIfEmpty("sky", s1+","+s2+","+s3)
 			}

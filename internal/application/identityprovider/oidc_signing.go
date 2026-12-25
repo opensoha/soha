@@ -28,7 +28,7 @@ import (
 const (
 	oidcAccessTokenHeaderTyp = "at+jwt"
 	oidcIDTokenHeaderTyp     = "JWT"
-	oidcLogoutTokenHeaderTyp = "logout+jwt"
+	oidcLogoutTokenHeaderTyp = "logout+jwt" // #nosec G101 -- JWT type label.
 	oidcJWKSCacheTTL         = 30 * time.Second
 	oidcJWKSForceReloadDelay = 2 * time.Second
 )

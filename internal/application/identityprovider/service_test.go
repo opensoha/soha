@@ -1591,7 +1591,7 @@ type memoryRepo struct {
 
 func newMemoryRepo(t *testing.T) *memoryRepo {
 	t.Helper()
-	secretHash, err := bcrypt.GenerateFromPassword([]byte("secret-1"), bcrypt.DefaultCost)
+	secretHash, err := bcrypt.GenerateFromPassword([]byte("secret-1"), bcrypt.MinCost)
 	if err != nil {
 		t.Fatalf("hash secret: %v", err)
 	}
