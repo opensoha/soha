@@ -599,14 +599,14 @@ test('unknown request outcome has persistent feedback and no automatic duplicate
   await expect(page.getByRole('button', { name: '启动', exact: true })).toBeDisabled()
   await page.getByRole('button', { name: '核对任务历史' }).click()
   await expect(page.getByRole('tab', { name: '任务历史' })).toHaveAttribute('aria-selected', 'true')
-  await page
-    .locator('.ant-notification-notice')
-    .filter({ hasText: '电源请求响应丢失' })
-    .getByRole('button', { name: '关闭', exact: true })
-    .click()
+  const readsBeforeRefresh = state.detailReads
+  await page.getByRole('button', { name: '刷新', exact: true }).click()
+  await expect.poll(() => state.detailReads).toBeGreaterThan(readsBeforeRefresh)
+  await expect(
+    page.locator('.soha-api-error-notification').filter({ hasText: '电源请求响应丢失' }),
+  ).toHaveCount(0)
   await expect(page.getByText('请求结果不明，请先核对任务和资源记录')).toBeVisible()
   await expect(page.getByRole('button', { name: '启动', exact: true })).toBeDisabled()
-  await page.getByRole('button', { name: '刷新', exact: true }).click()
   expect(state.writes).toEqual(['start'])
   await page.screenshot({
     path: info.outputPath('vm-request-unknown.png'),

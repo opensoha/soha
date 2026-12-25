@@ -2,6 +2,7 @@ import { ContextFeedback } from '@/components/context-feedback'
 import {
   OperationFeedback,
   ReadFeedback,
+  useInlineApiError,
   useReadRefreshFeedback,
 } from '@/components/request-feedback'
 import { readableQueryData, writeOutcomeUnknown } from '@/utils/query-feedback'
@@ -278,6 +279,7 @@ export function VirtualizationVmDetailPage({
         (b.createdAt || '').localeCompare(a.createdAt || ''),
       )[0])
   const currentPowerError = powerError?.vmId === vmId ? powerError : undefined
+  useInlineApiError(currentPowerError?.uncertain ? currentPowerError.error : undefined)
   const waitingForRecord =
     currentOperation?.status === 'completed' &&
     ['start', 'stop', 'restart', 'shutdown'].includes(currentOperation.action || '') &&
