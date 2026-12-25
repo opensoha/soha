@@ -977,6 +977,11 @@ test('Pod header deletion requires permission, allowed action and supported clus
 }) => {
   await page.clock.install()
   const { state, evidence } = await setup(context, page)
+  const pollPodDetail = async () => {
+    const reads = state.detailReads
+    await page.clock.fastForward(15_100)
+    await expect.poll(() => state.detailReads).toBeGreaterThan(reads)
+  }
   state.allowedActions.push('delete')
   await page.goto(path)
   const header = page.locator('.soha-workload-detail-header')
@@ -1002,20 +1007,18 @@ test('Pod header deletion requires permission, allowed action and supported clus
   await remove.click()
   const dialog = page.getByRole('dialog', { name: `确认删除 Pod ${podName}？` })
   state.allowedActions = ['get']
-  const reads = state.detailReads
-  await page.clock.runFor(15_100)
-  await expect.poll(() => state.detailReads).toBeGreaterThan(reads)
+  await pollPodDetail()
   await expect(dialog.getByRole('button', { name: '删除', exact: true })).toBeDisabled()
   await expect(dialog).toContainText('资源或操作权限已变化')
   expect(state.deletes).toHaveLength(0)
   await dialog.getByRole('button', { name: /^取\s*消$/, exact: true }).click()
   state.allowedActions.push('delete')
-  await page.clock.runFor(15_100)
+  await pollPodDetail()
   await expect(remove).toBeEnabled()
   await remove.click()
   await expect(dialog).toBeVisible()
   state.podUid = 'replacement-pod-uid'
-  await page.clock.runFor(15_100)
+  await pollPodDetail()
   await expect(dialog).not.toBeVisible()
   expect(state.deletes).toHaveLength(0)
   verifyBrowserEvidence(evidence)
