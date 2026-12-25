@@ -48,7 +48,7 @@ test('prototype keys are not consumers', () => {
 test('external consumer manifest pins only external consumers and maps to their repositories', () => {
   const manifest = JSON.parse(readFileSync(new URL('../compat/consumer-revisions.json', import.meta.url), 'utf8'))
   assert.deepEqual(manifest, {
-    'soha-connect': '34d071373eba31d1e328dca9255a61a8cbc6fc53',
+    'soha-connect': '67eb859dcb63ed05250bdec1a6a0d77ae5d804e5',
   })
   assert.equal(selectConsumerRepository('soha-connect'), 'opensoha/soha-connect')
   assert.equal(selectConsumerRevision(manifest, 'soha-connect'), manifest['soha-connect'])
