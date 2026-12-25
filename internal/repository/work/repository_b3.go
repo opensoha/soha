@@ -60,28 +60,7 @@ func (r *MemoryRepository) projectMemoryEntityLocked(record domainwork.SyncEvent
 	_ = json.Unmarshal([]byte(record.PayloadJSON), &payload)
 	switch record.EntityType {
 	case domainwork.EntitySession:
-		k := record.UserID + "\x00" + record.EntityID
-		s := r.ensureMemorySessionLocked(record.UserID, record.DeviceID, record.EntityID, record.OccurredAt)
-		if title := payloadString(payload, "title"); title != "" {
-			s.Title = title
-		}
-		if record.WorkspacePath != "" {
-			s.WorkspacePath = record.WorkspacePath
-		}
-		if len(record.Tags) > 0 {
-			s.Tags = nonNilStrings(record.Tags)
-		}
-		if len(record.TeamIDs) > 0 {
-			s.TeamIDs = nonNilStrings(record.TeamIDs)
-		}
-		if record.DLPStatus == "matched" {
-			s.DLPStatus = "matched"
-			s.DLPDataLevel = record.DLPDataLevel
-		}
-		if record.OccurredAt.After(s.LastActivityAt) {
-			s.LastActivityAt = record.OccurredAt
-		}
-		r.sessionRecs[k] = s
+		r.projectMemorySessionLocked(record, payload)
 	case domainwork.EntityMessage:
 		msgKey := record.UserID + "\x00" + record.EntityID
 		if _, dup := r.seenMsgIDs[msgKey]; dup {
@@ -144,6 +123,31 @@ func (r *MemoryRepository) projectMemoryEntityLocked(record domainwork.SyncEvent
 			OccurredAt:      record.OccurredAt,
 		})
 	}
+}
+
+func (r *MemoryRepository) projectMemorySessionLocked(record domainwork.SyncEventRecord, payload map[string]any) {
+	k := record.UserID + "\x00" + record.EntityID
+	s := r.ensureMemorySessionLocked(record.UserID, record.DeviceID, record.EntityID, record.OccurredAt)
+	if title := payloadString(payload, "title"); title != "" {
+		s.Title = title
+	}
+	if record.WorkspacePath != "" {
+		s.WorkspacePath = record.WorkspacePath
+	}
+	if len(record.Tags) > 0 {
+		s.Tags = nonNilStrings(record.Tags)
+	}
+	if len(record.TeamIDs) > 0 {
+		s.TeamIDs = nonNilStrings(record.TeamIDs)
+	}
+	if record.DLPStatus == "matched" {
+		s.DLPStatus = "matched"
+		s.DLPDataLevel = record.DLPDataLevel
+	}
+	if record.OccurredAt.After(s.LastActivityAt) {
+		s.LastActivityAt = record.OccurredAt
+	}
+	r.sessionRecs[k] = s
 }
 
 func (r *MemoryRepository) ListCatalogAssets(_ context.Context, filter domainwork.CatalogFilter) ([]domainwork.CatalogAsset, error) {
@@ -407,9 +411,10 @@ func (r *MemoryRepository) GetAdminOverview(_ context.Context) (domainwork.Admin
 	sort.Slice(ov.TeamAdoption, func(i, j int) bool { return ov.TeamAdoption[i].SessionsCount > ov.TeamAdoption[j].SessionsCount })
 	for _, list := range r.extractions {
 		for _, ex := range list {
-			if ex.TargetKind == domainwork.ExtractionKindSkill {
+			switch ex.TargetKind {
+			case domainwork.ExtractionKindSkill:
 				ov.ExtractedSkills++
-			} else if ex.TargetKind == domainwork.ExtractionKindDataset {
+			case domainwork.ExtractionKindDataset:
 				ov.PromotedDatasets++
 			}
 		}

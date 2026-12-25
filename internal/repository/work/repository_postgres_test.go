@@ -132,8 +132,15 @@ func TestPostgresWorkOutboxProjectionOverviewAndSeats(t *testing.T) {
 	require.Len(t, memsA, 1)
 	require.Equal(t, "A secret", memsA[0].Title)
 
-	// 5. Concurrent RedeemInviteAndGrantSeat respects seatLimit=2 under 5 competing goroutines.
-	_, err = repo.UpsertSeatSettings(ctx, domainwork.SeatSettings{
+	t.Run("concurrent invite redemption respects seat limit", func(t *testing.T) {
+		testConcurrentSeatRedemption(t, repo, now)
+	})
+}
+
+func testConcurrentSeatRedemption(t *testing.T, repo *GORMRepository, now time.Time) {
+	t.Helper()
+	ctx := t.Context()
+	_, err := repo.UpsertSeatSettings(ctx, domainwork.SeatSettings{
 		EnforceSeatCheck: true, SeatLimit: 2, AutoProvisionSSO: false, UpdatedBy: "admin", UpdatedAt: now,
 	})
 	require.NoError(t, err)

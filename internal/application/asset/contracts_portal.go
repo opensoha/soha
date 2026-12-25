@@ -128,39 +128,7 @@ func (s *Service) LeaseWasteReport(ctx context.Context, p domainidentity.Princip
 	if err != nil {
 		return domainasset.LeaseWasteReport{}, err
 	}
-	lastSeenByAsset := map[string]time.Time{}
-	if s.terminals != nil {
-		deviceLastSeen := map[string]time.Time{}
-		if devices, derr := s.terminals.ListDevices(ctx); derr == nil {
-			for _, dev := range devices {
-				if dev.LastSeenAt != nil {
-					deviceLastSeen[dev.ID] = *dev.LastSeenAt
-				}
-			}
-			for _, d := range s.buildDiscoveryPool(ctx, devices) {
-				if d.MatchedAssetID != "" && d.LastSeenAt != nil {
-					if prev, exists := lastSeenByAsset[d.MatchedAssetID]; !exists || d.LastSeenAt.After(prev) {
-						lastSeenByAsset[d.MatchedAssetID] = *d.LastSeenAt
-					}
-				}
-			}
-		}
-		for _, a := range items {
-			if _, exists := lastSeenByAsset[a.ID]; exists {
-				continue
-			}
-			if links, lerr := s.repo.ListRuntimeLinks(ctx, a.ID); lerr == nil {
-				for _, lnk := range links {
-					if lnk.TargetDomain == domainasset.LinkDomainNetworkDevice && lnk.LinkStatus == domainasset.LinkStatusConfirmed {
-						if seen, ok := deviceLastSeen[lnk.TargetID]; ok {
-							lastSeenByAsset[a.ID] = seen
-							break
-						}
-					}
-				}
-			}
-		}
-	}
+	lastSeenByAsset := s.leaseAssetsLastSeen(ctx, items)
 	now := s.now()
 	report := domainasset.LeaseWasteReport{
 		OfflineThresholdDays: thresholdDays,
@@ -206,6 +174,44 @@ func (s *Service) LeaseWasteReport(ctx context.Context, p domainidentity.Princip
 		report.AnnualizedWasteCents = &annual
 	}
 	return report, nil
+}
+
+func (s *Service) leaseAssetsLastSeen(ctx context.Context, items []domainasset.Asset) map[string]time.Time {
+	lastSeenByAsset := map[string]time.Time{}
+	if s.terminals == nil {
+		return lastSeenByAsset
+	}
+	deviceLastSeen := map[string]time.Time{}
+	if devices, err := s.terminals.ListDevices(ctx); err == nil {
+		for _, dev := range devices {
+			if dev.LastSeenAt != nil {
+				deviceLastSeen[dev.ID] = *dev.LastSeenAt
+			}
+		}
+		for _, d := range s.buildDiscoveryPool(ctx, devices) {
+			if d.MatchedAssetID != "" && d.LastSeenAt != nil {
+				if prev, exists := lastSeenByAsset[d.MatchedAssetID]; !exists || d.LastSeenAt.After(prev) {
+					lastSeenByAsset[d.MatchedAssetID] = *d.LastSeenAt
+				}
+			}
+		}
+	}
+	for _, asset := range items {
+		if _, exists := lastSeenByAsset[asset.ID]; exists {
+			continue
+		}
+		if links, err := s.repo.ListRuntimeLinks(ctx, asset.ID); err == nil {
+			for _, link := range links {
+				if link.TargetDomain == domainasset.LinkDomainNetworkDevice && link.LinkStatus == domainasset.LinkStatusConfirmed {
+					if seen, ok := deviceLastSeen[link.TargetID]; ok {
+						lastSeenByAsset[asset.ID] = seen
+						break
+					}
+				}
+			}
+		}
+	}
+	return lastSeenByAsset
 }
 
 // --- Personal Portal "My Assets" ---

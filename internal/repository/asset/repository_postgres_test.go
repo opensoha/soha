@@ -66,17 +66,9 @@ func TestPostgresMigrationsAndAssetCollaborationFlows(t *testing.T) {
 	store := openTestPostgres(t)
 	ctx := t.Context()
 
-	// Verify 0014 schema hardening applied cleanly.
-	var colType string
-	require.NoError(t, store.DB().Raw(`
-		SELECT data_type FROM information_schema.columns
-		WHERE table_schema = 'public' AND table_name = 'identity_oidc_user_grants' AND column_name = 'user_id'
-	`).Row().Scan(&colType))
-	require.Equal(t, "uuid", colType)
-
-	var blobTable string
-	require.NoError(t, store.DB().Raw(`SELECT COALESCE(to_regclass('public.asset_evidence_blobs')::text, '')`).Row().Scan(&blobTable))
-	require.Equal(t, "asset_evidence_blobs", blobTable)
+	t.Run("migrated schema has UUID grants and evidence blobs", func(t *testing.T) {
+		testAssetSchema(t, store)
+	})
 
 	repo, err := New(store.DB())
 	require.NoError(t, err)
@@ -157,17 +149,50 @@ func TestPostgresMigrationsAndAssetCollaborationFlows(t *testing.T) {
 	require.Equal(t, 1, okCount)
 	require.Equal(t, 1, conflictCount)
 
-	// 4. MoveConsumableStockTx updates balance atomically and blocks overdraw.
+	t.Run("consumable stock movement", func(t *testing.T) {
+		testConsumableStockMovement(t, repo, cat.ID, childLoc.ID)
+	})
+	t.Run("complete signoff and reject stale version", func(t *testing.T) {
+		testSignoffCompletion(t, repo, assetA.ID)
+	})
+	t.Run("freeze audit baseline once", func(t *testing.T) {
+		testFreezeAuditBaseline(t, repo, childLoc.ID, assetA.ID)
+	})
+	t.Run("signoff rolls back for disposed old asset", func(t *testing.T) {
+		testSignoffRollback(t, repo, assetA.ID, assetB.ID)
+	})
+	t.Run("binding deletion resets approval rule", func(t *testing.T) {
+		testDeleteApprovalBinding(t, collabRepo)
+	})
+}
+
+func testAssetSchema(t *testing.T, store *dbpkg.Store) {
+	t.Helper()
+	var colType string
+	require.NoError(t, store.DB().Raw(`
+		SELECT data_type FROM information_schema.columns
+		WHERE table_schema = 'public' AND table_name = 'identity_oidc_user_grants' AND column_name = 'user_id'
+	`).Row().Scan(&colType))
+	require.Equal(t, "uuid", colType)
+
+	var blobTable string
+	require.NoError(t, store.DB().Raw(`SELECT COALESCE(to_regclass('public.asset_evidence_blobs')::text, '')`).Row().Scan(&blobTable))
+	require.Equal(t, "asset_evidence_blobs", blobTable)
+}
+
+func testConsumableStockMovement(t *testing.T, repo *Repository, categoryID, locationID string) {
+	t.Helper()
+	ctx := t.Context()
 	bulkAsset, err := repo.CreateAsset(ctx, domain.Asset{
 		ID: uuid.NewString(), AssetCode: "C-" + uuid.NewString()[:8], Name: "A4 Paper",
-		CategoryID: cat.ID, TrackingMode: domain.TrackingBulk, AuditTrack: domain.TrackWarehouseBulk,
+		CategoryID: categoryID, TrackingMode: domain.TrackingBulk, AuditTrack: domain.TrackWarehouseBulk,
 		OwnershipType: domain.OwnershipOwned, UsageStatus: domain.UsageInStock,
 		HealthStatus: domain.HealthHealthy, LifecycleStatus: domain.LifecycleActive,
-		LocationID: childLoc.ID, Currency: "CNY",
+		LocationID: locationID, Currency: "CNY",
 	})
 	require.NoError(t, err)
 	stock, err := repo.CreateConsumableStock(ctx, domain.ConsumableStock{
-		ID: uuid.NewString(), AssetID: bulkAsset.ID, WarehouseLocationID: childLoc.ID,
+		ID: uuid.NewString(), AssetID: bulkAsset.ID, WarehouseLocationID: locationID,
 		Quantity: 10, SafetyStock: 2, Unit: "box",
 	})
 	require.NoError(t, err)
@@ -180,23 +205,26 @@ func TestPostgresMigrationsAndAssetCollaborationFlows(t *testing.T) {
 		StockID: stock.ID, MovementType: "out", Delta: -99, Reason: "overdraw", OperatorUserID: "admin-1",
 	})
 	require.ErrorIs(t, err, apperrors.ErrConflict)
+}
 
-	// 5. CompleteSignoffTx completes request, updates asset, appends event, and rejects stale version.
+func testSignoffCompletion(t *testing.T, repo *Repository, assetID string) {
+	t.Helper()
+	ctx := t.Context()
 	req, err := repo.CreateRequest(ctx, domain.Request{
 		ID: uuid.NewString(), RequestNo: "REQ-" + uuid.NewString()[:8], RequestKind: domain.RequestClaim,
 		Status: domain.RequestStatusPendingSignoff, RequesterUserID: "alice", TargetUserID: "alice",
-		NewAssetID: assetA.ID, ApprovalMode: domain.ApprovalModeSohaNative, ApprovalStatus: domain.ApprovalStatusApproved,
+		NewAssetID: assetID, ApprovalMode: domain.ApprovalModeSohaNative, ApprovalStatus: domain.ApprovalStatusApproved,
 	})
 	require.NoError(t, err)
 	txIn := appasset.SignoffTxInput{
 		RequestID:       req.ID,
 		ExpectedVersion: req.Version,
-		NewAssetID:      assetA.ID,
+		NewAssetID:      assetID,
 		TargetUserID:    "alice",
 		RequestKind:     domain.RequestClaim,
 		ActorUserID:     "alice",
 		Signoff: domain.Signoff{
-			ID: uuid.NewString(), RequestID: req.ID, AssetID: assetA.ID,
+			ID: uuid.NewString(), RequestID: req.ID, AssetID: assetID,
 			SignoffKind: "receive", SignerUserID: "alice",
 			SignatureBlobKey: "sig/1.png", ReceiptPDFBlobKey: "pdf/1.pdf",
 			PayloadSHA256: "deadbeef", SignedAt: time.Now().UTC(),
@@ -205,34 +233,85 @@ func TestPostgresMigrationsAndAssetCollaborationFlows(t *testing.T) {
 	completedReq, err := repo.CompleteSignoffTx(ctx, txIn)
 	require.NoError(t, err)
 	require.Equal(t, domain.RequestStatusCompleted, completedReq.Status)
-	reloadedA, err := repo.GetAsset(ctx, assetA.ID)
+	reloadedA, err := repo.GetAsset(ctx, assetID)
 	require.NoError(t, err)
 	require.Equal(t, domain.UsageAssigned, reloadedA.UsageStatus)
 	require.Equal(t, "alice", reloadedA.HolderUserID)
-	events, err := repo.ListAssetEvents(ctx, assetA.ID)
+	events, err := repo.ListAssetEvents(ctx, assetID)
 	require.NoError(t, err)
 	require.NotEmpty(t, events)
 	_, err = repo.CompleteSignoffTx(context.Background(), txIn)
 	require.ErrorIs(t, err, apperrors.ErrConflict)
+}
 
-	// 6. FreezeAuditBaselineTx filters tracks/scope and allows only one draft->running transition.
+func testFreezeAuditBaseline(t *testing.T, repo *Repository, locationID, assetID string) {
+	t.Helper()
+	ctx := t.Context()
 	audit, err := repo.CreateAudit(ctx, domain.Audit{
 		ID: uuid.NewString(), AuditNo: "AUD-" + uuid.NewString()[:8], Title: "Q4 Audit",
 		EnabledTracks: []string{domain.TrackTerminalOnline}, OnlineWindowDays: 30,
 		Status: domain.AuditStatusDraft, CreatedBy: "admin-1",
 	})
 	require.NoError(t, err)
-	count, err := repo.FreezeAuditBaselineTx(ctx, audit.ID, map[string]any{"locationId": childLoc.ID}, []string{domain.TrackTerminalOnline}, time.Now().UTC())
+	count, err := repo.FreezeAuditBaselineTx(ctx, audit.ID, map[string]any{"locationId": locationID}, []string{domain.TrackTerminalOnline}, time.Now().UTC())
 	require.NoError(t, err)
 	require.Equal(t, 1, count)
 	items, err := repo.ListAuditItems(ctx, audit.ID, "", "", "")
 	require.NoError(t, err)
 	require.Len(t, items, 1)
-	require.Equal(t, assetA.ID, items[0].AssetID)
+	require.Equal(t, assetID, items[0].AssetID)
 	_, err = repo.FreezeAuditBaselineTx(ctx, audit.ID, nil, nil, time.Now().UTC())
 	require.ErrorIs(t, err, apperrors.ErrConflict)
+}
 
-	// 7. Collaboration DeleteBinding resets asset_approval_rules to soha_native & webhook dedupe/rollback works.
+func testSignoffRollback(t *testing.T, repo *Repository, oldAssetID, newAssetID string) {
+	t.Helper()
+	ctx := t.Context()
+	disposed, err := repo.GetAsset(ctx, oldAssetID)
+	require.NoError(t, err)
+	disposed.LifecycleStatus = domain.LifecycleDisposed
+	disposed.UsageStatus = domain.UsageIdle
+	disposed.HolderUserID = ""
+	disposed, err = repo.UpdateAsset(ctx, disposed, disposed.Version)
+	require.NoError(t, err)
+	newAsset, err := repo.GetAsset(ctx, newAssetID)
+	require.NoError(t, err)
+	events, err := repo.ListAssetEvents(ctx, newAssetID)
+	require.NoError(t, err)
+	req, err := repo.CreateRequest(ctx, domain.Request{
+		ID: uuid.NewString(), RequestNo: "REQ-" + uuid.NewString()[:8], RequestKind: domain.RequestReplace,
+		Status: domain.RequestStatusPendingSignoff, RequesterUserID: "alice", TargetUserID: "alice",
+		OldAssetID: disposed.ID, NewAssetID: newAsset.ID, ApprovalMode: domain.ApprovalModeSohaNative,
+		ApprovalStatus: domain.ApprovalStatusApproved, SignoffTokenHash: "retained-on-rollback",
+	})
+	require.NoError(t, err)
+	_, err = repo.CompleteSignoffTx(ctx, appasset.SignoffTxInput{
+		RequestID: req.ID, ExpectedVersion: req.Version, OldAssetID: disposed.ID, NewAssetID: newAsset.ID,
+		TargetUserID: "alice", RequestKind: domain.RequestReplace, ActorUserID: "alice",
+		Signoff: domain.Signoff{
+			ID: uuid.NewString(), RequestID: req.ID, AssetID: newAsset.ID,
+			SignoffKind: "replace_handover", SignerUserID: "alice", SignedAt: time.Now().UTC(),
+		},
+	})
+	require.ErrorIs(t, err, apperrors.ErrConflict)
+	require.ErrorContains(t, err, "asset is already disposed")
+	reloadedReq, err := repo.GetRequest(ctx, req.ID)
+	require.NoError(t, err)
+	require.Equal(t, req, reloadedReq)
+	reloadedAsset, err := repo.GetAsset(ctx, newAssetID)
+	require.NoError(t, err)
+	require.Equal(t, newAsset, reloadedAsset)
+	reloadedEvents, err := repo.ListAssetEvents(ctx, newAssetID)
+	require.NoError(t, err)
+	require.Equal(t, events, reloadedEvents)
+	signoffs, err := repo.ListSignoffsByRequest(ctx, req.ID)
+	require.NoError(t, err)
+	require.Empty(t, signoffs)
+}
+
+func testDeleteApprovalBinding(t *testing.T, collabRepo *repocollab.Repository) {
+	t.Helper()
+	ctx := t.Context()
 	binding, err := collabRepo.CreateBinding(ctx, domaincollab.Binding{
 		ID: uuid.NewString(), ProviderID: "feishu", DisplayName: "Feishu Test", Enabled: true,
 		Capabilities: []domaincollab.Capability{domaincollab.CapApproval}, Config: map[string]string{},

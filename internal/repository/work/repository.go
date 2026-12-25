@@ -16,28 +16,28 @@ import (
 )
 
 type MemoryRepository struct {
-	mu        sync.Mutex
-	devices   map[string]domainwork.Device
-	cursors   map[string]int64
-	events    map[string]domainwork.SyncEventRecord
-	seqsByDev map[string]map[int64]struct{}
-	sessions  map[string]struct{}
-	messages  map[string]struct{}
-	traces    map[string]struct{}
-	artifacts     map[string]domainwork.ArtifactRecord
-	feedback      map[string]domainwork.FeedbackRecord
-	catalog       map[string]domainwork.CatalogAsset
-	threads       map[string]domainwork.ProjectThread
-	memories      map[string]domainwork.MemoryItem
-	sessionRecs   map[string]domainwork.AdminSessionSummary
-	messageRecs   map[string][]domainwork.RawSessionMessage
-	traceRecs     map[string][]domainwork.AdminSessionToolTrace
-	extractions   map[string][]domainwork.ExtractionRecord
-	seenMsgIDs    map[string]struct{}
-	seenTraceIDs  map[string]struct{}
-	seatSettings  *domainwork.SeatSettings
-	seats         map[string]domainwork.Seat
-	invites       map[string]domainwork.Invite
+	mu           sync.Mutex
+	devices      map[string]domainwork.Device
+	cursors      map[string]int64
+	events       map[string]domainwork.SyncEventRecord
+	seqsByDev    map[string]map[int64]struct{}
+	sessions     map[string]struct{}
+	messages     map[string]struct{}
+	traces       map[string]struct{}
+	artifacts    map[string]domainwork.ArtifactRecord
+	feedback     map[string]domainwork.FeedbackRecord
+	catalog      map[string]domainwork.CatalogAsset
+	threads      map[string]domainwork.ProjectThread
+	memories     map[string]domainwork.MemoryItem
+	sessionRecs  map[string]domainwork.AdminSessionSummary
+	messageRecs  map[string][]domainwork.RawSessionMessage
+	traceRecs    map[string][]domainwork.AdminSessionToolTrace
+	extractions  map[string][]domainwork.ExtractionRecord
+	seenMsgIDs   map[string]struct{}
+	seenTraceIDs map[string]struct{}
+	seatSettings *domainwork.SeatSettings
+	seats        map[string]domainwork.Seat
+	invites      map[string]domainwork.Invite
 }
 
 func NewMemoryRepository() *MemoryRepository {

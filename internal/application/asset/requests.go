@@ -348,50 +348,23 @@ func (s *Service) FulfillRequest(ctx context.Context, p domainidentity.Principal
 		}
 		req.Metadata["oldAssetNextStatus"] = input.OldAssetNextStatus
 	}
-	var reservedAsset *domainasset.Asset
-	prevUsage := ""
+	reservedAsset, err := s.reserveFulfillmentAsset(ctx, req)
+	if err != nil {
+		return domainasset.Request{}, err
+	}
 	revertReserved := func() {
 		if reservedAsset == nil {
 			return
 		}
 		if cur, rerr := s.repo.GetAsset(ctx, reservedAsset.ID); rerr == nil && cur.UsageStatus == domainasset.UsageInTransit {
-			cur.UsageStatus = prevUsage
+			cur.UsageStatus = reservedAsset.UsageStatus
 			_, _ = s.repo.UpdateAsset(ctx, cur, cur.Version)
-		}
-	}
-	switch req.RequestKind {
-	case domainasset.RequestClaim, domainasset.RequestBorrow, domainasset.RequestReplace:
-		if req.NewAssetID == "" {
-			return domainasset.Request{}, fmt.Errorf("%w: newAssetId is required to fulfill %s request", apperrors.ErrInvalidArgument, req.RequestKind)
-		}
-		newAsset, aerr := s.repo.GetAsset(ctx, req.NewAssetID)
-		if aerr != nil {
-			return domainasset.Request{}, aerr
-		}
-		if newAsset.LifecycleStatus != domainasset.LifecycleActive || newAsset.TrackingMode == domainasset.TrackingBulk ||
-			(newAsset.UsageStatus != domainasset.UsageInStock && newAsset.UsageStatus != domainasset.UsageIdle) {
-			return domainasset.Request{}, fmt.Errorf("%w: asset %s is not available for checkout (status=%s)", apperrors.ErrConflict, newAsset.AssetCode, newAsset.UsageStatus)
-		}
-		prevUsage = newAsset.UsageStatus
-		newAsset.UsageStatus = domainasset.UsageInTransit
-		if _, uerr := s.repo.UpdateAsset(ctx, newAsset, newAsset.Version); uerr != nil {
-			return domainasset.Request{}, uerr
-		}
-		reservedAsset = &newAsset
-	case domainasset.RequestReturn, domainasset.RequestOffboardingReturn, domainasset.RequestTransfer, domainasset.RequestRepair, domainasset.RequestScrap:
-		if req.OldAssetID == "" {
-			return domainasset.Request{}, fmt.Errorf("%w: oldAssetId is required to fulfill %s request", apperrors.ErrInvalidArgument, req.RequestKind)
 		}
 	}
 
 	rule := s.lookupApprovalRule(ctx, req.RequestKind)
 	if !rule.RequireSignoff {
-		oldNext := domainasset.UsageInStock
-		if req.Metadata != nil {
-			if v, ok := req.Metadata["oldAssetNextStatus"].(string); ok && v != "" {
-				oldNext = v
-			}
-		}
+		oldNext := oldAssetNextStatus(req)
 		targetAssetID := firstNonEmpty(req.NewAssetID, req.OldAssetID)
 		// Mark pending_signoff inside the same expected version so CompleteSignoffTx finishes atomically.
 		req.Status = domainasset.RequestStatusPendingSignoff
@@ -445,6 +418,34 @@ func (s *Service) FulfillRequest(ctx context.Context, p domainidentity.Principal
 	updated.SignoffTokenPreview = rawToken
 	s.notifySignoffCard(ctx, updated, rawToken)
 	return updated, nil
+}
+
+func (s *Service) reserveFulfillmentAsset(ctx context.Context, req domainasset.Request) (*domainasset.Asset, error) {
+	switch req.RequestKind {
+	case domainasset.RequestClaim, domainasset.RequestBorrow, domainasset.RequestReplace:
+		if req.NewAssetID == "" {
+			return nil, fmt.Errorf("%w: newAssetId is required to fulfill %s request", apperrors.ErrInvalidArgument, req.RequestKind)
+		}
+		asset, err := s.repo.GetAsset(ctx, req.NewAssetID)
+		if err != nil {
+			return nil, err
+		}
+		if asset.LifecycleStatus != domainasset.LifecycleActive || asset.TrackingMode == domainasset.TrackingBulk ||
+			(asset.UsageStatus != domainasset.UsageInStock && asset.UsageStatus != domainasset.UsageIdle) {
+			return nil, fmt.Errorf("%w: asset %s is not available for checkout (status=%s)", apperrors.ErrConflict, asset.AssetCode, asset.UsageStatus)
+		}
+		before := asset
+		asset.UsageStatus = domainasset.UsageInTransit
+		if _, err := s.repo.UpdateAsset(ctx, asset, asset.Version); err != nil {
+			return nil, err
+		}
+		return &before, nil
+	case domainasset.RequestReturn, domainasset.RequestOffboardingReturn, domainasset.RequestTransfer, domainasset.RequestRepair, domainasset.RequestScrap:
+		if req.OldAssetID == "" {
+			return nil, fmt.Errorf("%w: oldAssetId is required to fulfill %s request", apperrors.ErrInvalidArgument, req.RequestKind)
+		}
+	}
+	return nil, nil
 }
 
 func (s *Service) ResendSignoff(ctx context.Context, p domainidentity.Principal, id string) (domainasset.Request, error) {
@@ -533,27 +534,12 @@ func (s *Service) SignoffRequest(ctx context.Context, p domainidentity.Principal
 			return domainasset.Request{}, fmt.Errorf("persist signoff receipt PDF: %w", err)
 		}
 	}
-	signoffKind := "receive"
-	switch req.RequestKind {
-	case domainasset.RequestReturn, domainasset.RequestOffboardingReturn:
-		signoffKind = "return"
-	case domainasset.RequestReplace:
-		signoffKind = "replace_handover"
-	case domainasset.RequestTransfer:
-		signoffKind = "transfer_accept"
-	}
-	oldNext := domainasset.UsageInStock
-	if req.Metadata != nil {
-		if v, ok := req.Metadata["oldAssetNextStatus"].(string); ok && v != "" {
-			oldNext = v
-		}
-	}
 	completed, err := s.repo.CompleteSignoffTx(ctx, SignoffTxInput{
 		RequestID:          req.ID,
 		ExpectedVersion:    req.Version,
 		NewAssetID:         req.NewAssetID,
 		OldAssetID:         req.OldAssetID,
-		OldAssetNextStatus: oldNext,
+		OldAssetNextStatus: oldAssetNextStatus(req),
 		TargetUserID:       req.TargetUserID,
 		TargetLocationID:   req.TargetLocationID,
 		RequestKind:        req.RequestKind,
@@ -562,7 +548,7 @@ func (s *Service) SignoffRequest(ctx context.Context, p domainidentity.Principal
 			ID:                 uuid.NewString(),
 			RequestID:          req.ID,
 			AssetID:            targetAssetID,
-			SignoffKind:        signoffKind,
+			SignoffKind:        requestSignoffKind(req.RequestKind),
 			SignerUserID:       p.UserID,
 			ExternalProviderID: req.ApprovalMode,
 			AccessoriesChecked: input.AccessoriesChecked,
@@ -580,6 +566,26 @@ func (s *Service) SignoffRequest(ctx context.Context, p domainidentity.Principal
 	}
 	s.recordAudit(ctx, p, "asset.signoff", "AssetRequest", req.ID, "completed handover "+req.RequestNo)
 	return completed, nil
+}
+
+func oldAssetNextStatus(req domainasset.Request) string {
+	if status, ok := req.Metadata["oldAssetNextStatus"].(string); ok && status != "" {
+		return status
+	}
+	return domainasset.UsageInStock
+}
+
+func requestSignoffKind(kind string) string {
+	switch kind {
+	case domainasset.RequestReturn, domainasset.RequestOffboardingReturn:
+		return "return"
+	case domainasset.RequestReplace:
+		return "replace_handover"
+	case domainasset.RequestTransfer:
+		return "transfer_accept"
+	default:
+		return "receive"
+	}
 }
 
 func (s *Service) CancelRequest(ctx context.Context, p domainidentity.Principal, id, reason string) (domainasset.Request, error) {

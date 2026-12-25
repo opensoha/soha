@@ -123,27 +123,7 @@ func (s *Service) Overview(ctx context.Context, p domainidentity.Principal) (dom
 		a := items[i]
 		ownCounts[a.OwnershipType]++
 		usageCounts[a.UsageStatus]++
-		switch a.UsageStatus {
-		case domainasset.UsageInStock:
-			stats.InStockCount++
-		case domainasset.UsageAssigned:
-			stats.AssignedCount++
-		case domainasset.UsageBorrowed:
-			stats.BorrowedCount++
-		case domainasset.UsageIdle:
-			stats.IdleCount++
-		}
-		if a.HealthStatus == domainasset.HealthInRepair {
-			stats.InRepairCount++
-		}
-		if a.OwnershipType == domainasset.OwnershipLeased {
-			stats.LeasedCount++
-		}
-		if a.WarrantyExpiresAt != "" {
-			if t, perr := time.Parse("2006-01-02", a.WarrantyExpiresAt); perr == nil && !t.Before(now) && !t.After(soon) {
-				stats.ExpiringWarrantyCount++
-			}
-		}
+		countOverviewAsset(&stats, a, now, soon)
 		if canFinance {
 			if a.PurchasePriceCents != nil {
 				purchaseSum += *a.PurchasePriceCents
@@ -161,10 +141,8 @@ func (s *Service) Overview(ctx context.Context, p domainidentity.Principal) (dom
 	}
 	if contracts, cerr := s.repo.ListContracts(ctx, domainasset.ContractLease); cerr == nil {
 		for _, c := range contracts {
-			if c.EndDate != "" {
-				if t, perr := time.Parse("2006-01-02", c.EndDate); perr == nil && !t.Before(now) && !t.After(soon) {
-					stats.ExpiringLeaseCount++
-				}
+			if dateInOverviewWindow(c.EndDate, now, soon) {
+				stats.ExpiringLeaseCount++
 			}
 		}
 	}
@@ -186,6 +164,36 @@ func (s *Service) Overview(ctx context.Context, p domainidentity.Principal) (dom
 		stats.TotalEstimatedNetValueCents = &netSum
 	}
 	return stats, nil
+}
+
+func countOverviewAsset(stats *domainasset.OverviewStats, asset domainasset.Asset, now, soon time.Time) {
+	switch asset.UsageStatus {
+	case domainasset.UsageInStock:
+		stats.InStockCount++
+	case domainasset.UsageAssigned:
+		stats.AssignedCount++
+	case domainasset.UsageBorrowed:
+		stats.BorrowedCount++
+	case domainasset.UsageIdle:
+		stats.IdleCount++
+	}
+	if asset.HealthStatus == domainasset.HealthInRepair {
+		stats.InRepairCount++
+	}
+	if asset.OwnershipType == domainasset.OwnershipLeased {
+		stats.LeasedCount++
+	}
+	if dateInOverviewWindow(asset.WarrantyExpiresAt, now, soon) {
+		stats.ExpiringWarrantyCount++
+	}
+}
+
+func dateInOverviewWindow(value string, now, soon time.Time) bool {
+	if value == "" {
+		return false
+	}
+	date, err := time.Parse("2006-01-02", value)
+	return err == nil && !date.Before(now) && !date.After(soon)
 }
 
 // --- Categories ---
@@ -393,6 +401,33 @@ func (s *Service) CreateAsset(ctx context.Context, p domainidentity.Principal, i
 	if strings.TrimSpace(input.Name) == "" || strings.TrimSpace(input.CategoryID) == "" {
 		return domainasset.Asset{}, fmt.Errorf("%w: name and categoryId are required", apperrors.ErrInvalidArgument)
 	}
+	applyNewAssetDefaults(&input)
+	if !domainasset.ValidTrackingMode(input.TrackingMode) || !domainasset.ValidAuditTrack(input.AuditTrack) ||
+		!domainasset.ValidOwnership(input.OwnershipType) || !domainasset.ValidUsageStatus(input.UsageStatus) ||
+		!domainasset.ValidHealthStatus(input.HealthStatus) || !domainasset.ValidLifecycleStatus(input.LifecycleStatus) {
+		return domainasset.Asset{}, fmt.Errorf("%w: invalid asset status or tracking mode", apperrors.ErrInvalidArgument)
+	}
+	input.CreatedBy = p.UserID
+	input.Version = 1
+	created, err := s.repo.CreateAsset(ctx, input)
+	if err != nil {
+		return domainasset.Asset{}, err
+	}
+	if sn := domainasset.SanitizeSerialNumber(serialNumber); sn != "" {
+		_, _ = s.repo.BindIdentifier(ctx, created.ID, domainasset.IdentifierSerial, sn, "")
+	}
+	_ = s.repo.AppendAssetEvent(ctx, domainasset.Event{
+		ID: uuid.NewString(), AssetID: created.ID, EventType: "created",
+		ActorUserID: p.UserID, Source: "manual", Summary: "资产验收入库登记",
+		AfterSnapshot: map[string]any{"assetCode": created.AssetCode, "name": created.Name},
+		CreatedAt:     s.now(),
+	})
+	s.recordAudit(ctx, p, "asset.create", "Asset", created.ID, "created "+created.AssetCode)
+	s.applyAssetPresentation(&created, s.canViewFinancials(ctx, p))
+	return created, nil
+}
+
+func applyNewAssetDefaults(input *domainasset.Asset) {
 	if input.ID == "" {
 		input.ID = uuid.NewString()
 	}
@@ -420,29 +455,6 @@ func (s *Service) CreateAsset(ctx context.Context, p domainidentity.Principal, i
 	if input.Currency == "" {
 		input.Currency = "CNY"
 	}
-	if !domainasset.ValidTrackingMode(input.TrackingMode) || !domainasset.ValidAuditTrack(input.AuditTrack) ||
-		!domainasset.ValidOwnership(input.OwnershipType) || !domainasset.ValidUsageStatus(input.UsageStatus) ||
-		!domainasset.ValidHealthStatus(input.HealthStatus) || !domainasset.ValidLifecycleStatus(input.LifecycleStatus) {
-		return domainasset.Asset{}, fmt.Errorf("%w: invalid asset status or tracking mode", apperrors.ErrInvalidArgument)
-	}
-	input.CreatedBy = p.UserID
-	input.Version = 1
-	created, err := s.repo.CreateAsset(ctx, input)
-	if err != nil {
-		return domainasset.Asset{}, err
-	}
-	if sn := domainasset.SanitizeSerialNumber(serialNumber); sn != "" {
-		_, _ = s.repo.BindIdentifier(ctx, created.ID, domainasset.IdentifierSerial, sn, "")
-	}
-	_ = s.repo.AppendAssetEvent(ctx, domainasset.Event{
-		ID: uuid.NewString(), AssetID: created.ID, EventType: "created",
-		ActorUserID: p.UserID, Source: "manual", Summary: "资产验收入库登记",
-		AfterSnapshot: map[string]any{"assetCode": created.AssetCode, "name": created.Name},
-		CreatedAt:     s.now(),
-	})
-	s.recordAudit(ctx, p, "asset.create", "Asset", created.ID, "created "+created.AssetCode)
-	s.applyAssetPresentation(&created, s.canViewFinancials(ctx, p))
-	return created, nil
 }
 
 func (s *Service) UpdateAsset(ctx context.Context, p domainidentity.Principal, id string, input domainasset.Asset, expectedVersion int) (domainasset.Asset, error) {

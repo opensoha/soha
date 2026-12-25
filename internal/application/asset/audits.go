@@ -272,14 +272,9 @@ func (s *Service) VerifyAuditRoom(ctx context.Context, p domainidentity.Principa
 	if err != nil {
 		return nil, err
 	}
-	photoKey := ""
-	if panoramaBase64 != "" && s.blobs != nil {
-		if data, derr := decodeBase64Data(panoramaBase64); derr == nil && len(data) > 0 && isValidImageMagic(data) {
-			photoKey = fmt.Sprintf("assets/audits/%s/room-%s.jpg", auditID, loc.ID)
-			if err := s.blobs.PutObject(ctx, photoKey, "image/jpeg", data); err != nil {
-				return nil, err
-			}
-		}
+	photoKey, err := s.storeAuditRoomPhoto(ctx, auditID, loc.ID, panoramaBase64)
+	if err != nil {
+		return nil, err
 	}
 	items, err := s.repo.ListAuditItems(ctx, auditID, "", "", "")
 	if err != nil {
@@ -324,6 +319,21 @@ func (s *Service) VerifyAuditRoom(ctx context.Context, p domainidentity.Principa
 	return updated, nil
 }
 
+func (s *Service) storeAuditRoomPhoto(ctx context.Context, auditID, locationID, panoramaBase64 string) (string, error) {
+	if panoramaBase64 == "" || s.blobs == nil {
+		return "", nil
+	}
+	data, err := decodeBase64Data(panoramaBase64)
+	if err != nil || len(data) == 0 || !isValidImageMagic(data) {
+		return "", nil
+	}
+	key := fmt.Sprintf("assets/audits/%s/room-%s.jpg", auditID, locationID)
+	if err := s.blobs.PutObject(ctx, key, "image/jpeg", data); err != nil {
+		return "", err
+	}
+	return key, nil
+}
+
 // ImportAuditRFID deduplicates EPC batches from Bluetooth HID or handheld CSV exports
 // using single-pass pre-loaded identifiers and audit items to avoid N+1 queries.
 func (s *Service) ImportAuditRFID(ctx context.Context, p domainidentity.Principal, auditID string, epcs []string, locationID string) (domainasset.RFIDImportResult, error) {
@@ -338,16 +348,7 @@ func (s *Service) ImportAuditRFID(ctx context.Context, p domainidentity.Principa
 	if audit.Status != domainasset.AuditStatusRunning {
 		return domainasset.RFIDImportResult{}, fmt.Errorf("%w: audit is not running", apperrors.ErrConflict)
 	}
-	seen := map[string]bool{}
-	unique := make([]string, 0, len(epcs))
-	for _, raw := range epcs {
-		epc := strings.ToUpper(strings.TrimSpace(raw))
-		if epc == "" || seen[epc] {
-			continue
-		}
-		seen[epc] = true
-		unique = append(unique, epc)
-	}
+	unique := uniqueAuditEPCs(epcs)
 	items, err := s.repo.ListAuditItems(ctx, auditID, "", "", "")
 	if err != nil {
 		return domainasset.RFIDImportResult{}, err
@@ -358,20 +359,7 @@ func (s *Service) ImportAuditRFID(ctx context.Context, p domainidentity.Principa
 			itemByAsset[it.AssetID] = it
 		}
 	}
-	idents, _ := s.repo.ListIdentifiers(ctx, "", "", "", "")
-	assetByCode := map[string]string{}
-	for _, id := range idents {
-		if id.Status == domainasset.IdentifierStatusVoided || id.AssetID == "" {
-			continue
-		}
-		assetByCode[strings.ToUpper(strings.TrimSpace(id.Value))] = id.AssetID
-	}
-	assets, _, _ := s.repo.ListAssets(ctx, domainasset.AssetFilter{Page: 1, PageSize: 5000})
-	for _, a := range assets {
-		if a.AssetCode != "" {
-			assetByCode[strings.ToUpper(strings.TrimSpace(a.AssetCode))] = a.ID
-		}
-	}
+	assetByCode := s.auditIdentifierAssetIDs(ctx)
 
 	now := s.now()
 	res := domainasset.RFIDImportResult{TotalUniqueEPCs: len(unique), SurplusEPCs: []string{}}
@@ -431,6 +419,38 @@ func (s *Service) ImportAuditRFID(ctx context.Context, p domainidentity.Principa
 		}
 	}
 	return res, nil
+}
+
+func uniqueAuditEPCs(epcs []string) []string {
+	seen := map[string]bool{}
+	unique := make([]string, 0, len(epcs))
+	for _, raw := range epcs {
+		epc := strings.ToUpper(strings.TrimSpace(raw))
+		if epc == "" || seen[epc] {
+			continue
+		}
+		seen[epc] = true
+		unique = append(unique, epc)
+	}
+	return unique
+}
+
+func (s *Service) auditIdentifierAssetIDs(ctx context.Context) map[string]string {
+	idents, _ := s.repo.ListIdentifiers(ctx, "", "", "", "")
+	assetByCode := map[string]string{}
+	for _, id := range idents {
+		if id.Status == domainasset.IdentifierStatusVoided || id.AssetID == "" {
+			continue
+		}
+		assetByCode[strings.ToUpper(strings.TrimSpace(id.Value))] = id.AssetID
+	}
+	assets, _, _ := s.repo.ListAssets(ctx, domainasset.AssetFilter{Page: 1, PageSize: 5000})
+	for _, a := range assets {
+		if a.AssetCode != "" {
+			assetByCode[strings.ToUpper(strings.TrimSpace(a.AssetCode))] = a.ID
+		}
+	}
+	return assetByCode
 }
 
 func (s *Service) ResolveAuditItem(ctx context.Context, p domainidentity.Principal, auditID, itemID, resultStatus, note string) (domainasset.AuditItem, error) {

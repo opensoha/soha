@@ -38,7 +38,7 @@ func (r *Repository) ListCategories(ctx context.Context) ([]domain.Category, err
 	if err != nil {
 		return nil, err
 	}
-	defer rows.Close()
+	defer func() { _ = rows.Close() }()
 	out := make([]domain.Category, 0)
 	for rows.Next() {
 		var c domain.Category
@@ -107,7 +107,7 @@ func (r *Repository) ListLocations(ctx context.Context) ([]domain.Location, erro
 	if err != nil {
 		return nil, err
 	}
-	defer rows.Close()
+	defer func() { _ = rows.Close() }()
 	out := make([]domain.Location, 0)
 	for rows.Next() {
 		l, err := scanLocation(rows)
@@ -271,7 +271,7 @@ func (r *Repository) ListAssets(ctx context.Context, f domain.AssetFilter) ([]do
 	if err != nil {
 		return nil, 0, err
 	}
-	defer rows.Close()
+	defer func() { _ = rows.Close() }()
 	out := make([]domain.Asset, 0)
 	for rows.Next() {
 		item, err := scanAsset(rows)
@@ -381,7 +381,7 @@ func (r *Repository) ListAssetEvents(ctx context.Context, assetID string) ([]dom
 	if err != nil {
 		return nil, err
 	}
-	defer rows.Close()
+	defer func() { _ = rows.Close() }()
 	out := make([]domain.Event, 0)
 	for rows.Next() {
 		var e domain.Event
@@ -439,7 +439,7 @@ func (r *Repository) ListIdentifiers(ctx context.Context, assetID, kind, batchID
 	if err != nil {
 		return nil, err
 	}
-	defer rows.Close()
+	defer func() { _ = rows.Close() }()
 	out := make([]domain.Identifier, 0)
 	for rows.Next() {
 		item, err := scanIdentifier(rows)
@@ -554,7 +554,7 @@ func (r *Repository) ListConsumableStocks(ctx context.Context) ([]domain.Consuma
 	if err != nil {
 		return nil, err
 	}
-	defer rows.Close()
+	defer func() { _ = rows.Close() }()
 	out := make([]domain.ConsumableStock, 0)
 	for rows.Next() {
 		var s domain.ConsumableStock
@@ -621,7 +621,7 @@ func (r *Repository) ListConsumableLedger(ctx context.Context, stockID string) (
 	if err != nil {
 		return nil, err
 	}
-	defer rows.Close()
+	defer func() { _ = rows.Close() }()
 	out := make([]domain.ConsumableLedger, 0)
 	for rows.Next() {
 		var l domain.ConsumableLedger
@@ -653,7 +653,7 @@ func (r *Repository) ListRequests(ctx context.Context, status, kind, requester, 
 	if err != nil {
 		return nil, err
 	}
-	defer rows.Close()
+	defer func() { _ = rows.Close() }()
 	out := make([]domain.Request, 0)
 	for rows.Next() {
 		req, err := scanRequest(rows)
@@ -683,7 +683,7 @@ func (r *Repository) ListPendingExternalApprovals(ctx context.Context, olderThan
 	if err != nil {
 		return nil, err
 	}
-	defer rows.Close()
+	defer func() { _ = rows.Close() }()
 	out := make([]domain.Request, 0)
 	for rows.Next() {
 		req, err := scanRequest(rows)
@@ -807,71 +807,7 @@ func (r *Repository) CompleteSignoffTx(ctx context.Context, in appasset.SignoffT
 				return err
 			}
 		}
-		// Atomically apply old asset lifecycle transition (replace / return / offboarding_return / transfer / repair / scrap)
-		if in.OldAssetID != "" {
-			var curLifecycle string
-			if err := tx.Raw(`SELECT lifecycle_status FROM assets WHERE id = ?::uuid AND archived_at IS NULL FOR UPDATE`, in.OldAssetID).
-				Row().Scan(&curLifecycle); err != nil {
-				return mapNoRows(err)
-			}
-			if curLifecycle == domain.LifecycleDisposed {
-				return fmt.Errorf("%w: asset is already disposed", apperrors.ErrConflict)
-			}
-			switch in.RequestKind {
-			case domain.RequestReplace, domain.RequestReturn, domain.RequestOffboardingReturn:
-				nextUsage := domain.UsageInStock
-				nextHealth := domain.HealthHealthy
-				nextLifecycle := domain.LifecycleActive
-				if in.OldAssetNextStatus == "in_repair" {
-					nextHealth = domain.HealthInRepair
-				} else if in.OldAssetNextStatus == "disposed" {
-					nextLifecycle = domain.LifecycleDisposed
-					nextUsage = domain.UsageIdle
-				}
-				if err := tx.Exec(`
-					UPDATE assets SET usage_status = ?, health_status = ?, lifecycle_status = ?, holder_user_id = NULL, version = version + 1, updated_at = ?
-					WHERE id = ?::uuid AND archived_at IS NULL
-				`, nextUsage, nextHealth, nextLifecycle, now, in.OldAssetID).Error; err != nil {
-					return err
-				}
-			case domain.RequestTransfer:
-				if err := tx.Exec(`
-					UPDATE assets SET usage_status = 'assigned', holder_user_id = NULLIF(?, ''), location_id = COALESCE(NULLIF(?, '')::uuid, location_id), version = version + 1, updated_at = ?
-					WHERE id = ?::uuid AND archived_at IS NULL
-				`, in.TargetUserID, in.TargetLocationID, now, in.OldAssetID).Error; err != nil {
-					return err
-				}
-			case domain.RequestRepair:
-				if err := tx.Exec(`
-					UPDATE assets SET health_status = 'in_repair', version = version + 1, updated_at = ?
-					WHERE id = ?::uuid AND archived_at IS NULL
-				`, now, in.OldAssetID).Error; err != nil {
-					return err
-				}
-			case domain.RequestScrap:
-				if err := tx.Exec(`
-					UPDATE assets SET lifecycle_status = 'disposed', usage_status = 'idle', holder_user_id = NULL, version = version + 1, updated_at = ?
-					WHERE id = ?::uuid AND archived_at IS NULL
-				`, now, in.OldAssetID).Error; err != nil {
-					return err
-				}
-			}
-			if in.RequestKind != domain.RequestClaim && in.RequestKind != domain.RequestBorrow {
-				if err := tx.Exec(`
-					INSERT INTO asset_events (id, asset_id, event_type, actor_user_id, source, request_id, summary, created_at)
-					VALUES (?, ?::uuid, 'reclaimed_signed', ?, 'request', ?::uuid, '完成旧设备流转/签收', ?)
-				`, uuid.NewString(), in.OldAssetID, in.ActorUserID, in.RequestID, now).Error; err != nil {
-					return err
-				}
-				if err := tx.Exec(`
-					UPDATE asset_audit_items SET result_status = 'moved_during_audit'
-					WHERE asset_id = ?::uuid AND result_status = 'pending' AND audit_id IN (SELECT id FROM asset_audits WHERE status = 'running')
-				`, in.OldAssetID).Error; err != nil {
-					return err
-				}
-			}
-		}
-		return nil
+		return applySignedOldAssetTransitionTx(tx, in, now)
 	})
 	if err != nil {
 		return domain.Request{}, err
@@ -884,6 +820,75 @@ func (r *Repository) CompleteSignoffTx(ctx context.Context, in appasset.SignoffT
 	return req, nil
 }
 
+func applySignedOldAssetTransitionTx(tx *gorm.DB, in appasset.SignoffTxInput, now time.Time) error {
+	if in.OldAssetID == "" {
+		return nil
+	}
+	var curLifecycle string
+	if err := tx.Raw(`SELECT lifecycle_status FROM assets WHERE id = ?::uuid AND archived_at IS NULL FOR UPDATE`, in.OldAssetID).
+		Row().Scan(&curLifecycle); err != nil {
+		return mapNoRows(err)
+	}
+	if curLifecycle == domain.LifecycleDisposed {
+		return fmt.Errorf("%w: asset is already disposed", apperrors.ErrConflict)
+	}
+	switch in.RequestKind {
+	case domain.RequestReplace, domain.RequestReturn, domain.RequestOffboardingReturn:
+		nextUsage := domain.UsageInStock
+		nextHealth := domain.HealthHealthy
+		nextLifecycle := domain.LifecycleActive
+		switch in.OldAssetNextStatus {
+		case "in_repair":
+			nextHealth = domain.HealthInRepair
+		case "disposed":
+			nextLifecycle = domain.LifecycleDisposed
+			nextUsage = domain.UsageIdle
+		}
+		if err := tx.Exec(`
+			UPDATE assets SET usage_status = ?, health_status = ?, lifecycle_status = ?, holder_user_id = NULL, version = version + 1, updated_at = ?
+			WHERE id = ?::uuid AND archived_at IS NULL
+		`, nextUsage, nextHealth, nextLifecycle, now, in.OldAssetID).Error; err != nil {
+			return err
+		}
+	case domain.RequestTransfer:
+		if err := tx.Exec(`
+			UPDATE assets SET usage_status = 'assigned', holder_user_id = NULLIF(?, ''), location_id = COALESCE(NULLIF(?, '')::uuid, location_id), version = version + 1, updated_at = ?
+			WHERE id = ?::uuid AND archived_at IS NULL
+		`, in.TargetUserID, in.TargetLocationID, now, in.OldAssetID).Error; err != nil {
+			return err
+		}
+	case domain.RequestRepair:
+		if err := tx.Exec(`
+			UPDATE assets SET health_status = 'in_repair', version = version + 1, updated_at = ?
+			WHERE id = ?::uuid AND archived_at IS NULL
+		`, now, in.OldAssetID).Error; err != nil {
+			return err
+		}
+	case domain.RequestScrap:
+		if err := tx.Exec(`
+			UPDATE assets SET lifecycle_status = 'disposed', usage_status = 'idle', holder_user_id = NULL, version = version + 1, updated_at = ?
+			WHERE id = ?::uuid AND archived_at IS NULL
+		`, now, in.OldAssetID).Error; err != nil {
+			return err
+		}
+	}
+	if in.RequestKind != domain.RequestClaim && in.RequestKind != domain.RequestBorrow {
+		if err := tx.Exec(`
+			INSERT INTO asset_events (id, asset_id, event_type, actor_user_id, source, request_id, summary, created_at)
+			VALUES (?, ?::uuid, 'reclaimed_signed', ?, 'request', ?::uuid, '完成旧设备流转/签收', ?)
+		`, uuid.NewString(), in.OldAssetID, in.ActorUserID, in.RequestID, now).Error; err != nil {
+			return err
+		}
+		if err := tx.Exec(`
+			UPDATE asset_audit_items SET result_status = 'moved_during_audit'
+			WHERE asset_id = ?::uuid AND result_status = 'pending' AND audit_id IN (SELECT id FROM asset_audits WHERE status = 'running')
+		`, in.OldAssetID).Error; err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
 func (r *Repository) ListSignoffsByRequest(ctx context.Context, requestID string) ([]domain.Signoff, error) {
 	rows, err := r.db.WithContext(ctx).Raw(`
 		SELECT id, request_id::text, COALESCE(asset_id::text, ''), signoff_kind, signer_user_id,
@@ -894,7 +899,7 @@ func (r *Repository) ListSignoffsByRequest(ctx context.Context, requestID string
 	if err != nil {
 		return nil, err
 	}
-	defer rows.Close()
+	defer func() { _ = rows.Close() }()
 	out := make([]domain.Signoff, 0)
 	for rows.Next() {
 		var s domain.Signoff
@@ -929,7 +934,7 @@ func (r *Repository) ListContracts(ctx context.Context, kind string) ([]domain.C
 	if err != nil {
 		return nil, err
 	}
-	defer rows.Close()
+	defer func() { _ = rows.Close() }()
 	out := make([]domain.Contract, 0)
 	for rows.Next() {
 		c, err := scanContract(rows)
@@ -954,7 +959,7 @@ func (r *Repository) GetContract(ctx context.Context, id string) (domain.Contrac
 	}
 	rows, err := r.db.WithContext(ctx).Raw(`SELECT asset_id::text FROM asset_contract_assets WHERE contract_id = ?::uuid`, id).Rows()
 	if err == nil {
-		defer rows.Close()
+		defer func() { _ = rows.Close() }()
 		for rows.Next() {
 			var aid string
 			if rows.Scan(&aid) == nil {
@@ -1041,7 +1046,7 @@ func (r *Repository) ListRuntimeLinks(ctx context.Context, assetID string) ([]do
 	if err != nil {
 		return nil, err
 	}
-	defer rows.Close()
+	defer func() { _ = rows.Close() }()
 	out := make([]domain.RuntimeLink, 0)
 	for rows.Next() {
 		var l domain.RuntimeLink
@@ -1089,7 +1094,7 @@ func (r *Repository) ListAudits(ctx context.Context) ([]domain.Audit, error) {
 	if err != nil {
 		return nil, err
 	}
-	defer rows.Close()
+	defer func() { _ = rows.Close() }()
 	out := make([]domain.Audit, 0)
 	for rows.Next() {
 		a, err := scanAudit(rows)
@@ -1212,7 +1217,7 @@ func (r *Repository) ListAuditItems(ctx context.Context, auditID, track, resultS
 	if err != nil {
 		return nil, err
 	}
-	defer rows.Close()
+	defer func() { _ = rows.Close() }()
 	out := make([]domain.AuditItem, 0)
 	for rows.Next() {
 		var it domain.AuditItem

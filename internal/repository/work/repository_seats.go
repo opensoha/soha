@@ -571,22 +571,9 @@ func (r *GORMRepository) RedeemInviteAndGrantSeat(ctx context.Context, code stri
 		if err != nil {
 			return err
 		}
-		var inv workInviteRow
-		err = tx.Clauses(clause.Locking{Strength: "UPDATE"}).Where("UPPER(code) = ?", normalized).First(&inv).Error
-		if errors.Is(err, gorm.ErrRecordNotFound) {
-			return apperrors.ErrNotFound
-		}
+		inv, err := lockInviteForRedemptionTx(tx, normalized, now)
 		if err != nil {
 			return err
-		}
-		if inv.Status == domainwork.InviteStatusRevoked {
-			return fmt.Errorf("%w: invite has been revoked", apperrors.ErrConflict)
-		}
-		if now.After(inv.ExpiresAt) {
-			if e := tx.Model(&workInviteRow{}).Where("id = ?", inv.ID).Updates(map[string]any{"status": domainwork.InviteStatusExpired, "updated_at": now}).Error; e != nil {
-				return e
-			}
-			return fmt.Errorf("%w: invite has expired", apperrors.ErrConflict)
 		}
 
 		var existing workSeatRow
@@ -658,4 +645,25 @@ func (r *GORMRepository) RedeemInviteAndGrantSeat(ctx context.Context, code stri
 		return domainwork.Seat{}, domainwork.Invite{}, err
 	}
 	return outSeat, outInvite, nil
+}
+
+func lockInviteForRedemptionTx(tx *gorm.DB, normalized string, now time.Time) (workInviteRow, error) {
+	var invite workInviteRow
+	err := tx.Clauses(clause.Locking{Strength: "UPDATE"}).Where("UPPER(code) = ?", normalized).First(&invite).Error
+	if errors.Is(err, gorm.ErrRecordNotFound) {
+		return workInviteRow{}, apperrors.ErrNotFound
+	}
+	if err != nil {
+		return workInviteRow{}, err
+	}
+	if invite.Status == domainwork.InviteStatusRevoked {
+		return workInviteRow{}, fmt.Errorf("%w: invite has been revoked", apperrors.ErrConflict)
+	}
+	if now.After(invite.ExpiresAt) {
+		if err := tx.Model(&workInviteRow{}).Where("id = ?", invite.ID).Updates(map[string]any{"status": domainwork.InviteStatusExpired, "updated_at": now}).Error; err != nil {
+			return workInviteRow{}, err
+		}
+		return workInviteRow{}, fmt.Errorf("%w: invite has expired", apperrors.ErrConflict)
+	}
+	return invite, nil
 }
