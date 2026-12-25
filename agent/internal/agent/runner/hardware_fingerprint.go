@@ -3,7 +3,6 @@ package runner
 import (
 	"net"
 	"os"
-	"path/filepath"
 	"runtime"
 	"slices"
 	"strings"
@@ -46,19 +45,7 @@ func collectHardwareFingerprint() map[string]any {
 func collectHardwareFingerprintFrom(goos, dmiDir string, listIfaces func() ([]net.Interface, error)) map[string]any {
 	out := make(map[string]any)
 	if strings.EqualFold(strings.TrimSpace(goos), "linux") && strings.TrimSpace(dmiDir) != "" {
-		for _, field := range []struct {
-			file string
-			key  string
-		}{
-			{file: "product_serial", key: "productSerial"},
-			{file: "product_uuid", key: "productUuid"},
-			{file: "product_name", key: "productName"},
-			{file: "sys_vendor", key: "sysVendor"},
-		} {
-			if value := readDMIValue(filepath.Join(dmiDir, field.file)); value != "" {
-				out[field.key] = value
-			}
-		}
+		collectDMIValues(out, dmiDir)
 	}
 	if listIfaces != nil {
 		if ifaces, err := listIfaces(); err == nil {
@@ -73,8 +60,29 @@ func collectHardwareFingerprintFrom(goos, dmiDir string, listIfaces func() ([]ne
 	return out
 }
 
-func readDMIValue(path string) string {
-	raw, err := os.ReadFile(path)
+func collectDMIValues(out map[string]any, dir string) {
+	root, err := os.OpenRoot(dir)
+	if err != nil {
+		return
+	}
+	defer func() { _ = root.Close() }()
+	for _, field := range []struct {
+		file string
+		key  string
+	}{
+		{file: "product_serial", key: "productSerial"},
+		{file: "product_uuid", key: "productUuid"},
+		{file: "product_name", key: "productName"},
+		{file: "sys_vendor", key: "sysVendor"},
+	} {
+		if value := readDMIValue(root, field.file); value != "" {
+			out[field.key] = value
+		}
+	}
+}
+
+func readDMIValue(root *os.Root, name string) string {
+	raw, err := root.ReadFile(name)
 	if err != nil {
 		return ""
 	}

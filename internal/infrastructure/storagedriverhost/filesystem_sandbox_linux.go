@@ -41,10 +41,12 @@ func requireLandlock() error {
 // driver, so the new process inherits all restrictions before its first exec.
 func restrictDriverFilesystem() error {
 	attr := unix.LandlockRulesetAttr{
-		Access_fs: handledFiles,
-		Scoped:    unix.LANDLOCK_SCOPE_ABSTRACT_UNIX_SOCKET | unix.LANDLOCK_SCOPE_SIGNAL,
+		Handled_access_fs: handledFiles,
+		Scoped:            unix.LANDLOCK_SCOPE_ABSTRACT_UNIX_SOCKET | unix.LANDLOCK_SCOPE_SIGNAL,
 	}
-	fd, _, err := unix.Syscall(unix.SYS_LANDLOCK_CREATE_RULESET, uintptr(unsafe.Pointer(&attr)), unsafe.Sizeof(attr), 0) // #nosec G103 -- The syscall takes a pointer to the fixed Linux Landlock ruleset ABI.
+	// Pass the ABI 6 prefix through Scoped so newer fields cannot raise the minimum kernel ABI.
+	attrSize := unsafe.Offsetof(attr.Scoped) + unsafe.Sizeof(attr.Scoped)
+	fd, _, err := unix.Syscall(unix.SYS_LANDLOCK_CREATE_RULESET, uintptr(unsafe.Pointer(&attr)), attrSize, 0) // #nosec G103 -- The syscall takes a pointer to the fixed Linux Landlock ruleset ABI.
 	if err != 0 {
 		return err
 	}

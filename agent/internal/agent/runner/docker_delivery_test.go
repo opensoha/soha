@@ -72,13 +72,25 @@ func TestDockerComposeConfigFileMaterializationSecurity(t *testing.T) {
 	if err != nil || len(logs) != 1 {
 		t.Fatalf("expected valid materialization, got logs=%v err=%v", logs, err)
 	}
-	got, err := os.ReadFile(filepath.Join(dir, "config", "site.ini"))
+	root, err := os.OpenRoot(dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() {
+		if err := root.Close(); err != nil {
+			t.Errorf("close compose workspace: %v", err)
+		}
+	}()
+	got, err := root.ReadFile("config/site.ini")
 	if err != nil || string(got) != string(content) {
 		t.Fatalf("unexpected file content: %q err=%v", got, err)
 	}
-	info, err := os.Stat(filepath.Join(dir, "config", "site.ini"))
-	if err != nil || info.Mode().Perm() != 0o640 {
-		t.Fatalf("unexpected mode: %v err=%v", info.Mode().Perm(), err)
+	info, err := root.Stat("config/site.ini")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if info.Mode().Perm() != 0o640 {
+		t.Fatalf("unexpected mode: %v", info.Mode().Perm())
 	}
 }
 

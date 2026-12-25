@@ -166,6 +166,7 @@ func materializeDeliveryConfigFiles(dir string, payload map[string]any) ([]strin
 		}
 	}
 	for _, file := range prepared {
+		// #nosec G301 -- The Docker daemon can run as a different user and must traverse the source path; each file retains its requested mode.
 		if err := os.MkdirAll(filepath.Dir(file.targetPath), 0o755); err != nil {
 			cleanupWritten()
 			return logs, fmt.Errorf("create parent directory for config file %q: %w", file.rel, err)
