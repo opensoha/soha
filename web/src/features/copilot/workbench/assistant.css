@@ -417,6 +417,12 @@
 .soha-ai-assistant .soha-chat-composer-right {
   min-inline-size: 0;
 }
+.soha-ai-assistant .soha-chat-context-chips > .ant-tag {
+  max-width: 100%;
+  margin: 0;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
 .soha-ai-assistant .soha-chat-textarea {
   box-sizing: border-box;
 }
