@@ -27,6 +27,9 @@ patchedDependencies:
   '@midscene/shared@1.17.8':
     hash: 3f19730ec9f4d1aaaa331115b08580ff4ac937ca8fb87ab4a7ccbd4d20c83526
     path: web/scripts/patches/midscene-shared-1.17.8.patch
+  antd@6.6.2:
+    hash: 854c5ba63f5b1fa87b6f2f0b10ef7a392c7585572e395676272b9573a556136f
+    path: web/scripts/patches/antd-6.6.2.patch
   nwsapi@2.2.28:
     hash: 1012e4abe0f511d7b9a220dc5e241148d1dec1851bc89543a7ad4b3b8d78a2e3
     path: web/scripts/patches/nwsapi-2.2.28.patch
@@ -150,7 +153,7 @@ importers:
         version: 12.10.2(@types/react@18.3.28)(react-dom@18.3.1(react@18.3.1))(react@18.3.1)
       antd:
         specifier: 6.6.2
-        version: 6.6.2(react-dom@18.3.1(react@18.3.1))(react@18.3.1)
+        version: 6.6.2(patch_hash=854c5ba63f5b1fa87b6f2f0b10ef7a392c7585572e395676272b9573a556136f)(react-dom@18.3.1(react@18.3.1))(react@18.3.1)
       dagre:
         specifier: ^0.8.5
         version: 0.8.5
@@ -5631,7 +5634,7 @@ snapshots:
 
   ansi-styles@6.2.3: {}
 
-  antd@6.6.2(react-dom@18.3.1(react@18.3.1))(react@18.3.1):
+  antd@6.6.2(patch_hash=854c5ba63f5b1fa87b6f2f0b10ef7a392c7585572e395676272b9573a556136f)(react-dom@18.3.1(react@18.3.1))(react@18.3.1):
     dependencies:
       '@ant-design/colors': 8.0.1
       '@ant-design/cssinjs': 2.1.2(react-dom@18.3.1(react@18.3.1))(react@18.3.1)

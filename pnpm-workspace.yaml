@@ -31,3 +31,4 @@ patchedDependencies:
   '@midscene/core@1.17.8': web/scripts/patches/midscene-core-1.17.8.patch
   '@midscene/shared@1.17.8': web/scripts/patches/midscene-shared-1.17.8.patch
   nwsapi@2.2.28: web/scripts/patches/nwsapi-2.2.28.patch
+  antd@6.6.2: web/scripts/patches/antd-6.6.2.patch

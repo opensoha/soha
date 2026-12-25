@@ -556,6 +556,10 @@ test('validation returned unhealthy is an observed failure and can be retried', 
   await chooseRowAction(page, '生产日志 QA', '验证日志数据源')
   const notice = page.locator('.soha-operation-feedback').filter({ hasText: '验证目标未就绪' })
   await expect(notice).toBeVisible()
+  // A browser can skip the CSS transition and never send a completion event.
+  await page.addStyleTag({
+    content: '.soha-operation-feedback { transition: none !important; animation: none !important }',
+  })
   await notice.getByRole('button', { name: '关闭', exact: true }).click()
   await expect(notice).toBeHidden()
   state.validationStatus = 'healthy'
